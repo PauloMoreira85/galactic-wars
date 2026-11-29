@@ -11,25 +11,30 @@ import { isLinked } from "./ipguard.js";
 
 // ===== Balanceamento =====
 export const BATTLE_TICKS = 3;
-// % de roids saqueados por tick, pela força relativa (razão ataque/defesa de COMBATE).
-// CURVA INVERTIDA (proposta do Lion, 28/11/2026): DEFENDER protege, RECUAR expõe.
-// Antes a curva estava invertida — defesa forte dava cap 15% (defender aumentava o
-// saque), então recuar era quase sempre melhor que defender. Agora:
-//   ataque ≤ 3× a defesa  →  5% (piso — defesa igual/forte segura o saque)
-//   ataque entre 3× e 20× →  sobe linear de 5% até 15%
-//   ataque ≥ 20× / sem defesa → 15% (teto — alvo indefeso/esmagado perde o máximo)
-const CAP_MIN = 0.05;      // piso: defesa presente igual/forte (R ≤ CAP_FLOOR_AT)
-const CAP_MAX = 0.15;      // teto: ataque muito superior OU sem defesa (R ≥ CAP_FULL_AT)
-const CAP_FLOOR_AT = 3;    // ataque até 3× a defesa ainda segura no piso (5%)
-const CAP_FULL_AT = 20;    // ataque 20× a defesa (ou sem defesa) → teto (15%)
+// % de roids saqueados por tick, pela força relativa (razão frota enviada / defesa).
+// REGRA (dono, 29/11/2026): ATAQUE PROPORCIONAL saqueia o máximo; OVERKILL é punido.
+// Mandar só o necessário é eficiente (15%); mandar frota gigante num alvo fraco é
+// desperdício (cai pra 5%). Casa com o manual oficial: "roubar é mais barato que
+// iniciar roid" — incentiva ataque cirúrgico, não esmagar com tudo.
+//   ataque ≤ 3× a defesa (proporcional)  →  15% (teto — eficiente)
+//   ataque entre 3× e 20×                →  cai linear de 15% até 5%
+//   ataque ≥ 20× a defesa (overkill)     →  5% (piso — desperdício)
+// Atacar com frota menor/igual à defesa também dá 15% (proporção é o que conta,
+// mesmo que você perca o combate). Ataque SÓ de roider = sempre 15% (ver roidOnly).
+const CAP_MIN = 0.05;      // piso: overkill (frota >> defesa)
+const CAP_MAX = 0.15;      // teto: ataque proporcional ou roider puro
+const CAP_PROP_AT = 3;     // até 3× a defesa ainda é "proporcional" → teto (15%)
+const CAP_OVERKILL_AT = 20;// a partir de 20× a defesa = overkill total → piso (5%)
 
-// Cap de roids por tick, pela força relativa (usa o score de COMBATE, sem roiders).
-export function roidCapRate(atkScore: number, defScore: number): number {
-  const a = Math.max(1, atkScore) / Math.max(1, defScore); // ratio ataque/defesa
-  if (a <= CAP_FLOOR_AT) return CAP_MIN; // até 3× (e defesa igual/forte) = piso (5%)
-  // Acima de 3×: SOBE linear até o teto (15%) em CAP_FULL_AT×.
-  const t = Math.min(1, (a - CAP_FLOOR_AT) / (CAP_FULL_AT - CAP_FLOOR_AT));
-  return CAP_MIN + (CAP_MAX - CAP_MIN) * t;
+// Cap de roids por tick. `roidOnly` = a frota atacante é SÓ roiders (sem naves de
+// combate) → ferramenta dedicada de roubo, sempre pega o máximo (15%).
+export function roidCapRate(atkScore: number, defScore: number, roidOnly = false): number {
+  if (roidOnly) return CAP_MAX; // só roider = sempre teto
+  const a = Math.max(1, atkScore) / Math.max(1, defScore); // ratio frota enviada / defesa
+  if (a <= CAP_PROP_AT) return CAP_MAX; // proporcional (≤3×) = teto (15%)
+  // Acima de 3×: DESCE linear até o piso (5%) em CAP_OVERKILL_AT×.
+  const t = Math.min(1, (a - CAP_PROP_AT) / (CAP_OVERKILL_AT - CAP_PROP_AT));
+  return CAP_MAX - (CAP_MAX - CAP_MIN) * t;
 }
 // Mech: a assimilação CONSOME a assimiladora e é equilibrada por VALOR (custo),
 // não 1:1. Pra assimilar naves inimigas de valor V, gasta V em assimiladoras.
@@ -53,6 +58,18 @@ function fleetScore(m: UnitMap): number {
     s += m[name] * (u.m + u.c) * 0.1;
   }
   return s;
+}
+
+// A frota é SÓ de roiders? (tem naves, mas nenhuma de combate). Nesse caso o cap de
+// roids é sempre o teto (roider = ferramenta dedicada de roubo).
+function isRoidOnly(m: UnitMap): boolean {
+  let hasRoider = false, hasCombat = false;
+  for (const name of Object.keys(m)) {
+    if ((m[name] ?? 0) <= 0) continue;
+    const u = unitByName(name); if (!u) continue;
+    if (u.roider) hasRoider = true; else hasCombat = true;
+  }
+  return hasRoider && !hasCombat;
 }
 
 // Score só de COMBATE (ignora roiders): usado pra ordenar/priorizar alvos e pra moral.
@@ -328,7 +345,7 @@ export function simulateCombat(attacker0: UnitMap, defender0: UnitMap, ticks = B
   for (let t = 1; t <= N; t++) {
     if (totalUnits(aCur) <= 0 || totalUnits(dCur) <= 0) break;
     // Cap de roids pela PONTUAÇÃO DA FROTA ENVIADA (com roiders) vs defensor — manual oficial.
-    const rate = roidCapRate(fleetScore(aCur), fleetScore(dCur));
+    const rate = roidCapRate(fleetScore(aCur), fleetScore(dCur), isRoidOnly(aCur));
     const st: BattleState = { atkInit: { ...aCur }, defInit: { ...dCur }, aActive: { ...aCur }, dActive: { ...dCur }, aLost: {}, dLost: {}, aPem: {}, dPem: {}, rate };
     const firedA: UnitMap = {}, firedD: UnitMap = {};
     const { aAssim, dAssim } = oneRound(st, firedA, firedD); // aAssim = atacantes assimilados pela DEFESA; dAssim = defensores assimilados pelo ATACANTE
@@ -503,7 +520,7 @@ export async function resolveSiege(target: { galaxy: number; system: number; slo
   // Cap de roids pela PONTUAÇÃO DA FROTA ENVIADA (inclui roiders) vs defensor, como
   // diz o manual oficial. Assim uma frota só de roiders saqueia proporcionalmente ao
   // valor dela (frota pequena vs alvo fraco rende mais; vs alvo forte/defendido, menos).
-  const rate = roidCapRate(fleetScore(aActive), fleetScore(dActive));
+  const rate = roidCapRate(fleetScore(aActive), fleetScore(dActive), isRoidOnly(aActive));
   const st: BattleState = { atkInit: { ...aActive }, defInit: { ...dActive }, aActive: { ...aActive }, dActive: { ...dActive }, aLost: {}, dLost: {}, aPem: {}, dPem: {}, rate };
   // dAssim = atacantes assimilados pela defesa; aAssim = defensores assimilados pelo atacante.
   const firedA: UnitMap = {}, firedD: UnitMap = {};

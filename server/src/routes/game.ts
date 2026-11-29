@@ -1782,10 +1782,11 @@ gameRouter.post("/tools/roidcap", (req, res) => {
     atkScore: z.number().min(0).max(1e12),
     defScore: z.number().min(0).max(1e12),
     roids: z.number().int().min(0).max(1e9).optional(),
+    roidOnly: z.boolean().optional(), // frota só de roiders → sempre 15%
   }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Dados inválidos" });
-  const { atkScore, defScore, roids } = parsed.data;
-  const rate = roidCapRate(atkScore, defScore);
+  const { atkScore, defScore, roids, roidOnly } = parsed.data;
+  const rate = roidCapRate(atkScore, defScore, roidOnly ?? false);
   const ratePct = Math.round(rate * 100);
   const saque = roids && roids > 0 ? Math.floor(roids * rate) : null;
   res.json({ ratePct, saque, roids: roids ?? null });
