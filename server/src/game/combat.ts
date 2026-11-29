@@ -93,19 +93,40 @@ interface BattleState {
 function distributeUnits(survivors: UnitMap, contributors: { id: string; units: UnitMap }[], assimilated?: UnitMap): Record<string, UnitMap> {
   const out: Record<string, UnitMap> = {};
   for (const c of contributors) out[c.id] = {};
-  const hasAssim = (c: { units: UnitMap }) => Object.keys(c.units).some((n) => unitByName(n)?.tipo === "Assimiladora");
-  const assimOwner = (contributors.find(hasAssim) ?? contributors[0])?.id;
+  // Naves ASSIMILADAS vão pra quem TEM assimiladora, repartidas na PROPORÇÃO de quantas
+  // assimiladoras cada contribuinte trouxe (quem assimilou mais fica com mais). Antes ia
+  // 100% pro primeiro contribuinte com assimiladora — e se o DONO do planeta também fosse
+  // Mech, ficava tudo com ele mesmo quando o aliado defensor fez o trabalho (bug Felipe).
+  const assimCountOf = (c: { units: UnitMap }) =>
+    Object.keys(c.units).reduce((s, n) => s + (unitByName(n)?.tipo === "Assimiladora" ? (c.units[n] || 0) : 0), 0);
+  const assimHolders = contributors.map((c) => ({ id: c.id, weight: assimCountOf(c) })).filter((h) => h.weight > 0);
+  const totalAssimWeight = assimHolders.reduce((s, h) => s + h.weight, 0);
+  // Reparte N naves assimiladas entre os holders na proporção do peso (maior resto).
+  const splitAssim = (n: number): Record<string, number> => {
+    const res: Record<string, number> = {};
+    if (n <= 0) return res;
+    if (totalAssimWeight <= 0) { res[contributors[0].id] = n; return res; } // fallback raro
+    const parts = assimHolders.map((h) => { const exact = (n * h.weight) / totalAssimWeight; return { id: h.id, floor: Math.floor(exact), frac: exact - Math.floor(exact) }; });
+    let assigned = 0;
+    for (const p of parts) { res[p.id] = (res[p.id] || 0) + p.floor; assigned += p.floor; }
+    let left = n - assigned;
+    parts.sort((a, b) => b.frac - a.frac);
+    for (let i = 0; i < parts.length && left > 0; i++) { res[parts[i].id] = (res[parts[i].id] || 0) + 1; left--; }
+    return res;
+  };
   for (const type of Object.keys(survivors)) {
-    // Quantas desse tipo são naves assimiladas (vão direto pra quem tem assimiladora).
+    // Quantas desse tipo são naves assimiladas (vão pros donos de assimiladora, proporcional).
     const assimN = Math.min(survivors[type], Math.max(0, assimilated?.[type] ?? 0));
-    if (assimN > 0 && assimOwner) out[assimOwner][type] = (out[assimOwner][type] || 0) + assimN;
+    if (assimN > 0) { const share = splitAssim(assimN); for (const id of Object.keys(share)) out[id][type] = (out[id][type] || 0) + share[id]; }
     const rest = survivors[type] - assimN; // o que sobra reparte proporcional
 
     const totalInit = contributors.reduce((a, c) => a + (c.units[type] || 0), 0);
     if (rest <= 0) continue;
     if (totalInit <= 0) {
-      // Tipo que nenhum contribuinte tinha E que não foi assimilado (fallback raro).
-      if (assimOwner) out[assimOwner][type] = (out[assimOwner][type] || 0) + rest;
+      // Tipo que nenhum contribuinte tinha E que não foi assimilado (fallback raro):
+      // joga pro maior detentor de assimiladora, senão pro primeiro contribuinte.
+      const fb = assimHolders.slice().sort((a, b) => b.weight - a.weight)[0]?.id ?? contributors[0]?.id;
+      if (fb) out[fb][type] = (out[fb][type] || 0) + rest;
       continue;
     }
     const parts = contributors.map((c) => {
