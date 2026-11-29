@@ -320,14 +320,22 @@ export function CargoMG() {
   const { gov } = useGov();
   const [mgFleets, setMgFleets] = useState<MgPlanet[]>([]);
   const [error, setError] = useState("");
+  const isMG = gov?.iAmMG ?? false;
   useEffect(() => {
+    if (!isMG) return; // só o MG vê a força militar (o CG só vê a Informação de Guerra acima)
     let alive = true;
     async function loadF() { try { const r = await api.mgFleets(); if (alive) setMgFleets(r.planets); } catch (e: any) { if (alive) setError(e.message ?? ""); } }
     loadF(); const t = setInterval(loadF, REFRESH_MS); return () => { alive = false; clearInterval(t); };
-  }, []);
+  }, [isMG]);
   if (!gov) return LOADING;
-  if (!gov.iAmMG) return <div className="panel"><div className="roid-count">Você não é o Ministro da Guerra. (Este menu só aparece pra quem ocupa o cargo.)</div></div>;
+  // Aba única "Ministério da Guerra" (pedido do Lythorf: juntar tudo num lugar só).
+  // MG + CG veem a Informação de Guerra (ataques/defesas/produção/combates por planeta);
+  // só o MG vê a força militar completa (naves de cada planeta, inclusive invisíveis).
+  if (!gov.iAmMG && !gov.iAmCG) return <div className="panel"><div className="roid-count">Só o Ministro da Guerra ou o Comandante da Galáxia veem este menu.</div></div>;
   return (
+    <>
+    <InfoGuerra />
+    {gov.iAmMG && (
     <div className="panel">
       <h2>⚔️ Força militar da galáxia</h2>
       <div className="cost" style={{ marginBottom: 10 }}>Naves de cada planeta — na base (hangar) e em frotas. Inteligência interna: mostra até as naves invisíveis.</div>
@@ -350,6 +358,8 @@ export function CargoMG() {
         </div>
       ))}
     </div>
+    )}
+    </>
   );
 }
 
