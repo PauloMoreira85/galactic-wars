@@ -212,10 +212,17 @@ export async function dispatchFleet(planetId: string, fleetId: string, target: C
       }
       const tgt = await tx.planet.findUnique({
         where: { galaxy_system_slot: { galaxy: target.galaxy, system: target.system, slot: target.slot } },
-        select: { createdTick: true, shieldUntilTick: true },
+        select: { id: true, createdTick: true, shieldUntilTick: true },
       });
       if (tgt && isProtected(tgt, nowTick)) {
         throw new Error("Alvo sob proteção — ele não precisa (nem pode receber) defesa enquanto estiver protegido.");
+      }
+      // Isolamento Militar (sabotagem): o alvo não pode RECEBER defesa — aliados não
+      // conseguem mandar reforço pra lá enquanto o efeito dura. (O próprio alvo pode se
+      // defender/atacar normalmente; só não entra reforço de fora.)
+      if (tgt && tgt.id !== planetId) {
+        const dlock = await tx.planetEffect.findFirst({ where: { planetId: tgt.id, kind: "defenselock", expiresTick: { gt: nowTick } } });
+        if (dlock) throw new Error(`Esse planeta está isolado militarmente (sabotagem) — não recebe defesa por mais ${dlock.expiresTick - nowTick} tick(s).`);
       }
     }
 

@@ -29,7 +29,7 @@ export const SABOTAGES: SabotageDef[] = [
   { key: "boatos", name: "Boatos", building: "sabRedeBoatos", ticks: 8, plut: 200000, desc: "Espalha rumores e derruba a moral do alvo em 15." },
   { key: "intrigas", name: "Intrigas Internas", building: "sabIntrigas", ticks: 10, plut: 280000, desc: "Instala conflito interno: derruba a moral do alvo em 30." },
   { key: "suborno", name: "Suborno de Agentes", building: "sabSuborno", ticks: 12, plut: 380000, desc: "Suborna metade da contra-espionagem (AC) do alvo." },
-  { key: "isolamento", name: "Isolamento Militar", building: "sabIsolamento", ticks: 14, plut: 500000, desc: "Impede o alvo de enviar frotas por 8 ticks." },
+  { key: "isolamento", name: "Isolamento Militar", building: "sabIsolamento", ticks: 14, plut: 500000, desc: "Isola o alvo: ele não RECEBE defesa de aliados por 8 ticks." },
 ];
 const SAB_BY_KEY: Record<string, SabotageDef> = Object.fromEntries(SABOTAGES.map((s) => [s.key, s]));
 function raceOf(r: string) { return isRaceKey(r) ? r : "humanos"; }
@@ -180,8 +180,17 @@ async function applySabotageEffect(saboteurPlanetId: string, target: { galaxy: n
     }
     case "isolamento": {
       const dur = 8;
-      await prisma.planetEffect.create({ data: { planetId: tgt.id, kind: "fleetlock", pct: 0, expiresTick: tick + dur } });
-      detail = `isolado militarmente: sem enviar frotas por ${dur} ticks`; break;
+      // Isola o planeta dos ALIADOS: não pode RECEBER defesa por `dur` ticks (fica
+      // sozinho pra se virar). NÃO trava o envio das frotas do próprio alvo.
+      await prisma.planetEffect.create({ data: { planetId: tgt.id, kind: "defenselock", pct: 0, expiresTick: tick + dur } });
+      // Reforços de aliados JÁ a caminho (transport de outros) são repelidos: voltam pra base.
+      const reforcos = await prisma.fleet.findMany({ where: {
+        mission: "transport", status: { in: ["outbound"] },
+        targetGalaxy: target.galaxy, targetSystem: target.system, targetSlot: target.slot,
+        ownerPlanetId: { not: tgt.id },
+      } });
+      for (const f of reforcos) await finalize(f.id, tick);
+      detail = `isolado militarmente: não recebe defesa de aliados por ${dur} ticks (${reforcos.length} reforço(s) repelido(s))`; break;
     }
   }
   const sd = SAB_BY_KEY[key];
