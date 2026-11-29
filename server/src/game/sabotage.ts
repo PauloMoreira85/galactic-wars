@@ -1,5 +1,5 @@
 import { prisma } from "../db.js";
-import { ROID_PRODUCTION_PER_TICK, ATTACK_RANGE_MIN_PCT } from "./constants.js";
+import { ROID_PRODUCTION_PER_TICK, ATTACK_RANGE_MIN_PCT, isProtected } from "./constants.js";
 import { parseTech } from "./fleet.js";
 import { levelOf, TECH_BY_KEY, miningBonus } from "./tech.js";
 import { isRaceKey } from "./races.js";
@@ -63,6 +63,11 @@ export async function executeSabotage(saboteurPlanetId: string, target: { galaxy
   if (!tgt) throw new Error("Nenhum planeta nessas coordenadas");
   if (tgt.id === me.id) throw new Error("Você não pode sabotar a si mesmo");
   if (tgt.galaxy === me.galaxy && tgt.system === me.system) throw new Error("Não dá pra sabotar planetas da sua galáxia (aliados)");
+
+  // Proteção: quem está sob proteção não sabota, e não se sabota quem está protegido.
+  const nowTickSab = (await prisma.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;
+  if (isProtected(me, nowTickSab)) throw new Error("Você está sob proteção — não pode sabotar enquanto estiver protegido (desative o escudo primeiro).");
+  if (isProtected(tgt, nowTickSab)) throw new Error("Alvo sob proteção — não pode ser sabotado enquanto estiver protegido.");
 
   // Restrição de pontuação (mesma do ataque): só sabota alvos dentro do range.
   // (Espionagem NÃO tem essa restrição — pode em qualquer um.)

@@ -1,0 +1,39 @@
+# Snapshot archive.org 2010-03-18 (www.galacticwars.com.br/toolkit/tabela_unidades.php) — ÚLTIMA arquivada.
+# Balanceamento mais tardio. Besouro=FRAGATA. Fuselagens MUITO maiores (naves bem mais tanque).
+# Algumas naves mudaram de classe vs 2008. Ticks: Ca4 Co8 Fr12 De16 Cr20 Na24.
+
+== Humana ==
+Artemis Ca Ca/Co ini15 var30 q6 fus6 rp66 1300/0 t4 | Hercules Ca Na q2 fus7 rp69 1000/400 t4  <<< Hercules virou CAÇA
+Perseu Co Fr q7 fus13 rp82 1200/1240 t8 | Ares Co De q6 fus15 rp85 2000/840 t8
+Deméter Fr Co/Ca q18 fus32 rp92 3000/2500 t12 | Hera Fr Ro Roider ini99 fus28 rp90 2700/1700 t12 | Vulcano Fr Cr q6 fus27 rp90 3200/1300 t12
+Tanatos De Ca/Co ini50 q50 fus70 rp67 4000/8000 t16 | Netuno De Ro Roider ini99 fus60 rp60 8000/2000 t16
+Hermes Cr Cr/Na q19 fus180 rp83 10000/14000 t20 | Apolo Cr Fr q21 fus190 rp85 19000/8000 t20 | Zeus Na De q30 fus500 rp92 27000/25000 t24
+
+== Daharan (PEM) ==
+Osíris Ca Co/Ca q3 fus6 rp69 400/1000 t4 | Ísis Ca Fr q3 fus8 rp71 1100/400 t4 | Hórus Co De q1 fus20 rp90 2600/1600 t8 | Geb Co Cr/Na q1 fus20 rp90 2240/2200 t8
+Seth Fr Ro Roider ini99 fus23 rp89 2000/2000 t12 | Bastet Fr Ca/Co q12 fus31 rp92 3000/2500 t12
+Nut De Fr q24 fus60 rp57 6000/3200 t16 | Néftis De Na q2 fus48 rp50 5000/3000 t16  <<< Néftis virou DESTROYER
+Sekmet Cr Cr/De q7 fus190 rp86 16000/12000 t20 | Anúbis Cr Co q62 fus190 rp85 7200/20000 t20 | Thoth Cr Ro Roider fus190 rp86 16000/12000 t20
+Amon-Rá Na Ca q190 fus750 rp94 34000/36000 t24  <<< só 1 nave-mãe
+
+== Rakshasa (Invisivel) ==
+Thor Ca Ca/Co q5 fus6 rp57 800/400 t4 | Njord Ca Fr q3 fus7 rp64 1200/240 t4 | Heimdall Ca De q6 fus8 rp71 750/1050 t4
+Attila Co Co q5 fus13 rp79 1300/1200 t8 | Hela Co Ro Roider ini99 fus12 rp82 1100/1400 t8 | Fenrir Fr Na/Cr q8 fus27 rp89 2100/2500 t12
+Loki De Co/Fr q22 fus75 rp57 5000/6000 t16 | Baldur De De q10 fus60 rp55 4400/6100 t16 | Vidar De Ro Roider ini99 fus70 rp67 10000/2000 t16
+Freya Cr Ca q146 pf2 fus210 rp83 15500/13000 t20 | Tyr Cr Cr/Na q18 fus210 rp84 17000/12500 t20 | Odin Na Fr q176 fus680 rp93 32500/35000 t24
+
+== c-Mech (Assimiladora) ==
+Caillech Ca Ca q9 fus6 rp73 800/800 t4 | Cerridwen Ca De/Fr q6 fus9 rp78 800/1200 t4
+Gwynn Co Co/Ca q13 fus10 rp82 1500/1000 t8 | Badb Co Cr q6 fus22 rp89 2000/2000 t8 | Smertrios Co Ro Roider ini99 fus17 rp85 1800/1100 t8
+Lugh Fr Ca/Co q27 fus21 rp92 2500/3000 t12 | Morrigan Fr Fr q6 fus21 rp91 2000/2700 t12
+Fea De Cr q11 fus85 rp73 8000/7000 t16 | Danu De Na q11 fus130 rp75 7600/8400 t16  <<< Danu virou DESTROYER
+Macha Cr Ro Roider ini99 fus180 rp85 12500/14000 t20 | Scathach Cr De q14 fus120 rp83 11000/13000 t20 | Cernunnos Na Fr/De q45 fus300 rp93 30000/30000 t24
+
+== Insecta (Inseto) ==
+Formiga Ca Co/Ca q4 fus2 rp9 220/220 t4 | Abelha Ca Fr q2 fus2 rp9 220/220 t4 | Vespa Ca Cr q3 fus3 rp38 240/400 t4
+Mosca Co De q4 fus7 rp69 600/700 t8
+Besouro Fr Ro Roider ini99 fus18 rp86 1500/1400 t12 c26  <<< FRAGATA
+Mosquito Fr Fr q4 fus12 rp80 1000/1000 t12 | Aranha Fr Ca/Co q9 fus16 rp85 1500/1200 t12
+Cupim De Na/Cr q8 fus32 rp34 3000/2500 t16  <<< Cupim virou DESTROYER (era Nave-mãe)
+Escorpião Cr De/Fr q13 fus95 rp72 5000/8000 t20 | Louva-a-Deus Cr Ro Roider fus190 rp87 16000/11500 t20 | Gafanhoto Cr Ca/Co q77 fus100 rp72 6000/7000 t20  <<< Gafanhoto virou CRUZADOR
+Rainha Na (s/alvo) fus900 rp96 33000/34000 t24  <<< só 1 nave-mãe, fuselagem 900

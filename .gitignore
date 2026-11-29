@@ -24,3 +24,13 @@ client/public/art/Forum/
 
 # Artes de referência do Nim (as usadas pelo jogo ficam em client/public/art/)
 docs/nim-art/
+
+# Mídia pesada de trabalho (não vai pro repo/deploy — fica só local)
+Livros/
+docs/*.mp4
+docs/trailers-30s-bak/
+docs/*.tmp
+
+# Segredos
+vapid-para-o-droplet.txt
+*.vapid

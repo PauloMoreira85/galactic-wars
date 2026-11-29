@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma, TX_OPTS, withWrite } from "../db.js";
 import { requireAuth, type AuthedRequest } from "../auth.js";
-import { RESOURCES, ROID_PRODUCTION_PER_TICK, nextRoidCost, nextFleetSlotCost, MARKET_FEE, RESOURCE_CAP, NEWBIE_PROTECTION_TICKS, ATTACK_RANGE_MIN_PCT, STARTING } from "../game/constants.js";
+import { RESOURCES, ROID_PRODUCTION_PER_TICK, nextRoidCost, nextFleetSlotCost, MARKET_FEE, RESOURCE_CAP, NEWBIE_PROTECTION_TICKS, ATTACK_RANGE_MIN_PCT, STARTING, isProtected } from "../game/constants.js";
 import { buildRoid, totalRoids } from "../game/roids.js";
 import { RACES, isRaceKey, RACE_KEYS } from "../game/races.js";
 import { PLANET_SKINS, SKIN_KEYS, DEFAULT_SKIN, isSkinKey } from "../game/skins.js";
@@ -554,6 +554,10 @@ gameRouter.post("/spy", async (req: AuthedRequest, res) => {
   const target = await prisma.planet.findUnique({ where: { galaxy_system_slot: { galaxy, system, slot } }, include: { user: { select: { username: true, race: true, lastSeen: true } } } });
   if (!target) return res.status(404).json({ error: "Nenhum planeta nessas coordenadas" });
   if (target.id === me.id) return res.status(400).json({ error: "Você não espiona o próprio planeta" });
+  // Proteção: quem está protegido não espiona, e não se espiona quem está protegido.
+  const tkProt = (await prisma.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;
+  if (isProtected(me, tkProt)) return res.status(400).json({ error: "Você está sob proteção — não pode espionar enquanto estiver protegido (desative o escudo primeiro)." });
+  if (isProtected(target, tkProt)) return res.status(400).json({ error: "Alvo sob proteção — não pode ser espionado enquanto estiver protegido." });
   const raceKey = isRaceKey(target.user.race) ? target.user.race : "humanos";
 
   // Consome 1 agente do tipo, sempre.

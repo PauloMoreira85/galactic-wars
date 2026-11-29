@@ -1,0 +1,18 @@
+<svg viewBox="0 0 400 260" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<radialGradient id="gxMe" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#dff2ff"/><stop offset="28%" stop-color="#3aa0ff" stop-opacity="0.95"/><stop offset="70%" stop-color="#3aa0ff" stop-opacity="0.35"/><stop offset="100%" stop-color="#0a3a6b" stop-opacity="0"/></radialGradient>
+<radialGradient id="gxAlly" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#daffe9"/><stop offset="28%" stop-color="#38d6a0" stop-opacity="0.95"/><stop offset="70%" stop-color="#38d6a0" stop-opacity="0.35"/><stop offset="100%" stop-color="#0c5a3f" stop-opacity="0"/></radialGradient>
+<radialGradient id="gxPop" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#ffffff"/><stop offset="28%" stop-color="#9db9dd" stop-opacity="0.95"/><stop offset="70%" stop-color="#9db9dd" stop-opacity="0.35"/><stop offset="100%" stop-color="#2a3a55" stop-opacity="0"/></radialGradient>
+<filter id="b" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="4"/></filter>
+</defs>
+<rect width="400" height="260" fill="#0a0f1a"/>
+<!-- minha (azul, grande) -->
+<g transform="rotate(-30 90 130)"><ellipse cx="90" cy="130" rx="22" ry="9.2" fill="url(#gxMe)" filter="url(#b)"/><ellipse cx="90" cy="130" rx="13" ry="5.7" fill="url(#gxMe)" opacity="0.9"/><circle cx="90" cy="130" r="4" fill="#fff"/><circle cx="90" cy="130" r="7" fill="#5cc8ff" opacity="0.5"/></g>
+<!-- povoada media -->
+<g transform="rotate(40 200 90)"><ellipse cx="200" cy="90" rx="18" ry="7.5" fill="url(#gxPop)" filter="url(#b)"/><ellipse cx="200" cy="90" rx="11" ry="4.6" fill="url(#gxPop)" opacity="0.9"/><circle cx="200" cy="90" r="2.6" fill="#fff"/></g>
+<!-- aliado -->
+<g transform="rotate(70 300 170)"><ellipse cx="300" cy="170" rx="20" ry="8.4" fill="url(#gxAlly)" filter="url(#b)"/><ellipse cx="300" cy="170" rx="12" ry="5" fill="url(#gxAlly)" opacity="0.9"/><circle cx="300" cy="170" r="2.6" fill="#fff"/><circle cx="300" cy="170" r="5" fill="#38d6a0" opacity="0.5"/></g>
+<!-- vazia -->
+<circle cx="150" cy="200" r="2.4" fill="#8fa6c8"/>
+<circle cx="340" cy="60" r="2.4" fill="#8fa6c8"/>
+</svg>

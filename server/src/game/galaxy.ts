@@ -10,7 +10,7 @@ import { planetScore } from "./score.js";
 import { allianceTagsForViewer, sameAlliance, allianceMateIds } from "./alliance.js";
 import { hasActiveTreaty } from "./governance.js";
 import { addNews } from "./news.js";
-import { nextFleetSlotCost, NEWBIE_PROTECTION_TICKS, ATTACK_RANGE_MIN_PCT, SLOTS_PER_SYSTEM } from "./constants.js";
+import { nextFleetSlotCost, NEWBIE_PROTECTION_TICKS, ATTACK_RANGE_MIN_PCT, SLOTS_PER_SYSTEM, isProtected } from "./constants.js";
 
 // Combustível (plutonium) para enviar uma frota = soma do Comb de cada nave.
 export function fuelCost(units: UnitMap): number {
@@ -176,6 +176,10 @@ export async function dispatchFleet(planetId: string, fleetId: string, target: C
       if (nowTick < NEWBIE_PROTECTION_TICKS) {
         throw new Error(`Ataques liberam no tick ${NEWBIE_PROTECTION_TICKS} (proteção inicial do jogo) — faltam ${NEWBIE_PROTECTION_TICKS - nowTick}`);
       }
+      // Quem está sob proteção não pode atacar (abrir mão dela é desativando o escudo).
+      if (isProtected(planet, nowTick)) {
+        throw new Error("Você está sob proteção — não pode atacar enquanto estiver protegido (desative o escudo primeiro).");
+      }
       const tgt = await tx.planet.findUnique({
         where: { galaxy_system_slot: { galaxy: target.galaxy, system: target.system, slot: target.slot } },
       });
@@ -185,14 +189,9 @@ export async function dispatchFleet(planetId: string, fleetId: string, target: C
       if (await sameAlliance(planetId, tgt.id)) {
         throw new Error("Esse planeta é da sua aliança — aliados não se atacam.");
       }
-      if (nowTick < tgt.createdTick + NEWBIE_PROTECTION_TICKS) {
-        const left = tgt.createdTick + NEWBIE_PROTECTION_TICKS - nowTick;
-        throw new Error(`Alvo sob proteção de novato (${left} tick(s) restante(s))`);
-      }
-      // Escudo manual (recurso de Associado): também bloqueia o ataque.
-      if (nowTick < (tgt.shieldUntilTick ?? 0)) {
-        const left = (tgt.shieldUntilTick ?? 0) - nowTick;
-        throw new Error(`Alvo sob escudo de proteção (${left} tick(s) restante(s))`);
+      // Alvo sob proteção (novato ou escudo manual) não pode ser atacado.
+      if (isProtected(tgt, nowTick)) {
+        throw new Error("Alvo sob proteção — não pode ser atacado enquanto estiver protegido.");
       }
       const myFleets = await tx.fleet.findMany({ where: { ownerPlanetId: planetId }, select: { units: true } });
       const tgtFleets = await tx.fleet.findMany({ where: { ownerPlanetId: tgt.id }, select: { units: true } });
@@ -202,6 +201,21 @@ export async function dispatchFleet(planetId: string, fleetId: string, target: C
       const tgtScore = planetScore(tgt, tgtTotal);
       if (myScore > 0 && tgtScore < (myScore * ATTACK_RANGE_MIN_PCT) / 100) {
         throw new Error(`Alvo fora do seu alcance: a pontuação dele é menor que ${ATTACK_RANGE_MIN_PCT}% da sua`);
+      }
+    }
+
+    // DEFESA (transport): quem está protegido não defende, e não se defende quem está protegido.
+    if (mission === "transport") {
+      const nowTick = await currentTick();
+      if (isProtected(planet, nowTick)) {
+        throw new Error("Você está sob proteção — não pode defender aliados enquanto estiver protegido (desative o escudo primeiro).");
+      }
+      const tgt = await tx.planet.findUnique({
+        where: { galaxy_system_slot: { galaxy: target.galaxy, system: target.system, slot: target.slot } },
+        select: { createdTick: true, shieldUntilTick: true },
+      });
+      if (tgt && isProtected(tgt, nowTick)) {
+        throw new Error("Alvo sob proteção — ele não precisa (nem pode receber) defesa enquanto estiver protegido.");
       }
     }
 

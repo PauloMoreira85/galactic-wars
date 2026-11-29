@@ -1,0 +1,32 @@
+# Snapshot archive.org 2004-05-21 (www.galacticwars.com.br/toolkit/tabela_unidades.php)
+# Era ANTIGA: tinha CANHÕES (defesas de planeta). Besouro=Fragata.
+
+Projetil Explosivo	Co	Co Ca -	ini58 agi20 var42 q2 pf5 fus25 rp60	750/750/1500	t4	Canhao
+Canhão de Laser	Fr	Fr Co -	ini59 agi15 var37 q2 pf10 fus50 rp65	1000/1000/2000	t8	Canhao
+Torre de Microondas	De	De Fr Tu	ini60 agi10 var32 q2 pf25 fus140 rp75	3000/3000/6000	t10	Canhao
+Phaser	Cr	Cr De Tu	ini61 agi5 var27 q2 pf50 fus240 rp85	5000/5000/10000	t12	Canhao
+Doutor	Na	Na Cr Tu	ini62 agi1 var22 q2 pf125 fus425 rp95	10000/10000/20000	t16	Canhao
+
+== Humana ==
+Artemis	Ca	Ca Co Fr	t4
+Perseu	Co	Fr Co Ca	t8
+Hera	Co	Cr De Tu	t8
+Deméter	Fr	Co Ca	t12
+Vulcano	Fr	Fr De Tu	t12
+Ares	Fr	De Cr	t12
+Tanatos	De	Ca Co	t16
+Netuno	De	Ro (Roider)	t16
+Hermes	Cr	Fr Co	t20
+Apolo	Cr	Co Fr De	t20
+Hercules	Na	De Fr	t24
+Zeus	Na	Na Cr	t24
+
+== Insecta (Besouro = FRAGATA) ==
+Formiga	Ca t4 | Abelha Ca t4 | Vespa Ca t4 | Mosquito Ca t4(Normal)
+Mosca	Co t8 | Gafanhoto Co t8
+Besouro	Fr Ro (Roider) t12  <<< FRAGATA
+Cupim	Fr De Fr Tu t12 | Aranha Fr t12
+Louva-a-Deus	De t16 | Escorpião Cr t20 | Rainha Na t24
+
+# Nota: c-Mech tinha nomes celtas já (Caillech, Cerridwen, Smertrios, Gwynn...).
+# Ticks por classe: Ca4 Co8 Fr12 De16 Cr20 Na24 (constante, exceto canhões).

@@ -1,0 +1,7 @@
+# Snapshot 2004-10-27 — reforma: cada raça ganhou 1 roider próprio (estrutura atual nasce aqui).
+# Ainda tinha CANHÕES. Besouro=Fragata.
+# Roiders por raça: Netuno(Hum De), Hera(Hum Fr tb), Seth(Dah Co), Hela(Rak Co),
+#   Vidar(Rak De), Thoth(Dah Cr), Smertrios(cMech Fr), Besouro(Ins Fr), Louva-a-Deus(Ins Cr).
+Besouro	Fr	Ro Roider	1000/1200/0	t12	TEC100   <<< FRAGATA
+# Ticks por classe: Ca4 Co8 Fr12 De16 Cr20 Na24.
+# c-Mech nomes celtas. Anúbis(Dah) Cr q37. Odin(Rak) Na q80.

@@ -1,0 +1,6 @@
+# Snapshot archive.org 2004-06-24 — quase idêntica à 2004-05-21 (só alguns ini mudaram).
+# Era com CANHÕES. Besouro=Fragata (t12). c-Mech nomes celtas.
+# Ticks por classe: Ca4 Co8 Fr12 De16 Cr20 Na24. Canhões: 4/8/10/12/16.
+# (Conteúdo detalhado ~= 2004-05-21; ver aquele arquivo. Diferenças: ini de várias naves.)
+Besouro	Fr	Ro Roider	1000/1200/0	t12	TEC100   <<< FRAGATA
+Néftis(Dah) Na, Odin(Rak) Na Fr/De q60, Escorpião(Ins) Cr.

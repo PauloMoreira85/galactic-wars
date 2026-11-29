@@ -45,6 +45,17 @@ export const MAX_AUTO_EXILES = 3;
 // Vale também no início do jogo: ninguém ataca enquanto tick < N.
 export const NEWBIE_PROTECTION_TICKS = 72;
 
+// Um planeta está SOB PROTEÇÃO quando está na proteção inicial de novato OU com
+// escudo manual (recurso de Associado). Sob proteção o planeta não interage em
+// guerra/inteligência: não ataca, não é atacado, não defende, não é defendido,
+// não sabota, não é sabotado, não espiona e não é espionado.
+export function isProtected(
+  planet: { createdTick: number; shieldUntilTick?: number | null },
+  nowTick: number,
+): boolean {
+  return nowTick < planet.createdTick + NEWBIE_PROTECTION_TICKS || nowTick < (planet.shieldUntilTick ?? 0);
+}
+
 // Range de ataque: o alvo precisa ter pelo menos esta % da SUA pontuação
 // (impede farmar planetas muito menores). Sem teto: pode atacar maiores.
 export const ATTACK_RANGE_MIN_PCT = 50;

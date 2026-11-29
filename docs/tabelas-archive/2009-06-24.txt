@@ -1,0 +1,39 @@
+# Snapshot archive.org 2009-06-24 (www.galacticwars.com.br/toolkit/tabela_unidades.php) — época do Round 17.
+# Besouro=FRAGATA. Ini vai até 99 (roiders ini99, como no código atual). Muito próxima da base 2010.
+# Ticks por classe: Ca4 Co8 Fr12 De16 Cr20 Na24.
+
+== Humana ==
+Artemis Ca Co/Ca ini15 var35 q3 fus7 1300/0 t4 | Perseu Co Fr q6 fus15 2400/250 t8 | Ares Co De/Cr q4 fus16 2100/750 t8
+Deméter Fr Fr/Co q5 fus40 3000/2500 t12 | Vulcano Fr Cr q5 fus45 3250/1250 t12 | Hera Fr Ro Roider ini99 fus35 2700/1700 t12
+Tanatos De Ca/Co q15 fus67 4000/8000 t16 | Netuno De Ro Roider ini99 fus55 8000/2000 t16
+Hermes Cr Cr/Na q14 fus180 10000/14000 t20 | Apolo Cr Co q22 fus200 19000/8000 t20
+Hercules Na Fr/De q25 fus500 27000/25000 t24 | Zeus Na Na q26 fus550 50000/16000 t24
+
+== Daharan ==
+Osíris Ca Co/Ca PEM q1 fus6 0/1250 t4 | Ísis Ca De PEM q1 fus8 2500/1500 t4
+Hórus Co Fr PEM q2 fus20 1750/1500 t8 | Geb Co Cr/Na PEM q1 fus20 2000/2000 t8
+Seth Fr Ro Roider ini99 fus32 2000/2000 t12  <<< Daharan roider virou FRAGATA aqui (era Corveta em 2007/2008)
+Bastet Fr Ca/Co PEM q7 fus40 3000/2500 t12 | Nut De Fr PEM q7 fus55 6000/4000 t16
+Sekmet Cr Cr/De PEM q8 fus185 18000/12500 t20 | Anúbis Cr Co/Fr PEM q17 fus190 7000/20000 t20
+Thoth Cr Ro Roider fus150 16000/12000 t20 | Néftis Na Na PEM q22 fus450 45000/35000 t24 | Amon-Rá Na Co PEM q92 fus400 45000/36000 t24
+
+== Rakshasa (Invisivel) ==
+Thor Ca Ca/Co var40 q3 fus3 1200/0 t4 | Njord Ca Fr q3 fus4 1200/250 t4 | Heimdall Ca De q3 fus4 750/1050 t4
+Attila Co Co/Ca q5 fus13 1400/1200 t8 | Hela Co Ro Roider ini99 fus9 1100/1400 t8 | Fenrir Co Na/Cr q5 fus12 2100/1000 t8
+Loki De Fr/Co q9 fus55 5000/6000 t16 | Baldur De De q7 fus55 4250/6250 t16 | Vidar De Ro Roider ini99 fus50 10000/2000 t16
+Freya Cr Ca q90 pf25 fus150 15500/13000 t20 | Tyr Cr Cr/Na q13 fus160 17000/12500 t20 | Odin Na Fr q125 fus325 42500/35000 t24
+
+== c-Mech (Assimiladora) ==
+Caillech Ca Co/Ca q3 fus6 800/500 t4 | Cerridwen Ca De q3 fus7 800/1200 t4
+Gwynn Co Ca/Co q6 fus26 1500/2500 t8 | Badb Co Fr q6 fus25 2500/2000 t8 | Smertrios Co Ro Roider ini99 fus20 1800/1100 t8
+Lugh Fr Ca/Co q5 fus35 2500/2250 t12 | Morrigan Fr Fr q6 fus38 2000/2750 t12 | Fea De Cr/Na q7 fus65 8000/7000 t16
+Macha Cr Ro Roider ini99 fus130 12500/14000 t20  <<< c-Mech roider = CRUZADOR
+Scathach Cr Cr q6 fus200 11000/13000 t20 | Danu Na Na q13 fus425 25500/24500 t24 | Cernunnos Na Fr/De q45 fus355 30000/20000 t24
+
+== Insecta (Inseto) ==
+Formiga Ca Co/Ca q2 fus2 180/180 t4 | Abelha Ca Fr q2 fus4 250/250 t4 | Vespa Ca De q2 fus2 300/400 t4
+Mosca Co Cr/Na q5 fus16 1250/1400 t8
+Besouro Fr Ro Roider ini99 fus15 1200/1500 t12 c60  <<< FRAGATA
+Mosquito Fr De q5 fus30 2000/2000 t12 | Aranha Fr Ca/Co q8 fus37 3000/2750 t12
+Louva-a-Deus Cr Ro Roider fus125 16000/11500 t20 | Escorpião Cr De/Fr q15 fus160 10000/13000 t20
+Cupim Na Na/Cr q16 fus220 11000/18000 t24 | Gafanhoto Na Fr/Co q39 fus240 15000/20000 t24 | Rainha Na (s/alvo) fus300 12000/20000 t24

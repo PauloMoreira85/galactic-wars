@@ -1,0 +1,82 @@
+[b]🛸 A tabela de unidades ao longo dos anos (2007–2010) — e como ela vira o nosso balanceamento[/b]
+
+Comandantes, 🌌
+
+Fui atrás do [b]Galactic Wars original[/b] no arquivo da internet (archive.org) e recuperei as [b]tabelas de unidades de vários rounds[/b], de 2004 a 2010. Como todo mundo que jogou o GW clássico sabe: [b]a tabela mudava quase todo round[/b]. Juntei as principais aqui pra gente discutir pra onde levar o balanceamento do nosso round.
+
+Vou colar as 4 tabelas mais importantes (2007, 2008, 2009 e 2010) e explicar o que mudou de uma pra outra.
+
+────────────────────
+
+[b]📌 Antes de tudo: uma coisa NUNCA mudou[/b]
+
+O [b]tempo de construção por classe[/b] foi fixo em todas as eras:
+[quote]Caça 4 · Corveta 8 · Fragata 12 · Destroyer 16 · Cruzador 20 · Nave-mãe 24 (ticks)[/quote]
+Isso já está certo no nosso jogo. (Só a era bem antiga, de 2004, tinha "canhões" — defesas fixas de planeta. Esse sistema foi removido e não voltou.)
+
+O que muda de round pra round é o resto: [b]atributos, classes de cada nave, custos e quem é roider[/b].
+
+────────────────────
+
+[b]🖼️ 2007 — a base "clássica"[/b]
+[img]https://galacticwar.com.br/tabelas/tabela-2007.jpg[/img]
+
+Essa é a cara do GW que a maioria lembra. Sem canhões, 5 raças, cada uma com seus roiders:
+[list]
+[*][b]Besouro (Insecta) = Fragata.[/b] Guarde isso, vai mudar.
+[*][b]Seth (Daharan) = Corveta[/b] roider.
+[*][b]Smertrios (c-Mech) = Fragata[/b] roider.
+[*]Combate mais "mortal": fuselagens baixas, naves morrem rápido.
+[/list]
+
+[b]🖼️ 2008 — a base do NOSSO jogo[/b]
+[img]https://galacticwar.com.br/tabelas/tabela-2008.jpg[/img]
+
+Essa é a tabela que o nosso Galactic War herdou (os atributos atuais vêm daqui, com alguns ajustes por cima):
+[list]
+[*][b]Besouro virou Corveta[/b] (t8). ⚠️ Essa é a [b]única era[/b] em que o roider dos Insecta é Corveta — em 2007, 2009 e 2010 ele é [b]Fragata[/b].
+[*][b]Smertrios (c-Mech) virou Corveta.[/b]
+[*]Estrutura de 6 roiders consolidada, 1 linha de roider por raça.
+[/list]
+
+[b]🖼️ 2009 — Round 17, o ajuste tardio[/b]
+[img]https://galacticwar.com.br/tabelas/tabela-2009.jpg[/img]
+
+Já perto do fim da vida do jogo original:
+[list]
+[*][b]Besouro volta a ser Fragata.[/b]
+[*][b]Seth (Daharan) vira Fragata[/b] roider.
+[*][b]Macha (c-Mech)[/b] assume como roider [b]Cruzador[/b].
+[*]Iniciativa dos roiders padronizada em [b]99[/b] (exatamente como está no nosso código hoje).
+[/list]
+
+[b]🖼️ 2010 — a última tabela arquivada[/b]
+[img]https://galacticwar.com.br/tabelas/tabela-2010.jpg[/img]
+
+O balanceamento mais "maduro" (e mais diferente de todos). Aqui o jogo muda de sensação:
+[list]
+[*][b]Fuselagens MUITO maiores[/b] → naves viram "tanque", combates mais longos. (Rainha dos Insecta: 300 → [b]900[/b] de fuselagem; Odin dos Rakshasa: 325 → [b]680[/b].)
+[*][b]RP (resistência ao PEM) alto em quase tudo[/b] → nerf direto nos Daharan (PEM falha mais).
+[*][b]Várias naves mudaram de classe[/b], e cada raça ficou com [b]só 1 nave-mãe[/b]:
+[list]
+[*]Hercules (Hum): Nave-mãe → [b]Caça[/b]
+[*]Néftis (Dah), Danu (c-Mech), Cupim (Ins): Nave-mãe → [b]Destroyer[/b]
+[*]Gafanhoto (Ins): Nave-mãe → [b]Cruzador[/b]
+[*]Fenrir (Rak): Corveta → [b]Fragata[/b]
+[/list]
+[*][b]Besouro = Fragata[/b] (de novo).
+[/list]
+
+────────────────────
+
+[b]🧭 O que isso significa pro nosso round[/b]
+
+Temos basicamente [b]duas "escolas"[/b] pra escolher:
+
+[b]Escola 2008 (a que rodamos hoje):[/b] mais naves-mãe por raça, fuselagens menores, [b]combate rápido e mortal[/b]. Quem erra a composição perde frota fácil. PEM dos Daharan forte.
+
+[b]Escola 2010:[/b] naves tanque, RP alto, menos naves-mãe, [b]jogo mais longo e posicional[/b]. Favorece planejamento e menos "tudo ou nada". Nerfa o PEM.
+
+Minha leitura: o [b]Besouro devia voltar a ser Fragata[/b] (foi Fragata em 2004, 2007, 2009 e 2010 — a Corveta de 2008 foi a exceção). O resto é decisão de direção do round.
+
+[b]Quero ouvir vocês:[/b] qual "sensação" vocês preferem pro round — o combate mortal da era 2008 ou o jogo mais tanque/estratégico da era 2010? Comentem aí embaixo que eu compilo e a gente fecha a tabela do próximo round juntos. 🚀

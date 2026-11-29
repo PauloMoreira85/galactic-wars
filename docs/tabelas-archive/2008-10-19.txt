@@ -1,0 +1,39 @@
+# Snapshot archive.org 2008-10-19 (testes.galacticwars.com.br/toolkit/tabela_unidades.php)
+# ESTA é a base do unitTable.ts atual (stats batem, com ajustes por cima no código).
+# PECULIARIDADE: Besouro=CORVETA (t8) — única era "madura" em que o roider Insecta é Corveta.
+#   (2004/2007/2009/2010 ele é Fragata.)
+# Seth(Daharan)=CORVETA roider aqui (em 2009 virou Fragata). Ticks: Ca4 Co8 Fr12 De16 Cr20 Na24.
+
+== Humana ==
+Artemis Ca Co/Ca ini15 var35 q3 pf2 fus7 1300/0 t4 | Perseu Co Fr q6 pf3 fus15 2400/250 t8 | Ares Co De/Cr q5 pf5 fus16 2100/750 t8
+Deméter Fr Co q5 fus45 3200/2500 t12 | Vulcano Fr Cr/Na q4 fus50 3500/1250 t12 | Hera Fr Ro Roider ini99 fus35 2700/1700 t12
+Tanatos De Ca/Co q12 fus67 4000/8000 t16 | Netuno De Ro Roider ini99 fus55 8000/2000 t16
+Hermes Cr De/Fr q10 fus180 15000/10000 t20 | Apolo Cr Co q21 fus200 20000/8000 t20
+Hercules Na Fr q22 fus500 27000/25000 t24 | Zeus Na Na/Cr q20 fus550 50000/16000 t24
+
+== Daharan (PEM) ==
+Osíris Ca Co q1 fus6 0/1000 t4 | Ísis Ca Ca q2 fus6 1000/250 t4 | Hórus Co Fr q2 fus20 1750/1500 t8 | Geb Co De/Cr q1 fus20 2000/1750 t8
+Seth Fr Ro Roider ini99 fus32 2350/2000 t12  (NOTA: no texto 2008 Seth aparece como Fr; no código ficou Fr. Em 2007/2008-testes variou Co/Fr — conferir)
+Bastet Fr Ca/Co q7 fus40 3000/2500 t12 | Nut De Fr q7 fus55 7000/4000 t16
+Sekmet Cr Cr/De q8 fus185 16000/12000 t20 | Anúbis Cr Co/Ca q25 fus190 20000/7000 t20 | Thoth Cr Ro Roider fus150 18000/12500 t20
+Néftis Na Na/Cr q22 fus450 45000/35000 t24 | Amon-Rá Na Co/Ca q95 fus400 45000/36000 t24
+
+== Rakshasa (Invisivel) ==
+Thor Ca Ca/Co var45 q3 fus3 1200/0 t4 | Njord Ca Fr q3 fus4 1200/500 t4 | Heimdall Ca De q3 fus4 750/1050 t4
+Attila Co Co/Ca q5 fus13 1500/1200 t8 | Hela Co Ro Roider ini99 fus9 1100/1400 t8 | Fenrir Co Cr/Na q5 fus12 2100/1000 t8
+Freya Fr Cr q9 fus35 4250/3250 t12 | Loki De Fr/Co q6 fus80 6000/5500 t16 | Vidar De Ro Roider ini99 fus50 10000/2000 t16 | Baldur De De q7 fus75 4250/6250 t16
+Tyr Cr Na/Cr q13 fus160 17000/12500 t20 | Odin Na Co/Fr q125 fus325 42250/35000 t24
+
+== c-Mech (Assimiladora) ==
+Caillech Ca Ca q3 fus7 800/500 t4 | Cerridwen Ca Fr/Co q3 fus7 500/800 t4 | Gwynn Co Co/Ca q5 fus25 1750/2500 t8 | Badb Co De/Fr q6 fus25 2500/1750 t8
+Smertrios Co Ro Roider ini99 fus20 1800/1100 t8  <<< c-Mech roider CORVETA em 2008 (Fragata em 2007, Cruzador=Macha em 2009)
+Lugh Fr Co/Ca q5 fus35 2750/2250 t12 | Morrigan Fr Fr q9 fus52 4000/4000 t12 | Fea De Cr/De q6 fus65 8500/7000 t16
+Macha Cr Ro Roider fus130 12500/14000 t20 | Scathach Cr Cr q6 fus200 11000/13000 t20 | Danu Na Na q12 fus375 25500/24500 t24 | Cernunnos Na Fr/De q45 fus355 30000/20000 t24
+
+== Insecta (Inseto) ==
+Formiga Ca Co/Ca q2 fus1 200/200 t4 | Abelha Ca Cr/Na q1 fus4 200/360 t4 | Vespa Ca De q2 fus2 400/400 t4
+Mosca Co Fr q5 fus16 1100/1400 t8
+Besouro	Co Ro Roider ini99 fus15 1000/1250 t8  <<< CORVETA (única era madura assim)
+Mosquito Fr De q5 fus30 2000/1750 t12 | Aranha Fr Ca/Co q8 fus30 2500/4500 t12
+Louva-a-Deus Cr Ro Roider fus125 16000/11500 t20 | Escorpião Cr De q15 fus160 10000/13000 t20
+Cupim Na Na/Cr q15 fus220 12000/18000 t24 | Gafanhoto Na Fr/Co q40 fus240 15000/20000 t24 | Rainha Na (s/alvo) fus300 12000/20000 t24
