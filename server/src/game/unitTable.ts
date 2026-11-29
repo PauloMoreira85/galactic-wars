@@ -33,15 +33,39 @@ export interface UnitRow {
   roider: boolean;
 }
 
+// Balanceamento econômico Metalium↔Carbonum (proposta do bgnweb, fórum t=39).
+// As naves no agregado custam ~32% mais Metalium que Carbonum, o que faz sobrar
+// Carbonum nos estoques. Esta fórmula redistribui M↔C de cada nave SEM mudar o custo
+// total: D = round((M−C)·F/2); M−=D; C+=D. Preserva todos os atributos e o total.
+// Controlado por ROID_... não — por SHIP_COST_REBALANCE_F (0..1). 0 = desligado
+// (custos originais). Recomendado aplicar só no INÍCIO de um round novo (os jogadores
+// já distribuíram roids/estoque pela regra atual). Default OFF pra não mexer ao vivo.
+const COST_REBALANCE_F = (() => {
+  const v = Number(process.env.SHIP_COST_REBALANCE_F ?? "0");
+  return Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0;
+})();
+// Arredonda "metade pra longe do zero" (empate vai pro inteiro de maior módulo).
+function roundHalfAway(x: number): number {
+  return x >= 0 ? Math.floor(x + 0.5) : Math.ceil(x - 0.5);
+}
+function rebalanceCost(m: number, c: number): { m: number; c: number } {
+  if (COST_REBALANCE_F <= 0) return { m, c };
+  const d = roundHalfAway(((m - c) * COST_REBALANCE_F) / 2);
+  return { m: m - d, c: c + d };
+}
+
 // Helper conciso: [nome, classe, [alvos], ini, agi, varm, qarm, pfog, fusel, rp, m, c, p, ticks, comb, tec, tipo]
 type Raw = [string, ClasseCode, ClasseCode[], number, number, number, number, number, number, number, number, number, number, number, number, number, UnitTipo];
 function rows(race: RaceTable, data: Raw[]): UnitRow[] {
-  return data.map((d) => ({
-    nome: d[0], race, classe: d[1], alvos: d[2],
-    ini: d[3], agi: d[4], varm: d[5], qarm: d[6], pfog: d[7], fusel: d[8], rp: d[9],
-    m: d[10], c: d[11], p: d[12], ticks: d[13], comb: d[14], tec: d[15],
-    tipo: d[16], roider: d[16] === "Roider",
-  }));
+  return data.map((d) => {
+    const { m, c } = rebalanceCost(d[10], d[11]); // redistribui M↔C (se habilitado)
+    return {
+      nome: d[0], race, classe: d[1], alvos: d[2],
+      ini: d[3], agi: d[4], varm: d[5], qarm: d[6], pfog: d[7], fusel: d[8], rp: d[9],
+      m, c, p: d[12], ticks: d[13], comb: d[14], tec: d[15],
+      tipo: d[16], roider: d[16] === "Roider",
+    };
+  });
 }
 
 export const UNIT_TABLE: UnitRow[] = [
