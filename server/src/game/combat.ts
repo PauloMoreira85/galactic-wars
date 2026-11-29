@@ -8,30 +8,25 @@ import { travelReductionTicks } from "./tech.js";
 import { addNews } from "./news.js";
 import { addMorale } from "./morale.js";
 import { isLinked } from "./ipguard.js";
+import { planetScore } from "./score.js";
 
 // ===== Balanceamento =====
 export const BATTLE_TICKS = 3;
-// % de roids saqueados por tick, pela força relativa (razão score de COMBATE atacante
-// / defensor). ROIDER NÃO CONTA pontuação aqui (é nave de roubo, não de combate).
-// REGRA (dono, 29/11/2026): ATAQUE PROPORCIONAL saqueia o máximo; OVERKILL é punido.
-// Mandar só o necessário é eficiente (15%); mandar frota gigante num alvo fraco é
-// desperdício (cai pra 5%). Casa com o manual: "roubar é mais barato que iniciar roid".
-//   ataque ≤ 1,5× a defesa (proporcional) → 15% (teto — eficiente)
-//   ataque entre 1,5× e 4×                → cai linear de 15% até 5%
-//   ataque ≥ 4× a defesa (overkill)       → 5% (piso — desperdício)
-// Como o roider não soma score, uma frota SÓ de roiders tem score 0 → sempre cai no
-// "proporcional" (atk ≤ def) → 15%. É a ferramenta dedicada de roubo, pega o máximo.
-const CAP_MIN = 0.05;      // piso: overkill (combate ≥ 4× a defesa)
-const CAP_MAX = 0.15;      // teto: ataque proporcional (ou só roider)
-const CAP_PROP_AT = 1.5;   // até 1,5× a defesa ainda é "proporcional" → teto (15%)
-const CAP_OVERKILL_AT = 4; // a partir de 4× a defesa = overkill total → piso (5%)
+// FÓRMULA OFICIAL (Planetarion, de onde o Galactic Wars original copiou o roidcap —
+// manual.pl?page=formulae, "Asteroid Capture"):
+//   cap% = TETO × √(valor_do_alvo / valor_do_ataque)
+// Quanto MAIOR a pontuação atacante vs o alvo, MENOR o saque (overkill rende menos).
+// Ataque de valor igual/menor que o alvo = teto (15%); overkill cai SUAVE (raiz quadrada,
+// sem degraus). Ex (teto 15%): igual=15% · 2×=10,6% · 4×=7,5% · 8×=5,3% · 50×=2,1%.
+// `atkScore` = pontuação de COMBATE das naves enviadas (roiders NÃO contam → frota só de
+// roiders tem score 0 → teto 15%). `defScore` = PONTUAÇÃO TOTAL do planeta alvo (roids+
+// estoque+pesquisa+naves da base) + frotas ALIADAS defensoras.
+const CAP_MAX = 0.15;      // teto (GW usa 15%; Planetarion usava 25%)
+const CAP_MIN = 0.02;      // piso: overkill extremo nunca zera (Planetarion: "down to 2%")
 
 export function roidCapRate(atkScore: number, defScore: number): number {
-  const a = Math.max(1, atkScore) / Math.max(1, defScore); // ratio combate atacante / defesa
-  if (a <= CAP_PROP_AT) return CAP_MAX; // proporcional (≤1,5×) ou só roider (atk 0) = teto (15%)
-  // Acima de 3×: DESCE linear até o piso (5%) em CAP_OVERKILL_AT×.
-  const t = Math.min(1, (a - CAP_PROP_AT) / (CAP_OVERKILL_AT - CAP_PROP_AT));
-  return CAP_MAX - (CAP_MAX - CAP_MIN) * t;
+  const cap = CAP_MAX * Math.sqrt(Math.max(1, defScore) / Math.max(1, atkScore));
+  return Math.max(CAP_MIN, Math.min(CAP_MAX, cap));
 }
 // Mech: a assimilação CONSOME a assimiladora e é equilibrada por VALOR (custo),
 // não 1:1. Pra assimilar naves inimigas de valor V, gasta V em assimiladoras.
@@ -319,7 +314,11 @@ export interface SimResult {
   aUnused: { name: string; count: number }[]; dUnused: { name: string; count: number }[];
   aUnusedTotal: number; dUnusedTotal: number;
 }
-export function simulateCombat(attacker0: UnitMap, defender0: UnitMap, ticks = BATTLE_TICKS): SimResult {
+// `defExtraScore` = pontuação EXTRA do defensor que não está nas naves da simulação
+// (roids+estoque+pesquisa do planeta alvo). Quando o combate real chama isto, passa
+// esse valor pro divisor do roidcap bater com o resolveSiege (defesa = pontuação total
+// do planeta + aliados). A calculadora pura de naves não passa (fica só naves).
+export function simulateCombat(attacker0: UnitMap, defender0: UnitMap, ticks = BATTLE_TICKS, defExtraScore = 0): SimResult {
   let aCur: UnitMap = { ...attacker0 };
   let dCur: UnitMap = { ...defender0 };
   const N = Math.max(1, Math.min(BATTLE_TICKS, Math.floor(ticks)));
@@ -329,8 +328,9 @@ export function simulateCombat(attacker0: UnitMap, defender0: UnitMap, ticks = B
   let lastFiredA: UnitMap = {}, lastFiredD: UnitMap = {};
   for (let t = 1; t <= N; t++) {
     if (totalUnits(aCur) <= 0 || totalUnits(dCur) <= 0) break;
-    // Cap de roids pela PONTUAÇÃO DA FROTA ENVIADA (com roiders) vs defensor — manual oficial.
-    const rate = roidCapRate(combatScore(aCur), combatScore(dCur));
+    // Cap de roids: ataque = combate das naves enviadas (roider não conta); defesa =
+    // combate das naves defensoras + pontuação extra do planeta (roids/estoque/pesquisa).
+    const rate = roidCapRate(combatScore(aCur), combatScore(dCur) + defExtraScore);
     const st: BattleState = { atkInit: { ...aCur }, defInit: { ...dCur }, aActive: { ...aCur }, dActive: { ...dCur }, aLost: {}, dLost: {}, aPem: {}, dPem: {}, rate };
     const firedA: UnitMap = {}, firedD: UnitMap = {};
     const { aAssim, dAssim } = oneRound(st, firedA, firedD); // aAssim = atacantes assimilados pela DEFESA; dAssim = defensores assimilados pelo ATACANTE
@@ -502,10 +502,13 @@ export async function resolveSiege(target: { galaxy: number; system: number; slo
   const aActive: UnitMap = {}; for (const c of atkContribs) for (const n of Object.keys(c.units)) aActive[n] = (aActive[n] || 0) + c.units[n];
   const dActive: UnitMap = {}; for (const c of defContribs) for (const n of Object.keys(c.units)) dActive[n] = (dActive[n] || 0) + c.units[n];
 
-  // Cap de roids pela PONTUAÇÃO DA FROTA ENVIADA (inclui roiders) vs defensor, como
-  // diz o manual oficial. Assim uma frota só de roiders saqueia proporcionalmente ao
-  // valor dela (frota pequena vs alvo fraco rende mais; vs alvo forte/defendido, menos).
-  const rate = roidCapRate(combatScore(aActive), combatScore(dActive));
+  // Cap de roids: ATAQUE = pontuação de combate das naves ENVIADAS (roider não conta);
+  // DEFESA = PONTUAÇÃO TOTAL do planeta alvo (roids+estoque+pesquisa+naves da base — o
+  // "a pontuação dele conta mesmo sem nada na base") + pontuação das frotas ALIADAS que
+  // vieram defender (garrison). Assim planeta forte/bem defendido segura mais o saque.
+  const alliedDefScore = garr.reduce((s, f) => s + combatScore(parseUnits(f.units)), 0);
+  const defTotalScore = planetScore(def, parseUnits(def.units)) + alliedDefScore;
+  const rate = roidCapRate(combatScore(aActive), defTotalScore);
   const st: BattleState = { atkInit: { ...aActive }, defInit: { ...dActive }, aActive: { ...aActive }, dActive: { ...dActive }, aLost: {}, dLost: {}, aPem: {}, dPem: {}, rate };
   // dAssim = atacantes assimilados pela defesa; aAssim = defensores assimilados pelo atacante.
   const firedA: UnitMap = {}, firedD: UnitMap = {};
