@@ -155,26 +155,45 @@ function fireAt(typeName: string, count: number, enemyActive: UnitMap, enemyLost
   // disparador PEM continua mirando só as ativas.) Alvejável = ativas + paralisadas.
   const isPem = A.tipo === "PEM";
   const pool = (t: string) => (enemyActive[t] || 0) + (isPem ? 0 : (enemyPem[t] || 0));
-  const targets = Object.keys({ ...enemyActive, ...(isPem ? {} : enemyPem) }).filter((t) => {
+  const candidatos = Object.keys({ ...enemyActive, ...(isPem ? {} : enemyPem) }).filter((t) => {
     if (pool(t) <= 0) return false;
     const T = unitByName(t); return T ? A.alvos.includes(T.classe) : false;
   });
-  if (targets.length === 0) return 0; // não foi usada: não há alvo pra esta nave
+  if (candidatos.length === 0) return 0; // não foi usada: não há alvo pra esta nave
+  // ORDEM DE PRIORIDADE (pedido do Paulo): a nave ataca na ORDEM do campo `alvos`
+  // (ex.: alvos Ca/Co → mira caça primeiro, depois corveta), esgotando um alvo antes
+  // de passar pro próximo — não mais repartindo os tiros entre todos ao mesmo tempo.
+  // Desempate dentro da mesma classe: mais naves primeiro (alvo mais "gordo").
+  const prioOf = (t: string) => { const c = unitByName(t)?.classe; const i = c ? A.alvos.indexOf(c) : -1; return i < 0 ? 999 : i; };
+  const targets = candidatos.sort((a, b) => prioOf(a) - prioOf(b) || pool(b) - pool(a));
   // "useful" = tiros que o inimigo ABSORVEU (até esgotar os alvos). Uma nave só "sobra
   // sem atirar" quando os tiros da frota EXCEDEM o que era preciso pra lidar com todos
   // os alvos. Mede a CAPACIDADE do alvo, não quantos tiros mataram no RNG — senão uma
   // frota inteira necessária (ex.: 80 Njord pra fechar a defesa) apareceria "sem uso".
   let usefulShots = 0;
-  const sum = targets.reduce((s, t) => s + pool(t), 0);
-  const shots = count * A.qarm;
+  // Tiros são gastos POR ORDEM de prioridade: cada alvo recebe o que precisa pra ser
+  // limpo (ou o que sobrar do orçamento), e o resto passa pro próximo alvo da lista.
+  let shotsLeft = count * A.qarm;
   // Orçamento de assimilação = VALOR total da esquadra assimiladora (custo × qtd).
   // Cada nave inimiga assimilada gasta o custo dela desse orçamento; o Mech perde
   // assimiladoras de valor equivalente. Assim a troca é justa (valor por valor).
   const aCost = (A.m + A.c + A.p) || 1;
   let valueBudget = A.tipo === "Assimiladora" ? count * aCost : 0;
   for (const t of targets) {
+    if (shotsLeft <= 0) break; // acabaram os tiros — alvos de menor prioridade ficam intactos
     const T = unitByName(t)!;
-    const shotsT = shots * (pool(t) / sum);
+    // Tiros necessários pra limpar TODO o pool deste alvo; aloca o mínimo entre isso e
+    // o que resta. O que não foi usado aqui sobra pra `shotsLeft` (próximo alvo).
+    let needToClear: number;
+    if (A.tipo === "PEM") {
+      const hitAll = Math.max(0, (100 - T.rp) / 100);
+      needToClear = hitAll > 0 ? (enemyActive[t] || 0) / hitAll : Infinity;
+    } else {
+      const cmaAll = Math.max(0, Math.min(100, 25 + A.varm - T.agi)) / 100;
+      needToClear = (cmaAll > 0 && A.pfog > 0) ? (pool(t) * T.fusel) / (cmaAll * A.pfog) : Infinity;
+    }
+    const shotsT = Math.min(shotsLeft, needToClear);
+    shotsLeft -= shotsT;
     if (A.tipo === "PEM") {
       const hit = Math.max(0, (100 - T.rp) / 100); // RP = chance de resistir
       const par = Math.min(enemyActive[t], Math.floor(shotsT * hit));
