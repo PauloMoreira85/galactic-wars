@@ -55,10 +55,9 @@ function fleetScore(m: UnitMap): number {
   return s;
 }
 
-// Score só de COMBATE (ignora roiders): usado pra calcular o cap de roids. Roiders
-// não lutam, então não devem inflar o "quão forte é o ataque" — senão um ataque só
-// de roiders contra alvo fraco dava ratio alto e caía no cap mínimo (5%), o oposto
-// do esperado (roidar deve saquear bem).
+// Score só de COMBATE (ignora roiders): usado pra ordenar/priorizar alvos e pra moral.
+// (O cap de roids NÃO usa este — usa fleetScore, que inclui roiders, conforme o manual:
+// o % saqueado depende da "pontuação em naves ENVIADAS", e os roiders são naves enviadas.)
 function combatScore(m: UnitMap): number {
   let s = 0;
   for (const name of Object.keys(m)) {
@@ -328,8 +327,8 @@ export function simulateCombat(attacker0: UnitMap, defender0: UnitMap, ticks = B
   let lastFiredA: UnitMap = {}, lastFiredD: UnitMap = {};
   for (let t = 1; t <= N; t++) {
     if (totalUnits(aCur) <= 0 || totalUnits(dCur) <= 0) break;
-    // Cap de roids pelo score de COMBATE (sem roiders), igual ao combate real.
-    const rate = roidCapRate(combatScore(aCur), combatScore(dCur));
+    // Cap de roids pela PONTUAÇÃO DA FROTA ENVIADA (com roiders) vs defensor — manual oficial.
+    const rate = roidCapRate(fleetScore(aCur), fleetScore(dCur));
     const st: BattleState = { atkInit: { ...aCur }, defInit: { ...dCur }, aActive: { ...aCur }, dActive: { ...dCur }, aLost: {}, dLost: {}, aPem: {}, dPem: {}, rate };
     const firedA: UnitMap = {}, firedD: UnitMap = {};
     const { aAssim, dAssim } = oneRound(st, firedA, firedD); // aAssim = atacantes assimilados pela DEFESA; dAssim = defensores assimilados pelo ATACANTE
@@ -501,10 +500,10 @@ export async function resolveSiege(target: { galaxy: number; system: number; slo
   const aActive: UnitMap = {}; for (const c of atkContribs) for (const n of Object.keys(c.units)) aActive[n] = (aActive[n] || 0) + c.units[n];
   const dActive: UnitMap = {}; for (const c of defContribs) for (const n of Object.keys(c.units)) dActive[n] = (dActive[n] || 0) + c.units[n];
 
-  // Cap de roids usa o score de COMBATE (sem roiders): atacar só com roiders não
-  // deve cair no cap mínimo. Sem naves de combate (atkScore 0), a defesa é
-  // "infinitamente" mais forte → cap máximo (15%), certo pra quem vai só roidar.
-  const rate = roidCapRate(combatScore(aActive), combatScore(dActive));
+  // Cap de roids pela PONTUAÇÃO DA FROTA ENVIADA (inclui roiders) vs defensor, como
+  // diz o manual oficial. Assim uma frota só de roiders saqueia proporcionalmente ao
+  // valor dela (frota pequena vs alvo fraco rende mais; vs alvo forte/defendido, menos).
+  const rate = roidCapRate(fleetScore(aActive), fleetScore(dActive));
   const st: BattleState = { atkInit: { ...aActive }, defInit: { ...dActive }, aActive: { ...aActive }, dActive: { ...dActive }, aLost: {}, dLost: {}, aPem: {}, dPem: {}, rate };
   // dAssim = atacantes assimilados pela defesa; aAssim = defensores assimilados pelo atacante.
   const firedA: UnitMap = {}, firedD: UnitMap = {};
