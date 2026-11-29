@@ -57,10 +57,10 @@ function sabotageChance(attackerAE: number, attackerRace: string, targetCE: numb
 //  `plut`  = custo em PLUTONIUM pago no lançamento (mesmo se a sabotagem falhar).
 //            Sabotagem é cara e só gasta plutônio (nada de metal/carbono).
 export const SABOTAGES: SabotageDef[] = [
-  { key: "explosao_mina", name: "Explosão de Mina", building: "sabSistemasMineracao", ticks: 4, plut: 6000, desc: "Reduz a produção de recursos do alvo em 70% por 6 ticks.", category: "economica" },
+  { key: "explosao_mina", name: "Explosão de Mina", building: "sabSistemasMineracao", ticks: 4, plut: 15000, desc: "Reduz a produção de recursos do alvo em 50% por 4 ticks.", category: "economica" },
   { key: "blackout", name: "Blackout Industrial", building: "sabEquipeProducao", ticks: 6, plut: 10000, desc: "Atrasa a produção de naves do alvo em 4 ticks.", category: "industrial" },
   { key: "roubo_recursos", name: "Roubo de Recursos", building: "sabInfiltracao", ticks: 8, plut: 18000, desc: "Rouba ~8% dos recursos do alvo e destrói outros ~8%.", category: "roubo" },
-  { key: "vazamento", name: "Vazamento Radioativo", building: "sabEquipeMineracao", ticks: 10, plut: 36000, desc: "Reduz a produção do alvo em 75% por 4 ticks.", category: "economica" },
+  { key: "vazamento", name: "Vazamento Radioativo", building: "sabEquipeMineracao", ticks: 10, plut: 90000, desc: "Reduz a produção do alvo em 75% por 6 ticks.", category: "economica" },
   { key: "virus", name: "Vírus Industrial", building: "sabProducaoAvancada", ticks: 12, plut: 70000, desc: "Atrasa a produção de naves do alvo em 16 ticks.", category: "tech" },
   { key: "forjar_ordem", name: "Forjar Ordem", building: "sabProducaoAvancada", ticks: 6, plut: 180000, desc: "Faz TODAS as frotas do alvo recuarem (até as que já estão defendendo).", category: "informacao" },
   { key: "roubo_tecnologia", name: "Roubo de Tecnologia", building: "sabAssimiladora", ticks: 16, plut: 150000, desc: "Copia uma tecnologia do alvo (ele NÃO perde a dele).", category: "tech" },
@@ -172,11 +172,11 @@ async function applySabotageEffect(saboteurPlanetId: string, target: { galaxy: n
   let detail = "";
   switch (key) {
     case "explosao_mina":
-      await prisma.planetEffect.create({ data: { planetId: tgt.id, kind: "proddebuff", pct: 70, expiresTick: tick + 6 } });
-      detail = "-70% de produção por 6 ticks"; break;
+      await prisma.planetEffect.create({ data: { planetId: tgt.id, kind: "proddebuff", pct: 50, expiresTick: tick + 4 } });
+      detail = "-50% de produção por 4 ticks"; break;
     case "vazamento":
-      await prisma.planetEffect.create({ data: { planetId: tgt.id, kind: "proddebuff", pct: 75, expiresTick: tick + 4 } });
-      detail = "-75% de produção por 4 ticks"; break;
+      await prisma.planetEffect.create({ data: { planetId: tgt.id, kind: "proddebuff", pct: 75, expiresTick: tick + 6 } });
+      detail = "-75% de produção por 6 ticks"; break;
     case "blackout":
     case "virus": {
       const add = key === "virus" ? 16 : 4;

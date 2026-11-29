@@ -96,13 +96,13 @@ const INTELIGENCIA = track("espionagem", [
 // ===== Sabotagem — COMEÇA NA PESQUISA =====
 const SABOTAGEM = track("sabotagem", [
   { key: "pesqTaticasSabotagem", name: "Táticas de Sabotagem", kind: "research", desc: "Táticas básicas para sabotagens em planetas inimigos.", cost: 2500, ticks: 12 },
-  { key: "sabSistemasMineracao", name: "Sistemas de Mineração", kind: "building", desc: "Explosão de Mina: reduz a produção de recursos do alvo em 70% por 6 ticks.", cost: 7500, ticks: 12 },
+  { key: "sabSistemasMineracao", name: "Sistemas de Mineração", kind: "building", desc: "Explosão de Mina: reduz a produção de recursos do alvo em 50% por 4 ticks.", cost: 7500, ticks: 12 },
   { key: "pesqEstudoProducao", name: "Estudo de produção", kind: "research", desc: "Métodos para interferir na produção de naves.", cost: 10000, ticks: 12 },
   { key: "sabEquipeProducao", name: "Equipe de Produção", kind: "building", desc: "Blackout Industrial: atrasa a produção de naves do alvo.", cost: 15000, ticks: 12 },
   { key: "pesqPistasFalsas", name: "Táticas de pistas falsas", kind: "research", desc: "Métodos para atrapalhar espionagem e contra-espionagem.", cost: 20000, ticks: 12 },
   { key: "sabInfiltracao", name: "Infiltração na Inteligência", kind: "building", desc: "Roubo de Recursos: rouba e destrói parte dos recursos do alvo.", cost: 30000, ticks: 24 },
   { key: "pesqNovasMineracao", name: "Novas táticas de mineração", kind: "research", desc: "Métodos mais eficazes para prejudicar a mineração.", cost: 40000, ticks: 24 },
-  { key: "sabEquipeMineracao", name: "Equipe de Mineração", kind: "building", desc: "Vazamento Radioativo: −75% de produção por 4 ticks.", cost: 60000, ticks: 24 },
+  { key: "sabEquipeMineracao", name: "Equipe de Mineração", kind: "building", desc: "Vazamento Radioativo: −75% de produção por 6 ticks.", cost: 60000, ticks: 24 },
   { key: "pesqNovasProducao", name: "Novas táticas de Produção", kind: "research", desc: "Métodos mais eficazes para prejudicar a produção.", cost: 100000, ticks: 24 },
   { key: "sabProducaoAvancada", name: "Equipe Avançada de Produção", kind: "building", desc: "Vírus Industrial e Forjar Ordem (faz TODAS as frotas do alvo recuarem).", cost: 125000, ticks: 36 },
   { key: "pesqRouboTec", name: "Roubo tecnológico", kind: "research", desc: "Infiltra um cientista nos laboratórios do alvo.", cost: 150000, ticks: 36 },
