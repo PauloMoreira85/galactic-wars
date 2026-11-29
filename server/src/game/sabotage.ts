@@ -12,6 +12,7 @@ import { parseAgents, spySuccessChance } from "./agents.js";
 import { addMorale } from "./morale.js";
 
 export const SAB_COOLDOWN = 5; // ticks entre sabotagens do mesmo sabotador
+export const SUBORNO_TICKS = 8; // duração do Suborno: CE cortada pela metade por 8 ticks
 
 // Categoria da sabotagem (Fase 1 da proposta bgnweb, fórum t=38): dá especialização
 // racial. Cada raça tem bônus OFENSIVO (facilita a própria sabotagem) e DEFENSIVO
@@ -56,13 +57,16 @@ function sabotageChance(attackerAE: number, attackerRace: string, targetCE: numb
 //  `plut`  = custo em PLUTONIUM pago no lançamento (mesmo se a sabotagem falhar).
 //            Sabotagem é cara e só gasta plutônio (nada de metal/carbono).
 export const SABOTAGES: SabotageDef[] = [
+  { key: "explosao_mina", name: "Explosão de Mina", building: "sabSistemasMineracao", ticks: 4, plut: 6000, desc: "Reduz a produção de recursos do alvo em 70% por 6 ticks.", category: "economica" },
   { key: "blackout", name: "Blackout Industrial", building: "sabEquipeProducao", ticks: 6, plut: 10000, desc: "Atrasa a produção de naves do alvo em 4 ticks.", category: "industrial" },
   { key: "roubo_recursos", name: "Roubo de Recursos", building: "sabInfiltracao", ticks: 8, plut: 18000, desc: "Rouba ~8% dos recursos do alvo e destrói outros ~8%.", category: "roubo" },
   { key: "vazamento", name: "Vazamento Radioativo", building: "sabEquipeMineracao", ticks: 10, plut: 36000, desc: "Reduz a produção do alvo em 75% por 4 ticks.", category: "economica" },
   { key: "virus", name: "Vírus Industrial", building: "sabProducaoAvancada", ticks: 12, plut: 70000, desc: "Atrasa a produção de naves do alvo em 16 ticks.", category: "tech" },
-  { key: "forjar_ordem", name: "Forjar Ordem", building: "sabProducaoAvancada", ticks: 6, plut: 100000, desc: "Faz TODAS as frotas do alvo recuarem.", category: "informacao" },
+  { key: "forjar_ordem", name: "Forjar Ordem", building: "sabProducaoAvancada", ticks: 6, plut: 180000, desc: "Faz TODAS as frotas do alvo recuarem (até as que já estão defendendo).", category: "informacao" },
   { key: "roubo_tecnologia", name: "Roubo de Tecnologia", building: "sabAssimiladora", ticks: 16, plut: 150000, desc: "Copia uma tecnologia do alvo (ele NÃO perde a dele).", category: "tech" },
-  { key: "suborno", name: "Suborno de Agentes", building: "sabSuborno", ticks: 12, plut: 380000, desc: "Suborna metade da contra-espionagem (AC) do alvo.", category: "inteligencia" },
+  { key: "boatos", name: "Boatos", building: "sabRedeBoatos", ticks: 8, plut: 40000, desc: "Espalha rumores e derruba a moral do alvo em 30.", category: "informacao" },
+  { key: "intrigas", name: "Intrigas Internas", building: "sabIntrigas", ticks: 10, plut: 70000, desc: "Instala conflito interno: derruba a moral do alvo em 60.", category: "informacao" },
+  { key: "suborno", name: "Suborno de Agentes", building: "sabSuborno", ticks: 12, plut: 380000, desc: "Reduz pela metade a contra-espionagem (CE) do alvo por 8 ticks (depois os agentes voltam).", category: "inteligencia" },
   { key: "isolamento", name: "Isolamento Militar", building: "sabIsolamento", ticks: 14, plut: 500000, desc: "Isola o alvo: ele não RECEBE defesa de aliados por 8 ticks.", category: "militar" },
 ];
 const SAB_BY_KEY: Record<string, SabotageDef> = Object.fromEntries(SABOTAGES.map((s) => [s.key, s]));
@@ -167,6 +171,9 @@ async function applySabotageEffect(saboteurPlanetId: string, target: { galaxy: n
   if (!tgt) return ""; // alvo sumiu (reset/exílio) — efeito perdido
   let detail = "";
   switch (key) {
+    case "explosao_mina":
+      await prisma.planetEffect.create({ data: { planetId: tgt.id, kind: "proddebuff", pct: 70, expiresTick: tick + 6 } });
+      detail = "-70% de produção por 6 ticks"; break;
     case "vazamento":
       await prisma.planetEffect.create({ data: { planetId: tgt.id, kind: "proddebuff", pct: 75, expiresTick: tick + 4 } });
       detail = "-75% de produção por 4 ticks"; break;
@@ -186,12 +193,12 @@ async function applySabotageEffect(saboteurPlanetId: string, target: { galaxy: n
       detail = `roubou ${steal.m}M ${steal.c}C ${steal.p}P (e destruiu o mesmo tanto)`; break;
     }
     case "forjar_ordem": {
-      // Ordem falsa: faz as frotas EM TRÂNSITO (indo/agendadas) recuarem — cancela um
-      // ataque/reforço a caminho. NÃO desmancha a defesa que já chegou (garrison) nem
-      // interrompe combate em andamento (engaged) — só vira as que ainda estão viajando.
-      const fleets = await prisma.fleet.findMany({ where: { ownerPlanetId: tgt.id, status: { in: ["outbound", "scheduled"] } } });
+      // Ordem falsa: faz TODAS as frotas do alvo recuarem — as em trânsito (indo/agendadas)
+      // E as que já estão guarnecendo/defendendo outro planeta (garrison). Sabotagem cara
+      // e devastadora: cancela ataques a caminho e desmancha a defesa que ele emprestou.
+      const fleets = await prisma.fleet.findMany({ where: { ownerPlanetId: tgt.id, status: { in: ["outbound", "scheduled", "garrison"] } } });
       for (const f of fleets) await finalize(f.id, tick);
-      detail = `${fleets.length} frota(s) em trânsito forçada(s) a recuar`; break;
+      detail = `${fleets.length} frota(s) forçada(s) a recuar`; break;
     }
     case "roubo_tecnologia": {
       // Fase 1 (bgnweb, princípio 7): COPIAR não APAGA. O alvo NÃO perde a tech dele —
@@ -216,9 +223,13 @@ async function applySabotageEffect(saboteurPlanetId: string, target: { galaxy: n
       const ce = ag["CE"] ?? 0;
       if (ce <= 0) { detail = "alvo não tinha contra-espionagem para subornar"; break; }
       const left = Math.floor(ce / 2);
+      const cut = ce - left; // quanto a CE caiu — devolvido quando o efeito expirar
       ag["CE"] = left;
       await prisma.planet.update({ where: { id: tgt.id }, data: { agents: JSON.stringify(ag) } });
-      detail = `subornou a contra-espionagem (AC ${ce} → ${left})`; break;
+      // Suborno é TEMPORÁRIO (8 ticks): a CE cai pela metade agora e os agentes voltam
+      // ao expirar. Guarda quanto foi cortado no `pct` pra processEffects restaurar.
+      await prisma.planetEffect.create({ data: { planetId: tgt.id, kind: "briberestore", pct: cut, expiresTick: tick + SUBORNO_TICKS } });
+      detail = `subornou a contra-espionagem (CE ${ce} → ${left}) por ${SUBORNO_TICKS} ticks`; break;
     }
     case "isolamento": {
       const dur = 8;
@@ -281,6 +292,16 @@ export async function processEffects(n: number, newTick: number) {
         plutonium: { decrement: cut(p.roidPlutonium, bonus.plutonium, p.plutonium) },
       },
     });
+  }
+  // Suborno expirou: devolve a CES que tinha sido cortada (os agentes "voltam").
+  const bribes = await prisma.planetEffect.findMany({ where: { kind: "briberestore", expiresTick: { lte: newTick } } });
+  for (const b of bribes) {
+    const p = await prisma.planet.findUnique({ where: { id: b.planetId } });
+    if (!p) continue;
+    const ag = parseAgents(p.agents);
+    ag["CE"] = (ag["CE"] ?? 0) + b.pct; // pct = quanto foi subornado
+    await prisma.planet.update({ where: { id: p.id }, data: { agents: JSON.stringify(ag) } });
+    await addNews(p.id, newTick, `🕵️ O suborno acabou: seus agentes de contra-espionagem (+${b.pct} CE) voltaram.`);
   }
   await prisma.planetEffect.deleteMany({ where: { expiresTick: { lte: newTick } } });
 }
