@@ -349,6 +349,34 @@ function PainelMovimentacao() {
       </div>
       {err && <div className="error">{err}</div>}
 
+      {/* Tráfego por SLOT (x:x:x): resumo de ataques e defesas chegando em cada aliado,
+          igual ao tráfego da galáxia, mas da aliança inteira. */}
+      {(data?.traffic?.length ?? 0) > 0 && (
+        <div style={{ marginBottom: 14 }}>
+          <div className="combat-ini" style={{ fontSize: 14, marginBottom: 6 }}>📡 Tráfego — aliados sob movimento ({data!.traffic.length})</div>
+          <div style={{ overflowX: "auto" }}>
+            <table>
+              <thead><tr><th>Slot (x:x:x)</th><th>Aliado</th><th>Ataques</th><th>Defesas</th><th>Bate em</th></tr></thead>
+              <tbody>
+                {data!.traffic.map((t, i) => (
+                  <tr key={i}>
+                    <td><b>{t.coord}</b></td>
+                    <td>{t.owner}</td>
+                    <td style={{ color: t.atkFleets > 0 ? "var(--danger)" : "var(--muted)" }}>
+                      {t.atkFleets > 0 ? <>⚔️ {t.atkFleets} frota(s) · {t.atkShips.toLocaleString("pt-BR")} naves</> : "—"}
+                    </td>
+                    <td style={{ color: t.defFleets > 0 ? "var(--metalium)" : "var(--muted)" }}>
+                      {t.defFleets > 0 ? <>🛡️ {t.defFleets} frota(s) · {t.defShips.toLocaleString("pt-BR")} naves</> : "—"}
+                    </td>
+                    <td><b style={{ color: "var(--accent)" }}>{t.nextTick === 0 ? "agora" : `${t.nextTick}t`}</b></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {/* Ataques inimigos a caminho dos aliados (prioridade do DC). */}
       <div style={{ marginBottom: 14 }}>
         <div className="combat-ini" style={{ fontSize: 14, marginBottom: 6 }}>🚨 Ataques inimigos a caminho de aliados ({data?.attacks.length ?? 0})</div>

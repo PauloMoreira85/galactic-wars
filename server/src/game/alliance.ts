@@ -585,5 +585,49 @@ export async function allianceFleetsView(planetId: string) {
     };
   }).sort((a, b) => a.ticksLeft - b.ticksLeft);
 
-  return { role: me.role, memberFleets, attacks };
+  // (3) Tráfego por ALVO (slot x:x:x): pra cada membro que está SENDO visado, quantos
+  // ataques inimigos e quantas defesas estão a caminho. Igual ao tráfego da galáxia,
+  // mas cobrindo a aliança inteira — o DC/AC vê num relance quem precisa de defesa.
+  // Defesas = frotas de missão "transport" (reforço) chegando no slot do membro,
+  // vindas de QUALQUER planeta (aliados dentro ou fora da aliança).
+  const defIncoming = await prisma.fleet.findMany({
+    where: {
+      mission: "transport", status: { in: ["outbound", "engaged", "garrison"] },
+      OR: planets.map((p) => ({ targetGalaxy: p.galaxy, targetSystem: p.system, targetSlot: p.slot })),
+    },
+    select: { targetGalaxy: true, targetSystem: true, targetSlot: true, units: true, arriveTick: true, status: true, fake: true },
+  });
+  type Traf = { coord: string; owner: string; atkFleets: number; atkShips: number; defFleets: number; defShips: number; nextTick: number };
+  const trafByCoord = new Map<string, Traf>();
+  const trafFor = (coord: string, owner: string): Traf => {
+    let t = trafByCoord.get(coord);
+    if (!t) { t = { coord, owner, atkFleets: 0, atkShips: 0, defFleets: 0, defShips: 0, nextTick: Infinity }; trafByCoord.set(coord, t); }
+    return t;
+  };
+  // ataques (reusa `incoming`, já filtrado por membro; ignora fakes)
+  for (const f of incoming) {
+    const coord = `${f.targetGalaxy}:${f.targetSystem}:${f.targetSlot}`;
+    if (f.fake || !memberCoords.has(coord)) continue;
+    const tgt = planets.find((p) => coordOf(p) === coord);
+    const t = trafFor(coord, tgt?.user.username ?? "?");
+    t.atkFleets++; t.atkShips += radarVisibleCount(parseUnits(f.units));
+    const left = f.status === "engaged" ? 0 : Math.max(0, f.arriveTick - tick);
+    t.nextTick = Math.min(t.nextTick, left);
+  }
+  // defesas (reforços chegando; fake não conta)
+  for (const f of defIncoming) {
+    const coord = `${f.targetGalaxy}:${f.targetSystem}:${f.targetSlot}`;
+    if (f.fake || !memberCoords.has(coord)) continue;
+    const tgt = planets.find((p) => coordOf(p) === coord);
+    const t = trafFor(coord, tgt?.user.username ?? "?");
+    t.defFleets++; t.defShips += totalUnits(parseUnits(f.units));
+    const left = f.status === "engaged" || f.status === "garrison" ? 0 : Math.max(0, f.arriveTick - tick);
+    t.nextTick = Math.min(t.nextTick, left);
+  }
+  // só mostra slots que têm ALGUM tráfego (ataque ou defesa), ordenado por quem bate antes
+  const traffic = [...trafByCoord.values()]
+    .map((t) => ({ ...t, nextTick: t.nextTick === Infinity ? 0 : t.nextTick }))
+    .sort((a, b) => a.nextTick - b.nextTick);
+
+  return { role: me.role, memberFleets, attacks, traffic };
 }
