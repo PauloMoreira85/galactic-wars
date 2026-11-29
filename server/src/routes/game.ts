@@ -1803,7 +1803,9 @@ gameRouter.post("/tools/sabotage-sim", async (req: AuthedRequest, res) => {
   }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Dados inválidos" });
   const { key, attackerAE, targetRoids, targetRace, targetCE } = parsed.data;
-  const odds = sabotageOdds(key, attackerAE, targetRoids, targetRace, targetCE);
+  // Raça do sabotador (jogador logado) entra no bônus ofensivo racial (Fase 1 bgnweb).
+  const meUser = await prisma.user.findUnique({ where: { id: req.userId! }, select: { race: true } });
+  const odds = sabotageOdds(key, attackerAE, targetRoids, targetRace, targetCE, meUser?.race ?? "humanos");
   if (!odds) return res.status(400).json({ error: "Sabotagem desconhecida" });
   res.json(odds);
 });

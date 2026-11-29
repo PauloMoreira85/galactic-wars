@@ -13,33 +13,70 @@ import { addMorale } from "./morale.js";
 
 export const SAB_COOLDOWN = 5; // ticks entre sabotagens do mesmo sabotador
 
-export interface SabotageDef { key: string; name: string; building: string; desc: string; ticks: number; plut: number }
+// Categoria da sabotagem (Fase 1 da proposta bgnweb, fórum t=38): dá especialização
+// racial. Cada raça tem bônus OFENSIVO (facilita a própria sabotagem) e DEFENSIVO
+// (resiste melhor) em certas categorias. Regra: NÃO acumula — vale o MAIOR bônus.
+export type SabCategory = "economica" | "industrial" | "tech" | "informacao" | "inteligencia" | "militar" | "roubo";
+
+export interface SabotageDef { key: string; name: string; building: string; desc: string; ticks: number; plut: number; category: SabCategory }
+
+// Bônus OFENSIVO racial por categoria (multiplica a força de espionagem do sabotador).
+// Ex: mech ataca "tech" 30% mais forte. "all" vale pra qualquer categoria (Daharan).
+const RACE_SAB_OFFENSE: Record<string, Partial<Record<SabCategory | "all", number>>> = {
+  mech:     { tech: 0.30 },
+  daharan:  { all: 0.25, inteligencia: 0.30 },
+  rakshasa: { roubo: 0.30 },
+  humanos:  { informacao: 0.30 },
+  insecta:  {},
+};
+// Resistência DEFENSIVA racial por categoria (multiplica a contra-espionagem do alvo).
+const RACE_SAB_DEFENSE: Record<string, Partial<Record<SabCategory | "all", number>>> = {
+  mech:     { tech: 0.30, all: 0.20 },
+  daharan:  {},
+  rakshasa: {},
+  humanos:  {},
+  insecta:  {},
+};
+// Maior bônus aplicável (não acumula): compara o da categoria com o "all".
+function raceBonus(table: Record<string, Partial<Record<SabCategory | "all", number>>>, race: string, cat: SabCategory): number {
+  const r = table[isRaceKey(race) ? race : "humanos"] ?? {};
+  return Math.max(r[cat] ?? 0, r["all"] ?? 0);
+}
+
+// Chance de sabotagem COM especialização racial (Fase 1). Aplica o bônus ofensivo do
+// sabotador (sobe o AE efetivo) e a resistência do alvo (sobe o CE efetivo), sem
+// acumular — cada lado usa só o maior bônus da sua raça naquela categoria.
+function sabotageChance(attackerAE: number, attackerRace: string, targetCE: number, targetRoids: number, targetRace: string, cat: SabCategory): number {
+  const off = raceBonus(RACE_SAB_OFFENSE, attackerRace, cat);
+  const def = raceBonus(RACE_SAB_DEFENSE, targetRace, cat);
+  return spySuccessChance(attackerAE * (1 + off), targetCE * (1 + def), targetRoids, targetRace, true);
+}
 // Cada sabotagem exige a construção (tech) correspondente.
 //  `ticks` = tempo de CONCLUSÃO (lançada agora, efeito cai depois desses ticks).
 //  `plut`  = custo em PLUTONIUM pago no lançamento (mesmo se a sabotagem falhar).
 //            Sabotagem é cara e só gasta plutônio (nada de metal/carbono).
 export const SABOTAGES: SabotageDef[] = [
-  { key: "explosao_mina", name: "Explosão de Mina", building: "sabSistemasMineracao", ticks: 4, plut: 6000, desc: "Zera a produção de roids do alvo por 1 tick." },
-  { key: "blackout", name: "Blackout Industrial", building: "sabEquipeProducao", ticks: 6, plut: 10000, desc: "Atrasa a produção de naves do alvo em 4 ticks." },
-  { key: "roubo_recursos", name: "Roubo de Recursos", building: "sabInfiltracao", ticks: 8, plut: 18000, desc: "Rouba ~8% dos recursos do alvo e destrói outros ~8%." },
-  { key: "vazamento", name: "Vazamento Radioativo", building: "sabEquipeMineracao", ticks: 10, plut: 36000, desc: "Reduz a produção do alvo em 75% por 4 ticks." },
-  { key: "virus", name: "Vírus Industrial", building: "sabProducaoAvancada", ticks: 12, plut: 70000, desc: "Atrasa a produção de naves do alvo em 16 ticks." },
-  { key: "forjar_ordem", name: "Forjar Ordem", building: "sabProducaoAvancada", ticks: 6, plut: 100000, desc: "Faz TODAS as frotas do alvo recuarem." },
-  { key: "roubo_tecnologia", name: "Roubo de Tecnologia", building: "sabAssimiladora", ticks: 16, plut: 150000, desc: "Rouba uma tecnologia do alvo." },
-  { key: "boatos", name: "Boatos", building: "sabRedeBoatos", ticks: 8, plut: 200000, desc: "Espalha rumores e derruba a moral do alvo em 15." },
-  { key: "intrigas", name: "Intrigas Internas", building: "sabIntrigas", ticks: 10, plut: 280000, desc: "Instala conflito interno: derruba a moral do alvo em 30." },
-  { key: "suborno", name: "Suborno de Agentes", building: "sabSuborno", ticks: 12, plut: 380000, desc: "Suborna metade da contra-espionagem (AC) do alvo." },
-  { key: "isolamento", name: "Isolamento Militar", building: "sabIsolamento", ticks: 14, plut: 500000, desc: "Isola o alvo: ele não RECEBE defesa de aliados por 8 ticks." },
+  { key: "explosao_mina", name: "Explosão de Mina", building: "sabSistemasMineracao", ticks: 4, plut: 6000, desc: "Zera a produção de roids do alvo por 1 tick.", category: "economica" },
+  { key: "blackout", name: "Blackout Industrial", building: "sabEquipeProducao", ticks: 6, plut: 10000, desc: "Atrasa a produção de naves do alvo em 4 ticks.", category: "industrial" },
+  { key: "roubo_recursos", name: "Roubo de Recursos", building: "sabInfiltracao", ticks: 8, plut: 18000, desc: "Rouba ~8% dos recursos do alvo e destrói outros ~8%.", category: "roubo" },
+  { key: "vazamento", name: "Vazamento Radioativo", building: "sabEquipeMineracao", ticks: 10, plut: 36000, desc: "Reduz a produção do alvo em 75% por 4 ticks.", category: "economica" },
+  { key: "virus", name: "Vírus Industrial", building: "sabProducaoAvancada", ticks: 12, plut: 70000, desc: "Atrasa a produção de naves do alvo em 16 ticks.", category: "tech" },
+  { key: "forjar_ordem", name: "Forjar Ordem", building: "sabProducaoAvancada", ticks: 6, plut: 100000, desc: "Faz TODAS as frotas do alvo recuarem.", category: "informacao" },
+  { key: "roubo_tecnologia", name: "Roubo de Tecnologia", building: "sabAssimiladora", ticks: 16, plut: 150000, desc: "Copia uma tecnologia do alvo (ele NÃO perde a dele).", category: "tech" },
+  { key: "boatos", name: "Boatos", building: "sabRedeBoatos", ticks: 8, plut: 200000, desc: "Espalha rumores e derruba a moral do alvo em 15.", category: "informacao" },
+  { key: "intrigas", name: "Intrigas Internas", building: "sabIntrigas", ticks: 10, plut: 280000, desc: "Instala conflito interno: derruba a moral do alvo em 30.", category: "informacao" },
+  { key: "suborno", name: "Suborno de Agentes", building: "sabSuborno", ticks: 12, plut: 380000, desc: "Suborna metade da contra-espionagem (AC) do alvo.", category: "inteligencia" },
+  { key: "isolamento", name: "Isolamento Militar", building: "sabIsolamento", ticks: 14, plut: 500000, desc: "Isola o alvo: ele não RECEBE defesa de aliados por 8 ticks.", category: "militar" },
 ];
 const SAB_BY_KEY: Record<string, SabotageDef> = Object.fromEntries(SABOTAGES.map((s) => [s.key, s]));
 function raceOf(r: string) { return isRaceKey(r) ? r : "humanos"; }
 
 // Calculadora de Sabotagem: prevê o resultado no jogo ATUAL — disputa AE (sua
 // força de espionagem) × AC (contra-espionagem do alvo), pesada pelos roids do alvo.
-export function sabotageOdds(key: string, attackerAE: number, targetRoids: number, targetRace: string, targetCE: number) {
+export function sabotageOdds(key: string, attackerAE: number, targetRoids: number, targetRace: string, targetCE: number, attackerRace = "humanos") {
   const def = SAB_BY_KEY[key];
   if (!def) return null;
-  const success = spySuccessChance(attackerAE, targetCE, targetRoids, targetRace, true);
+  const success = sabotageChance(attackerAE, attackerRace, targetCE, targetRoids, targetRace, def.category);
   return { key, name: def.name, plut: def.plut, ticks: def.ticks, success };
 }
 export function sabotageCatalog() {
@@ -55,7 +92,7 @@ export function availableSabotages(techJson: string): string[] {
 export async function executeSabotage(saboteurPlanetId: string, target: { galaxy: number; system: number; slot: number }, key: string) {
   const def = SAB_BY_KEY[key];
   if (!def) throw new Error("Sabotagem desconhecida");
-  const me = await prisma.planet.findUnique({ where: { id: saboteurPlanetId }, include: { user: { select: { username: true } } } });
+  const me = await prisma.planet.findUnique({ where: { id: saboteurPlanetId }, include: { user: { select: { username: true, race: true } } } });
   if (!me) throw new Error("Planeta nao encontrado");
   if (levelOf(parseTech(me.tech), def.building) < 1) throw new Error("Você não desbloqueou essa sabotagem");
 
@@ -92,7 +129,18 @@ export async function executeSabotage(saboteurPlanetId: string, target: { galaxy
   const tgtCE = parseAgents(tgt.agents)["CE"] ?? 0;
   const tgtRoids = tgt.roidMetalium + tgt.roidCarbonum + tgt.roidPlutonium;
   const myAE = parseAgents(me.agents)["AE"] ?? 0;
-  const succ = spySuccessChance(myAE, tgtCE, tgtRoids, tgt.user.race, true);
+  // Fase 1 (bgnweb): chance com especialização racial — bônus ofensivo da raça do
+  // sabotador e resistência da raça do alvo, conforme a categoria da sabotagem.
+  let succ = sabotageChance(myAE, me.user.race, tgtCE, tgtRoids, tgt.user.race, def.category);
+  // Diminishing returns (bgnweb, princípio 4): a MESMA sabotagem repetida no mesmo alvo
+  // em pouco tempo rende cada vez menos — o alvo já está prevenido. Cada sucesso do
+  // mesmo tipo nos últimos DR_WINDOW ticks corta DR_STEP da chance (piso DR_FLOOR).
+  const DR_WINDOW = 20, DR_STEP = 0.25, DR_FLOOR = 0.25;
+  const recent = await prisma.sabotageLog.count({ where: {
+    key, success: true, tick: { gt: tick - DR_WINDOW },
+    targetGalaxy: target.galaxy, targetSystem: target.system, targetSlot: target.slot,
+  } });
+  if (recent > 0) succ = Math.max(succ * DR_FLOOR, succ * (1 - DR_STEP * recent));
   const coord = `${target.galaxy}:${target.system}:${target.slot}`;
   if (Math.random() > succ) {
     await addNews(tgt.id, tick, `🛡️ Sua contra-espionagem barrou uma tentativa de sabotagem (${def.name})`);
@@ -149,19 +197,22 @@ async function applySabotageEffect(saboteurPlanetId: string, target: { galaxy: n
       detail = `${fleets.length} frota(s) forçada(s) a recuar`; break;
     }
     case "roubo_tecnologia": {
+      // Fase 1 (bgnweb, princípio 7): COPIAR não APAGA. O alvo NÃO perde a tech dele —
+      // o sabotador só ganha o conhecimento (um nível, se ainda não tiver tudo).
       const tl = parseTech(tgt.tech);
       const owned = Object.keys(tl).filter((k) => tl[k] >= 1 && TECH_BY_KEY[k]);
-      if (owned.length === 0) { detail = "alvo não tinha tecnologia para roubar"; break; }
-      const stolen = owned[Math.floor(Math.random() * owned.length)];
-      tl[stolen] -= 1;
-      await prisma.planet.update({ where: { id: tgt.id }, data: { tech: JSON.stringify(tl) } });
+      if (owned.length === 0) { detail = "alvo não tinha tecnologia para copiar"; break; }
       const me = await prisma.planet.findUnique({ where: { id: saboteurPlanetId } });
-      if (me) {
-        const myTl = parseTech(me.tech);
-        myTl[stolen] = Math.min(TECH_BY_KEY[stolen].max, (myTl[stolen] ?? 0) + 1);
-        await prisma.planet.update({ where: { id: saboteurPlanetId }, data: { tech: JSON.stringify(myTl) } });
-      }
-      detail = `roubou a tecnologia: ${TECH_BY_KEY[stolen].name}`; break;
+      if (!me) { detail = "sabotador sumiu"; break; }
+      const myTl = parseTech(me.tech);
+      // Prioriza copiar uma tech em que o sabotador está ATRÁS do alvo (ganho real);
+      // se já tem tudo igual/maior, pega qualquer uma que o alvo tenha (sem efeito prático).
+      const behind = owned.filter((k) => (myTl[k] ?? 0) < tl[k]);
+      const pool = behind.length > 0 ? behind : owned;
+      const stolen = pool[Math.floor(Math.random() * pool.length)];
+      myTl[stolen] = Math.min(TECH_BY_KEY[stolen].max, (myTl[stolen] ?? 0) + 1);
+      await prisma.planet.update({ where: { id: saboteurPlanetId }, data: { tech: JSON.stringify(myTl) } });
+      detail = `copiou a tecnologia: ${TECH_BY_KEY[stolen].name} (o alvo mantém a dele)`; break;
     }
     case "boatos":
       await addMorale(tgt.id, -15);
