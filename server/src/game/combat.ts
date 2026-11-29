@@ -381,12 +381,18 @@ async function notifyDefendersAttackEnded(
 ) {
   // Defensores do alvo = frotas de DEFESA (transport) nesse planeta, tanto as que
   // já guarnecem (garrison) quanto as que estão A CAMINHO (outbound) — os dois
-  // precisam saber que o ataque acabou pra decidir recuar.
+  // precisam saber que o ataque acabou pra decidir recuar. EXCETO as que acabaram
+  // de PARTIR neste mesmo tick (departTick === tick): elas nem saíram direito, avisar
+  // "já pode recuar" aí é falso/confuso (bug do envio agendado que parte e já recebe
+  // o aviso no mesmo tick).
   const defs = await prisma.fleet.findMany({
     where: {
       mission: "transport",
-      status: { in: ["garrison", "outbound"] },
       targetGalaxy: target.galaxy, targetSystem: target.system, targetSlot: target.slot,
+      OR: [
+        { status: "garrison" },
+        { status: "outbound", departTick: { lt: tick } },
+      ],
     },
     select: { ownerPlanetId: true },
   });
