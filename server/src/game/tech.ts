@@ -114,7 +114,7 @@ const SABOTAGEM = track("sabotagem", [
   { key: "pesqRedeSuborno", name: "Rede de Suborno", kind: "research", desc: "Contatos para comprar a lealdade de agentes inimigos.", cost: 320000, ticks: 60 },
   { key: "sabSuborno", name: "Equipe de Suborno", kind: "building", desc: "Suborno de Agentes: suborna metade da contra-espionagem (AC) do alvo.", cost: 480000, ticks: 60 },
   { key: "pesqBloqueioOrbital", name: "Bloqueio Orbital", kind: "research", desc: "Táticas para cercar e isolar um planeta inimigo.", cost: 420000, ticks: 72 },
-  { key: "sabIsolamento", name: "Equipe de Bloqueio", kind: "building", desc: "Isolamento Militar: impede o alvo de enviar frotas por 8 ticks.", cost: 600000, ticks: 72 },
+  { key: "sabIsolamento", name: "Equipe de Bloqueio", kind: "building", desc: "Isolamento Militar: isola o alvo — ele não recebe defesa de aliados por 8 ticks.", cost: 600000, ticks: 72 },
 ]);
 
 // ===== Naves — COMEÇA CONSTRUINDO (Indústrias de Naves / caças é livre) =====
