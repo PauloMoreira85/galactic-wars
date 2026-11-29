@@ -437,6 +437,8 @@ export const api = {
     request<PlanetView>("/game/auto-exile", { method: "POST" }),
   changePassword: (current: string, next: string) =>
     request<{ ok: true }>("/game/change-password", { method: "POST", body: JSON.stringify({ current, next }) }),
+  deleteAccount: (confirm: string) =>
+    request<{ ok: true; deleted: true }>("/game/account/delete", { method: "POST", body: JSON.stringify({ confirm }) }),
   account: () =>
     request<{ email: string; username: string; whatsapp: string | null; pixKey: string | null; avatar: string | null }>("/game/account"),
   updateProfile: (body: { whatsapp?: string; pixKey?: string; avatar?: string }) =>

@@ -15,6 +15,7 @@ import { unitsOfRace, isUnitUnlocked, CLASS_LABEL, unitByName, shipImage, radarV
 import { UNIT_TABLE } from "../game/unitTable.js";
 import { associadoView, becomeAssociado, changeName, changeSkin, activateShield } from "../game/associados.js";
 import { autoExile } from "../game/relocation.js";
+import { deleteOwnPlanet } from "../game/deleteplanet.js";
 import { randomBytes } from "node:crypto";
 import { createPrivateGalaxy, recreatePrivateGalaxy, invitePrivate, joinPrivate, declinePrivate, privateView } from "../game/privategalaxy.js";
 import { effectiveTec, galaxyPenalty, travelTime } from "../game/travel.js";
@@ -1548,6 +1549,21 @@ gameRouter.post("/change-password", async (req: AuthedRequest, res) => {
   }
   await prisma.user.update({ where: { id: user.id }, data: { password: await bcrypt.hash(parsed.data.next, 10) } });
   res.json({ ok: true });
+});
+
+// EXCLUIR o próprio planeta (irreversível, dentro do round): some pra sempre.
+// Exige digitar o próprio nome de usuário como confirmação (anti-clique acidental).
+gameRouter.post("/account/delete", async (req: AuthedRequest, res) => {
+  const parsed = z.object({ confirm: z.string() }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Pedido invalido" });
+  const user = await prisma.user.findUnique({ where: { id: req.userId! }, select: { id: true, username: true } });
+  if (!user) return res.status(404).json({ error: "Usuario nao encontrado" });
+  if (parsed.data.confirm.trim() !== user.username) {
+    return res.status(400).json({ error: "Confirmação incorreta: digite exatamente o seu nome de usuário." });
+  }
+  try { await deleteOwnPlanet(user.id); }
+  catch (e: any) { return res.status(500).json({ error: e.message ?? "Falha ao excluir" }); }
+  res.json({ ok: true, deleted: true });
 });
 
 // Auto-exílio: cai numa galáxia aleatória não-privada (máx 3 por planeta).

@@ -166,6 +166,22 @@ export function Preferencias({ view, onChanged }: { view: PlanetView; onChanged:
     catch (e: any) { setError(e.message ?? "Falha"); }
   }
 
+  // Excluir o planeta DE VEZ (irreversível). Dupla confirmação + digitar o nome.
+  async function doDeletePlanet() {
+    const nome = view.commander;
+    if (!window.confirm("⚠️ EXCLUIR seu planeta PARA SEMPRE neste round?\n\nTudo é apagado (naves, roids, recursos, pontuação, cargos). NÃO DÁ PRA DESFAZER.")) return;
+    const typed = window.prompt(`Pra confirmar, digite exatamente o seu nome de usuário:\n\n${nome}`);
+    if (typed == null) return; // cancelou
+    if (typed.trim() !== nome) { setError("Nome incorreto — exclusão cancelada."); return; }
+    setError("");
+    try {
+      await api.deleteAccount(typed.trim());
+      // Conta apagada: desloga e volta pra tela inicial.
+      try { localStorage.removeItem("gw_token"); } catch {}
+      window.location.href = "/";
+    } catch (e: any) { setError(e.message ?? "Falha ao excluir"); }
+  }
+
   const inp = { margin: 0, padding: "6px 10px" } as const;
 
   return (
@@ -328,6 +344,17 @@ export function Preferencias({ view, onChanged }: { view: PlanetView; onChanged:
           </button>
         </div>
         {error && <div className="error" style={{ marginTop: 10 }}>{error}</div>}
+      </div>
+
+      {/* ===== Zona de perigo: excluir planeta ===== */}
+      <div className="panel" style={{ borderColor: "var(--danger)" }}>
+        <h2 style={{ color: "var(--danger)" }}>☠️ Excluir planeta</h2>
+        <div className="cost">
+          Apaga o seu planeta <b>para sempre</b> neste round — naves, roids, recursos, pontuação e cargos somem e <b>você sai do jogo</b>. <b style={{ color: "var(--danger)" }}>Não dá pra desfazer.</b> Pra voltar, teria que criar uma conta nova.
+        </div>
+        <div style={{ marginTop: 10 }}>
+          <button className="btn-danger" onClick={doDeletePlanet}>☠️ excluir meu planeta de vez</button>
+        </div>
       </div>
     </>
   );
