@@ -14,6 +14,7 @@ services:
       ROUND_TICKS: "2400"            # 2400 ticks × 1h = 100 dias de round
       DAILY_SCHEDULE: "false"        # modo livre: roda contínuo e CONGELA ao fim; reset manual
       SLOTS_PER_SYSTEM: "5"          # galáxias de 5 planetas (aliados)
+      SHIP_COST_REBALANCE_F: "0.5"   # ajuste M↔C das naves (proposta bgnweb, fórum t=39): redistribui metade da diferença metalium↔carbonum sem mudar o custo total
       JWT_SECRET: ${JWT_SECRET}   # vem do arquivo .env ao lado deste
       # E-mail (recuperação de senha). Preencha no .env depois de criar a caixa.
       SMTP_HOST: ${SMTP_HOST:-}
