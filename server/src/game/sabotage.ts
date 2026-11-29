@@ -56,15 +56,12 @@ function sabotageChance(attackerAE: number, attackerRace: string, targetCE: numb
 //  `plut`  = custo em PLUTONIUM pago no lançamento (mesmo se a sabotagem falhar).
 //            Sabotagem é cara e só gasta plutônio (nada de metal/carbono).
 export const SABOTAGES: SabotageDef[] = [
-  { key: "explosao_mina", name: "Explosão de Mina", building: "sabSistemasMineracao", ticks: 4, plut: 6000, desc: "Zera a produção de roids do alvo por 3 ticks.", category: "economica" },
   { key: "blackout", name: "Blackout Industrial", building: "sabEquipeProducao", ticks: 6, plut: 10000, desc: "Atrasa a produção de naves do alvo em 4 ticks.", category: "industrial" },
   { key: "roubo_recursos", name: "Roubo de Recursos", building: "sabInfiltracao", ticks: 8, plut: 18000, desc: "Rouba ~8% dos recursos do alvo e destrói outros ~8%.", category: "roubo" },
   { key: "vazamento", name: "Vazamento Radioativo", building: "sabEquipeMineracao", ticks: 10, plut: 36000, desc: "Reduz a produção do alvo em 75% por 4 ticks.", category: "economica" },
   { key: "virus", name: "Vírus Industrial", building: "sabProducaoAvancada", ticks: 12, plut: 70000, desc: "Atrasa a produção de naves do alvo em 16 ticks.", category: "tech" },
   { key: "forjar_ordem", name: "Forjar Ordem", building: "sabProducaoAvancada", ticks: 6, plut: 100000, desc: "Faz TODAS as frotas do alvo recuarem.", category: "informacao" },
   { key: "roubo_tecnologia", name: "Roubo de Tecnologia", building: "sabAssimiladora", ticks: 16, plut: 150000, desc: "Copia uma tecnologia do alvo (ele NÃO perde a dele).", category: "tech" },
-  { key: "boatos", name: "Boatos", building: "sabRedeBoatos", ticks: 8, plut: 40000, desc: "Espalha rumores e derruba a moral do alvo em 30.", category: "informacao" },
-  { key: "intrigas", name: "Intrigas Internas", building: "sabIntrigas", ticks: 10, plut: 70000, desc: "Instala conflito interno: derruba a moral do alvo em 60.", category: "informacao" },
   { key: "suborno", name: "Suborno de Agentes", building: "sabSuborno", ticks: 12, plut: 380000, desc: "Suborna metade da contra-espionagem (AC) do alvo.", category: "inteligencia" },
   { key: "isolamento", name: "Isolamento Militar", building: "sabIsolamento", ticks: 14, plut: 500000, desc: "Isola o alvo: ele não RECEBE defesa de aliados por 8 ticks.", category: "militar" },
 ];
@@ -170,9 +167,6 @@ async function applySabotageEffect(saboteurPlanetId: string, target: { galaxy: n
   if (!tgt) return ""; // alvo sumiu (reset/exílio) — efeito perdido
   let detail = "";
   switch (key) {
-    case "explosao_mina":
-      await prisma.planetEffect.create({ data: { planetId: tgt.id, kind: "proddebuff", pct: 100, expiresTick: tick + 3 } });
-      detail = "produção zerada por 3 ticks"; break;
     case "vazamento":
       await prisma.planetEffect.create({ data: { planetId: tgt.id, kind: "proddebuff", pct: 75, expiresTick: tick + 4 } });
       detail = "-75% de produção por 4 ticks"; break;
@@ -217,12 +211,6 @@ async function applySabotageEffect(saboteurPlanetId: string, target: { galaxy: n
       await prisma.planet.update({ where: { id: saboteurPlanetId }, data: { tech: JSON.stringify(myTl) } });
       detail = `copiou a tecnologia: ${TECH_BY_KEY[stolen].name} (o alvo mantém a dele)`; break;
     }
-    case "boatos":
-      await addMorale(tgt.id, -30);
-      detail = "moral abalada (−30)"; break;
-    case "intrigas":
-      await addMorale(tgt.id, -60);
-      detail = "conflito interno: moral despencou (−60)"; break;
     case "suborno": {
       const ag = parseAgents(tgt.agents);
       const ce = ag["CE"] ?? 0;

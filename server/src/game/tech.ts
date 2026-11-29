@@ -96,9 +96,7 @@ const INTELIGENCIA = track("espionagem", [
 // ===== Sabotagem — COMEÇA NA PESQUISA =====
 const SABOTAGEM = track("sabotagem", [
   { key: "pesqTaticasSabotagem", name: "Táticas de Sabotagem", kind: "research", desc: "Táticas básicas para sabotagens em planetas inimigos.", cost: 2500, ticks: 12 },
-  { key: "sabSistemasMineracao", name: "Sistemas de Mineração", kind: "building", desc: "Explosão de Mina: zera a produção de roids do alvo por 3 ticks.", cost: 7500, ticks: 12 },
-  { key: "pesqEstudoProducao", name: "Estudo de produção", kind: "research", desc: "Métodos para interferir na produção de naves.", cost: 10000, ticks: 12 },
-  { key: "sabEquipeProducao", name: "Equipe de Produção", kind: "building", desc: "Blackout Industrial: atrasa a produção de naves do alvo.", cost: 15000, ticks: 12 },
+  { key: "sabEquipeProducao", name: "Equipe de Produção", kind: "building", desc: "Blackout Industrial: atrasa a produção de naves do alvo.", cost: 10000, ticks: 12 },
   { key: "pesqPistasFalsas", name: "Táticas de pistas falsas", kind: "research", desc: "Métodos para atrapalhar espionagem e contra-espionagem.", cost: 20000, ticks: 12 },
   { key: "sabInfiltracao", name: "Infiltração na Inteligência", kind: "building", desc: "Roubo de Recursos: rouba e destrói parte dos recursos do alvo.", cost: 30000, ticks: 24 },
   { key: "pesqNovasMineracao", name: "Novas táticas de mineração", kind: "research", desc: "Métodos mais eficazes para prejudicar a mineração.", cost: 40000, ticks: 24 },
@@ -106,11 +104,7 @@ const SABOTAGEM = track("sabotagem", [
   { key: "pesqNovasProducao", name: "Novas táticas de Produção", kind: "research", desc: "Métodos mais eficazes para prejudicar a produção.", cost: 100000, ticks: 24 },
   { key: "sabProducaoAvancada", name: "Equipe Avançada de Produção", kind: "building", desc: "Vírus Industrial e Forjar Ordem (faz as frotas do alvo EM TRÂNSITO recuarem).", cost: 125000, ticks: 36 },
   { key: "pesqRouboTec", name: "Roubo tecnológico", kind: "research", desc: "Infiltra um cientista nos laboratórios do alvo.", cost: 150000, ticks: 36 },
-  { key: "sabAssimiladora", name: "Equipe Assimiladora", kind: "building", desc: "Roubo de Tecnologia: rouba uma tecnologia do alvo.", cost: 250000, ticks: 48 },
-  { key: "pesqGuerraPsicologica", name: "Guerra Psicológica", kind: "research", desc: "Técnicas para minar a moral de uma população inimiga.", cost: 180000, ticks: 48 },
-  { key: "sabRedeBoatos", name: "Rede de Boatos", kind: "building", desc: "Boatos: espalha rumores e derruba a moral do alvo (−30).", cost: 300000, ticks: 48 },
-  { key: "pesqAgitacao", name: "Agitação Social", kind: "research", desc: "Métodos para fomentar conflitos internos no alvo.", cost: 240000, ticks: 48 },
-  { key: "sabIntrigas", name: "Célula de Intrigas", kind: "building", desc: "Intrigas Internas: instala conflito interno e derruba a moral do alvo (−60).", cost: 380000, ticks: 60 },
+  { key: "sabAssimiladora", name: "Equipe Assimiladora", kind: "building", desc: "Roubo de Tecnologia: copia uma tecnologia do alvo (ele mantém a dele).", cost: 250000, ticks: 48 },
   { key: "pesqRedeSuborno", name: "Rede de Suborno", kind: "research", desc: "Contatos para comprar a lealdade de agentes inimigos.", cost: 320000, ticks: 60 },
   { key: "sabSuborno", name: "Equipe de Suborno", kind: "building", desc: "Suborno de Agentes: suborna metade da contra-espionagem (AC) do alvo.", cost: 480000, ticks: 60 },
   { key: "pesqBloqueioOrbital", name: "Bloqueio Orbital", kind: "research", desc: "Táticas para cercar e isolar um planeta inimigo.", cost: 420000, ticks: 72 },

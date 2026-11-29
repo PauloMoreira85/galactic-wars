@@ -19,7 +19,7 @@ export function moraleMult(morale: number): number {
   return 0.7 + 0.003 * clampMorale(morale);
 }
 
-// Ajusta a moral de um planeta (delta pode ser negativo). Os limites [0,200]
+// Ajusta a moral de um planeta (delta pode ser negativo). Os limites [0,100]
 // são garantidos periodicamente pelo motor de tick (clampMoraleAll), então aqui
 // só aplicamos o incremento — barato, sem leitura.
 export async function addMorale(planetId: string, delta: number): Promise<void> {
