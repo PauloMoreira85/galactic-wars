@@ -10,24 +10,25 @@ import { addMorale } from "./morale.js";
 
 // ===== Balanceamento =====
 export const BATTLE_TICKS = 3;
-// % de roids saqueados por tick. Regra: SEMPRE favorece o atacante — o cap fica no
-// teto (15%) do equilíbrio até 3× de vantagem do atacante. Só começa a cair quando o
-// ataque passa de 3× a força da defesa, chegando ao piso (5%) em 20× (força absurda
-// contra defesa irrisória — nesse caso roidar não deve render o máximo).
-//   ataque ≤ 3× a defesa  → 15% (teto, inclui equilíbrio e defesa forte)
-//   ataque 20× a defesa   →  5% (piso)
-const CAP_MIN = 0.05;      // piso (ataque esmagador, ≥ CAP_FLOOR_AT× a defesa)
-const CAP_MAX = 0.15;      // teto (até CAP_FULL_UNTIL× de vantagem)
-const CAP_FULL_UNTIL = 3;  // ataque até 3× a defesa ainda rende o teto
-const CAP_FLOOR_AT = 20;   // ataque 20× a defesa → piso
+// % de roids saqueados por tick, pela força relativa (razão ataque/defesa de COMBATE).
+// CURVA INVERTIDA (proposta do Lion, 28/11/2026): DEFENDER protege, RECUAR expõe.
+// Antes a curva estava invertida — defesa forte dava cap 15% (defender aumentava o
+// saque), então recuar era quase sempre melhor que defender. Agora:
+//   ataque ≤ 3× a defesa  →  5% (piso — defesa igual/forte segura o saque)
+//   ataque entre 3× e 20× →  sobe linear de 5% até 15%
+//   ataque ≥ 20× / sem defesa → 15% (teto — alvo indefeso/esmagado perde o máximo)
+const CAP_MIN = 0.05;      // piso: defesa presente igual/forte (R ≤ CAP_FLOOR_AT)
+const CAP_MAX = 0.15;      // teto: ataque muito superior OU sem defesa (R ≥ CAP_FULL_AT)
+const CAP_FLOOR_AT = 3;    // ataque até 3× a defesa ainda segura no piso (5%)
+const CAP_FULL_AT = 20;    // ataque 20× a defesa (ou sem defesa) → teto (15%)
 
 // Cap de roids por tick, pela força relativa (usa o score de COMBATE, sem roiders).
 export function roidCapRate(atkScore: number, defScore: number): number {
   const a = Math.max(1, atkScore) / Math.max(1, defScore); // ratio ataque/defesa
-  if (a <= CAP_FULL_UNTIL) return CAP_MAX; // até 3× (e defesa igual/forte) = teto
-  // Acima de 3×: desce linear até o piso em CAP_FLOOR_AT×.
-  const t = Math.min(1, (a - CAP_FULL_UNTIL) / (CAP_FLOOR_AT - CAP_FULL_UNTIL));
-  return CAP_MAX - (CAP_MAX - CAP_MIN) * t;
+  if (a <= CAP_FLOOR_AT) return CAP_MIN; // até 3× (e defesa igual/forte) = piso (5%)
+  // Acima de 3×: SOBE linear até o teto (15%) em CAP_FULL_AT×.
+  const t = Math.min(1, (a - CAP_FLOOR_AT) / (CAP_FULL_AT - CAP_FLOOR_AT));
+  return CAP_MIN + (CAP_MAX - CAP_MIN) * t;
 }
 // Mech: a assimilação CONSOME a assimiladora e é equilibrada por VALOR (custo),
 // não 1:1. Pra assimilar naves inimigas de valor V, gasta V em assimiladoras.
