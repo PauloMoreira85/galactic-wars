@@ -7,6 +7,7 @@ import { galaxyId } from "./geo.js";
 import { travelReductionTicks } from "./tech.js";
 import { addNews } from "./news.js";
 import { addMorale } from "./morale.js";
+import { isLinked } from "./ipguard.js";
 
 // ===== Balanceamento =====
 export const BATTLE_TICKS = 3;
@@ -441,7 +442,42 @@ export async function resolveSiege(target: { galaxy: number; system: number; slo
   const defContribs: { id: string; units: UnitMap }[] = [{ id: "base", units: parseUnits(def.units) }];
   const idle = await prisma.fleet.findMany({ where: { ownerPlanetId: def.id, status: "idle" } });
   for (const f of idle) { const u = parseUnits(f.units); if (totalUnits(u) > 0) defContribs.push({ id: f.id, units: u }); }
-  const garr = await prisma.fleet.findMany({ where: { status: "garrison", targetGalaxy: target.galaxy, targetSystem: target.system, targetSlot: target.slot } });
+  const garrAll = await prisma.fleet.findMany({ where: { status: "garrison", targetGalaxy: target.galaxy, targetSystem: target.system, targetSlot: target.slot } });
+  // Anti multi-conta na RESOLUÇÃO do combate (não só no envio): uma guarnição cujo DONO
+  // é do mesmo IP do planeta defendido OU de algum atacante NÃO participa — fecha o furo
+  // de defender um clone com a frota já a caminho quando as contas ficam ligadas depois.
+  // A frota não some: fica parada e pode recuar. Base/idle do próprio dono nunca entram
+  // nessa checagem (o dono sempre pode se defender). Só vale no round principal — no RUR
+  // a trava já está desligada (isLinked retorna false).
+  const garr: typeof garrAll = [];
+  if (garrAll.length > 0) {
+    const defOwnerUser = (await prisma.planet.findUnique({ where: { id: def.id }, select: { userId: true } }))?.userId ?? "";
+    const atkOwnerPlanets = await prisma.planet.findMany({ where: { id: { in: [...new Set(engaged.map((f) => f.ownerPlanetId))] } }, select: { userId: true } });
+    const atkUsers = [...new Set(atkOwnerPlanets.map((p) => p.userId))];
+    // Dono (userId) de cada guarnição.
+    const garrPlanetIds = [...new Set(garrAll.map((f) => f.ownerPlanetId))];
+    const garrPlanets = await prisma.planet.findMany({ where: { id: { in: garrPlanetIds } }, select: { id: true, userId: true } });
+    const userOfPlanet = new Map(garrPlanets.map((p) => [p.id, p.userId]));
+    // Cache de decisão por userId pra não repetir isLinked.
+    const blockedUser = new Map<string, boolean>();
+    for (const f of garrAll) {
+      const gu = userOfPlanet.get(f.ownerPlanetId) ?? "";
+      let blocked = blockedUser.get(gu);
+      if (blocked === undefined) {
+        blocked = false;
+        if (gu && gu !== defOwnerUser) {
+          if (await isLinked(gu, defOwnerUser)) blocked = true;
+          else { for (const au of atkUsers) { if (gu !== au && await isLinked(gu, au)) { blocked = true; break; } } }
+        }
+        blockedUser.set(gu, blocked);
+      }
+      if (blocked) {
+        await addNews(f.ownerPlanetId, tick, `🚫 Sua defesa em ${target.galaxy}:${target.system}:${target.slot} não entrou no combate: proteção anti multi-conta (mesmo IP do alvo/atacante). Recue a frota.`).catch(() => {});
+        continue;
+      }
+      garr.push(f);
+    }
+  }
   for (const f of garr) { const u = parseUnits(f.units); if (totalUnits(u) > 0) defContribs.push({ id: f.id, units: u }); }
 
   // Participantes (nome + total de naves) — pra saber QUEM atacou e QUEM defendeu,
