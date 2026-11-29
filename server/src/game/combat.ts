@@ -16,19 +16,19 @@ export const BATTLE_TICKS = 3;
 // REGRA (dono, 29/11/2026): ATAQUE PROPORCIONAL saqueia o máximo; OVERKILL é punido.
 // Mandar só o necessário é eficiente (15%); mandar frota gigante num alvo fraco é
 // desperdício (cai pra 5%). Casa com o manual: "roubar é mais barato que iniciar roid".
-//   ataque ≤ 3× a defesa (proporcional)  →  15% (teto — eficiente)
-//   ataque entre 3× e 20×                →  cai linear de 15% até 5%
-//   ataque ≥ 20× a defesa (overkill)     →  5% (piso — desperdício)
+//   ataque ≤ 1,5× a defesa (proporcional) → 15% (teto — eficiente)
+//   ataque entre 1,5× e 4×                → cai linear de 15% até 5%
+//   ataque ≥ 4× a defesa (overkill)       → 5% (piso — desperdício)
 // Como o roider não soma score, uma frota SÓ de roiders tem score 0 → sempre cai no
 // "proporcional" (atk ≤ def) → 15%. É a ferramenta dedicada de roubo, pega o máximo.
-const CAP_MIN = 0.05;      // piso: overkill (combate >> defesa)
+const CAP_MIN = 0.05;      // piso: overkill (combate ≥ 4× a defesa)
 const CAP_MAX = 0.15;      // teto: ataque proporcional (ou só roider)
-const CAP_PROP_AT = 3;     // até 3× a defesa ainda é "proporcional" → teto (15%)
-const CAP_OVERKILL_AT = 20;// a partir de 20× a defesa = overkill total → piso (5%)
+const CAP_PROP_AT = 1.5;   // até 1,5× a defesa ainda é "proporcional" → teto (15%)
+const CAP_OVERKILL_AT = 4; // a partir de 4× a defesa = overkill total → piso (5%)
 
 export function roidCapRate(atkScore: number, defScore: number): number {
   const a = Math.max(1, atkScore) / Math.max(1, defScore); // ratio combate atacante / defesa
-  if (a <= CAP_PROP_AT) return CAP_MAX; // proporcional (≤3×) ou só roider (atk 0) = teto (15%)
+  if (a <= CAP_PROP_AT) return CAP_MAX; // proporcional (≤1,5×) ou só roider (atk 0) = teto (15%)
   // Acima de 3×: DESCE linear até o piso (5%) em CAP_OVERKILL_AT×.
   const t = Math.min(1, (a - CAP_PROP_AT) / (CAP_OVERKILL_AT - CAP_PROP_AT));
   return CAP_MAX - (CAP_MAX - CAP_MIN) * t;
