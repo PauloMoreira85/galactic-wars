@@ -355,13 +355,14 @@ function PainelMovimentacao() {
         {(data?.attacks.length ?? 0) === 0 ? <div className="roid-count">Nenhum ataque detectado a caminho dos aliados. 👍</div> : (
           <div style={{ overflowX: "auto" }}>
             <table>
-              <thead><tr><th>Atacante</th><th>De</th><th>Alvo (aliado)</th><th>Situação</th><th>Chega</th></tr></thead>
+              <thead><tr><th>Atacante</th><th>De</th><th>Alvo (aliado)</th><th>Naves</th><th>Situação</th><th>Chega</th></tr></thead>
               <tbody>
                 {data!.attacks.map((x, i) => (
                   <tr key={i}>
                     <td style={{ color: "var(--danger)" }}><b>{x.attacker}</b></td>
                     <td><CoordLink c={x.attackerCoords} /></td>
                     <td><CoordLink c={x.target} /></td>
+                    <td><b>{x.ships > 0 ? x.ships.toLocaleString("pt-BR") : "—"}</b></td>
                     <td className="roid-count">{x.status}</td>
                     <td><b>{x.ticksLeft === 0 ? "agora" : `${x.ticksLeft}t`}</b></td>
                   </tr>

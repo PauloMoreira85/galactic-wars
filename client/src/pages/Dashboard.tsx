@@ -1007,7 +1007,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
               <table>
                 <thead>
                   <tr>
-                    <th>Nave</th><th>Classe</th><th>Alvos</th><th>⚔️ Tiros</th><th>🛡️ Fusel</th><th>Ini</th><th>Custo (M/C/P)</th><th title="total que você tem: base + todas as frotas">Total</th><th>Construir</th>
+                    <th>Nave</th><th>Classe</th><th>Alvos</th><th>⚔️ Tiros</th><th>🛡️ Fusel</th><th>Ini</th><th title="custo e tempo de produção de 1 nave">Custo (M/C/P) · ⏱️</th><th title="total que você tem: base + todas as frotas">Total</th><th>Construir</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1033,7 +1033,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
                       <td>{u.roider ? <span className="roid-count" title="roiders não atiram — roubam roids">⛏️ {u.stats.qarm}/tick</span> : `${u.stats.qarm}×${u.stats.pfog}${u.tipo === "PEM" ? " PEM" : ""}`}</td>
                       <td>{u.stats.fusel}</td>
                       <td>{u.stats.ini}</td>
-                      <td className="roid-count">{fmt(u.cost.metalium)}/{fmt(u.cost.carbonum)}/{fmt(u.cost.plutonium)}</td>
+                      <td className="roid-count">{fmt(u.cost.metalium)}/{fmt(u.cost.carbonum)}/{fmt(u.cost.plutonium)} · <b style={{ color: "var(--accent)" }}>{u.ticks}t</b></td>
                       <td title={u.total !== u.count ? `${fmt(u.count)} na base · ${fmt(u.total - u.count)} em frotas` : "tudo na base"}>{fmt(u.total)}</td>
                       <td>
                         {u.unlocked ? (

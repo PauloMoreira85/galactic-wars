@@ -1,5 +1,6 @@
 import { prisma } from "../db.js";
 import { parseUnits, totalUnits } from "./unitmap.js";
+import { radarVisibleCount } from "./catalog.js";
 import { botAttackMessage } from "./chat.js";
 import { pushToUser } from "./push.js";
 
@@ -577,6 +578,8 @@ export async function allianceFleetsView(planetId: string) {
     return {
       attacker: atk?.name ?? "?", attackerCoords: atk ? `${atk.galaxy}:${atk.system}:${atk.slot}` : "?",
       target: `${f.targetGalaxy}:${f.targetSystem}:${f.targetSlot}`,
+      // Nº de naves visíveis no radar (Rakshasa invisível não entra — não vaza a finta/frota).
+      ships: radarVisibleCount(parseUnits(f.units)),
       status: STATUS[f.status] ?? f.status,
       ticksLeft: f.status === "engaged" ? 0 : Math.max(0, f.arriveTick - tick),
     };

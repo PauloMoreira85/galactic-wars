@@ -365,7 +365,7 @@ export const api = {
   allianceFleets: () => request<{
     role: string;
     memberFleets: { owner: string; ownerCoords: string; name: string; mission: string; status: string; target: string; ships: number; ticksLeft: number }[];
-    attacks: { attacker: string; attackerCoords: string; target: string; status: string; ticksLeft: number }[];
+    attacks: { attacker: string; attackerCoords: string; target: string; ships: number; status: string; ticksLeft: number }[];
   }>("/game/alliance/fleets"),
   allianceCreate: (name: string, tag: string) =>
     request<AllianceView>("/game/alliance/create", { method: "POST", body: JSON.stringify({ name, tag }) }),
