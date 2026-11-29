@@ -349,33 +349,45 @@ function PainelMovimentacao() {
       </div>
       {err && <div className="error">{err}</div>}
 
-      {/* Tráfego por SLOT (x:x:x): resumo de ataques e defesas chegando em cada aliado,
-          igual ao tráfego da galáxia, mas da aliança inteira. */}
-      {(data?.traffic?.length ?? 0) > 0 && (
-        <div style={{ marginBottom: 14 }}>
-          <div className="combat-ini" style={{ fontSize: 14, marginBottom: 6 }}>📡 Tráfego — aliados sob movimento ({data!.traffic.length})</div>
-          <div style={{ overflowX: "auto" }}>
-            <table>
-              <thead><tr><th>Slot (x:x:x)</th><th>Aliado</th><th>Ataques</th><th>Defesas</th><th>Bate em</th></tr></thead>
-              <tbody>
-                {data!.traffic.map((t, i) => (
-                  <tr key={i}>
-                    <td><b>{t.coord}</b></td>
-                    <td>{t.owner}</td>
-                    <td style={{ color: t.atkFleets > 0 ? "var(--danger)" : "var(--muted)" }}>
-                      {t.atkFleets > 0 ? <>⚔️ {t.atkFleets} frota(s) · {t.atkShips.toLocaleString("pt-BR")} naves</> : "—"}
-                    </td>
-                    <td style={{ color: t.defFleets > 0 ? "var(--metalium)" : "var(--muted)" }}>
-                      {t.defFleets > 0 ? <>🛡️ {t.defFleets} frota(s) · {t.defShips.toLocaleString("pt-BR")} naves</> : "—"}
-                    </td>
-                    <td><b style={{ color: "var(--accent)" }}>{t.nextTick === 0 ? "agora" : `${t.nextTick}t`}</b></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      {/* Tráfego da aliança — MESMO formato da tela de Tráfego da galáxia: um bloco por
+          slot (x:x:x) do aliado, com ATAQUES (−, vermelho) em cima e DEFESAS (+, verde)
+          embaixo, cada frota numa linha, ordenadas por TEC. */}
+      {(data?.traffic?.length ?? 0) > 0 && (() => {
+        const byTarget = new Map<string, { coord: string; name: string | null; fleets: NonNullable<typeof data>["traffic"] }>();
+        for (const f of data!.traffic) {
+          if (!byTarget.has(f.target)) byTarget.set(f.target, { coord: f.target, name: f.targetName, fleets: [] });
+          byTarget.get(f.target)!.fleets.push(f);
+        }
+        const blocos = [...byTarget.values()].sort((a, b) => a.coord.localeCompare(b.coord));
+        const linha = (f: NonNullable<typeof data>["traffic"][number]) => (
+          <tr key={f.origin + f.fleetName + f.owner} style={{ color: f.attack ? "var(--danger)" : "var(--carbonum)" }}>
+            <td><span style={{ fontFamily: "var(--mono)" }}>{f.attack ? "− " : "+ "}</span>{f.owner}{f.originName ? <span style={{ opacity: 0.85 }}> de {f.originName}</span> : null} ({f.origin})</td>
+            <td>{f.fleetName}</td>
+            <td>{f.ships.toLocaleString("pt-BR")}</td>
+            <td>{f.status === "engaged" ? "em combate" : f.status === "garrison" ? "✓ no local" : `${f.ticks}t`}</td>
+          </tr>
+        );
+        return (
+          <div style={{ marginBottom: 14 }}>
+            <div className="combat-ini" style={{ fontSize: 14, marginBottom: 6 }}>📡 Tráfego dos aliados ({blocos.length} slot{blocos.length > 1 ? "s" : ""})</div>
+            {blocos.map((b) => {
+              const ataques = b.fleets.filter((f) => f.attack).sort((a, c) => a.ticks - c.ticks);
+              const defesas = b.fleets.filter((f) => !f.attack).sort((a, c) => a.ticks - c.ticks);
+              return (
+                <div key={b.coord} style={{ marginBottom: 12, border: ataques.length > 0 ? "1px solid var(--danger)" : "1px solid var(--border)", borderRadius: 8, padding: "8px 10px", background: ataques.length > 0 ? "rgba(255,80,80,0.06)" : undefined }}>
+                  <div className="combat-ini" style={{ marginBottom: 4 }}>🪐 {b.name ? <b>{b.name}</b> : null} <span className="roid-count">({b.coord})</span></div>
+                  <div style={{ overflowX: "auto" }}>
+                    <table>
+                      <thead><tr><th>Origem</th><th>Frota</th><th>Naves</th><th>TEC</th></tr></thead>
+                      <tbody>{ataques.map(linha)}{defesas.map(linha)}</tbody>
+                    </table>
+                  </div>
+                </div>
+              );
+            })}
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Ataques inimigos a caminho dos aliados (prioridade do DC). */}
       <div style={{ marginBottom: 14 }}>
