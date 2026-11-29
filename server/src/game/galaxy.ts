@@ -233,6 +233,7 @@ export async function dispatchFleet(planetId: string, fleetId: string, target: C
         originGalaxy: origin.galaxy, originSystem: origin.system, originSlot: origin.slot,
         targetGalaxy: target.galaxy, targetSystem: target.system, targetSlot: target.slot,
         departTick: launchTick, arriveTick: launchTick + tt, launchTick,
+        travelTicks: tt, // tempo de ida fixado — a volta usa o mesmo (não recalcula)
         capMetalium: 0, capCarbonum: 0, capPlutonium: 0,
         engageTicks, fake,
       },
@@ -349,14 +350,18 @@ export async function returnFleetToBase(fleetId: string) {
   });
 }
 
-async function scheduleReturn(fleetId: string, fleet: { ownerPlanetId: string; arriveTick: number; targetGalaxy: number; targetSystem: number; originGalaxy: number; originSystem: number }, units: UnitMap) {
+async function scheduleReturn(fleetId: string, fleet: { ownerPlanetId: string; arriveTick: number; targetGalaxy: number; targetSystem: number; originGalaxy: number; originSystem: number; travelTicks?: number }, units: UnitMap) {
   const owner = await prisma.planet.findUnique({ where: { id: fleet.ownerPlanetId } });
   // IMPORTANTE: reler as units ATUAIS do banco. O combate deste mesmo tick pode ter
   // mudado a frota (ex.: Mech ASSIMILOU naves inimigas e elas foram salvas aqui). O
   // `units` recebido é o snapshot do INÍCIO do tick — usá-lo apagaria as assimiladas.
   const fresh = await prisma.fleet.findUnique({ where: { id: fleetId }, select: { units: true } });
   const current = fresh ? parseUnits(fresh.units) : units;
-  const back = travelTime(galaxyId(fleet.targetGalaxy, fleet.targetSystem), galaxyId(fleet.originGalaxy, fleet.originSystem), current, propLevelOf(owner?.tech ?? "{}"));
+  // Volta = tempo de IDA fixado (simétrico); não recalcula pela frota (assimilar nave
+  // lenta não aumenta o retorno). Legado (travelTicks 0/ausente): recalcula como antes.
+  const back = (fleet.travelTicks && fleet.travelTicks > 0)
+    ? fleet.travelTicks
+    : travelTime(galaxyId(fleet.targetGalaxy, fleet.targetSystem), galaxyId(fleet.originGalaxy, fleet.originSystem), current, propLevelOf(owner?.tech ?? "{}"));
   await prisma.fleet.update({
     where: { id: fleetId },
     data: { status: "returning", departTick: fleet.arriveTick, arriveTick: fleet.arriveTick + back, units: stringifyUnits(current) },

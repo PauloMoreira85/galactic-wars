@@ -719,8 +719,13 @@ export async function finalize(fleetId: string, tick: number) {
     }
     return;
   }
+  // Volta = tempo de IDA (simétrico), fixado no envio (fleet.travelTicks). NÃO recalcula
+  // pela frota sobrevivente — assim assimilar uma nave lenta (Mech pega uma Nave-mãe) não
+  // aumenta o retorno. Legado (travelTicks 0): recalcula como antes.
   const back = arrived
-    ? travelTime(galaxyId(fleet.targetGalaxy, fleet.targetSystem), galaxyId(fleet.originGalaxy, fleet.originSystem), atkSurv, propLevel)
+    ? (fleet.travelTicks > 0
+        ? fleet.travelTicks
+        : travelTime(galaxyId(fleet.targetGalaxy, fleet.targetSystem), galaxyId(fleet.originGalaxy, fleet.originSystem), atkSurv, propLevel))
     : Math.max(1, ticksTraveled);
   if (totalUnits(atkSurv) <= 0) {
     await prisma.fleet.update({ where: { id: fleetId }, data: { status: "idle", units: "{}", battleState: null, departTick: 0, arriveTick: 0, capMetalium: 0, capCarbonum: 0, capPlutonium: 0 } });
