@@ -20,7 +20,11 @@ function intelToText(intel: any): string {
   if (intel.resources) L.push(`Recursos: ${fmt(intel.resources.metalium)}M · ${fmt(intel.resources.carbonum)}C · ${fmt(intel.resources.plutonium)}P`);
   if (intel.roids) L.push(`Roids: ${fmt(intel.roids.metalium)}M · ${fmt(intel.roids.carbonum)}C · ${fmt(intel.roids.plutonium)}P`);
   if (intel.totalShips != null) L.push(`Total de naves: ${fmt(intel.totalShips)}`);
-  if (intel.ships) for (const x of intel.ships) L.push(`  ${x.name}: ${fmt(x.count)}`);
+  if (intel.ships) {
+    for (const x of intel.ships) L.push(`  ${x.name}: ${fmt(x.count)}`);
+    const tot = intel.ships.reduce((s: number, x: any) => s + (x.count ?? 0), 0);
+    L.push(`  Total de naves: ${fmt(tot)}`);
+  }
   if (intel.base) {
     const b = Object.entries(intel.base).filter(([, q]: any) => q > 0);
     if (b.length) L.push(`Base: ${b.map(([n, q]: any) => `${n} ×${fmt(q)}`).join(" · ")}`);
@@ -67,7 +71,10 @@ export function IntelReport({ intel }: { intel: any }) {
       {intel.ships && (
         <table>
           <thead><tr><th>Nave</th><th>Qtd</th></tr></thead>
-          <tbody>{intel.ships.map((x: any) => <tr key={x.name}><td>{x.name}</td><td>{fmt(x.count)}</td></tr>)}</tbody>
+          <tbody>
+            {intel.ships.map((x: any) => <tr key={x.name}><td>{x.name}</td><td>{fmt(x.count)}</td></tr>)}
+            <tr><td className="roid-count"><b>Total de naves</b></td><td className="roid-count"><b>{fmt(intel.ships.reduce((s: number, x: any) => s + (x.count ?? 0), 0))}</b></td></tr>
+          </tbody>
         </table>
       )}
       {intel.news && (
