@@ -88,34 +88,36 @@ interface BattleState {
 // `assimilated` (opcional) = naves que foram ASSIMILADAS neste combate: elas vão
 // SEMPRE pro contribuinte com assimiladora (quem assimila fica com elas), mesmo que
 // o tipo já exista em outra frota. Só o resto é repartido proporcionalmente.
-function distributeUnits(survivors: UnitMap, contributors: { id: string; units: UnitMap }[], assimilated?: UnitMap): Record<string, UnitMap> {
+function distributeUnits(survivors: UnitMap, contributors: { id: string; units: UnitMap }[], assimilated?: UnitMap, assimShare?: Record<string, UnitMap>): Record<string, UnitMap> {
   const out: Record<string, UnitMap> = {};
   for (const c of contributors) out[c.id] = {};
-  // Naves ASSIMILADAS vão pra quem TEM assimiladora, repartidas na PROPORÇÃO de quantas
-  // assimiladoras cada contribuinte trouxe (quem assimilou mais fica com mais). Antes ia
-  // 100% pro primeiro contribuinte com assimiladora — e se o DONO do planeta também fosse
-  // Mech, ficava tudo com ele mesmo quando o aliado defensor fez o trabalho (bug Felipe).
+  // Naves ASSIMILADAS: vão pros donos da assimiladora QUE AS CAPTUROU — a parcela por
+  // contribuinte já vem pronta em `assimShare` (calculada pelo log em assimiShareByContributor).
+  // Ex: 9 Besouros capturados por Cerridwen (100% do Felipe) são 100% do Felipe, mesmo que
+  // o aliado Mustafar tenha mais naves no total (bug Felipe×Mustafar).
   const assimCountOf = (c: { units: UnitMap }) =>
     Object.keys(c.units).reduce((s, n) => s + (unitByName(n)?.tipo === "Assimiladora" ? (c.units[n] || 0) : 0), 0);
   const assimHolders = contributors.map((c) => ({ id: c.id, weight: assimCountOf(c) })).filter((h) => h.weight > 0);
-  const totalAssimWeight = assimHolders.reduce((s, h) => s + h.weight, 0);
-  // Reparte N naves assimiladas entre os holders na proporção do peso (maior resto).
-  const splitAssim = (n: number): Record<string, number> => {
-    const res: Record<string, number> = {};
-    if (n <= 0) return res;
-    if (totalAssimWeight <= 0) { res[contributors[0].id] = n; return res; } // fallback raro
-    const parts = assimHolders.map((h) => { const exact = (n * h.weight) / totalAssimWeight; return { id: h.id, floor: Math.floor(exact), frac: exact - Math.floor(exact) }; });
-    let assigned = 0;
-    for (const p of parts) { res[p.id] = (res[p.id] || 0) + p.floor; assigned += p.floor; }
-    let left = n - assigned;
-    parts.sort((a, b) => b.frac - a.frac);
-    for (let i = 0; i < parts.length && left > 0; i++) { res[parts[i].id] = (res[parts[i].id] || 0) + 1; left--; }
-    return res;
-  };
   for (const type of Object.keys(survivors)) {
-    // Quantas desse tipo são naves assimiladas (vão pros donos de assimiladora, proporcional).
+    // Quantas desse tipo são naves assimiladas (vão pros donos da assimiladora que capturou).
     const assimN = Math.min(survivors[type], Math.max(0, assimilated?.[type] ?? 0));
-    if (assimN > 0) { const share = splitAssim(assimN); for (const id of Object.keys(share)) out[id][type] = (out[id][type] || 0) + share[id]; }
+    if (assimN > 0) {
+      // Usa a parcela pré-calculada por contribuinte (por assimiladora capturante). Normaliza
+      // pra somar exatamente assimN (proteção contra qualquer diferença de arredondamento).
+      const raw = contributors.map((c) => ({ id: c.id, q: Math.max(0, assimShare?.[c.id]?.[type] ?? 0) }));
+      const sumRaw = raw.reduce((s, r) => s + r.q, 0);
+      if (sumRaw === assimN) { for (const r of raw) if (r.q > 0) out[r.id][type] = (out[r.id][type] || 0) + r.q; }
+      else {
+        // Reescala pro total real com maior-resto (ou, sem share, cai pro 1º holder).
+        if (sumRaw <= 0) { const fb = assimHolders[0]?.id ?? contributors[0]?.id; if (fb) out[fb][type] = (out[fb][type] || 0) + assimN; }
+        else {
+          const parts = raw.filter((r) => r.q > 0).map((r) => { const exact = (assimN * r.q) / sumRaw; return { id: r.id, floor: Math.floor(exact), frac: exact - Math.floor(exact) }; });
+          let assigned = 0; for (const p of parts) { out[p.id][type] = (out[p.id][type] || 0) + p.floor; assigned += p.floor; }
+          let left = assimN - assigned; parts.sort((a, b) => b.frac - a.frac);
+          for (let i = 0; i < parts.length && left > 0; i++) { out[parts[i].id][type] = (out[parts[i].id][type] || 0) + 1; left--; }
+        }
+      }
+    }
     const rest = survivors[type] - assimN; // o que sobra reparte proporcional
 
     const totalInit = contributors.reduce((a, c) => a + (c.units[type] || 0), 0);
@@ -140,28 +142,67 @@ function distributeUnits(survivors: UnitMap, contributors: { id: string; units: 
   return out;
 }
 
-// Quanto da assimilação coube a CADA contribuinte (mesma regra de peso da distributeUnits:
-// proporcional ao nº de assimiladoras que cada um trouxe). Usado só no RELATÓRIO, pra cada
-// defensor ver a SUA parcela de naves assimiladas (não o total do lado) — corrige a
-// confusão do Felipe ("assimilou 5+9 mas veio 3+5", pq o aliado ficou com o resto).
-function assimiShareByContributor(contributors: { id: string; units: UnitMap }[], assimilated: UnitMap): Record<string, UnitMap> {
+// Quanto da assimilação coube a CADA contribuinte. REGRA CORRETA (bug Felipe×Mustafar):
+// cada nave assimilada vai pros donos da ASSIMILADORA QUE A CAPTUROU, não repartida pelo
+// total de assimiladoras do lado. Ex: 9 Besouros capturados por Cerridwen (100% do Felipe)
+// são 100% do Felipe, mesmo que o aliado Mustafar tenha muitas outras assimiladoras — o
+// Mustafar não tinha Cerridwen, logo não participou daquela captura.
+//
+// O `log` traz cada captura: { ship: assimiladora, target: nave capturada, amount }.
+// Pra cada captura, repartimos entre os donos DAQUELA assimiladora (ship), proporcional
+// a quantas DAQUELE tipo cada um trouxe. Divisão por maior-resto (sem perder naves).
+function assimiShareByContributor(
+  contributors: { id: string; units: UnitMap }[],
+  assimilated: UnitMap,
+  log?: LogEvent[],
+  side?: "a" | "d",
+): Record<string, UnitMap> {
   const share: Record<string, UnitMap> = {};
   for (const c of contributors) share[c.id] = {};
-  const assimCountOf = (c: { units: UnitMap }) =>
-    Object.keys(c.units).reduce((s, n) => s + (unitByName(n)?.tipo === "Assimiladora" ? (c.units[n] || 0) : 0), 0);
-  const holders = contributors.map((c) => ({ id: c.id, weight: assimCountOf(c) })).filter((h) => h.weight > 0);
-  const totalW = holders.reduce((s, h) => s + h.weight, 0);
-  for (const type of Object.keys(assimilated)) {
-    const n = Math.max(0, assimilated[type] || 0);
-    if (n <= 0) continue;
-    if (totalW <= 0) { if (contributors[0]) share[contributors[0].id][type] = n; continue; }
+
+  // Reparte `n` capturas do tipo `target` entre os donos da assimiladora `ship` (peso =
+  // quantas DAQUELE ship o contribuinte trouxe). Sem donos do ship → peso por qualquer
+  // assimiladora (fallback). Devolve quanto NÃO coube (pra caso raro de log incompleto).
+  const splitByShip = (target: string, ship: string, n: number): number => {
+    if (n <= 0) return 0;
+    const weightOf = (c: { units: UnitMap }) => c.units[ship] || 0;
+    let holders = contributors.map((c) => ({ id: c.id, weight: weightOf(c) })).filter((h) => h.weight > 0);
+    if (holders.length === 0) {
+      // Ninguém tem exatamente esse ship (log de combate anterior, etc.): cai pro peso
+      // por total de assimiladoras — melhor que descartar.
+      const anyAssim = (c: { units: UnitMap }) => Object.keys(c.units).reduce((s, nm) => s + (unitByName(nm)?.tipo === "Assimiladora" ? (c.units[nm] || 0) : 0), 0);
+      holders = contributors.map((c) => ({ id: c.id, weight: anyAssim(c) })).filter((h) => h.weight > 0);
+    }
+    if (holders.length === 0) { if (contributors[0]) share[contributors[0].id][target] = (share[contributors[0].id][target] || 0) + n; return 0; }
+    const totalW = holders.reduce((s, h) => s + h.weight, 0);
     const parts = holders.map((h) => { const exact = (n * h.weight) / totalW; return { id: h.id, floor: Math.floor(exact), frac: exact - Math.floor(exact) }; });
     let assigned = 0;
-    for (const p of parts) { share[p.id][type] = (share[p.id][type] || 0) + p.floor; assigned += p.floor; }
+    for (const p of parts) { share[p.id][target] = (share[p.id][target] || 0) + p.floor; assigned += p.floor; }
     let left = n - assigned;
     parts.sort((a, b) => b.frac - a.frac);
-    for (let i = 0; i < parts.length && left > 0; i++) { share[parts[i].id][type] = (share[parts[i].id][type] || 0) + 1; left--; }
+    for (let i = 0; i < parts.length && left > 0; i++) { share[parts[i].id][target] = (share[parts[i].id][target] || 0) + 1; left--; }
+    return 0;
+  };
+
+  // Caminho principal: usa o log (sabe qual assimiladora capturou o quê).
+  const assimEvents = (log ?? []).filter((e) => e.side === side && e.action === "assim" && e.amount > 0);
+  if (assimEvents.length > 0) {
+    // Soma por (target) o que o log contabilizou, pra bater com `assimilated` (total real).
+    const byTargetLogged: Record<string, number> = {};
+    for (const e of assimEvents) byTargetLogged[e.target] = (byTargetLogged[e.target] || 0) + e.amount;
+    for (const e of assimEvents) {
+      const totalReal = assimilated[e.target] || 0;
+      const totalLog = byTargetLogged[e.target] || 0;
+      if (totalLog <= 0) continue;
+      // Escala a parcela do evento pro total REAL daquele target (evita diferença por arredondamento).
+      const n = Math.round((e.amount / totalLog) * totalReal);
+      splitByShip(e.target, e.ship, n);
+    }
+    return share;
   }
+
+  // Fallback (sem log): reparte por total de assimiladoras (comportamento antigo).
+  for (const type of Object.keys(assimilated)) splitByShip(type, "", assimilated[type] || 0);
   return share;
 }
 
@@ -580,14 +621,16 @@ export async function resolveSiege(target: { galaxy: number; system: number; slo
     for (const r of keys) roids[r] -= roundCap[r];
   }
 
+  // Parcela de assimilação por contribuinte, pela assimiladora QUE CAPTUROU (usa o log).
+  // Vale tanto pra DISTRIBUIÇÃO REAL das naves quanto pro relatório — a mesma regra, sem
+  // o aliado abocanhar naves capturadas por assimiladora que ele não trouxe (bug Felipe).
+  const aAssimShare = assimiShareByContributor(atkContribs, aAssim, st.log, "a");
+  const dAssimShare = assimiShareByContributor(defContribs, dAssim, st.log, "d");
   // Sobreviventes -> distribui de volta a cada frota/contribuinte.
   // aAssim = o que o ATACANTE assimilou (entrou em st.aActive) -> vai pra frota atacante com assimiladora.
   // dAssim = o que a DEFESA assimilou (entrou em st.dActive) -> vai pra frota defensora com assimiladora.
-  const aDist = distributeUnits(survivors(st.aActive, st.aPem), atkContribs, aAssim);
-  const dDist = distributeUnits(survivors(st.dActive, st.dPem), defContribs, dAssim);
-  // Parcela de assimilação por contribuinte (pro relatório mostrar o que CADA defensor
-  // de fato ganhou, não o total do lado). "base" = dono do planeta; id da frota = aliado.
-  const dAssimShare = assimiShareByContributor(defContribs, dAssim);
+  const aDist = distributeUnits(survivors(st.aActive, st.aPem), atkContribs, aAssim, aAssimShare);
+  const dDist = distributeUnits(survivors(st.dActive, st.dPem), defContribs, dAssim, dAssimShare);
   const assimRows = (m: UnitMap) => Object.entries(m).filter(([, q]) => q > 0).map(([name, count]) => ({ name, count }));
 
   // Persiste a defesa (base + frotas defensoras) e os roids restantes.
