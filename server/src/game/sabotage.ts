@@ -59,7 +59,7 @@ function sabotageChance(attackerAE: number, attackerRace: string, targetCE: numb
 export const SABOTAGES: SabotageDef[] = [
   { key: "explosao_mina", name: "Explosão de Mina", building: "sabSistemasMineracao", ticks: 4, plut: 15000, desc: "Reduz a produção de recursos do alvo em 50% por 4 ticks.", category: "economica" },
   { key: "blackout", name: "Blackout Industrial", building: "sabEquipeProducao", ticks: 6, plut: 10000, desc: "Atrasa a produção de naves do alvo em 4 ticks.", category: "industrial" },
-  { key: "roubo_recursos", name: "Roubo de Recursos", building: "sabInfiltracao", ticks: 8, plut: 18000, desc: "Rouba ~8% dos recursos do alvo e destrói outros ~8%.", category: "roubo" },
+  { key: "roubo_recursos", name: "Roubo de Recursos", building: "sabInfiltracao", ticks: 8, plut: 18000, desc: "Rouba 15% dos recursos do alvo e destrói outros 15%.", category: "roubo" },
   { key: "vazamento", name: "Vazamento Radioativo", building: "sabEquipeMineracao", ticks: 10, plut: 90000, desc: "Reduz a produção do alvo em 75% por 6 ticks.", category: "economica" },
   { key: "virus", name: "Vírus Industrial", building: "sabProducaoAvancada", ticks: 12, plut: 70000, desc: "Atrasa a produção de naves do alvo em 16 ticks.", category: "tech" },
   { key: "forjar_ordem", name: "Forjar Ordem", building: "sabProducaoAvancada", ticks: 6, plut: 180000, desc: "Faz TODAS as frotas do alvo recuarem (até as que já estão defendendo).", category: "informacao" },
@@ -107,16 +107,8 @@ export async function executeSabotage(saboteurPlanetId: string, target: { galaxy
   if (isProtected(me, nowTickSab)) throw new Error("Você está sob proteção — não pode sabotar enquanto estiver protegido (desative o escudo primeiro).");
   if (isProtected(tgt, nowTickSab)) throw new Error("Alvo sob proteção — não pode ser sabotado enquanto estiver protegido.");
 
-  // Restrição de pontuação (mesma do ataque): só sabota alvos dentro do range.
-  // (Espionagem NÃO tem essa restrição — pode em qualquer um.)
-  const myFleets = await prisma.fleet.findMany({ where: { ownerPlanetId: me.id }, select: { units: true } });
-  const tgtFleets = await prisma.fleet.findMany({ where: { ownerPlanetId: tgt.id }, select: { units: true } });
-  const myScore = planetScore(me, myFleets.reduce((acc, f) => addUnits(acc, parseUnits(f.units)), parseUnits(me.units)));
-  const tgtScore = planetScore(tgt, tgtFleets.reduce((acc, f) => addUnits(acc, parseUnits(f.units)), parseUnits(tgt.units)));
-  if (myScore > 0 && tgtScore < (myScore * ATTACK_RANGE_MIN_PCT) / 100) {
-    throw new Error(`Alvo fora do seu alcance: a pontuação dele é menor que ${ATTACK_RANGE_MIN_PCT}% da sua`);
-  }
-
+  // SEM restrição de alcance: sabotagem pode ser mandada em QUALQUER planeta, independente
+  // da pontuação (igual à espionagem). Pedido do FC — forte pode sabotar fraco e vice-versa.
   const tick = (await prisma.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;
   const cd = await prisma.sabotageCooldown.findUnique({ where: { planetId: saboteurPlanetId } });
   if (cd && tick - cd.lastTick < SAB_COOLDOWN) throw new Error(`Aguarde ${SAB_COOLDOWN - (tick - cd.lastTick)} tick(s) para sabotar de novo`);
@@ -185,8 +177,9 @@ async function applySabotageEffect(saboteurPlanetId: string, target: { galaxy: n
       detail = `produção de naves atrasada em ${add} ticks`; break;
     }
     case "roubo_recursos": {
-      // Nerfado: rouba ~1/12 (≈8%) e destrói outro ~1/12 (destruição = roubo, não 2x).
-      const steal = { m: Math.floor(tgt.metalium / 12), c: Math.floor(tgt.carbonum / 12), p: Math.floor(tgt.plutonium / 12) };
+      // Rouba 15% dos recursos do alvo (vai pro saboteur) e destrói outros 15% (perda total
+      // de 30% do estoque do alvo). Mais forte: 8% era pouco pra valer a pena (pedido do FC).
+      const steal = { m: Math.floor(tgt.metalium * 0.15), c: Math.floor(tgt.carbonum * 0.15), p: Math.floor(tgt.plutonium * 0.15) };
       const lose = { m: steal.m * 2, c: steal.c * 2, p: steal.p * 2 }; // metade vai pro saboteur, metade é destruída
       await prisma.planet.update({ where: { id: tgt.id }, data: { metalium: { decrement: lose.m }, carbonum: { decrement: lose.c }, plutonium: { decrement: lose.p } } });
       await prisma.planet.update({ where: { id: saboteurPlanetId }, data: { metalium: { increment: steal.m }, carbonum: { increment: steal.c }, plutonium: { increment: steal.p } } }).catch(() => {});
