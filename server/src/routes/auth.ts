@@ -46,7 +46,11 @@ const registerSchema = z.object({
   planetName: z.string().min(1).max(30).optional(),
   preposition: z.enum(["de", "da", "do"]).optional(),
   race: z.enum(RACE_KEYS as [string, ...string[]]),
-  whatsapp: z.string().max(30).optional(),
+  // Nome real e telefone OBRIGATÓRIOS: precisamos pra contato/reativação (chamar o
+  // pessoal de volta pro jogo). Telefone com pelo menos 8 dígitos.
+  fullName: z.string().trim().min(2, "Informe seu nome completo").max(60),
+  whatsapp: z.string().trim().min(8, "Informe um telefone válido").max(30)
+    .refine((v) => (v.match(/\d/g)?.length ?? 0) >= 8, "Telefone precisa ter pelo menos 8 dígitos"),
 });
 
 // Acha um slot livre no mapa. ESTRATÉGIA EQUILIBRADA: abre só o número de galáxias
@@ -120,7 +124,7 @@ authRouter.post("/register", async (req, res) => {
   if (!parsed.success) {
     return res.status(400).json({ error: "Dados invalidos", details: parsed.error.flatten() });
   }
-  const { email, username, password, planetName, preposition, race, whatsapp } = parsed.data;
+  const { email, username, password, planetName, preposition, race, whatsapp, fullName } = parsed.data;
 
   const exists = await prisma.user.findFirst({
     where: { OR: [{ email }, { username }] },
@@ -143,7 +147,8 @@ authRouter.post("/register", async (req, res) => {
         race,
         // Já escolheu a raça do round atual no registro — não cai na tela obrigatória.
         raceRound: gs?.roundStartAt ?? null,
-        whatsapp: whatsapp?.trim() || null,
+        fullName: fullName.trim(),
+        whatsapp: whatsapp.trim(),
         planet: {
           create: {
             name: planetName?.trim() || `Planeta de ${username}`,

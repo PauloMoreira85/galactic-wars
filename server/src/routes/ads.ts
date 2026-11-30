@@ -29,6 +29,16 @@ adsRouter.get("/admin/all", requireAuth, requireAdmin, async (_req, res) => {
   res.json({ ads });
 });
 
+// Lista de CONTATOS dos jogadores (só admin): pra chamar o pessoal de volta pro jogo.
+// Nome, e-mail, telefone, último acesso, raça — ordenado por quem sumiu há mais tempo.
+adsRouter.get("/admin/contacts", requireAuth, requireAdmin, async (_req, res) => {
+  const users = await prisma.user.findMany({
+    select: { username: true, fullName: true, email: true, whatsapp: true, lastSeen: true, createdAt: true, race: true },
+    orderBy: { lastSeen: "asc" }, // quem sumiu há mais tempo primeiro
+  });
+  res.json({ contacts: users });
+});
+
 adsRouter.post("/admin", requireAuth, requireAdmin, async (req, res) => {
   const p = adSchema.safeParse(req.body);
   if (!p.success) return res.status(400).json({ error: p.error.issues[0]?.message ?? "Dados inválidos" });

@@ -21,6 +21,7 @@ export function Auth({ onAuthed }: { onAuthed: () => void }) {
   const [email, setEmail] = useState("");
   const [username, setUsername] = useState("");
   const [planetName, setPlanetName] = useState("");
+  const [fullName, setFullName] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
   const [preposition, setPreposition] = useState("de");
   const [password, setPassword] = useState("");
@@ -51,12 +52,17 @@ export function Auth({ onAuthed }: { onAuthed: () => void }) {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+    // Nome real e telefone são obrigatórios no cadastro (contato/reativação).
+    if (mode === "register") {
+      if (fullName.trim().length < 2) { setError("Informe seu nome completo."); return; }
+      if ((whatsapp.match(/\d/g)?.length ?? 0) < 8) { setError("Informe um telefone válido (com DDD)."); return; }
+    }
     setBusy(true);
     try {
       const res =
         mode === "login"
           ? await api.login({ login, password })
-          : await api.register({ email, username, password, planetName, preposition, race, whatsapp });
+          : await api.register({ email, username, password, planetName, preposition, race, whatsapp, fullName });
       // Meta Pixel: marca o cadastro concluído (só dispara se o Pixel estiver
       // configurado no index.html). É o evento de conversão que os ads otimizam.
       if (mode === "register") {
@@ -226,8 +232,10 @@ export function Auth({ onAuthed }: { onAuthed: () => void }) {
             />
           ) : (
             <>
-              <input placeholder="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
-              <input placeholder="WhatsApp (opcional — p/ premiação)" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} />
+              <input placeholder="Seu nome completo" value={fullName} onChange={(e) => setFullName(e.target.value)} autoFocus />
+              <input placeholder="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+              <input placeholder="Telefone / WhatsApp (com DDD)" type="tel" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} />
+              <div className="cost" style={{ fontSize: 11, marginTop: -4, marginBottom: 6, opacity: 0.8 }}>Nome, e-mail e telefone são usados só pra contato do jogo (avisos, premiação) — nunca compartilhados.</div>
               <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                 <input placeholder="Nome do líder" value={username} onChange={(e) => setUsername(e.target.value)} style={{ flex: 1, minWidth: 140, margin: 0 }} />
                 <select value={preposition} onChange={(e) => setPreposition(e.target.value)}

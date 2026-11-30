@@ -224,7 +224,8 @@ export const api = {
     planetName?: string;
     preposition?: string;
     race: string;
-    whatsapp?: string;
+    whatsapp: string;
+    fullName: string;
   }) => request<{ token: string; username: string }>("/auth/register", {
     method: "POST",
     body: JSON.stringify(body),
@@ -623,6 +624,7 @@ export const api = {
   adClick: (id: string) => request<{ ok: boolean }>(`/ads/${id}/click`, { method: "POST" }).catch(() => {}),
   // Admin
   adminAds: () => request<{ ads: AdminAd[] }>("/ads/admin/all"),
+  adminContacts: () => request<{ contacts: { username: string; fullName: string | null; email: string; whatsapp: string | null; lastSeen: string; createdAt: string; race: string }[] }>("/ads/admin/contacts"),
   adminAdCreate: (body: AdInput) => request<{ ad: AdminAd }>("/ads/admin", { method: "POST", body: JSON.stringify(body) }),
   adminAdUpdate: (id: string, body: Partial<AdInput>) => request<{ ad: AdminAd }>(`/ads/admin/${id}`, { method: "PUT", body: JSON.stringify(body) }),
   adminAdDelete: (id: string) => request<{ ok: boolean }>(`/ads/admin/${id}`, { method: "DELETE" }),

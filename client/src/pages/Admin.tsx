@@ -54,9 +54,12 @@ export function Admin() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [contacts, setContacts] = useState<Awaited<ReturnType<typeof api.adminContacts>>["contacts"]>([]);
+  const [showContacts, setShowContacts] = useState(false);
 
   async function load() {
     try { setAds((await api.adminAds()).ads); } catch (e: any) { setErr(e.message ?? "Falha"); }
+    try { setContacts((await api.adminContacts()).contacts); } catch { /* sem contatos */ }
   }
   useEffect(() => {
     api.me().then((v) => {
@@ -64,6 +67,34 @@ export function Admin() {
       if (v.admin) load();
     }).catch(() => setAllowed(false));
   }, []);
+
+  // Exporta os contatos como CSV (abre no Excel). Escapa aspas/; pra não quebrar colunas.
+  function exportContactsCSV() {
+    const esc = (s: any) => `"${String(s ?? "").replace(/"/g, '""')}"`;
+    const header = ["Nome", "Lider", "Email", "Telefone", "Raca", "Ultimo acesso", "Cadastro"];
+    const lines = contacts.map((c) => [c.fullName, c.username, c.email, c.whatsapp, c.race,
+      new Date(c.lastSeen).toLocaleString("pt-BR"), new Date(c.createdAt).toLocaleDateString("pt-BR")].map(esc).join(";"));
+    const csv = "﻿" + [header.join(";"), ...lines].join("\r\n"); // BOM p/ Excel abrir UTF-8
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `contatos-galacticwar-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+  // Link "chamar no WhatsApp": só dígitos, assume BR (55) se não começar com 55.
+  function waLink(phone: string | null, name: string | null) {
+    if (!phone) return null;
+    let d = phone.replace(/\D/g, "");
+    if (d.length < 8) return null;
+    if (!d.startsWith("55")) d = "55" + d;
+    const msg = encodeURIComponent(`Olá${name ? " " + name.split(" ")[0] : ""}! O Galactic War está com round novo — bora voltar a jogar? 🚀 https://galacticwar.com.br`);
+    return `https://wa.me/${d}?text=${msg}`;
+  }
+  function daysAgo(iso: string) {
+    const d = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
+    return d <= 0 ? "hoje" : d === 1 ? "ontem" : `${d}d atrás`;
+  }
 
   function reset() { setForm(EMPTY); setEditingId(null); setErr(""); }
   function edit(ad: AdminAd) {
@@ -111,8 +142,42 @@ export function Admin() {
   return (
     <div className="app" style={{ display: "block", padding: 24, maxWidth: 900, margin: "0 auto" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <h1 style={{ margin: 0 }}>🛠️ Admin — Anunciantes</h1>
+        <h1 style={{ margin: 0 }}>🛠️ Admin</h1>
         <a className="link" href="/">← voltar ao jogo</a>
+      </div>
+
+      {/* Contatos dos jogadores — pra chamar o pessoal de volta pro jogo. */}
+      <div className="panel" style={{ marginTop: 14 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+          <h2 style={{ margin: 0 }}>📇 Contatos dos jogadores ({contacts.length})</h2>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button onClick={() => setShowContacts((v) => !v)} style={{ fontSize: 13 }}>{showContacts ? "Esconder lista" : "Ver lista"}</button>
+            <button onClick={exportContactsCSV} disabled={contacts.length === 0} style={{ fontSize: 13 }}>⬇️ Exportar CSV</button>
+          </div>
+        </div>
+        <div className="cost" style={{ fontSize: 12, marginTop: 4 }}>Ordenado por quem está sumido há mais tempo. Clique em 💬 pra chamar no WhatsApp.</div>
+        {showContacts && (
+          <div style={{ overflowX: "auto", marginTop: 10 }}>
+            <table>
+              <thead><tr><th>Nome</th><th>Líder</th><th className="hide-sm">Email</th><th>Telefone</th><th>Últ. acesso</th><th>WA</th></tr></thead>
+              <tbody>
+                {contacts.map((c) => {
+                  const wa = waLink(c.whatsapp, c.fullName);
+                  return (
+                    <tr key={c.username}>
+                      <td>{c.fullName ?? <span className="roid-count">—</span>}</td>
+                      <td><b>{c.username}</b></td>
+                      <td className="hide-sm roid-count">{c.email}</td>
+                      <td className="roid-count">{c.whatsapp ?? <span style={{ opacity: 0.5 }}>—</span>}</td>
+                      <td className="roid-count" title={new Date(c.lastSeen).toLocaleString("pt-BR")}>{daysAgo(c.lastSeen)}</td>
+                      <td>{wa ? <a className="link" href={wa} target="_blank" rel="noreferrer" title="chamar no WhatsApp">💬</a> : <span style={{ opacity: 0.4 }}>—</span>}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       <div className="panel" style={{ marginTop: 14 }}>

@@ -30,7 +30,8 @@ model User {
   resetToken   String?
   resetExpires DateTime?
   // Dados de perfil (editáveis na "Minha Conta").
-  whatsapp  String?  // contato (premiação) — privado
+  fullName  String?  // nome real do jogador (contato/reativação) — privado
+  whatsapp  String?  // telefone/WhatsApp (contato, premiação) — privado
   pixKey    String?  // chave PIX (premiação) — privado
   avatar    String?  // foto do comandante (data URL base64, limitada)
   // Notificações push DESLIGADAS pelo jogador (JSON array de tags: ataque, pm,
