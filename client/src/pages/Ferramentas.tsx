@@ -184,6 +184,10 @@ function Calculadora() {
   // a frota total (agente Militar). Cada uma pode ir pro Ataque ou pra Defesa.
   const [hashInfo, setHashInfo] = useState<{ targetName: string; targetCoords: string; commander?: string; race?: string } | null>(null);
   const [hashSources, setHashSources] = useState<{ label: string; detail?: string; units: Record<string, number>; total: number }[]>([]);
+  // MINHAS naves: base + cada frota minha, pra adicionar no ataque/defesa sem digitar.
+  const [mySources, setMySources] = useState<{ label: string; detail?: string; units: Record<string, number>; total: number }[]>([]);
+  const [myBusy, setMyBusy] = useState(false);
+  const [myMsg, setMyMsg] = useState("");
 
   useEffect(() => { api.toolUnits().then((d) => setUnits(d.units)).catch(() => {}); }, []);
   // Preset vindo da Galáxia ("🎯 Simular"): hash do alvo pra carregar na defesa.
@@ -301,6 +305,34 @@ function Calculadora() {
     setHashMsg(`✅ Tudo importado: ${fmt(totalOf(total))} nave(s) (base + ${hashSources.length - (hashSources.some((s) => s.label === "Naves na base") ? 1 : 0)} frota(s)) → ${side === "a" ? "ATAQUE ⚔️" : "DEFESA 🛡️"}.`);
   }
 
+  // Carrega as MINHAS naves: base (planeta) + cada frota minha. Pra simular sem digitar.
+  async function loadMine() {
+    setMyBusy(true); setMyMsg("");
+    try {
+      const [me, fl] = await Promise.all([api.me(), api.fleets()]);
+      const sources: { label: string; detail?: string; units: Record<string, number>; total: number }[] = [];
+      const base: Record<string, number> = {};
+      for (const u of me.units ?? []) { const v = Number(u.count) || 0; if (v > 0) base[u.name] = v; }
+      if (totalOf(base) > 0) sources.push({ label: "Minha base", units: base, total: totalOf(base) });
+      for (const f of fl.fleets ?? []) {
+        const u = cleanUnits(f.units); if (totalOf(u) === 0) continue;
+        const det = [f.status, f.target && f.target !== "—" ? `→ ${f.target}` : "", f.ticksRemaining ? `${f.ticksRemaining}t` : ""].filter(Boolean).join(" · ");
+        sources.push({ label: f.name || "Frota", detail: det || undefined, units: u, total: totalOf(u) });
+      }
+      if (sources.length === 0) { setMyMsg("Você não tem naves na base nem em frotas."); setMySources([]); return; }
+      setMySources(sources);
+      setMyMsg(`Carregado: ${sources.length} fonte(s). Escolha o que adicionar ao Ataque ou Defesa.`);
+    } catch (e: any) { setMyMsg(`❌ ${e.message ?? "Falha ao carregar suas naves"}`); }
+    finally { setMyBusy(false); }
+  }
+  // Soma todas as minhas fontes (base + frotas) num lado.
+  function applyAllMine(side: "a" | "d") {
+    const total: Record<string, number> = {};
+    for (const s of mySources) for (const [n, q] of Object.entries(s.units)) total[n] = (total[n] || 0) + q;
+    if (side === "a") setAtk(total); else setDef(total);
+    setMyMsg(`✅ Todas as suas naves (${fmt(totalOf(total))}) → ${side === "a" ? "ATAQUE ⚔️" : "DEFESA 🛡️"}.`);
+  }
+
   const VERDICT: Record<SimResult["winner"], string> = {
     atacante: "⚔️ Atacante VENCE — defesa aniquilada",
     defesa: "🛡️ Defesa SEGURA — atacante aniquilado",
@@ -352,6 +384,39 @@ function Calculadora() {
       <div className="cost" style={{ marginBottom: 10 }}>
         Monte a frota de <b>ataque</b> e a de <b>defesa</b> (qualquer raça) e simule o combate por <b>3 ticks</b> com o motor real do jogo
         (iniciativa, alvos por classe, CMA, PEM, assimilação). Use pra decidir: <b>mandar mais defesa</b> ou <b>recuar o ataque</b>.
+      </div>
+
+      {/* MINHAS naves: base + minhas frotas, pra adicionar sem digitar. */}
+      <div style={{ background: "rgba(75,212,122,0.07)", border: "1px solid var(--border)", borderRadius: 8, padding: "10px 12px", marginBottom: 12 }}>
+        <div className="cost" style={{ marginBottom: 8, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          🚀 <b>Minhas naves</b> — carregue a sua base e suas frotas pra adicionar no ataque ⚔️ ou defesa 🛡️ sem digitar.
+          <button disabled={myBusy} onClick={loadMine} style={{ padding: "4px 10px" }}>{myBusy ? "carregando…" : "carregar minhas naves"}</button>
+        </div>
+        {mySources.length > 0 && (
+          <div>
+            {mySources.length > 1 && (
+              <div style={{ display: "flex", gap: 8, marginBottom: 8, flexWrap: "wrap" }}>
+                <b className="roid-count" style={{ alignSelf: "center" }}>Adicionar TODAS ({fmt(mySources.reduce((a, s) => a + s.total, 0))} naves):</b>
+                <button onClick={() => applyAllMine("a")} style={{ padding: "4px 12px" }}>⚔️ Ataque</button>
+                <button onClick={() => applyAllMine("d")} style={{ padding: "4px 12px" }}>🛡️ Defesa</button>
+              </div>
+            )}
+            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              {mySources.map((s, i) => (
+                <div key={i} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", background: "rgba(0,0,0,0.25)", border: "1px solid var(--border)", borderRadius: 6, padding: "6px 8px" }}>
+                  <div style={{ flex: "1 1 220px", minWidth: 180 }}>
+                    <b>{s.label}</b> <span className="roid-count">· {fmt(s.total)} nave(s)</span>
+                    {s.detail && <span className="roid-count" style={{ fontSize: 11 }}> · {s.detail}</span>}
+                    <div className="roid-count" style={{ fontSize: 11, opacity: 0.8 }}>{Object.entries(s.units).map(([n, q]) => `${fmt(q)}× ${n}`).join(" · ")}</div>
+                  </div>
+                  <button onClick={() => applySource(s.units, "a")} style={{ padding: "4px 10px" }}>⚔️ Ataque</button>
+                  <button onClick={() => applySource(s.units, "d")} style={{ padding: "4px 10px" }}>🛡️ Defesa</button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+        {myMsg && <div className="roid-count" style={{ marginTop: 6, fontSize: 12 }}>{myMsg}</div>}
       </div>
 
       {/* Importar frota de uma espionagem (evita digitar nave por nave). */}
