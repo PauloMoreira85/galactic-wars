@@ -293,10 +293,15 @@ body::after {
 .discord-btn b { display: block; font-family: "Orbitron", sans-serif; font-size: 15px; letter-spacing: 0.5px; }
 .discord-btn small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
 
+/* hide-lg: só aparece no celular (≤640px). No desktop fica escondido — usado
+   quando a info já está numa coluna própria que o mobile esconde (ex: coord no rank). */
+.hide-lg { display: none; }
+
 @media (max-width: 640px) {
   /* Esconde colunas secundárias de tabela no celular (ex: Combates), pra
      caber tudo sem rolar pro lado — inclusive o botão de ação. */
   .hide-sm { display: none !important; }
+  .hide-lg { display: block; }
   .race-show, .race-show.flip { flex-direction: column; }
   .race-show-char, .race-show-char img, .race-show-char video { width: 100%; }
   .race-show-char img, .race-show-char video { height: 360px; }

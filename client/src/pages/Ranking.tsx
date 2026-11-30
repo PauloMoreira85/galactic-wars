@@ -137,7 +137,7 @@ function RankPlanetas() {
               <tr key={oficial} ref={r.you ? myRowRef : undefined} className={r.you ? "rank-me" : undefined}>
                 <td className="rank-num">{r.you && "⭐ "}{oficial + 1}º</td>
                 <td><b>{r.username}</b>{r.you && <span className="roid-count" style={{ color: "var(--accent)" }}> (você)</span>}</td>
-                <td>{r.planet}</td>
+                <td>{r.planet}<div className="hide-lg roid-count" style={{ fontSize: 11 }}><CoordLink c={r.coords} /></div></td>
                 <td className="hide-sm"><CoordLink c={r.coords} /></td>
                 <td>{r.you ? <span className="roid-count">–</span> : <Relacoes sameGalaxy={r.sameGalaxy} ally={r.ally} iAttack={r.iAttack} attacksMe={r.attacksMe} attacksMyGalaxy={r.attacksMyGalaxy} attacksAlly={r.attacksAlly} />}</td>
                 <td>{fmt(r.score)}</td>

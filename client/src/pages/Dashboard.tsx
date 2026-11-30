@@ -145,37 +145,37 @@ interface MenuItem {
 // por linhas, só texto. Itens ainda não implementados ficam marcados "soon".
 const MENU: MenuItem[][] = [
   [
-    { key: "planeta", label: "Página Principal" },
-    { key: "noticias", label: "Notícias" },
+    { key: "planeta", label: "🪐 Página Principal" },
+    { key: "noticias", label: "📰 Notícias" },
     { key: "missoes", label: "🎖️ Missões" },
-    { key: "galaxia", label: "Galáxia" },
-    { key: "combates", label: "Combates" },
-    { key: "trafego", label: "Tráfego" },
-    { key: "frotas", label: "Frotas" },
+    { key: "galaxia", label: "🌌 Galáxia" },
+    { key: "combates", label: "⚔️ Combates" },
+    { key: "trafego", label: "📡 Tráfego" },
+    { key: "frotas", label: "🚀 Frotas" },
   ],
   [
-    { key: "recursos", label: "Recursos" },
-    { key: "tecnologia", label: "Tecnologia" },
-    { key: "naves", label: "Naves" },
+    { key: "recursos", label: "💎 Recursos" },
+    { key: "tecnologia", label: "🔬 Tecnologia" },
+    { key: "naves", label: "🛠️ Naves" },
   ],
   [
-    { key: "intel", label: "Inteligência" },
-    { key: "sabotagem", label: "Sabotagem" },
+    { key: "intel", label: "🛰️ Inteligência" },
+    { key: "sabotagem", label: "🕵️ Sabotagem" },
   ],
   [
-    { key: "forumgalaxia", label: "Fórum da Galáxia" },
-    { key: "mensagens", label: "Mensagem Privada" },
-    { key: "forum", label: "Fórum do Universo" },
+    { key: "forumgalaxia", label: "💬 Fórum da Galáxia" },
+    { key: "mensagens", label: "✉️ Mensagem Privada" },
+    { key: "forum", label: "🗣️ Fórum do Universo" },
     { key: "chat", label: "💬 Chat do Universo" },
-    { key: "chatGalaxia", label: "🌌 Chat da Galáxia" },
+    { key: "chatGalaxia", label: "🌠 Chat da Galáxia" },
     // 🤝 Chat da Aliança e ⚔️ Sala de Ataque são injetados aqui no render,
     // só pra quem está numa aliança (marcados com as keys chatAlianca/chatAtaque).
   ],
   [
-    { key: "anotacoes", label: "Anotações", soon: true },
-    { key: "enquetes", label: "Enquetes", soon: true },
-    { key: "amigos", label: "Lista de Amigos", soon: true },
-    { key: "indique", label: "Indique a um amigo", soon: true },
+    { key: "anotacoes", label: "📝 Anotações", soon: true },
+    { key: "enquetes", label: "📊 Enquetes", soon: true },
+    { key: "amigos", label: "👥 Lista de Amigos", soon: true },
+    { key: "indique", label: "🎁 Indique a um amigo", soon: true },
   ],
   [
     { key: "votacao", label: "🏛️ Votação / Governo" },
@@ -183,14 +183,14 @@ const MENU: MenuItem[][] = [
     // no render, só pra quem ocupa o cargo (marcados com a key cargo*).
   ],
   [
-    { key: "aliancas", label: "Alianças" },
-    { key: "ranking", label: "Rankings" },
-    { key: "associados", label: "Associados" },
-    { key: "preferencias", label: "Preferências" },
+    { key: "aliancas", label: "🤝 Alianças" },
+    { key: "ranking", label: "🏆 Rankings" },
+    { key: "associados", label: "⭐ Associados" },
+    { key: "preferencias", label: "⚙️ Preferências" },
   ],
   [
-    { key: "ferramentas", label: "Ferramentas" },
-    { key: "equipe", label: "Equipe Galactic War", soon: true },
+    { key: "ferramentas", label: "🧰 Ferramentas" },
+    { key: "equipe", label: "👔 Equipe Galactic War", soon: true },
   ],
 ];
 
