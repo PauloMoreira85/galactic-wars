@@ -148,10 +148,10 @@ export async function executeSabotage(saboteurPlanetId: string, target: { galaxy
     // Log + notícia pro saboteur: tentativa falha também entra no histórico.
     await prisma.sabotageLog.create({ data: {
       saboteurPlanetId: me.id, targetGalaxy: target.galaxy, targetSystem: target.system, targetSlot: target.slot,
-      targetName: tgt.name, key, success: false, detail: `barrada pela contra-espionagem (sua chance era ${Math.round(succ * 100)}%, seu AE ${myAE})`, tick,
+      targetName: tgt.name, key, success: false, detail: `barrada pela contra-espionagem do alvo`, tick,
     } }).catch(() => {});
     await addNews(me.id, tick, `🛡️ Sua sabotagem (${def.name}) em ${tgt.name} (${coord}) foi barrada pela contra-espionagem`);
-    return { success: false, message: `A sabotagem falhou (sua chance era ${Math.round(succ * 100)}%, seu AE ${myAE}). Custou ${def.plut} de plutônio.` };
+    return { success: false, message: `A sabotagem foi barrada pela contra-espionagem do alvo. Custou ${def.plut} de plutônio.` };
   }
 
   // Sucesso no lançamento: o efeito leva `def.ticks` ticks pra concluir.
@@ -229,7 +229,7 @@ async function applySabotageEffect(saboteurPlanetId: string, target: { galaxy: n
       // Suborno é TEMPORÁRIO (8 ticks): a CE cai pela metade agora e os agentes voltam
       // ao expirar. Guarda quanto foi cortado no `pct` pra processEffects restaurar.
       await prisma.planetEffect.create({ data: { planetId: tgt.id, kind: "briberestore", pct: cut, expiresTick: tick + SUBORNO_TICKS } });
-      detail = `subornou a contra-espionagem (CE ${ce} → ${left}) por ${SUBORNO_TICKS} ticks`; break;
+      detail = `subornou metade da contra-espionagem do alvo por ${SUBORNO_TICKS} ticks`; break;
     }
     case "isolamento": {
       const dur = 8;
