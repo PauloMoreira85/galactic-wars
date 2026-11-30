@@ -513,6 +513,7 @@ export const api = {
         dUnused?: { name: string; count: number }[];
         assimByDefense?: { name: string; count: number }[];
         assimByAttacker?: { name: string; count: number }[];
+        assimByYouDefender?: { name: string; count: number }[]; // sua parcela (defesa com aliados)
         log?: { side: "a" | "d"; ini: number; ship: string; count: number; target: string; shots: number; action: "pem" | "destroy" | "assim"; amount: number; chance: number; assimCost?: number }[];
       };
     }>(`/game/combats/${id}`),

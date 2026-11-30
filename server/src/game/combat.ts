@@ -140,6 +140,31 @@ function distributeUnits(survivors: UnitMap, contributors: { id: string; units: 
   return out;
 }
 
+// Quanto da assimilação coube a CADA contribuinte (mesma regra de peso da distributeUnits:
+// proporcional ao nº de assimiladoras que cada um trouxe). Usado só no RELATÓRIO, pra cada
+// defensor ver a SUA parcela de naves assimiladas (não o total do lado) — corrige a
+// confusão do Felipe ("assimilou 5+9 mas veio 3+5", pq o aliado ficou com o resto).
+function assimiShareByContributor(contributors: { id: string; units: UnitMap }[], assimilated: UnitMap): Record<string, UnitMap> {
+  const share: Record<string, UnitMap> = {};
+  for (const c of contributors) share[c.id] = {};
+  const assimCountOf = (c: { units: UnitMap }) =>
+    Object.keys(c.units).reduce((s, n) => s + (unitByName(n)?.tipo === "Assimiladora" ? (c.units[n] || 0) : 0), 0);
+  const holders = contributors.map((c) => ({ id: c.id, weight: assimCountOf(c) })).filter((h) => h.weight > 0);
+  const totalW = holders.reduce((s, h) => s + h.weight, 0);
+  for (const type of Object.keys(assimilated)) {
+    const n = Math.max(0, assimilated[type] || 0);
+    if (n <= 0) continue;
+    if (totalW <= 0) { if (contributors[0]) share[contributors[0].id][type] = n; continue; }
+    const parts = holders.map((h) => { const exact = (n * h.weight) / totalW; return { id: h.id, floor: Math.floor(exact), frac: exact - Math.floor(exact) }; });
+    let assigned = 0;
+    for (const p of parts) { share[p.id][type] = (share[p.id][type] || 0) + p.floor; assigned += p.floor; }
+    let left = n - assigned;
+    parts.sort((a, b) => b.frac - a.frac);
+    for (let i = 0; i < parts.length && left > 0; i++) { share[parts[i].id][type] = (share[parts[i].id][type] || 0) + 1; left--; }
+  }
+  return share;
+}
+
 // Uma unidade dispara contra o lado inimigo (alvos por classe; aplica já as baixas).
 // Retorna QUANTAS naves deste tipo foram EFETIVAMENTE necessárias (seus tiros de fato
 // surtiram efeito). O excedente (count − usadas) são naves que "sobraram sem atirar":
@@ -560,6 +585,10 @@ export async function resolveSiege(target: { galaxy: number; system: number; slo
   // dAssim = o que a DEFESA assimilou (entrou em st.dActive) -> vai pra frota defensora com assimiladora.
   const aDist = distributeUnits(survivors(st.aActive, st.aPem), atkContribs, aAssim);
   const dDist = distributeUnits(survivors(st.dActive, st.dPem), defContribs, dAssim);
+  // Parcela de assimilação por contribuinte (pro relatório mostrar o que CADA defensor
+  // de fato ganhou, não o total do lado). "base" = dono do planeta; id da frota = aliado.
+  const dAssimShare = assimiShareByContributor(defContribs, dAssim);
+  const assimRows = (m: UnitMap) => Object.entries(m).filter(([, q]) => q > 0).map(([name, count]) => ({ name, count }));
 
   // Persiste a defesa (base + frotas defensoras) e os roids restantes.
   await prisma.planet.update({ where: { id: def.id }, data: { units: stringifyUnits(dDist["base"] ?? {}), roidMetalium: roids.metalium, roidCarbonum: roids.carbonum, roidPlutonium: roids.plutonium } });
@@ -642,7 +671,9 @@ export async function resolveSiege(target: { galaxy: number; system: number; slo
       attackerCoords: `${atk.galaxy}:${atk.system}:${atk.slot}`, defenderCoords: `${def.galaxy}:${def.system}:${def.slot}`,
       winner: "engaged",
       capturedMetalium: roundCap.metalium, capturedCarbonum: roundCap.carbonum, capturedPlutonium: roundCap.plutonium,
-      report: JSON.stringify({ ...baseReport, attackerRace: raceTable(raceOf(atk.user.race)) }),
+      // assimByYouDefender = parcela do DONO da base (quem lê é o atacante, mas o bloco
+      // "defesa assimilou" deve refletir o que a base levou, não o total do lado).
+      report: JSON.stringify({ ...baseReport, attackerRace: raceTable(raceOf(atk.user.race)), assimByYouDefender: assimRows(dAssimShare["base"] ?? {}) }),
     }});
   }
   // Relatório também pros ALIADOS que mandaram defesa (donos das guarnições): sem
@@ -653,12 +684,16 @@ export async function resolveSiege(target: { galaxy: number; system: number; slo
   for (const allyId of garrOwners) {
     const ally = await prisma.planet.findUnique({ where: { id: allyId } });
     if (!ally) continue;
+    // Soma a parcela de assimilação de TODAS as frotas deste aliado (pode ter mandado +de1).
+    const myAssim: UnitMap = {};
+    for (const f of garr) if (f.ownerPlanetId === allyId) { const sh = dAssimShare[f.id] ?? {}; for (const n of Object.keys(sh)) myAssim[n] = (myAssim[n] || 0) + sh[n]; }
     await prisma.battleReport.create({ data: {
       tick, attackerPlanetId: def.id, defenderPlanetId: ally.id, // "defenderPlanetId" = o aliado (pra ele achar)
       attackerName: def.name, defenderName: ally.name,
       attackerCoords: `${def.galaxy}:${def.system}:${def.slot}`, defenderCoords: `${ally.galaxy}:${ally.system}:${ally.slot}`,
       winner: "ally-defense",
-      report: JSON.stringify({ ...baseReport, allyDefense: true, defendedCoords: `${def.galaxy}:${def.system}:${def.slot}`, defendedName: def.name }),
+      // assimByYouDefender = o que ESTE aliado assimilou (a parcela dele, não o total do lado).
+      report: JSON.stringify({ ...baseReport, allyDefense: true, defendedCoords: `${def.galaxy}:${def.system}:${def.slot}`, defendedName: def.name, assimByYouDefender: assimRows(myAssim) }),
     }});
   }
   // Moral do combate (canon): atacar planeta MAIS FORTE (+7/tick); atacar alvo

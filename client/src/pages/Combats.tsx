@@ -151,13 +151,30 @@ export function Combats() {
               elas VOLTAM na frota do assimilador. */}
           {((d.assimByDefense?.length ?? 0) > 0 || (d.assimByAttacker?.length ?? 0) > 0) && (
             <div style={{ display: "flex", gap: 24, flexWrap: "wrap", marginTop: 10, borderTop: "1px solid var(--border)", paddingTop: 10 }}>
-              {(d.assimByDefense?.length ?? 0) > 0 && (
+              {(d.assimByDefense?.length ?? 0) > 0 && (() => {
+                // Quando VOCÊ defendeu junto com aliados, a assimilação do lado é dividida
+                // (proporcional às assimiladoras de cada um). Mostra a SUA parcela em
+                // destaque e o total do lado como contexto — assim não parece que você
+                // "perdeu" naves (o aliado ficou com o resto).
+                const mine = d.assimByYouDefender ?? [];
+                const sumMine = mine.reduce((s, u) => s + u.count, 0);
+                const sumSide = d.assimByDefense!.reduce((s, u) => s + u.count, 0);
+                const sharedWithAllies = youIsDefender && sumMine > 0 && sumMine < sumSide;
+                return (
                 <div>
                   <div className="roid-count" title="naves do atacante capturadas pela defesa — voltam na frota do assimilador">🔧 Defesa assimilou {youIsDefender ? "(suas naves ganhas)" : ""}</div>
-                  <div style={{ color: "var(--accent)" }}>{d.assimByDefense!.map((u) => `${u.name} ×${fmt(u.count)}`).join(" · ")}</div>
+                  <div style={{ color: "var(--accent)" }}>
+                    {(youIsDefender && mine.length > 0 ? mine : d.assimByDefense!).map((u) => `${u.name} ×${fmt(u.count)}`).join(" · ")}
+                  </div>
+                  {sharedWithAllies && (
+                    <div className="roid-count" style={{ fontSize: 11, opacity: 0.85 }}>
+                      total do lado (dividido com aliados): {d.assimByDefense!.map((u) => `${u.name} ×${fmt(u.count)}`).join(" · ")}
+                    </div>
+                  )}
                   {youIsDefender && <div className="roid-count" style={{ fontSize: 11, opacity: 0.85 }}>voltam na sua frota quando ela retornar à base</div>}
                 </div>
-              )}
+                );
+              })()}
               {(d.assimByAttacker?.length ?? 0) > 0 && (
                 <div>
                   <div className="roid-count" title="naves da defesa capturadas pelo atacante — voltam na frota do assimilador">🔧 Atacante assimilou {!youIsDefender ? "(suas naves ganhas)" : ""}</div>
