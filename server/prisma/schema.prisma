@@ -556,12 +556,13 @@ model News {
 // Admin cria uma pergunta com opções; todos os jogadores votam uma vez. O voto é
 // por USUÁRIO (não por planeta) pra conta múltipla não votar várias vezes.
 model Poll {
-  id        String   @id @default(cuid())
-  question  String
-  options   String   // JSON: ["Sim", "Não", "Com ajuste"]
-  active    Boolean  @default(true)
-  createdAt DateTime @default(now())
-  votes     PollVote[]
+  id          String   @id @default(cuid())
+  question    String
+  description String?  // texto explicando a enquete (ex: a divisão dos times)
+  options     String   // JSON: ["Sim", "Não", "Com ajuste"]
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  votes       PollVote[]
 }
 
 model PollVote {

@@ -117,7 +117,10 @@ function AdminPollTools({ onChange }: { onChange: () => void }) {
       </div>
       <div style={{ borderTop: "1px solid var(--border)", marginTop: 12, paddingTop: 10 }}>
         <h3 style={{ margin: "0 0 6px" }}>📢 Aviso global (sem enquete)</h3>
-        <input placeholder="Mensagem pra todos (vira notícia)" value={bcast} onChange={(e) => setBcast(e.target.value)} />
+        <textarea placeholder="Mensagem pra todos (vira notícia) — pode ser longa, com os times etc."
+          value={bcast} onChange={(e) => setBcast(e.target.value)} rows={6}
+          style={{ width: "100%", resize: "vertical", background: "rgba(0,0,0,0.3)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6, padding: "8px", fontFamily: "inherit", fontSize: 14, boxSizing: "border-box" }} />
+        <div className="roid-count" style={{ fontSize: 11, textAlign: "right" }}>{bcast.length}/2000</div>
         <button type="button" onClick={broadcast} disabled={busy} style={{ fontSize: 13, marginTop: 6 }}>Enviar aviso a todos</button>
       </div>
       {msg && <div className="cost" style={{ marginTop: 8 }}>{msg}</div>}

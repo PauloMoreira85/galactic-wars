@@ -1847,7 +1847,7 @@ gameRouter.get("/polls", async (req: AuthedRequest, res) => {
     const votes = await prisma.pollVote.groupBy({ by: ["option"], where: { pollId: p.id }, _count: true });
     const opts: string[] = JSON.parse(p.options);
     const counts = opts.map((_, i) => votes.find((v) => v.option === i)?._count ?? 0);
-    return { id: p.id, question: p.question, options: opts, counts, total: counts.reduce((a, b) => a + b, 0), myVote: myBy.get(p.id) ?? null };
+    return { id: p.id, question: p.question, description: p.description ?? null, options: opts, counts, total: counts.reduce((a, b) => a + b, 0), myVote: myBy.get(p.id) ?? null };
   }));
   res.json({ polls: out });
 });
@@ -1870,11 +1870,12 @@ gameRouter.post("/polls/:id/vote", async (req: AuthedRequest, res) => {
 gameRouter.post("/admin/polls", requireAuth, requireAdmin, async (req: AuthedRequest, res) => {
   const parsed = z.object({
     question: z.string().trim().min(3).max(200),
+    description: z.string().trim().max(3000).optional(),
     options: z.array(z.string().trim().min(1).max(60)).min(2).max(10),
     notify: z.boolean().optional(),
   }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Dados inválidos (pergunta + 2 a 10 opções)" });
-  const poll = await prisma.poll.create({ data: { question: parsed.data.question, options: JSON.stringify(parsed.data.options) } });
+  const poll = await prisma.poll.create({ data: { question: parsed.data.question, description: parsed.data.description?.trim() || null, options: JSON.stringify(parsed.data.options) } });
   // Notícia pra todos os planetas (broadcast): avisa que há enquete nova pra votar.
   if (parsed.data.notify !== false) {
     const tickNow = (await prisma.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;
@@ -1894,7 +1895,7 @@ gameRouter.post("/admin/polls/:id/close", requireAuth, requireAdmin, async (req:
 
 // [ADMIN] Manda uma NOTÍCIA avulsa pra TODOS (sem enquete) — ex: avisar da divisão.
 gameRouter.post("/admin/broadcast", requireAuth, requireAdmin, async (req: AuthedRequest, res) => {
-  const parsed = z.object({ message: z.string().trim().min(1).max(500) }).safeParse(req.body);
+  const parsed = z.object({ message: z.string().trim().min(1).max(2000) }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Mensagem inválida" });
   const tickNow = (await prisma.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;
   const planets = await prisma.planet.findMany({ select: { id: true } });
