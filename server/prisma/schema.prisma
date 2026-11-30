@@ -360,15 +360,16 @@ model GalaxyState {
 
 // Relatório de espionagem guardado (Visualizar Espionagem).
 model SpyReport {
-  id           String   @id @default(cuid())
-  hash         String   @unique // código compartilhável p/ abrir nas Ferramentas
-  spyPlanetId  String
-  targetName   String
-  targetCoords String
-  agent        String
-  tick         Int
-  data         String   // JSON do intel
-  createdAt    DateTime @default(now())
+  id            String   @id @default(cuid())
+  hash          String   @unique // código compartilhável p/ abrir nas Ferramentas
+  spyPlanetId   String
+  targetPlanetId String?  // id ESTÁVEL do alvo (não muda ao trocar de galáxia)
+  targetName    String
+  targetCoords  String
+  agent         String
+  tick          Int
+  data          String   // JSON do intel
+  createdAt     DateTime @default(now())
 
   @@index([spyPlanetId])
 }

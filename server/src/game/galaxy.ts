@@ -570,10 +570,16 @@ export async function viewSystem(galaxy: number, system: number, viewer: { id: s
   // pra quem já espionou o alvo (fica salvo). Resto vê "?".
   const viewerGalId = viewer ? galaxyId(viewer.galaxy, viewer.system) : null;
   const isMG = !!viewer && gst?.mgPlanetId === viewer.id;
+  // Raça conhecida fica vinculada ao ID do planeta (estável), não à coordenada — assim
+  // continua aparecendo pra quem espionou mesmo depois do alvo mudar de galáxia.
+  // Fallback por nome cobre relatórios antigos (sem targetPlanetId gravado).
   const spiedRace = new Set<string>();
   if (viewer) {
-    const reports = await prisma.spyReport.findMany({ where: { spyPlanetId: viewer.id }, select: { targetCoords: true, targetName: true } });
-    reports.forEach((r) => spiedRace.add(`${r.targetCoords}|${r.targetName}`));
+    const reports = await prisma.spyReport.findMany({ where: { spyPlanetId: viewer.id }, select: { targetPlanetId: true, targetCoords: true, targetName: true } });
+    reports.forEach((r) => {
+      if (r.targetPlanetId) spiedRace.add(`id:${r.targetPlanetId}`); // novo: por ID (segue o planeta)
+      else spiedRace.add(`cn:${r.targetCoords}|${r.targetName}`);    // antigo: por coord+nome (compat)
+    });
   }
 
   const slots = [];
@@ -583,7 +589,7 @@ export async function viewSystem(galaxy: number, system: number, viewer: { id: s
     const idleMs = nowMs - new Date(p.user.lastSeen).getTime();
     // Online/inatividade só visível na própria galáxia; fora dela vem null.
     const sameGalaxy = viewerGalId == null || thisGalId === viewerGalId;
-    const showRace = viewer?.id === p.id || isMG || spiedRace.has(`${galaxy}:${system}:${slot}|${p.name}`);
+    const showRace = viewer?.id === p.id || isMG || spiedRace.has(`id:${p.id}`) || spiedRace.has(`cn:${galaxy}:${system}:${slot}|${p.name}`);
     slots.push({
       slot, occupied: true, planetId: p.id, name: p.name, preposition: p.preposition,
       commander: p.user.username,

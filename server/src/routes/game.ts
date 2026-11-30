@@ -639,7 +639,7 @@ gameRouter.post("/spy", async (req: AuthedRequest, res) => {
   try {
     await addNews(target.id, tk, `🛰️ Você foi espionado (${AGENT_FULL_NAME[agent]}) por ${myCoords}`);
     await prisma.spyReport.create({ data: {
-      hash, spyPlanetId: me.id, targetName: target.name, targetCoords: `${target.galaxy}:${target.system}:${target.slot}`,
+      hash, spyPlanetId: me.id, targetPlanetId: target.id, targetName: target.name, targetCoords: `${target.galaxy}:${target.system}:${target.slot}`,
       agent, tick: tk, data: JSON.stringify(intel),
     } });
   } catch (e) { console.error("[spy] aviso/relatório falhou (intel devolvido mesmo assim):", e); }
