@@ -4,6 +4,7 @@ import { CoordNavContext, CoordLink } from "../components/CoordLink";
 import { Galaxy } from "./Galaxy";
 import { Missoes } from "./Missoes";
 import { Trafego } from "./Trafego";
+import { Enquetes } from "./Enquetes";
 import { Frotas } from "./Frotas";
 import { Combats } from "./Combats";
 import { Votacao, FundoGalaxia, CargoCG, CargoME, CargoMG, CargoMD, InfoEconomia } from "./Governo";
@@ -134,7 +135,7 @@ function useRoundStatus(view: PlanetView | null) {
   return { label: "Próximo round", time: fmtDur(Math.floor((next - now) / 1000)) };
 }
 
-type Section = "planeta" | "missoes" | "galaxia" | "frotas" | "trafego" | "tecnologia" | "naves" | "recursos" | "combates" | "votacao" | "cargoCG" | "cargoME" | "cargoMG" | "cargoMD" | "economia" | "noticias" | "aliancas" | "ranking" | "associados" | "preferencias" | "forum" | "forumgalaxia" | "chat" | "chatGalaxia" | "chatAlianca" | "chatAtaque" | "mensagens" | "sabotagem" | "intel";
+type Section = "planeta" | "missoes" | "galaxia" | "frotas" | "trafego" | "tecnologia" | "naves" | "recursos" | "combates" | "votacao" | "cargoCG" | "cargoME" | "cargoMG" | "cargoMD" | "economia" | "noticias" | "aliancas" | "ranking" | "associados" | "preferencias" | "forum" | "forumgalaxia" | "chat" | "chatGalaxia" | "chatAlianca" | "chatAtaque" | "mensagens" | "sabotagem" | "intel" | "enquetes";
 
 interface MenuItem {
   key: string;
@@ -173,7 +174,7 @@ const MENU: MenuItem[][] = [
   ],
   [
     { key: "anotacoes", label: "📝 Anotações", soon: true },
-    { key: "enquetes", label: "📊 Enquetes", soon: true },
+    { key: "enquetes", label: "📊 Enquetes" },
     { key: "amigos", label: "👥 Lista de Amigos", soon: true },
     { key: "indique", label: "🎁 Indique a um amigo", soon: true },
   ],
@@ -224,6 +225,7 @@ const TITLES: Record<Section, string> = {
   mensagens: "Mensagem Privada",
   sabotagem: "Sabotagem",
   intel: "Inteligência",
+  enquetes: "Enquetes",
 };
 
 export function Dashboard({ onLogout }: { onLogout: () => void }) {
@@ -1078,6 +1080,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
         )}
 
         {section === "missoes" && <Missoes />}
+        {section === "enquetes" && <Enquetes />}
 
         {section === "galaxia" && <Galaxy view={view} gotoCoords={galaxyGoto} onChanged={refresh} onMessage={(c) => { setPmTo(c); setSection("mensagens"); }} />}
 

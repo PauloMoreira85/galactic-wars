@@ -552,6 +552,30 @@ model News {
   @@index([planetId])
 }
 
+// ===== Enquetes (votação global) =====
+// Admin cria uma pergunta com opções; todos os jogadores votam uma vez. O voto é
+// por USUÁRIO (não por planeta) pra conta múltipla não votar várias vezes.
+model Poll {
+  id        String   @id @default(cuid())
+  question  String
+  options   String   // JSON: ["Sim", "Não", "Com ajuste"]
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  votes     PollVote[]
+}
+
+model PollVote {
+  id       String @id @default(cuid())
+  pollId   String
+  poll     Poll   @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  userId   String
+  option   Int    // índice da opção escolhida (0-based)
+  createdAt DateTime @default(now())
+
+  @@unique([pollId, userId]) // 1 voto por usuário por enquete
+  @@index([pollId])
+}
+
 // Anti multi-conta: IPs de onde cada conta acessou (login/registro/jogo).
 // Duas contas que compartilham um IP ficam "linkadas" e não podem interagir
 // (atacar/defender/aliar/PM) — a menos que o admin libere o par em AllowedPair.

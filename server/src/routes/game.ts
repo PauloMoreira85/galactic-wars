@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { prisma, TX_OPTS, withWrite } from "../db.js";
-import { requireAuth, type AuthedRequest } from "../auth.js";
+import { requireAuth, requireAdmin, type AuthedRequest } from "../auth.js";
 import { RESOURCES, ROID_PRODUCTION_PER_TICK, nextRoidCost, nextFleetSlotCost, MARKET_FEE, RESOURCE_CAP, NEWBIE_PROTECTION_TICKS, ATTACK_RANGE_MIN_PCT, STARTING, isProtected } from "../game/constants.js";
 import { buildRoid, totalRoids } from "../game/roids.js";
 import { RACES, isRaceKey, RACE_KEYS } from "../game/races.js";
@@ -1833,6 +1833,73 @@ gameRouter.get("/tools/planets", async (_req, res) => {
     };
   }).sort((a, b) => b.score - a.score);
   res.json({ planets: list, totalUsers: await prisma.user.count() });
+});
+
+// ===== Enquetes (votação) =====
+// Lista as enquetes ATIVAS, com as opções, o total de votos de cada uma e o que ESTE
+// usuário já votou (pra marcar na tela). Resultado some antes de votar? Não — mostramos
+// sempre (transparente), mas o voto é 1 por usuário.
+gameRouter.get("/polls", async (req: AuthedRequest, res) => {
+  const polls = await prisma.poll.findMany({ where: { active: true }, orderBy: { createdAt: "desc" } });
+  const myVotes = await prisma.pollVote.findMany({ where: { userId: req.userId!, pollId: { in: polls.map((p) => p.id) } } });
+  const myBy = new Map(myVotes.map((v) => [v.pollId, v.option]));
+  const out = await Promise.all(polls.map(async (p) => {
+    const votes = await prisma.pollVote.groupBy({ by: ["option"], where: { pollId: p.id }, _count: true });
+    const opts: string[] = JSON.parse(p.options);
+    const counts = opts.map((_, i) => votes.find((v) => v.option === i)?._count ?? 0);
+    return { id: p.id, question: p.question, options: opts, counts, total: counts.reduce((a, b) => a + b, 0), myVote: myBy.get(p.id) ?? null };
+  }));
+  res.json({ polls: out });
+});
+
+// Vota numa enquete (1 voto por usuário; não troca depois de votado).
+gameRouter.post("/polls/:id/vote", async (req: AuthedRequest, res) => {
+  const parsed = z.object({ option: z.number().int().min(0).max(9) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Opção inválida" });
+  const poll = await prisma.poll.findUnique({ where: { id: req.params.id } });
+  if (!poll || !poll.active) return res.status(404).json({ error: "Enquete não encontrada ou encerrada" });
+  const opts: string[] = JSON.parse(poll.options);
+  if (parsed.data.option >= opts.length) return res.status(400).json({ error: "Opção inválida" });
+  const already = await prisma.pollVote.findUnique({ where: { pollId_userId: { pollId: poll.id, userId: req.userId! } } });
+  if (already) return res.status(409).json({ error: "Você já votou nesta enquete" });
+  await prisma.pollVote.create({ data: { pollId: poll.id, userId: req.userId!, option: parsed.data.option } });
+  res.json({ ok: true });
+});
+
+// [ADMIN] Cria uma enquete e manda uma NOTÍCIA pra TODOS os jogadores avisando.
+gameRouter.post("/admin/polls", requireAuth, requireAdmin, async (req: AuthedRequest, res) => {
+  const parsed = z.object({
+    question: z.string().trim().min(3).max(200),
+    options: z.array(z.string().trim().min(1).max(60)).min(2).max(10),
+    notify: z.boolean().optional(),
+  }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Dados inválidos (pergunta + 2 a 10 opções)" });
+  const poll = await prisma.poll.create({ data: { question: parsed.data.question, options: JSON.stringify(parsed.data.options) } });
+  // Notícia pra todos os planetas (broadcast): avisa que há enquete nova pra votar.
+  if (parsed.data.notify !== false) {
+    const tickNow = (await prisma.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;
+    const planets = await prisma.planet.findMany({ select: { id: true } });
+    const msg = `🗳️ Nova enquete: "${parsed.data.question}" — vote no menu Enquetes!`;
+    // Em lote pra não abrir uma transação por planeta.
+    await prisma.news.createMany({ data: planets.map((p) => ({ planetId: p.id, tick: tickNow, message: msg })) });
+  }
+  res.json({ ok: true, id: poll.id });
+});
+
+// [ADMIN] Encerra (desativa) uma enquete. Os votos ficam salvos pra consulta.
+gameRouter.post("/admin/polls/:id/close", requireAuth, requireAdmin, async (req: AuthedRequest, res) => {
+  await prisma.poll.update({ where: { id: req.params.id }, data: { active: false } }).catch(() => {});
+  res.json({ ok: true });
+});
+
+// [ADMIN] Manda uma NOTÍCIA avulsa pra TODOS (sem enquete) — ex: avisar da divisão.
+gameRouter.post("/admin/broadcast", requireAuth, requireAdmin, async (req: AuthedRequest, res) => {
+  const parsed = z.object({ message: z.string().trim().min(1).max(500) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Mensagem inválida" });
+  const tickNow = (await prisma.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;
+  const planets = await prisma.planet.findMany({ select: { id: true } });
+  await prisma.news.createMany({ data: planets.map((p) => ({ planetId: p.id, tick: tickNow, message: `📢 ${parsed.data.message}` })) });
+  res.json({ ok: true, sent: planets.length });
 });
 
 export { RESOURCES };

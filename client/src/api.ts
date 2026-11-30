@@ -625,6 +625,12 @@ export const api = {
   // Admin
   adminAds: () => request<{ ads: AdminAd[] }>("/ads/admin/all"),
   adminContacts: () => request<{ contacts: { username: string; fullName: string | null; email: string; whatsapp: string | null; lastSeen: string; createdAt: string; race: string }[] }>("/ads/admin/contacts"),
+  // Enquetes
+  polls: () => request<{ polls: { id: string; question: string; options: string[]; counts: number[]; total: number; myVote: number | null }[] }>("/game/polls"),
+  votePoll: (id: string, option: number) => request<{ ok: boolean }>(`/game/polls/${id}/vote`, { method: "POST", body: JSON.stringify({ option }) }),
+  adminCreatePoll: (body: { question: string; options: string[]; notify?: boolean }) => request<{ ok: boolean; id: string }>("/game/admin/polls", { method: "POST", body: JSON.stringify(body) }),
+  adminClosePoll: (id: string) => request<{ ok: boolean }>(`/game/admin/polls/${id}/close`, { method: "POST" }),
+  adminBroadcast: (message: string) => request<{ ok: boolean; sent: number }>("/game/admin/broadcast", { method: "POST", body: JSON.stringify({ message }) }),
   adminAdCreate: (body: AdInput) => request<{ ad: AdminAd }>("/ads/admin", { method: "POST", body: JSON.stringify(body) }),
   adminAdUpdate: (id: string, body: Partial<AdInput>) => request<{ ad: AdminAd }>(`/ads/admin/${id}`, { method: "PUT", body: JSON.stringify(body) }),
   adminAdDelete: (id: string) => request<{ ok: boolean }>(`/ads/admin/${id}`, { method: "DELETE" }),
