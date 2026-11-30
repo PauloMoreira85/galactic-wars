@@ -575,7 +575,13 @@ export async function viewSystem(galaxy: number, system: number, viewer: { id: s
   // Fallback por nome cobre relatórios antigos (sem targetPlanetId gravado).
   const spiedRace = new Set<string>();
   if (viewer) {
-    const reports = await prisma.spyReport.findMany({ where: { spyPlanetId: viewer.id }, select: { targetPlanetId: true, targetCoords: true, targetName: true } });
+    // Inclui os relatórios do PRÓPRIO viewer E os dos companheiros de ALIANÇA: qualquer
+    // relatório que um aliado gerou está acessível à tag (Visualizar Espionagem / código),
+    // então a raça que ele revela (Padrão, Militar etc.) também aparece no mapa da galáxia
+    // pra todos os membros — não só pra quem clicou em espionar.
+    const mates = await allianceMateIds(viewer.id).catch(() => []);
+    const spyIds = [viewer.id, ...mates];
+    const reports = await prisma.spyReport.findMany({ where: { spyPlanetId: { in: spyIds } }, select: { targetPlanetId: true, targetCoords: true, targetName: true } });
     reports.forEach((r) => {
       if (r.targetPlanetId) spiedRace.add(`id:${r.targetPlanetId}`); // novo: por ID (segue o planeta)
       else spiedRace.add(`cn:${r.targetCoords}|${r.targetName}`);    // antigo: por coord+nome (compat)
