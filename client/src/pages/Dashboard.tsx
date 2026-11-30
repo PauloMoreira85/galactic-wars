@@ -955,9 +955,18 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
             {view.queue.some((q) => q.kind === "tech") && (
               <div className="panel">
                 <h2>Fila</h2>
-                {view.queue.filter((q) => q.kind === "tech").map((q) => { const t = queueTag(q); return (
+                {view.queue.filter((q) => q.kind === "tech").map((q) => {
+                  const t = queueTag(q);
+                  // Descobre a ÁRVORE (categoria) do item pela chave — só pelo nome às
+                  // vezes não dá pra saber a qual trilha pertence (pedido do jogador).
+                  const cat = view.tech.find((x) => x.key === q.key)?.category;
+                  const arvore = cat ? CAT_LABELS[cat] ?? cat : null;
+                  return (
                   <div className="roid-row" key={q.id}>
-                    <div>{t.icon} <span className="roid-count" style={{ color: t.color }}>{t.tag}:</span> {q.label}</div>
+                    <div>
+                      {t.icon} <span className="roid-count" style={{ color: t.color }}>{t.tag}:</span> {q.label}
+                      {arvore && <span className="roid-count" style={{ marginLeft: 6, padding: "1px 7px", borderRadius: 10, background: "rgba(37,211,255,0.14)", color: "var(--accent)", fontSize: 11, fontWeight: 700 }}>🌳 {arvore}</span>}
+                    </div>
                     <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
                       <span className="roid-count">{q.ticksRemaining} tick(s)</span>
                       <button onClick={() => doCancel(q.id, q.label)} title="Cancelar — reembolso proporcional ao tempo que falta" style={{ padding: "2px 8px", fontSize: 11 }}>cancelar</button>
