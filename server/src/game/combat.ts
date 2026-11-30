@@ -224,12 +224,17 @@ function fireAt(typeName: string, count: number, enemyActive: UnitMap, enemyLost
     const T = unitByName(t); return T ? A.alvos.includes(T.classe) : false;
   });
   if (candidatos.length === 0) return 0; // não foi usada: não há alvo pra esta nave
-  // ORDEM DE PRIORIDADE (pedido do Paulo): a nave ataca na ORDEM do campo `alvos`
-  // (ex.: alvos Ca/Co → mira caça primeiro, depois corveta), esgotando um alvo antes
-  // de passar pro próximo — não mais repartindo os tiros entre todos ao mesmo tempo.
-  // Desempate dentro da mesma classe: mais naves primeiro (alvo mais "gordo").
+  // ORDEM DE PRIORIDADE: a nave ataca na ORDEM do campo `alvos` (ex.: alvos Ca/Co →
+  // mira caça primeiro, depois corveta), esgotando uma CLASSE antes de passar pra
+  // próxima. Mas DENTRO da mesma classe o fogo é DISTRIBUÍDO proporcionalmente entre
+  // todos os alvos daquela classe (bug Lythorf: antes esgotava o maior pool primeiro —
+  // ex.: Abelha 1.582 absorvia tudo e a Formiga 711 ficava intacta). Agora Formiga,
+  // Abelha e Vespa (todas Ca) levam dano juntas, proporcional ao tamanho de cada uma.
   const prioOf = (t: string) => { const c = unitByName(t)?.classe; const i = c ? A.alvos.indexOf(c) : -1; return i < 0 ? 999 : i; };
   const targets = candidatos.sort((a, b) => prioOf(a) - prioOf(b) || pool(b) - pool(a));
+  // Agrupa os alvos por prioridade de classe, preservando a ordem já ordenada.
+  const classGroups: string[][] = [];
+  { let curPrio = -1; for (const t of targets) { const pr = prioOf(t); if (pr !== curPrio) { classGroups.push([]); curPrio = pr; } classGroups[classGroups.length - 1].push(t); } }
   // "useful" = tiros que o inimigo ABSORVEU (até esgotar os alvos). Uma nave só "sobra
   // sem atirar" quando os tiros da frota EXCEDEM o que era preciso pra lidar com todos
   // os alvos. Mede a CAPACIDADE do alvo, não quantos tiros mataram no RNG — senão uma
@@ -243,21 +248,41 @@ function fireAt(typeName: string, count: number, enemyActive: UnitMap, enemyLost
   // assimiladoras de valor equivalente. Assim a troca é justa (valor por valor).
   const aCost = (A.m + A.c + A.p) || 1;
   let valueBudget = A.tipo === "Assimiladora" ? count * aCost : 0;
-  for (const t of targets) {
-    if (shotsLeft <= 0) break; // acabaram os tiros — alvos de menor prioridade ficam intactos
+  // "Tiros pra limpar TODO o pool" de um alvo (capacidade de absorção dele).
+  const needToClearOf = (t: string): number => {
     const T = unitByName(t)!;
-    // Tiros necessários pra limpar TODO o pool deste alvo; aloca o mínimo entre isso e
-    // o que resta. O que não foi usado aqui sobra pra `shotsLeft` (próximo alvo).
-    let needToClear: number;
     if (A.tipo === "PEM") {
       const hitAll = Math.max(0, (100 - T.rp) / 100);
-      needToClear = hitAll > 0 ? (enemyActive[t] || 0) / hitAll : Infinity;
-    } else {
-      const cmaAll = Math.max(0, Math.min(100, 25 + A.varm - T.agi)) / 100;
-      needToClear = (cmaAll > 0 && A.pfog > 0) ? (pool(t) * T.fusel) / (cmaAll * A.pfog) : Infinity;
+      return hitAll > 0 ? (enemyActive[t] || 0) / hitAll : Infinity;
     }
-    const shotsT = Math.min(shotsLeft, needToClear);
-    shotsLeft -= shotsT;
+    const cmaAll = Math.max(0, Math.min(100, 25 + A.varm - T.agi)) / 100;
+    return (cmaAll > 0 && A.pfog > 0) ? (pool(t) * T.fusel) / (cmaAll * A.pfog) : Infinity;
+  };
+  // Percorre os alvos CLASSE POR CLASSE (na ordem de prioridade). Em cada classe,
+  // reparte os tiros disponíveis entre TODOS os alvos daquela classe, proporcional
+  // ao quanto cada um precisa pra ser limpo — assim nenhum alvo da mesma classe fica
+  // intacto enquanto outro maior absorve tudo. Sobra passa pra próxima classe.
+  const orderedTargets: { t: string; shotsT: number }[] = [];
+  for (const group of classGroups) {
+    if (shotsLeft <= 0) break;
+    const needs = group.map((t) => ({ t, need: needToClearOf(t) }));
+    const totalNeed = needs.reduce((s, x) => s + (isFinite(x.need) ? x.need : 0), 0);
+    if (totalNeed <= 0) { // nenhum alvo absorve (ex.: 0% de acerto): pula a classe
+      for (const x of needs) orderedTargets.push({ t: x.t, shotsT: 0 });
+      continue;
+    }
+    // Tiros que esta classe inteira consegue absorver, limitado ao que resta.
+    const groupShots = Math.min(shotsLeft, totalNeed);
+    shotsLeft -= groupShots;
+    // Fatia proporcional de cada alvo (cada um recebe no máximo o que precisa).
+    for (const x of needs) {
+      const frac = isFinite(x.need) && totalNeed > 0 ? x.need / totalNeed : 0;
+      orderedTargets.push({ t: x.t, shotsT: Math.min(x.need, groupShots * frac) });
+    }
+  }
+  for (const { t, shotsT } of orderedTargets) {
+    if (shotsT <= 0) continue;
+    const T = unitByName(t)!;
     if (A.tipo === "PEM") {
       const hit = Math.max(0, (100 - T.rp) / 100); // RP = chance de resistir
       const par = Math.min(enemyActive[t], Math.floor(shotsT * hit));
