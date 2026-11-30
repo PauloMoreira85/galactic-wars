@@ -344,7 +344,10 @@ gameRouter.get("/fleets", async (req: AuthedRequest, res) => {
   // Redução de propulsão = nº de construções de deslocamento feitas (NÃO existe
   // tech "propulsao" — isso retornava 0 e a tela mostrava TEC sem redução).
   const prop = travelReductionTicks(parseTech(planet.tech));
-  const fleets = await prisma.fleet.findMany({ where: { ownerPlanetId: planet.id }, orderBy: { name: "asc" } });
+  // Ordem ESTÁVEL por criação (cuid cresce com o tempo): Frota 1, 2, 3... sempre na
+  // mesma posição mesmo depois de renomeada. Ordenar por `name` embaralhava as colunas
+  // quando o jogador batizava as frotas (bug: "Defesa Rápida" era a 1ª e ia pro fim).
+  const fleets = await prisma.fleet.findMany({ where: { ownerPlanetId: planet.id }, orderBy: { id: "asc" } });
   const out = fleets.map((f) => {
     const units = parseUnits(f.units);
     const myGalId = galaxyId(planet.galaxy, planet.system);
