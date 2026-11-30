@@ -361,7 +361,7 @@ function PainelMovimentacao() {
         const blocos = [...byTarget.values()].sort((a, b) => a.coord.localeCompare(b.coord));
         const linha = (f: NonNullable<typeof data>["traffic"][number]) => (
           <tr key={f.origin + f.fleetName + f.owner} style={{ color: f.attack ? "var(--danger)" : "var(--carbonum)" }}>
-            <td><span style={{ fontFamily: "var(--mono)" }}>{f.attack ? "− " : "+ "}</span>{f.owner}{f.originName ? <span style={{ opacity: 0.85 }}> de {f.originName}</span> : null} ({f.origin})</td>
+            <td><span style={{ fontFamily: "var(--mono)" }}>{f.attack ? "− " : "+ "}</span>{f.owner}{f.originName ? <span style={{ opacity: 0.85 }}> de {f.originName}</span> : null} (<CoordLink c={f.origin} />)</td>
             <td>{f.fleetName}</td>
             <td>{f.ships.toLocaleString("pt-BR")}</td>
             <td>{f.status === "engaged" ? "em combate" : f.status === "garrison" ? "✓ no local" : `${f.ticks}t`}</td>
@@ -375,7 +375,7 @@ function PainelMovimentacao() {
               const defesas = b.fleets.filter((f) => !f.attack).sort((a, c) => a.ticks - c.ticks);
               return (
                 <div key={b.coord} style={{ marginBottom: 12, border: ataques.length > 0 ? "1px solid var(--danger)" : "1px solid var(--border)", borderRadius: 8, padding: "8px 10px", background: ataques.length > 0 ? "rgba(255,80,80,0.06)" : undefined }}>
-                  <div className="combat-ini" style={{ marginBottom: 4 }}>🪐 {b.name ? <b>{b.name}</b> : null} <span className="roid-count">({b.coord})</span></div>
+                  <div className="combat-ini" style={{ marginBottom: 4 }}>🪐 {b.name ? <b>{b.name}</b> : null} <span className="roid-count">(<CoordLink c={b.coord} />)</span></div>
                   <div style={{ overflowX: "auto" }}>
                     <table>
                       <thead><tr><th>Origem</th><th>Frota</th><th>Naves</th><th>TEC</th></tr></thead>
