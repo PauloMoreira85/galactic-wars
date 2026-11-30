@@ -287,10 +287,18 @@ function Calculadora() {
     } finally { setHashBusy(false); }
   }
 
-  // Joga uma fonte escolhida no lado escolhido (substitui o lado).
+  // Joga uma fonte escolhida no lado escolhido (SUBSTITUI o lado).
   function applySource(units: Record<string, number>, side: "a" | "d") {
     if (side === "a") setAtk({ ...units }); else setDef({ ...units });
     setHashMsg(`✅ ${fmt(totalOf(units))} nave(s) → ${side === "a" ? "ATAQUE ⚔️" : "DEFESA 🛡️"}.`);
+  }
+  // Soma TODAS as fontes do relatório (base + cada frota) num lado só — pra não precisar
+  // adicionar frota por frota. Substitui o lado pelo total somado.
+  function applyAll(side: "a" | "d") {
+    const total: Record<string, number> = {};
+    for (const s of hashSources) for (const [n, q] of Object.entries(s.units)) total[n] = (total[n] || 0) + q;
+    if (side === "a") setAtk(total); else setDef(total);
+    setHashMsg(`✅ Tudo importado: ${fmt(totalOf(total))} nave(s) (base + ${hashSources.length - (hashSources.some((s) => s.label === "Naves na base") ? 1 : 0)} frota(s)) → ${side === "a" ? "ATAQUE ⚔️" : "DEFESA 🛡️"}.`);
   }
 
   const VERDICT: Record<SimResult["winner"], string> = {
@@ -361,8 +369,16 @@ function Calculadora() {
           <div style={{ marginTop: 10 }}>
             <div className="roid-count" style={{ marginBottom: 6, fontSize: 12 }}>
               Alvo: <b>{planetLabel(hashInfo.targetName, hashInfo.commander)}</b> (<CoordLink c={hashInfo.targetCoords} />){hashInfo.race ? ` · ${RACE_LABEL[hashInfo.race] ?? hashInfo.race}` : ""}
-              {hashSources.length > 1 && " — escolha qual frota importar:"}
+              {hashSources.length > 1 && " — importe tudo de uma vez ou escolha frota por frota:"}
             </div>
+            {/* Botão ADICIONAR TUDO: soma base + todas as frotas de uma vez (pedido do jogador). */}
+            {hashSources.length > 1 && (
+              <div style={{ display: "flex", gap: 8, marginBottom: 8, flexWrap: "wrap" }}>
+                <b className="roid-count" style={{ alignSelf: "center" }}>Adicionar TUDO ({fmt(hashSources.reduce((a, s) => a + s.total, 0))} naves):</b>
+                <button onClick={() => applyAll("a")} title="Soma base + todas as frotas no ATAQUE" style={{ padding: "4px 12px" }}>⚔️ Ataque</button>
+                <button onClick={() => applyAll("d")} title="Soma base + todas as frotas na DEFESA" style={{ padding: "4px 12px" }}>🛡️ Defesa</button>
+              </div>
+            )}
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               {hashSources.map((s, i) => (
                 <div key={i} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", background: "rgba(0,0,0,0.25)", border: "1px solid var(--border)", borderRadius: 6, padding: "6px 8px" }}>
