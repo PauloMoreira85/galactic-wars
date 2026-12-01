@@ -12,8 +12,13 @@ import { planetScore } from "./game/score.js";
 
 const DOACAO = 2_000_000; // 2M de CADA recurso
 
-// Quem NÃO recebe (por nome do planeta ou username), em minúsculo.
-const EXCLUIR = ["black phillip", "qliphoth"]; // Black Phillip (pedido)
+// Quem NÃO recebe (por nome do planeta ou username), em minúsculo. Tirados por terem
+// MUITOS roids (fracos em pontos, mas fortes em roids) ou por pedido direto.
+const EXCLUIR = [
+  "black phillip", "qliphoth",      // Black Phillip (pedido)
+  "lythorf", "bandits",             // Lythorf (722 roids)
+  "reda", "valinor",                // Reda (714 roids)
+];
 
 function arg(name: string, def: number): number {
   const a = process.argv.slice(2).find((x) => x.startsWith(name + "="));
