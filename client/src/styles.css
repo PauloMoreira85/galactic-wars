@@ -786,27 +786,42 @@ td { font-family: var(--mono); }
 .gal-head-retro .gh-boxes > div:last-child { border-right: none; }
 .gal-head-retro .gh-boxes b { color: #fff; }
 
-.gal-list { width: 100%; border-collapse: collapse; background: transparent; }
+.gal-list { width: 100%; border-collapse: collapse; background: transparent; table-layout: auto; }
 .gal-list th {
-  text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .4px;
-  color: #9fb4d6; padding: 5px 8px;
+  text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .3px;
+  color: #9fb4d6; padding: 5px 7px;
   border: 1px solid #39506e; background: #0b1324;
   white-space: nowrap;
 }
 .gal-list td {
-  padding: 6px 8px; border: 1px solid #2a3a56;
+  padding: 5px 7px; border: 1px solid #2a3a56; font-size: 13px;
   vertical-align: middle; white-space: nowrap;
 }
+/* Planeta é a única coluna que pode quebrar linha/encolher (absorve a sobra). */
+.gal-list td:nth-child(6) { white-space: normal; min-width: 120px; }
+.gal-list .agent-link { padding: 0 2px; }
 .gal-list tbody tr:nth-child(even) td { background: rgba(255,255,255,0.015); }
 .gal-list tbody tr:hover td { background: rgba(92,160,255,0.07); }
 .gal-list .gal-me td { background: rgba(92,200,255,0.12); }
 .gal-list .gal-me td:first-child { box-shadow: inset 3px 0 0 #5cc8ff; }
 .gal-list .gal-empty td { opacity: .4; }
+
+/* No celular a tabela não cabe: esconde colunas secundárias (Ativ., de/da/do,
+   Alcance, Agentes) e compacta fonte/padding, pra não precisar rolar pro lado. */
+@media (max-width: 760px) {
+  .gal-list th, .gal-list td { padding: 5px 6px; font-size: 12px; }
+  .gal-list .gal-col-opt { display: none; }
+  .gal-head-retro .gh-boxes { grid-template-columns: 1fr; }
+  .gal-head-retro .gh-boxes > div { border-right: none; border-bottom: 1px solid #39506e; }
+  .gal-head-retro .gh-boxes > div:last-child { border-bottom: none; }
+}
 /* barra de atividade (verde cheia = ativo agora) */
 .act-bar {
-  display: inline-block; width: 42px; height: 9px; border-radius: 3px;
+  display: inline-block; width: 34px; height: 8px; border-radius: 3px;
   background: rgba(0,0,0,0.35); border: 1px solid var(--border); overflow: hidden; vertical-align: middle;
 }
+/* botões de ação compactos dentro da lista (frota / ✉), pra caber sem rolar */
+.gal-list td button { padding: 3px 8px; font-size: 12px; margin: 0; }
 .act-fill { display: block; height: 100%; border-radius: 2px; transition: width .3s; }
 /* agentes como texto p m t d (igual ao original), clicáveis */
 .gal-agents { }

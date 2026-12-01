@@ -403,9 +403,9 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
         <table className="gal-list">
           <thead>
             <tr>
-              <th>Slot</th><th>Stat.</th><th>Ativ.</th><th>Líder</th><th></th><th>Planeta</th>
+              <th>Slot</th><th>Stat.</th><th className="gal-col-opt">Ativ.</th><th>Líder</th><th className="gal-col-opt"></th><th>Planeta</th>
               <th>Roids</th><th>Pontuação</th><th>Rank</th>
-              <th title="🟢 pode atacar · 🔴 não pode">Alcance</th><th>Agentes</th><th></th>
+              <th className="gal-col-opt" title="🟢 pode atacar · 🔴 não pode">Alcance</th><th className="gal-col-opt">Agentes</th><th></th>
             </tr>
           </thead>
           <tbody>
@@ -430,7 +430,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
                   <td title={sl.online == null ? "visível só na sua galáxia" : sl.online ? "online" : "offline"} style={{ fontWeight: 700 }}>
                     {sl.online == null ? "—" : sl.online ? "On" : "Off"}
                   </td>
-                  <td title={sl.idleMs == null ? "" : `inativo há ${idle(sl.idleMs)}`}>
+                  <td className="gal-col-opt" title={sl.idleMs == null ? "" : `inativo há ${idle(sl.idleMs)}`}>
                     {act == null ? <span className="roid-count">—</span> : (
                       <span className="act-bar"><span className="act-fill" style={{ width: `${Math.round(act * 100)}%`, background: act > 0.5 ? "#4bd47a" : act > 0.2 ? "#ffd23f" : "#ff8a3c" }} /></span>
                     )}
@@ -442,13 +442,13 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
                     </span>
                     {sl.role && <span className="roid-count" style={{ color: ROLE_COLOR[sl.role] }}> {ROLE_TAG[sl.role]}</span>}
                   </td>
-                  <td className="roid-count" style={{ textAlign: "center" }}>{sl.preposition ?? "de"}</td>
+                  <td className="gal-col-opt roid-count" style={{ textAlign: "center" }}>{sl.preposition ?? "de"}</td>
                   <td><b style={{ color: rowColor }}>{sl.name}</b> <span className="roid-count">[{sl.raceTag ?? "?"}]</span>{sl.allianceTag && <span style={{ color: "var(--accent)" }}> {`{${sl.allianceTag}}`}</span>}{sl.protected && <span className="prot-badge" title="Proteção de novato — não pode ser atacado">P</span>}</td>
                   <td>{fmt(sl.roids ?? 0)}</td>
                   <td>{fmt(sl.score ?? 0)}</td>
                   <td className="roid-count">{sl.rank}º</td>
-                  <td>{r == null ? <span className="roid-count">—</span> : <span title={r.why}>{r.ok ? "🟢" : "🔴"}</span>}</td>
-                  <td className="gal-agents">
+                  <td className="gal-col-opt">{r == null ? <span className="roid-count">—</span> : <span title={r.why}>{r.ok ? "🟢" : "🔴"}</span>}</td>
+                  <td className="gal-agents gal-col-opt">
                     {isSelf ? <span className="roid-count">—</span> : (["P","M","T","D"] as const).map((a) => (
                       <button key={a} disabled={!agentsIHave[a]} title={agentsIHave[a] ? `Espionar com agente ${a}` : `Sem agentes ${a} treinados — treine na Inteligência`}
                         onClick={() => doSpy(sl.slot, a)} className="agent-link"
