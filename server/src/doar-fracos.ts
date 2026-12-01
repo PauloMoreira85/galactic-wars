@@ -25,6 +25,7 @@ const RECEBEM_COORDS = [
   "3:1:6",  // JJIM (Zoeira)
   "3:2:4",  // Hunter (Kain)
   "3:2:6",  // hokage (teste)
+  "4:2:2",  // Califa (Bagdá)
 ];
 
 function hasFlag(name: string): boolean {
