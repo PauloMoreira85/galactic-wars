@@ -58,7 +58,7 @@ function sabotageChance(attackerAE: number, attackerRace: string, targetCE: numb
 //            Sabotagem é cara e só gasta plutônio (nada de metal/carbono).
 export const SABOTAGES: SabotageDef[] = [
   { key: "explosao_mina", name: "Explosão de Mina", building: "sabSistemasMineracao", ticks: 4, plut: 15000, desc: "Reduz a produção de recursos do alvo em 50% por 4 ticks.", category: "economica" },
-  { key: "blackout", name: "Blackout Industrial", building: "sabEquipeProducao", ticks: 6, plut: 10000, desc: "Atrasa a produção de naves do alvo em 4 ticks.", category: "industrial" },
+  { key: "blackout", name: "Blackout Industrial", building: "sabEquipeProducao", ticks: 4, plut: 10000, desc: "Atrasa a produção de naves do alvo em 6 ticks.", category: "industrial" },
   { key: "roubo_recursos", name: "Roubo de Recursos", building: "sabInfiltracao", ticks: 8, plut: 18000, desc: "Rouba 15% dos recursos do alvo e destrói outros 15%.", category: "roubo" },
   { key: "vazamento", name: "Vazamento Radioativo", building: "sabEquipeMineracao", ticks: 10, plut: 90000, desc: "Reduz a produção do alvo em 75% por 6 ticks.", category: "economica" },
   { key: "virus", name: "Vírus Industrial", building: "sabProducaoAvancada", ticks: 12, plut: 70000, desc: "Atrasa a produção de naves do alvo em 16 ticks.", category: "tech" },
@@ -171,7 +171,7 @@ async function applySabotageEffect(saboteurPlanetId: string, target: { galaxy: n
       detail = "-75% de produção por 6 ticks"; break;
     case "blackout":
     case "virus": {
-      const add = key === "virus" ? 16 : 4;
+      const add = key === "virus" ? 16 : 6;
       const orders = await prisma.buildOrder.findMany({ where: { planetId: tgt.id, kind: "ship" } });
       for (const o of orders) await prisma.buildOrder.update({ where: { id: o.id }, data: { completeTick: o.completeTick + add } });
       detail = `produção de naves atrasada em ${add} ticks`; break;
