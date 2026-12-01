@@ -405,7 +405,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
             <tr>
               <th>Slot</th><th>Stat.</th><th className="gal-col-opt">Ativ.</th><th>Líder</th><th className="gal-col-opt"></th><th>Planeta</th>
               <th>Roids</th><th>Pontuação</th><th>Rank</th>
-              <th className="gal-col-opt" title="🟢 pode atacar · 🔴 não pode">Alcance</th><th className="gal-col-opt">Agentes</th><th></th>
+              <th className="gal-col-opt" title="🟢 pode atacar · 🔴 não pode">Alcance</th><th>Agentes</th><th></th>
             </tr>
           </thead>
           <tbody>
@@ -448,7 +448,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
                   <td>{fmt(sl.score ?? 0)}</td>
                   <td className="roid-count">{sl.rank}º</td>
                   <td className="gal-col-opt">{r == null ? <span className="roid-count">—</span> : <span title={r.why}>{r.ok ? "🟢" : "🔴"}</span>}</td>
-                  <td className="gal-agents gal-col-opt">
+                  <td className="gal-agents">
                     {isSelf ? <span className="roid-count">—</span> : (["P","M","T","D"] as const).map((a) => (
                       <button key={a} disabled={!agentsIHave[a]} title={agentsIHave[a] ? `Espionar com agente ${a}` : `Sem agentes ${a} treinados — treine na Inteligência`}
                         onClick={() => doSpy(sl.slot, a)} className="agent-link"
