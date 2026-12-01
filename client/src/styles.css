@@ -805,56 +805,19 @@ td { font-family: var(--mono); }
 .gal-list .gal-me td { background: rgba(92,200,255,0.12); }
 .gal-list .gal-me td:first-child { box-shadow: inset 3px 0 0 #5cc8ff; }
 .gal-list .gal-empty td { opacity: .4; }
-/* número da pontuação: completo no desktop, curto (2,5M) no celular (@media abaixo) */
+/* Lista da galáxia: no DESKTOP mostra a tabela "retrô"; no CELULAR mostra a
+   versão simples (gal-only-mobile) que já funcionava bem. Uma some, a outra aparece. */
+.gal-only-mobile { display: none; }
+.gal-only-desktop { display: block; }
+@media (max-width: 760px) {
+  .gal-only-desktop { display: none; }
+  .gal-only-mobile { display: block; }
+}
+/* headers full/short da tabela retrô (desktop): mostra o texto completo */
+.gal-th-short { display: none; }
+.gal-th-full { display: inline; }
 .gal-score-short { display: none; }
 .gal-score-full { display: inline; }
-
-/* No celular a tabela não cabe: esconde colunas secundárias (Ativ., de/da/do,
-   Alcance, Agentes) e compacta fonte/padding, pra não precisar rolar pro lado. */
-@media (max-width: 760px) {
-  /* Aperta a lista pra caber (quase) toda sem rolar pro lado no celular. */
-  .gal-list { table-layout: fixed; width: 100%; }
-  .gal-list th, .gal-list td { padding: 3px 3px; font-size: 10.5px; overflow: hidden; }
-  /* larguras fixas das colunas visíveis (somam ~100%) */
-  .gal-list th:nth-child(1), .gal-list td:nth-child(1) { width: 8%; }   /* Slot */
-  .gal-list th:nth-child(2), .gal-list td:nth-child(2) { width: 9%; }   /* Stat */
-  .gal-list th:nth-child(4), .gal-list td:nth-child(4) { width: 18%; }  /* Líder */
-  .gal-list th:nth-child(6), .gal-list td:nth-child(6) { width: 24%; }  /* Planeta */
-  .gal-list th:nth-child(7), .gal-list td:nth-child(7) { width: 11%; }  /* Roids */
-  .gal-list th:nth-child(8), .gal-list td:nth-child(8) { width: 10%; }  /* Pontuação */
-  .gal-list th:nth-child(9), .gal-list td:nth-child(9) { width: 9%; }   /* Rank */
-  .gal-list th:nth-child(11), .gal-list td:nth-child(11) { width: 17%; } /* Agentes */
-  .gal-list .gal-col-opt { display: none; }        /* some: Ativ., de/da/do, Alcance */
-  .gal-list .gal-hide-mobile { display: none; }    /* some no mobile: ações (frota/✉) */
-  /* número curto da pontuação no mobile (ex.: 2,5M) e esconde o completo */
-  .gal-score-full { display: none; }
-  .gal-score-short { display: inline; }
-  /* agentes no celular = BOTÕES delimitados em grade 2x2 (área de toque grande,
-     fácil de acertar, sem alargar muito a coluna) */
-  .gal-list td.gal-agents { padding: 2px; overflow: visible; }
-  .gal-list .gal-agents { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
-  .gal-list .gal-agents .agent-link {
-    display: flex; align-items: center; justify-content: center;
-    height: 26px; width: 100%; padding: 0; margin: 0;
-    border: 1px solid var(--accent); border-radius: 5px;
-    background: rgba(37,211,255,0.16); color: var(--accent);
-    font-size: 13px; font-weight: 700; letter-spacing: 0;
-  }
-  .gal-list .gal-agents .agent-link:disabled { border-color: var(--border); background: rgba(0,0,0,0.2); color: var(--muted); }
-  .gal-list td button { padding: 2px 5px; font-size: 11px; }
-  .gal-head-retro .gh-title { font-size: 14px; }
-  .gal-head-retro .gh-boxes { grid-template-columns: 1fr 1fr 1fr; }
-  .gal-head-retro .gh-boxes > div { padding: 4px 6px; font-size: 11px; }
-  /* coluna Planeta não estica: tag {OS} some e nome trunca no mobile */
-  .gal-list .gal-atag { display: none; }
-  .gal-planet-cell { max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  /* tag de cargo (CG/ME/…) some no mobile — a cor do nome já indica */
-  .gal-list .gal-role-tag { display: none; }
-  /* headers curtos no mobile */
-  .gal-th-full { display: none; }
-  .gal-th-short { display: inline; }
-}
-.gal-th-short { display: none; }
 /* barra de atividade (verde cheia = ativo agora) */
 .act-bar {
   display: inline-block; width: 34px; height: 8px; border-radius: 3px;

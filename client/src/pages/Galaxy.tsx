@@ -395,8 +395,8 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
           );
         })()}
 
-        {gview === "list" && (
-        <div className="gal-list-retro">
+        {gview === "list" && (<>
+        <div className="gal-list-retro gal-only-desktop">
           {/* Cabeçalho estilo original: "- Nome ⭐" + caixas Pontuação | Rank | Moral */}
           <div className="gal-head-retro">
             <div className="gh-title">- {data?.name ?? `Galáxia ${galaxy}:${system}`} <span style={{ color: "#ffd23f" }}>⭐</span></div>
@@ -476,7 +476,60 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
           </tbody>
         </table>
         </div>
-        )}
+
+        {/* ===== Versão MOBILE da Lista (como era antes): tabela simples, botões de
+             agente delimitados. Some no desktop; a retrô acima some no mobile. ===== */}
+        <div className="gal-only-mobile" style={{ overflowX: "auto" }}>
+        <table>
+          <thead>
+            <tr><th>Slot</th><th>St</th><th>Ativ</th><th>Líder</th><th>Planeta</th><th>Roids</th><th>Pontuação</th><th>Rank</th><th title="🟢 pode atacar · 🔴 não pode">Alcance</th><th>Agentes</th><th></th></tr>
+          </thead>
+          <tbody>
+            {data?.slots.map((sl) => {
+              const isSelf = `${galaxy}:${system}:${sl.slot}` === myCoords;
+              if (!sl.occupied) return (
+                <tr key={sl.slot} style={{ opacity: 0.35 }}><td className="rank-num">{sl.slot}</td><td colSpan={10} className="roid-count">— vazio —</td></tr>
+              );
+              return (
+                <tr key={sl.slot} style={isSelf ? { background: "rgba(79,124,255,0.12)" } : undefined}>
+                  <td className="rank-num">{sl.slot}</td>
+                  <td title={sl.online == null ? "visível só na sua galáxia" : sl.online ? "online" : "offline"}>{sl.online == null ? "—" : sl.online ? "🟢" : "⚫"}</td>
+                  <td className="roid-count">{sl.idleMs == null ? "—" : idle(sl.idleMs)}</td>
+                  <td>
+                    <span style={sl.role ? { color: ROLE_COLOR[sl.role], fontWeight: 700, textShadow: `0 0 6px ${ROLE_COLOR[sl.role]}` } : undefined}
+                      title={sl.role ? ROLE_LABEL[sl.role] : undefined}>
+                      {sl.commander}
+                    </span>
+                    {sl.role && <span className="roid-count" style={{ color: ROLE_COLOR[sl.role] }}> {ROLE_TAG[sl.role]}</span>}
+                  </td>
+                  <td><span className="roid-count">{sl.preposition ?? "de"} </span><b>{sl.name}</b> <span className="roid-count">[{sl.raceTag ?? "?"}]</span>{sl.allianceTag && <span style={{ color: "var(--accent)" }}> {`{${sl.allianceTag}}`}</span>}{sl.protected && <span className="prot-badge" title="Proteção de novato — não pode ser atacado">P</span>}</td>
+                  <td>{fmt(sl.roids ?? 0)}</td>
+                  <td>{fmt(sl.score ?? 0)}</td>
+                  <td className="roid-count">{sl.rank}º</td>
+                  <td>{(() => { const r = attackRange(sl); return r == null ? <span className="roid-count">—</span> : <span title={r.why}>{r.ok ? "🟢" : "🔴"}</span>; })()}</td>
+                  <td>
+                    {isSelf ? <span className="roid-count">—</span> : (["P","M","T","D"] as const).map((a) => (
+                      <button key={a} disabled={!agentsIHave[a]} title={agentsIHave[a] ? `Espionar com agente ${a}` : `Sem agentes ${a} treinados — treine na Inteligência`}
+                        onClick={() => doSpy(sl.slot, a)}
+                        style={{ padding: "1px 6px", marginRight: 2, fontSize: 12, opacity: agentsIHave[a] ? 1 : 0.3 }}>{a}</button>
+                    ))}
+                  </td>
+                  <td>
+                    {!isSelf && (
+                      <span style={{ display: "inline-flex", gap: 6 }}>
+                        <button onClick={() => pickTarget(sl.slot, sl.name!)}>frota</button>
+                        <button title="Mensagem privada" onClick={() => onMessage?.(`${galaxy}:${system}:${sl.slot}`)}>✉</button>
+                      </span>
+                    )}
+                    {isSelf && <span className="roid-count">você</span>}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        </div>
+        </>)}
         {/* Bandeira da galáxia — embaixo da lista, como no GW original. */}
         {data?.flag && (
           <div style={{ textAlign: "center", marginTop: 14, borderTop: "1px solid var(--border)", paddingTop: 12 }}>
