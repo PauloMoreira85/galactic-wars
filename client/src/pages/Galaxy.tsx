@@ -390,38 +390,60 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
         })()}
 
         {gview === "list" && (
-        <table>
+        <div style={{ overflowX: "auto" }}>
+        <table className="gal-list">
           <thead>
-            <tr><th>Slot</th><th>St</th><th>Ativ</th><th>Líder</th><th>Planeta</th><th>Roids</th><th>Pontuação</th><th>Rank</th><th title="🟢 pode atacar · 🔴 não pode">Alcance</th><th>Agentes</th><th></th></tr>
+            <tr>
+              <th>Slot</th><th>Stat.</th><th>Ativ.</th><th>Líder</th><th></th><th>Planeta</th>
+              <th>Roids</th><th>Pontuação</th><th>Rank</th>
+              <th title="🟢 pode atacar · 🔴 não pode">Alcance</th><th>Agentes</th><th></th>
+            </tr>
           </thead>
           <tbody>
             {data?.slots.map((sl) => {
               const isSelf = `${galaxy}:${system}:${sl.slot}` === myCoords;
               if (!sl.occupied) return (
-                <tr key={sl.slot} style={{ opacity: 0.35 }}><td className="rank-num">{sl.slot}</td><td colSpan={10} className="roid-count">— vazio —</td></tr>
+                <tr key={sl.slot} className="gal-empty"><td className="rank-num">{sl.slot}</td><td colSpan={11} className="roid-count">— vazio —</td></tr>
               );
+              // Cor da linha (como o original): você=azul, aliado da galáxia=verde, mesma
+              // tag=ciano, no alcance (alvo)=vermelho, protegido/fora=neutro.
+              const r = attackRange(sl);
+              let rowColor: string | undefined;
+              if (isSelf) rowColor = "#5cc8ff";
+              else if (sameGalaxy) rowColor = "#4bd47a";
+              else if (myAllianceTag && sl.allianceTag === myAllianceTag) rowColor = "#25d3ff";
+              else if (r?.ok) rowColor = "#ff6a6a";
+              // Barra de atividade (verde = ativo agora → some conforme inatividade).
+              const act = sl.idleMs == null ? null : Math.max(0, Math.min(1, 1 - sl.idleMs / (60 * 60 * 1000))); // 1h = vazio
               return (
-                <tr key={sl.slot} style={isSelf ? { background: "rgba(79,124,255,0.12)" } : undefined}>
+                <tr key={sl.slot} className={isSelf ? "gal-me" : undefined} style={rowColor ? { color: rowColor } : undefined}>
                   <td className="rank-num">{sl.slot}</td>
-                  <td title={sl.online == null ? "visível só na sua galáxia" : sl.online ? "online" : "offline"}>{sl.online == null ? "—" : sl.online ? "🟢" : "⚫"}</td>
-                  <td className="roid-count">{sl.idleMs == null ? "—" : idle(sl.idleMs)}</td>
+                  <td title={sl.online == null ? "visível só na sua galáxia" : sl.online ? "online" : "offline"} style={{ fontWeight: 700 }}>
+                    {sl.online == null ? "—" : sl.online ? "On" : "Off"}
+                  </td>
+                  <td title={sl.idleMs == null ? "" : `inativo há ${idle(sl.idleMs)}`}>
+                    {act == null ? <span className="roid-count">—</span> : (
+                      <span className="act-bar"><span className="act-fill" style={{ width: `${Math.round(act * 100)}%`, background: act > 0.5 ? "#4bd47a" : act > 0.2 ? "#ffd23f" : "#ff8a3c" }} /></span>
+                    )}
+                  </td>
                   <td>
-                    <span style={sl.role ? { color: ROLE_COLOR[sl.role], fontWeight: 700, textShadow: `0 0 6px ${ROLE_COLOR[sl.role]}` } : undefined}
+                    <span style={sl.role ? { color: ROLE_COLOR[sl.role], fontWeight: 700, textShadow: `0 0 6px ${ROLE_COLOR[sl.role]}` } : { color: rowColor }}
                       title={sl.role ? ROLE_LABEL[sl.role] : undefined}>
                       {sl.commander}
                     </span>
                     {sl.role && <span className="roid-count" style={{ color: ROLE_COLOR[sl.role] }}> {ROLE_TAG[sl.role]}</span>}
                   </td>
-                  <td><span className="roid-count">{sl.preposition ?? "de"} </span><b>{sl.name}</b> <span className="roid-count">[{sl.raceTag ?? "?"}]</span>{sl.allianceTag && <span style={{ color: "var(--accent)" }}> {`{${sl.allianceTag}}`}</span>}{sl.protected && <span className="prot-badge" title="Proteção de novato — não pode ser atacado">P</span>}</td>
+                  <td className="roid-count" style={{ textAlign: "center" }}>{sl.preposition ?? "de"}</td>
+                  <td><b style={{ color: rowColor }}>{sl.name}</b> <span className="roid-count">[{sl.raceTag ?? "?"}]</span>{sl.allianceTag && <span style={{ color: "var(--accent)" }}> {`{${sl.allianceTag}}`}</span>}{sl.protected && <span className="prot-badge" title="Proteção de novato — não pode ser atacado">P</span>}</td>
                   <td>{fmt(sl.roids ?? 0)}</td>
                   <td>{fmt(sl.score ?? 0)}</td>
                   <td className="roid-count">{sl.rank}º</td>
-                  <td>{(() => { const r = attackRange(sl); return r == null ? <span className="roid-count">—</span> : <span title={r.why}>{r.ok ? "🟢" : "🔴"}</span>; })()}</td>
-                  <td>
+                  <td>{r == null ? <span className="roid-count">—</span> : <span title={r.why}>{r.ok ? "🟢" : "🔴"}</span>}</td>
+                  <td className="gal-agents">
                     {isSelf ? <span className="roid-count">—</span> : (["P","M","T","D"] as const).map((a) => (
                       <button key={a} disabled={!agentsIHave[a]} title={agentsIHave[a] ? `Espionar com agente ${a}` : `Sem agentes ${a} treinados — treine na Inteligência`}
-                        onClick={() => doSpy(sl.slot, a)}
-                        style={{ padding: "1px 6px", marginRight: 2, fontSize: 12, opacity: agentsIHave[a] ? 1 : 0.3 }}>{a}</button>
+                        onClick={() => doSpy(sl.slot, a)} className="agent-link"
+                        style={{ opacity: agentsIHave[a] ? 1 : 0.3 }}>{a.toLowerCase()}</button>
                     ))}
                   </td>
                   <td>
@@ -438,6 +460,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
             })}
           </tbody>
         </table>
+        </div>
         )}
         {/* Bandeira da galáxia — embaixo da lista, como no GW original. */}
         {data?.flag && (

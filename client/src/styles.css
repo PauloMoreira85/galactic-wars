@@ -755,3 +755,33 @@ td { font-family: var(--mono); }
 .rank-me td { background: rgba(37,211,255,0.12); }
 .rank-me td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 .rank-me td { font-weight: 600; }
+
+/* ===== Lista da Galáxia — estilo do GW original (tabela "planilha") ===== */
+.gal-list { width: 100%; border-collapse: collapse; }
+.gal-list th {
+  text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .4px;
+  color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--border2, #2b3c6e);
+  white-space: nowrap;
+}
+.gal-list td {
+  padding: 7px 8px; border-bottom: 1px solid var(--border);
+  vertical-align: middle; white-space: nowrap;
+}
+.gal-list tbody tr:hover td { background: rgba(255,255,255,0.03); }
+.gal-list .gal-me td { background: rgba(92,200,255,0.10); }
+.gal-list .gal-me td:first-child { box-shadow: inset 3px 0 0 #5cc8ff; }
+.gal-list .gal-empty td { opacity: .4; }
+/* barra de atividade (verde cheia = ativo agora) */
+.act-bar {
+  display: inline-block; width: 42px; height: 9px; border-radius: 3px;
+  background: rgba(0,0,0,0.35); border: 1px solid var(--border); overflow: hidden; vertical-align: middle;
+}
+.act-fill { display: block; height: 100%; border-radius: 2px; transition: width .3s; }
+/* agentes como texto p m t d (igual ao original), clicáveis */
+.gal-agents { }
+.agent-link {
+  background: none; border: none; padding: 0 4px; margin: 0; font-size: 13px;
+  color: var(--accent); cursor: pointer; font-weight: 700; letter-spacing: .5px;
+}
+.agent-link:disabled { cursor: default; color: var(--muted); }
+.agent-link:not(:disabled):hover { text-decoration: underline; color: #eafcff; }
