@@ -13,7 +13,7 @@
 //   docker compose exec app node server/dist/relocate-round.js              → dry-run
 //   docker compose exec app node server/dist/relocate-round.js confirmar=sim → aplica
 import { prisma, withWrite } from "./db.js";
-import { NUM_SETORES, NUM_PARALELOS } from "./game/geo.js";
+import { NUM_SETORES, NUM_PARALELOS, galaxyId } from "./game/geo.js";
 
 // Os 4 grupos de jogadores EM ORDEM (slot 1 = 1º da lista). Nomes = USERNAME.
 // A1/A2 = Lado A · B1/B2 = Lado B. As COORDS são escolhidas automaticamente.
@@ -82,6 +82,42 @@ async function findPlanet(nome: string) {
   return { planetId: p.id, username: u.username, name: p.name, g: p.galaxy, s: p.system, slot: p.slot };
 }
 
+// Reparte um total em n partes iguais (maior-resto: as primeiras r partes ganham +1).
+function partesIguais(total: number, n: number): number[] {
+  if (n <= 0) return [];
+  const base = Math.floor(total / n), resto = total - base * n;
+  return Array.from({ length: n }, (_, i) => base + (i < resto ? 1 : 0));
+}
+
+// Antes de remanejar: para cada galáxia de ORIGEM (dos planetas que vão se mover),
+// divide o FUNDO (cofre do ME) IGUALMENTE entre TODOS os planetas daquela galáxia e
+// zera o fundo. Devolve as linhas pro relatório (dry-run mostra, confirm aplica).
+async function dividirFundos(origens: Set<number>, aplicar: boolean): Promise<string[]> {
+  const linhas: string[] = [];
+  for (const galId of origens) {
+    const gs = await prisma.galaxyState.findUnique({ where: { galaxy: galId } });
+    const fm = gs?.fundMetalium ?? 0, fc = gs?.fundCarbonum ?? 0, fp = gs?.fundPlutonium ?? 0;
+    if (fm + fc + fp <= 0) continue;
+    const { setor, paralelo } = { setor: Math.floor((galId - 1) / NUM_PARALELOS) + 1, paralelo: ((galId - 1) % NUM_PARALELOS) + 1 };
+    const membros = await prisma.planet.findMany({ where: { galaxy: setor, system: paralelo }, select: { id: true, name: true } });
+    if (membros.length === 0) continue;
+    const pm = partesIguais(fm, membros.length), pc = partesIguais(fc, membros.length), pp = partesIguais(fp, membros.length);
+    linhas.push(`  Galáxia ${setor}:${paralelo} — fundo ${fm}M/${fc}C/${fp}P ÷ ${membros.length} planeta(s) = ~${pm[0]}M/${pc[0]}C/${pp[0]}P cada`);
+    if (aplicar) {
+      await withWrite(async () => {
+        for (let i = 0; i < membros.length; i++) {
+          await prisma.planet.update({ where: { id: membros[i].id }, data: {
+            metalium: { increment: pm[i] }, carbonum: { increment: pc[i] }, plutonium: { increment: pp[i] },
+          } });
+        }
+        await prisma.galaxyState.update({ where: { galaxy: galId }, data: { fundMetalium: 0, fundCarbonum: 0, fundPlutonium: 0 } });
+      });
+    }
+  }
+  if (linhas.length === 0) linhas.push("  (nenhuma galáxia de origem tem fundo a dividir)");
+  return linhas;
+}
+
 async function main() {
   const confirmar = arg("confirmar") === "sim";
 
@@ -129,11 +165,22 @@ async function main() {
   const dups = [...dests.entries()].filter(([, v]) => v.length > 1);
   if (dups.length) { console.log(`\n❌ CONFLITO de destino: ${dups.map(([k, v]) => `${k} ← ${v.join(", ")}`).join(" · ")}`); return; }
 
+  // Fundo (cofre do ME) das galáxias de origem: dividido IGUALMENTE entre todos os
+  // planetas de cada galáxia ANTES de remanejar (senão o fundo some ao desfazer a glx).
+  const origens = new Set(moves.map((m) => { const [g, s] = m.from.split(":").map(Number); return galaxyId(g, s); }));
+  console.log(`\n=== FUNDO DAS GALÁXIAS (dividido entre todos antes de remanejar) ===`);
+  const fundoLinhas = await dividirFundos(origens, false); // dry-run só mostra
+  for (const l of fundoLinhas) console.log(l);
+
   if (!confirmar) {
     console.log(`\n(dry-run) Nada gravado.${faltando.length ? " Resolva os não-encontrados antes." : ""} Rode com "confirmar=sim" pra aplicar.`);
     return;
   }
   if (faltando.length) { console.log(`\nAbortado: resolva os não-encontrados antes de aplicar.`); return; }
+
+  // 0) PRIMEIRO divide os fundos das galáxias de origem entre todos (de verdade).
+  await dividirFundos(origens, true);
+  console.log(`✅ Fundos das galáxias de origem divididos entre os membros.`);
 
   // 1) estaciona todos em coord temporária única (setor 900) pra liberar as coords.
   await withWrite(async () => {
@@ -147,7 +194,7 @@ async function main() {
       await prisma.planet.update({ where: { id: m.planetId }, data: { galaxy: m.g, system: m.s, slot: m.slot } });
     }
   });
-  console.log(`\n✅ Realocados ${moves.length} jogadores. As galáxias 1:1, 1:2, 2:1, 2:2 estão montadas.`);
+  console.log(`\n✅ Realocados ${moves.length} jogadores nas galáxias vazias escolhidas. Divisão montada.`);
 }
 
 main().catch((e) => { console.error(e); process.exit(1); }).finally(() => prisma.$disconnect());
