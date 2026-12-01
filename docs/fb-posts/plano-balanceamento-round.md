@@ -22,9 +22,13 @@
 
 ---
 
+> **Coordenadas:** Lado A no setor 1 (**A1 = 1:1**, **A2 = 1:2**) · Lado B no setor 2
+> (**B1 = 2:1**, **B2 = 2:2**). Aliados a +2t (mesmo setor); a frente inimiga do mesmo
+> paralelo também a +2t, a diagonal a +4t.
+
 ## 🔴 LADO A
 
-### Galáxia A1 — 6 planetas
+### Galáxia A1 (1:1) — 6 planetas
 | Jogador | Pontos | Roids |
 |---|---|---|
 | Soraggi | 2.469.238 | 150 |
@@ -34,7 +38,7 @@
 | hokage | 321.400 | 126 |
 | JJIM | 24.252 | 39 |
 
-### Galáxia A2 — 7 planetas
+### Galáxia A2 (1:2) — 7 planetas
 | Jogador | Pontos | Roids |
 |---|---|---|
 | Kxsto | 2.456.774 | 172 |
@@ -47,7 +51,7 @@
 
 ## 🔵 LADO B
 
-### Galáxia B1 — 7 planetas
+### Galáxia B1 (2:1) — 7 planetas
 | Jogador | Pontos | Roids |
 |---|---|---|
 | BGNWEB | 3.906.422 | 213 |
@@ -58,7 +62,7 @@
 | Enders | 185.133 | 60 |
 | Rafa Porto | 42.358 | 38 |
 
-### Galáxia B2 — 6 planetas
+### Galáxia B2 (2:2) — 6 planetas
 | Jogador | Pontos | Roids |
 |---|---|---|
 | Felipe | 5.173.739 | 190 |
