@@ -7,6 +7,12 @@ import { UniverseMap } from "../components/UniverseMap";
 function fmt(n: number) {
   return n.toLocaleString("pt-BR");
 }
+// Número curto pro celular: 2.548.766 -> "2,5M", 204 -> "204".
+function fmtShort(n: number) {
+  if (n >= 1_000_000) return (n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1).replace(".", ",") + "M";
+  if (n >= 10_000) return Math.round(n / 1000) + "k";
+  return n.toLocaleString("pt-BR");
+}
 
 // Cores dos cargos de governo (igual ao original): CG amarelo, MG vermelho, ME azul, MD laranja.
 const ROLE_COLOR: Record<string, string> = { cg: "#ffd23f", mg: "#ff5050", me: "#3aa0ff", md: "#ff9a2b" };
@@ -403,9 +409,9 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
         <table className="gal-list">
           <thead>
             <tr>
-              <th>Slot</th><th>Stat.</th><th className="gal-col-opt">Ativ.</th><th>Líder</th><th className="gal-col-opt"></th><th>Planeta</th>
-              <th>Roids</th><th>Pontuação</th><th>Rank</th>
-              <th className="gal-col-opt" title="🟢 pode atacar · 🔴 não pode">Alcance</th><th>Agentes</th><th></th>
+              <th>Slot</th><th><span className="gal-th-full">Stat.</span><span className="gal-th-short">St</span></th><th className="gal-col-opt">Ativ.</th><th>Líder</th><th className="gal-col-opt"></th><th>Planeta</th>
+              <th>Roids</th><th><span className="gal-th-full">Pontuação</span><span className="gal-th-short">Pts</span></th><th>Rank</th>
+              <th className="gal-col-opt" title="🟢 pode atacar · 🔴 não pode">Alcance</th><th><span className="gal-th-full">Agentes</span><span className="gal-th-short">Ag</span></th><th className="gal-hide-mobile"></th>
             </tr>
           </thead>
           <tbody>
@@ -440,12 +446,12 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
                       title={sl.role ? ROLE_LABEL[sl.role] : undefined}>
                       {sl.commander}
                     </span>
-                    {sl.role && <span className="roid-count" style={{ color: ROLE_COLOR[sl.role] }}> {ROLE_TAG[sl.role]}</span>}
+                    {sl.role && <span className="roid-count gal-role-tag" style={{ color: ROLE_COLOR[sl.role] }}> {ROLE_TAG[sl.role]}</span>}
                   </td>
                   <td className="gal-col-opt roid-count" style={{ textAlign: "center" }}>{sl.preposition ?? "de"}</td>
-                  <td><b style={{ color: rowColor }}>{sl.name}</b> <span className="roid-count">[{sl.raceTag ?? "?"}]</span>{sl.allianceTag && <span style={{ color: "var(--accent)" }}> {`{${sl.allianceTag}}`}</span>}{sl.protected && <span className="prot-badge" title="Proteção de novato — não pode ser atacado">P</span>}</td>
-                  <td>{fmt(sl.roids ?? 0)}</td>
-                  <td>{fmt(sl.score ?? 0)}</td>
+                  <td><div className="gal-planet-cell"><b style={{ color: rowColor }}>{sl.name}</b> <span className="roid-count">[{sl.raceTag ?? "?"}]</span>{sl.allianceTag && <span className="gal-atag" style={{ color: "var(--accent)" }}> {`{${sl.allianceTag}}`}</span>}{sl.protected && <span className="prot-badge" title="Proteção de novato — não pode ser atacado">P</span>}</div></td>
+                  <td><span className="gal-score-full">{fmt(sl.roids ?? 0)}</span><span className="gal-score-short">{fmtShort(sl.roids ?? 0)}</span></td>
+                  <td><span className="gal-score-full">{fmt(sl.score ?? 0)}</span><span className="gal-score-short">{fmtShort(sl.score ?? 0)}</span></td>
                   <td className="roid-count">{sl.rank}º</td>
                   <td className="gal-col-opt">{r == null ? <span className="roid-count">—</span> : <span title={r.why}>{r.ok ? "🟢" : "🔴"}</span>}</td>
                   <td className="gal-agents">
@@ -455,7 +461,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
                         style={{ opacity: agentsIHave[a] ? 1 : 0.3 }}>{a.toLowerCase()}</button>
                     ))}
                   </td>
-                  <td>
+                  <td className="gal-hide-mobile">
                     {!isSelf && (
                       <span style={{ display: "inline-flex", gap: 6 }}>
                         <button onClick={() => pickTarget(sl.slot, sl.name!)}>frota</button>
