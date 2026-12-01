@@ -664,7 +664,6 @@ export async function resolveSiege(target: { galaxy: number; system: number; slo
 
   // Espólio dividido entre frotas atacantes por capacidade de roider de cada uma.
   const caps = atkContribs.map((c) => ({ id: c.id, cap: raidCapacity(aDist[c.id] ?? {}) }));
-  const totalRoiderCap = caps.reduce((s, x) => s + x.cap, 0) || 1;
 
   // Linhas do relatório (combinado): antes = init do tick, perdas/pem = desta rodada.
   const initKeys = Array.from(new Set([...Object.keys(st.atkInit), ...Object.keys(st.defInit)]));
@@ -694,18 +693,36 @@ export async function resolveSiege(target: { galaxy: number; system: number; slo
   // perdem — já estão em casa. (capMetalium/etc. fica sempre 0.)
   const atkOwners = new Set<string>();
   const roidGain: Record<string, { m: number; c: number; p: number }> = {};
+  // Reparte a cota de cada recurso entre as frotas engajadas SEM perder nada por
+  // arredondamento (bug Enders: floor por frota fazia o atacante ganhar menos do
+  // que o defensor perdia). Divisão por maior-resto: o total creditado às frotas
+  // é EXATAMENTE roundCap[r] (= o que saiu do defensor).
+  const engCaps = engaged.map((f) => ({ id: f.id, cap: (caps.find((x) => x.id === f.id)?.cap ?? 0) }));
+  const engTotalCap = engCaps.reduce((s, x) => s + x.cap, 0);
+  const splitRoid = (total: number): Record<string, number> => {
+    const out: Record<string, number> = {}; for (const e of engaged) out[e.id] = 0;
+    if (total <= 0 || engaged.length === 0) return out;
+    // Sem capacidade de roider (caso raro): divide igual entre as frotas.
+    const base = engTotalCap > 0 ? engCaps.map((e) => ({ id: e.id, exact: total * e.cap / engTotalCap }))
+                                 : engCaps.map((e) => ({ id: e.id, exact: total / engaged.length }));
+    let assigned = 0;
+    const parts = base.map((b) => { const fl = Math.floor(b.exact); out[b.id] = fl; assigned += fl; return { id: b.id, frac: b.exact - fl }; });
+    let left = total - assigned;
+    parts.sort((a, b) => b.frac - a.frac);
+    for (let i = 0; i < parts.length && left > 0; i++) { out[parts[i].id]++; left--; }
+    return out;
+  };
+  const gainM = splitRoid(roundCap.metalium), gainC = splitRoid(roundCap.carbonum), gainP = splitRoid(roundCap.plutonium);
   for (const f of engaged) {
     const surv = aDist[f.id] ?? {};
-    const my = caps.find((x) => x.id === f.id);
-    const share = my && totalRoiderCap > 0 ? my.cap / totalRoiderCap : 0;
     const done = (f.battleTicksDone ?? 0) + 1;
     const maxT = Math.max(1, Math.min(BATTLE_TICKS, f.engageTicks ?? BATTLE_TICKS));
     await prisma.fleet.update({ where: { id: f.id }, data: { units: stringifyUnits(surv), battleTicksDone: done } });
     // Acumula o espólio desta frota pro planeta dono (credita de uma vez abaixo).
     const g = (roidGain[f.ownerPlanetId] ??= { m: 0, c: 0, p: 0 });
-    g.m += Math.floor(roundCap.metalium * share);
-    g.c += Math.floor(roundCap.carbonum * share);
-    g.p += Math.floor(roundCap.plutonium * share);
+    g.m += gainM[f.id] ?? 0;
+    g.c += gainC[f.id] ?? 0;
+    g.p += gainP[f.id] ?? 0;
     atkOwners.add(f.ownerPlanetId);
     if (done >= maxT || totalUnits(surv) <= 0) await finalize(f.id, tick);
   }
