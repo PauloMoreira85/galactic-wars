@@ -1,6 +1,9 @@
 // Realocação do rebalanceamento: move cada jogador ativo pra sua galáxia/slot.
-// Coords: A1=1:1  A2=1:2  (Lado A, setor 1)  ·  B1=2:1  B2=2:2  (Lado B, setor 2).
-// TODAS a +2t entre si no mesmo setor (aliados) ou mesmo paralelo (frente inimiga).
+// Em vez de coords fixas, o script ESCOLHE 4 galáxias VAZIAS que respeitam a regra:
+//   - Lado A nas 2 galáxias de um setor (2 paralelos) → aliados A a +2t;
+//   - Lado B nas 2 galáxias de OUTRO setor, nos MESMOS paralelos → aliados B a +2t
+//     e cada frente do mesmo paralelo a +2t (a diagonal fica +4t).
+// Assim ninguém cai onde já tem planeta e não mistura com quem está fora da divisão.
 //
 // Busca cada jogador pelo USERNAME (comandante). Dry-run por padrão (só mostra);
 // grava só com confirmar=sim. Estaciona todos em coord temporária (setor 900) antes
@@ -10,15 +13,44 @@
 //   docker compose exec app node server/dist/relocate-round.js              → dry-run
 //   docker compose exec app node server/dist/relocate-round.js confirmar=sim → aplica
 import { prisma, withWrite } from "./db.js";
+import { NUM_SETORES, NUM_PARALELOS } from "./game/geo.js";
 
-// Cada galáxia com seus jogadores EM ORDEM (slot 1 = 1º da lista). Os nomes são
-// USERNAMES (comandante). A ordem segue a pontuação (maior → menor) do plano.
-const PLANO: { coord: [number, number]; label: string; jogadores: string[] }[] = [
-  { coord: [1, 1], label: "A1", jogadores: ["Soraggi", "Turs", "MuOST", "lythorf", "hokage", "JJIM"] },
-  { coord: [1, 2], label: "A2", jogadores: ["Kxsto", "Jah", "lordberwanger", "Codigo", "Hunter", "Reda", "Kiloph"] },
-  { coord: [2, 1], label: "B1", jogadores: ["BGNWEB", "Califa", "BlackPhillip", "Endless", "Zima", "Enders", "RafaPorto"] },
-  { coord: [2, 2], label: "B2", jogadores: ["Felipe", "Ramb2016", "DarkSol", "Morgan", "Lion", "Starlord"] },
+// Os 4 grupos de jogadores EM ORDEM (slot 1 = 1º da lista). Nomes = USERNAME.
+// A1/A2 = Lado A · B1/B2 = Lado B. As COORDS são escolhidas automaticamente.
+type Grupo = { label: string; lado: "A" | "B"; jogadores: string[] };
+const GRUPOS: Grupo[] = [
+  { label: "A1", lado: "A", jogadores: ["Soraggi", "Turs", "MuOST", "lythorf", "hokage", "JJIM"] },
+  { label: "A2", lado: "A", jogadores: ["Kxsto", "Jah", "lordberwanger", "Codigo", "Hunter", "Reda", "Kiloph"] },
+  { label: "B1", lado: "B", jogadores: ["BGNWEB", "Califa", "BlackPhillip", "Endless", "Zima", "Enders", "RafaPorto"] },
+  { label: "B2", lado: "B", jogadores: ["Felipe", "Ramb2016", "DarkSol", "Morgan", "Lion", "Starlord"] },
 ];
+
+// Escolhe 2 setores (A e B) e 2 paralelos (p1,p2) tais que as 4 galáxias
+// (setorA:p1, setorA:p2, setorB:p1, setorB:p2) estejam TODAS vazias.
+async function escolherGalaxiasVazias(): Promise<{ coord: [number, number]; label: string; jogadores: string[] }[] | null> {
+  const planets = await prisma.planet.findMany({ select: { galaxy: true, system: true } });
+  const ocupada = new Set(planets.map((p) => `${p.galaxy}:${p.system}`));
+  const vazia = (s: number, p: number) => !ocupada.has(`${s}:${p}`);
+  // Pra cada par de setores (A,B) e par de paralelos (p1,p2), testa se as 4 estão livres.
+  for (let sA = 1; sA <= NUM_SETORES; sA++) {
+    for (let sB = 1; sB <= NUM_SETORES; sB++) {
+      if (sB === sA) continue;
+      for (let p1 = 1; p1 <= NUM_PARALELOS; p1++) {
+        for (let p2 = p1 + 1; p2 <= NUM_PARALELOS; p2++) {
+          if (vazia(sA, p1) && vazia(sA, p2) && vazia(sB, p1) && vazia(sB, p2)) {
+            return [
+              { coord: [sA, p1], label: "A1", jogadores: GRUPOS[0].jogadores },
+              { coord: [sA, p2], label: "A2", jogadores: GRUPOS[1].jogadores },
+              { coord: [sB, p1], label: "B1", jogadores: GRUPOS[2].jogadores },
+              { coord: [sB, p2], label: "B2", jogadores: GRUPOS[3].jogadores },
+            ];
+          }
+        }
+      }
+    }
+  }
+  return null;
+}
 
 // Apelidos → username real no banco (ajuste aqui se algum nome não bater no dry-run).
 const ALIAS: Record<string, string> = {
@@ -50,6 +82,15 @@ async function findPlanet(nome: string) {
 
 async function main() {
   const confirmar = arg("confirmar") === "sim";
+
+  // Escolhe as 4 galáxias VAZIAS (coords automáticas).
+  const PLANO = await escolherGalaxiasVazias();
+  if (!PLANO) {
+    console.log("❌ Não achei 4 galáxias vazias que formem 2 setores × 2 paralelos livres.");
+    console.log("   (Talvez o universo esteja cheio demais — libere galáxias ou use coords manuais.)");
+    return;
+  }
+  console.log(`Galáxias escolhidas (vazias): ${PLANO.map((g) => `${g.label}=${g.coord[0]}:${g.coord[1]}`).join("  ")}`);
 
   // Resolve todos os jogadores do plano.
   const moves: { nome: string; planetId: string; username: string; name: string; from: string; to: string; g: number; s: number; slot: number }[] = [];
