@@ -329,7 +329,8 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
             {shipNames.filter((name) => availAt(tFrom, name) > 0).map((name) => (
               <div key={name} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2, border: "1px solid var(--border)", borderRadius: 8, padding: "6px 8px" }}>
-                <span style={{ fontSize: 12 }}><b>{name}</b></span>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><ShipIcon name={name} size={22} /><span style={{ fontSize: 12 }}><b>{name}</b> <span className="roid-count" style={{ fontSize: 10 }}>({classeOf(name)})</span></span></span>
+                <span className="roid-count" style={{ fontSize: 10, opacity: 0.85 }}>🎯 {alvosOf(name)}</span>
                 <span className="roid-count">tem {fmt(availAt(tFrom, name))}</span>
                 <div style={{ display: "flex", gap: 3, alignItems: "center" }}>
                   <input type="number" min={0} max={availAt(tFrom, name)} placeholder="0" value={tUnits[name] || ""}
