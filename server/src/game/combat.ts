@@ -509,8 +509,10 @@ async function notifyDefendersAttackEnded(
     },
     select: { ownerPlanetId: true },
   });
-  const coord = `${target.galaxy}:${target.system}:${target.slot}`;
   const owners = [...new Set(defs.map((f) => f.ownerPlanetId))].filter((id) => id !== defendedPlanetId);
+  if (owners.length === 0) return;
+  const tp = await prisma.planet.findUnique({ where: { galaxy_system_slot: { galaxy: target.galaxy, system: target.system, slot: target.slot } }, select: { name: true } });
+  const coord = `${tp?.name ? `${tp.name} ` : ""}(${target.galaxy}:${target.system}:${target.slot})`;
   for (const ownerId of owners) {
     await addNews(ownerId, tick, `🏳️ ${motivo} em ${coord} — sua defesa já pode recuar pra base.`).catch(() => {});
   }
@@ -564,7 +566,7 @@ export async function resolveSiege(target: { galaxy: number; system: number; slo
         blockedUser.set(gu, blocked);
       }
       if (blocked) {
-        await addNews(f.ownerPlanetId, tick, `🚫 Sua defesa em ${target.galaxy}:${target.system}:${target.slot} não entrou no combate: proteção anti multi-conta (mesmo IP do alvo/atacante). Recue a frota.`).catch(() => {});
+        await addNews(f.ownerPlanetId, tick, `🚫 Sua defesa em ${def.name} (${target.galaxy}:${target.system}:${target.slot}) não entrou no combate: proteção anti multi-conta (mesmo IP do alvo/atacante). Recue a frota.`).catch(() => {});
         continue;
       }
       garr.push(f);
@@ -749,7 +751,7 @@ export async function resolveSiege(target: { galaxy: number; system: number; slo
   for (const ownerId of atkOwners) {
     const atk = await prisma.planet.findUnique({ where: { id: ownerId }, include: { user: { select: { race: true } } } });
     if (!atk) continue;
-    atkCoordsList.push(`${atk.galaxy}:${atk.system}:${atk.slot}`);
+    atkCoordsList.push(`${atk.name} (${atk.galaxy}:${atk.system}:${atk.slot})`);
     await prisma.battleReport.create({ data: {
       tick, attackerPlanetId: atk.id, defenderPlanetId: def.id,
       attackerName: atk.name, defenderName: def.name,
@@ -800,6 +802,12 @@ export async function finalize(fleetId: string, tick: number) {
   if (!fleet) return;
   const atkP = await prisma.planet.findUnique({ where: { id: fleet.ownerPlanetId } });
   const atkSurv = parseUnits(fleet.units);
+  // Nome + coord do ALVO pras notícias (toda coord mostra o nome do planeta).
+  const tgtNamed = await prisma.planet.findUnique({
+    where: { galaxy_system_slot: { galaxy: fleet.targetGalaxy, system: fleet.targetSystem, slot: fleet.targetSlot } },
+    select: { name: true },
+  });
+  const tgtLabel = `${tgtNamed?.name ? `${tgtNamed.name} ` : ""}(${fleet.targetGalaxy}:${fleet.targetSystem}:${fleet.targetSlot})`;
   let propLevel = 0;
   try { propLevel = atkP ? travelReductionTicks(JSON.parse(atkP.tech)) : 0; } catch {}
   // "Chegou" = em combate, guarnecendo (garrison), ou já passou do arriveTick.
@@ -849,7 +857,7 @@ export async function finalize(fleetId: string, tick: number) {
     : Math.max(1, ticksTraveled);
   if (totalUnits(atkSurv) <= 0) {
     await prisma.fleet.update({ where: { id: fleetId }, data: { status: "idle", units: "{}", battleState: null, departTick: 0, arriveTick: 0, capMetalium: 0, capCarbonum: 0, capPlutonium: 0 } });
-    if (atkP) await addNews(atkP.id, tick, `💥 Sua frota foi dizimada no combate em ${fleet.targetGalaxy}:${fleet.targetSystem}:${fleet.targetSlot}`);
+    if (atkP) await addNews(atkP.id, tick, `💥 Sua frota foi dizimada no combate em ${tgtLabel}`);
     return;
   }
   await prisma.fleet.update({ where: { id: fleetId }, data: {
@@ -857,9 +865,9 @@ export async function finalize(fleetId: string, tick: number) {
   }});
   // Os roids saqueados já foram creditados no planeta (roidar instantâneo), então
   // aqui a notícia só avisa que a frota está voltando.
-  if (atkP && arrived) await addNews(atkP.id, tick, `⚔️ Sua frota terminou o combate em ${fleet.targetGalaxy}:${fleet.targetSystem}:${fleet.targetSlot} e está voltando`);
+  if (atkP && arrived) await addNews(atkP.id, tick, `⚔️ Sua frota terminou o combate em ${tgtLabel} e está voltando`);
   // Recuo ANTES de chegar (desistência): avisa os dois lados — ataque E defesa.
-  const tgtCoord = `${fleet.targetGalaxy}:${fleet.targetSystem}:${fleet.targetSlot}`;
+  const tgtCoord = tgtLabel;
   if (!arrived && !fleet.fake) {
     const tgt = await prisma.planet.findUnique({
       where: { galaxy_system_slot: { galaxy: fleet.targetGalaxy, system: fleet.targetSystem, slot: fleet.targetSlot } },

@@ -158,6 +158,9 @@ export async function dispatchFleet(planetId: string, fleetId: string, target: C
     if (lock) throw new Error(`Seu planeta está isolado militarmente (sabotagem) — não pode enviar frotas por mais ${lock.expiresTick - nowT} tick(s)`);
 
     const origin: Coords = { galaxy: planet.galaxy, system: planet.system, slot: planet.slot };
+    // Nome + coord do alvo pras notícias (toda coord mostra o nome do planeta).
+    const tgtNamed = await tx.planet.findUnique({ where: { galaxy_system_slot: { galaxy: target.galaxy, system: target.system, slot: target.slot } }, select: { name: true } });
+    const targetLabel = `${tgtNamed?.name ? `${tgtNamed.name} ` : ""}(${target.galaxy}:${target.system}:${target.slot})`;
     if (target.galaxy === origin.galaxy && target.system === origin.system && target.slot === origin.slot) {
       throw new Error("Voce nao pode enviar frota para o proprio planeta");
     }
@@ -249,12 +252,12 @@ export async function dispatchFleet(planetId: string, fleetId: string, target: C
     // AGENDADA: só avisa o próprio dono; o alvo é avisado quando ela PARTIR (no tick),
     // pra não vazar a estratégia antes da hora.
     if (delay > 0) {
-      await tx.news.create({ data: { planetId, tick, message: `🕓 ${fleet.name} (${tipoMsg}) agendada para ${target.galaxy}:${target.system}:${target.slot} — parte em ${delay}t · viagem ${tt}t (chega no tick #${launchTick + tt})` } });
+      await tx.news.create({ data: { planetId, tick, message: `🕓 ${fleet.name} (${tipoMsg}) agendada para ${targetLabel} — parte em ${delay}t · viagem ${tt}t (chega no tick #${launchTick + tt})` } });
       return { ok: true, arriveIn: tt, scheduled: delay, pushMsg: null as any };
     }
     // NÃO revela "falso/falsa" nas notícias: se o inimigo espionar com agente de
     // Transmissão, não pode descobrir que é uma finta (senão estraga a estratégia).
-    await tx.news.create({ data: { planetId, tick, message: `${fleet.name} (${tipoMsg}) enviada para ${target.galaxy}:${target.system}:${target.slot} (chega em ${tt}t)` } });
+    await tx.news.create({ data: { planetId, tick, message: `${fleet.name} (${tipoMsg}) enviada para ${targetLabel} (chega em ${tt}t)` } });
 
     // Avisa o ALVO na hora do envio. Ataque = radar (Rakshasa mostra só roiders;
     // 100% invisível NÃO dispara aviso — surpresa total). Defesa = avisa o aliado.
@@ -271,8 +274,7 @@ export async function dispatchFleet(planetId: string, fleetId: string, target: C
           // visível, nem o aliado fica sabendo).
           const mates = await allianceMateIds(tgtP.id);
           if (mates.length) {
-            const coord = `${target.galaxy}:${target.system}:${target.slot}`;
-            await tx.news.createMany({ data: mates.map((pid) => ({ planetId: pid, tick, message: `🛡️ Aliado sob ataque! ${planet.name} (${fromCoord}) está atacando o aliado em ${coord} — chega em ${tt}t. Mande defesa!` })) });
+            await tx.news.createMany({ data: mates.map((pid) => ({ planetId: pid, tick, message: `🛡️ Aliado sob ataque! ${planet.name} (${fromCoord}) está atacando o aliado em ${targetLabel} — chega em ${tt}t. Mande defesa!` })) });
           }
         }
       } else {
@@ -299,6 +301,9 @@ export async function launchScheduledFleets(tick: number) {
     if (!planet) continue;
     const fleetUnits = parseUnits(fleet.units);
     const target = { galaxy: fleet.targetGalaxy, system: fleet.targetSystem, slot: fleet.targetSlot };
+    // Nome + coord do alvo pras notícias (toda coord mostra o nome do planeta).
+    const tgtNamed = await prisma.planet.findUnique({ where: { galaxy_system_slot: { galaxy: target.galaxy, system: target.system, slot: target.slot } }, select: { name: true } });
+    const targetLabel = `${tgtNamed?.name ? `${tgtNamed.name} ` : ""}(${target.galaxy}:${target.system}:${target.slot})`;
     // Isolamento militar que caiu DEPOIS do agendamento cancela a partida (devolve o
     // combustível e volta pra base — não dá pra burlar o lock agendando antes).
     const lock = await prisma.planetEffect.findFirst({ where: { planetId: planet.id, kind: "fleetlock", expiresTick: { gt: tick } } });
@@ -312,7 +317,7 @@ export async function launchScheduledFleets(tick: number) {
     await prisma.fleet.update({ where: { id: fleet.id }, data: { status: "outbound", departTick: tick } });
     const tt = Math.max(0, fleet.arriveTick - tick);
     const tipoMsg = fleet.mission === "attack" ? "ataque" : "defesa";
-    await addNews(planet.id, tick, `🚀 ${fleet.name} (${tipoMsg}) partiu agora para ${target.galaxy}:${target.system}:${target.slot} (chega em ${tt}t)`);
+    await addNews(planet.id, tick, `🚀 ${fleet.name} (${tipoMsg}) partiu agora para ${targetLabel} (chega em ${tt}t)`);
 
     // Avisa o ALVO na partida (mesma regra do envio imediato: radar no ataque).
     const tgtP = await prisma.planet.findUnique({ where: { galaxy_system_slot: { galaxy: target.galaxy, system: target.system, slot: target.slot } }, select: { id: true, userId: true } });
@@ -326,8 +331,7 @@ export async function launchScheduledFleets(tick: number) {
         pushToUser(tgtP.userId, { title: "🚨 ATAQUE a caminho!", body: `${planet.name} (${fromCoord}) está te atacando com ${visible} nave(s) — chega em ${tt} tick(s)!`, tag: "ataque", url: "/" }).catch(() => {});
         const mates = await allianceMateIds(tgtP.id);
         if (mates.length) {
-          const coord = `${target.galaxy}:${target.system}:${target.slot}`;
-          for (const pid of mates) await addNews(pid, tick, `🛡️ Aliado sob ataque! ${planet.name} (${fromCoord}) está atacando o aliado em ${coord} — chega em ${tt}t. Mande defesa!`);
+          for (const pid of mates) await addNews(pid, tick, `🛡️ Aliado sob ataque! ${planet.name} (${fromCoord}) está atacando o aliado em ${targetLabel} — chega em ${tt}t. Mande defesa!`);
         }
       }
     } else {

@@ -580,7 +580,7 @@ gameRouter.post("/spy", async (req: AuthedRequest, res) => {
   const myCoords = `${me.galaxy}:${me.system}:${me.slot}`;
   const succ = spySuccessChance(myAE, tgtCE, tgtRoids, target.user.race);
   if (Math.random() > succ) {
-    await addNews(target.id, tkNow, `🛡️ Sua contra-espionagem barrou um ${AGENT_FULL_NAME[agent]} de ${myCoords}`);
+    await addNews(target.id, tkNow, `🛡️ Sua contra-espionagem barrou um ${AGENT_FULL_NAME[agent]} de ${me.name} (${myCoords})`);
     return res.json({ failed: true, error: `Espionagem barrada pela contra-espionagem do alvo. Perdeu 1 agente ${agent}.` });
   }
   // Naves do alvo = base (hangar) + TODAS as frotas dele (idle/atacando/defendendo).
@@ -637,7 +637,7 @@ gameRouter.post("/spy", async (req: AuthedRequest, res) => {
   // Notificar o alvo e salvar o relatório são SECUNDÁRIOS: se falharem, ainda
   // devolvemos o intel (não trava a espionagem por causa disso).
   try {
-    await addNews(target.id, tk, `🛰️ Você foi espionado (${AGENT_FULL_NAME[agent]}) por ${myCoords}`);
+    await addNews(target.id, tk, `🛰️ Você foi espionado (${AGENT_FULL_NAME[agent]}) por ${me.name} (${myCoords})`);
     await prisma.spyReport.create({ data: {
       hash, spyPlanetId: me.id, targetPlanetId: target.id, targetName: target.name, targetCoords: `${target.galaxy}:${target.system}:${target.slot}`,
       agent, tick: tk, data: JSON.stringify(intel),
