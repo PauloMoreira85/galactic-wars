@@ -18,11 +18,13 @@ import { NUM_SETORES, NUM_PARALELOS } from "./game/geo.js";
 // Os 4 grupos de jogadores EM ORDEM (slot 1 = 1º da lista). Nomes = USERNAME.
 // A1/A2 = Lado A · B1/B2 = Lado B. As COORDS são escolhidas automaticamente.
 type Grupo = { label: string; lado: "A" | "B"; jogadores: string[] };
+// Rebalanceado SEM o Turs (inativo). Lados em ~0,6% de diferença. Califa no lado
+// do Felipe (B). Ordem = pontuação decrescente (slot 1 = maior).
 const GRUPOS: Grupo[] = [
-  { label: "A1", lado: "A", jogadores: ["Soraggi", "Turs", "MuOST", "lythorf", "hokage", "JJIM"] },
-  { label: "A2", lado: "A", jogadores: ["Kxsto", "Jah", "lordberwanger", "Codigo", "Hunter", "Reda", "Kiloph"] },
-  { label: "B1", lado: "B", jogadores: ["BGNWEB", "Califa", "BlackPhillip", "Endless", "Zima", "Enders", "RafaPorto"] },
-  { label: "B2", lado: "B", jogadores: ["Felipe", "Ramb2016", "DarkSol", "Morgan", "Lion", "Starlord"] },
+  { label: "A1", lado: "A", jogadores: ["Jah", "MuOST", "Ramb2016", "lordberwanger", "lythorf", "JJIM"] },
+  { label: "A2", lado: "A", jogadores: ["Soraggi", "Kxsto", "Codigo", "Hunter", "Reda", "hokage"] },
+  { label: "B1", lado: "B", jogadores: ["Felipe", "DarkSol", "Kiloph", "Endless", "Zima", "Enders", "RafaPorto"] },
+  { label: "B2", lado: "B", jogadores: ["BGNWEB", "Califa", "Morgan", "BlackPhillip", "Lion", "Starlord"] },
 ];
 
 // Escolhe 2 setores (A e B) e 2 paralelos (p1,p2) tais que as 4 galáxias
