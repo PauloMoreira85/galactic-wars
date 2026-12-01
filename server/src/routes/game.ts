@@ -24,7 +24,7 @@ import { planetScore } from "../game/score.js";
 import { clampMorale, moraleMult } from "../game/morale.js";
 import { addNews, recentNews } from "../game/news.js";
 import { createAlliance, renameAlliance, requestJoin, cancelJoinRequest, acceptRequest, rejectRequest, leaveAlliance, kickMember, setMemberRole, allianceView, allianceFleetsView, setOrders, attackBoardView, toggleAttackLock, addAttackTarget, removeAttackTarget, claimTarget, unclaimTarget, setTargetShared, shareIntel, allianceIntelView, unshareIntel, runAttackCommand, pushAlliance, allianceMateIds } from "../game/alliance.js";
-import { forumIndex, listTopics, createTopic, getTopic, reply as forumReply, isForum } from "../game/forum.js";
+import { forumIndex, listTopics, createTopic, getTopic, reply as forumReply, deleteTopic, isForum } from "../game/forum.js";
 import { sendChat, recentChat, olderChat, resolveRoom } from "../game/chat.js";
 import { pushPublicKey, saveSubscription, removeSubscription, PUSH_ENABLED, pushChatUniverso } from "../game/push.js";
 import { checkMissions, missionsView } from "../game/missions.js";
@@ -1186,8 +1186,10 @@ gameRouter.post("/chat/:room", async (req: AuthedRequest, res) => {
   catch (e: any) { res.status(400).json({ error: e.message ?? "Falha" }); }
 });
 
-gameRouter.get("/forum/topic/:id", async (req, res) => {
-  const t = await getTopic(req.params.id);
+gameRouter.get("/forum/topic/:id", async (req: AuthedRequest, res) => {
+  const name = req.userId ? (await myName(req.userId)) ?? "" : "";
+  const isAdmin = config.adminUsers.includes(name.toLowerCase());
+  const t = await getTopic(req.params.id, req.userId, isAdmin);
   if (!t) return res.status(404).json({ error: "Tópico não encontrado" });
   res.json(t);
 });
@@ -1197,6 +1199,16 @@ gameRouter.post("/forum/topic/:id/reply", async (req: AuthedRequest, res) => {
   if (!p.success) return res.status(400).json({ error: "Pedido invalido" });
   try { await forumReply(req.userId!, await myName(req.userId!), req.params.id, p.data.body); res.json({ ok: true }); }
   catch (e: any) { res.status(400).json({ error: e.message ?? "Falha" }); }
+});
+
+// Apagar o próprio tópico (só o autor; admin também pode).
+gameRouter.delete("/forum/topic/:id", async (req: AuthedRequest, res) => {
+  try {
+    const name = (await myName(req.userId!)) ?? "";
+    const isAdmin = config.adminUsers.includes(name.toLowerCase());
+    await deleteTopic(req.userId!, req.params.id, isAdmin);
+    res.json({ ok: true });
+  } catch (e: any) { res.status(400).json({ error: e.message ?? "Falha" }); }
 });
 
 // ===== Combates =====

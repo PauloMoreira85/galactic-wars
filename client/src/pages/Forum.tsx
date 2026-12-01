@@ -105,7 +105,17 @@ export function Forum({ board }: { board?: { key: string; name: string } }) {
     <>
       <button className="link" onClick={() => setView({ kind: "forum", key: topic.forum, name: topic.forum })}>← voltar ao fórum</button>
       <div className="panel" style={{ marginTop: 10 }}>
-        <h2>{topic.title}</h2>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>
+          <h2 style={{ margin: 0 }}>{topic.title}</h2>
+          {topic.canDelete && (
+            <button className="link" style={{ color: "var(--danger)", whiteSpace: "nowrap" }}
+              onClick={async () => {
+                if (!confirm("Apagar este tópico? Todas as mensagens dele serão removidas. Não dá pra desfazer.")) return;
+                try { const key = topic.forum; await api.forumDeleteTopic(topic.id); setView({ kind: "forum", key, name: key }); }
+                catch (e: any) { setError(e.message ?? "Falha ao apagar"); }
+              }}>🗑 apagar tópico</button>
+          )}
+        </div>
         {topic.posts.map((p, i) => (
           <div key={i} style={{ borderBottom: "1px solid var(--border)", padding: "10px 0" }}>
             <div className="roid-count" style={{ marginBottom: 4 }}><b style={{ color: "var(--accent)" }}>{p.author}</b> · {when(p.at)}</div>

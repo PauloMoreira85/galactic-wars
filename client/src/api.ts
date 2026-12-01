@@ -333,9 +333,11 @@ export const api = {
   forumTopics: (key: string) => request<{ topics: { id: string; title: string; author: string; createdAt: string; bumpedAt: string; replies: number }[] }>(`/game/forum/topics/${key}`),
   forumCreateTopic: (key: string, title: string, body: string) =>
     request<{ id: string }>(`/game/forum/topics/${key}`, { method: "POST", body: JSON.stringify({ title, body }) }),
-  forumTopic: (id: string) => request<{ id: string; forum: string; title: string; posts: { author: string; body: string; at: string }[] }>(`/game/forum/topic/${id}`),
+  forumTopic: (id: string) => request<{ id: string; forum: string; title: string; canDelete: boolean; posts: { author: string; body: string; at: string }[] }>(`/game/forum/topic/${id}`),
   forumReply: (id: string, body: string) =>
     request<{ ok: true }>(`/game/forum/topic/${id}/reply`, { method: "POST", body: JSON.stringify({ body }) }),
+  forumDeleteTopic: (id: string) =>
+    request<{ ok: true }>(`/game/forum/topic/${id}`, { method: "DELETE" }),
 
   pm: () => request<{
     unread: number;

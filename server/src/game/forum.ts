@@ -66,14 +66,27 @@ export async function createTopic(userId: string, authorName: string, forumKey: 
   return topic.id;
 }
 
-export async function getTopic(id: string) {
+export async function getTopic(id: string, viewerId?: string, viewerIsAdmin = false) {
   const topic = await prisma.forumTopic.findUnique({ where: { id } });
   if (!topic) return null;
   const posts = await prisma.forumPost.findMany({ where: { topicId: id }, orderBy: { createdAt: "asc" } });
   return {
     id: topic.id, forum: topic.forum, title: topic.title,
+    // Dono do tópico (ou admin) pode apagar.
+    canDelete: !!viewerId && (topic.authorId === viewerId || viewerIsAdmin),
     posts: posts.map((p) => ({ author: p.authorName, body: p.body, at: p.createdAt })),
   };
+}
+
+// Apaga um TÓPICO inteiro (post inicial + todas as respostas). Só o AUTOR do tópico
+// pode (ou um admin, via `isAdmin`). Devolve o fórum pra recarregar a lista.
+export async function deleteTopic(userId: string, topicId: string, isAdmin = false): Promise<string> {
+  const topic = await prisma.forumTopic.findUnique({ where: { id: topicId } });
+  if (!topic) throw new Error("Tópico não encontrado");
+  if (topic.authorId !== userId && !isAdmin) throw new Error("Só o autor do tópico pode apagá-lo");
+  await prisma.forumPost.deleteMany({ where: { topicId } });
+  await prisma.forumTopic.delete({ where: { id: topicId } });
+  return topic.forum;
 }
 
 export async function reply(userId: string, authorName: string, topicId: string, body: string) {
