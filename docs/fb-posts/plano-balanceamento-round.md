@@ -9,40 +9,40 @@
 
 ## 🎯 Como foi feito o balanço
 
-1. Peguei os **jogadores ativos** (contas de teste/IA ficaram de fora).
+1. Peguei os **jogadores ativos** (contas de teste/IA e quem desistiu ficaram de fora).
 2. **Contas múltiplas do mesmo dono** entraram como **1 jogador** (o planeta mais forte).
 3. Respeitei os **agrupamentos pedidos** (quem joga junto fica do mesmo lado).
 4. Ajustei pra soma de **pontos** E de **roids** ficar praticamente igual nos dois lados.
 
 | | Jogadores | Pontos | Roids |
 |---|---|---|---|
-| **Lado A** | 13 | 14.853.598 | 2.424 |
-| **Lado B** | 13 | 14.569.789 | 2.201 |
-| **Diferença** | — | **1,9%** (283.809 pts) | **4,9%** (223 roids) |
+| **Lado A** | 13 | 14.837.700 | 2.542 |
+| **Lado B** | 13 | 15.008.337 | 2.083 |
+| **Diferença** | — | **1,1%** (170.637 pts) | 459 roids |
 
 ---
 
 ## 🔴 LADO A
 
-### Galáxia A1 — 7 planetas
-| Jogador | Pontos | Roids |
-|---|---|---|
-| Jah | 2.063.636 | 141 |
-| MuOST | 1.930.376 | 140 |
-| lordberwanger | 1.034.795 | 73 |
-| Codigo | 828.267 | 155 |
-| Califa | 2.328.308 | 32 |
-| lythorf | 359.050 | 665 |
-| JJIM | 24.252 | 39 |
-
-### Galáxia A2 — 6 planetas
+### Galáxia A1 — 6 planetas
 | Jogador | Pontos | Roids |
 |---|---|---|
 | Soraggi | 2.469.238 | 150 |
+| Turs | 2.312.410 | 150 |
+| MuOST | 1.930.376 | 140 |
+| lythorf | 359.050 | 665 |
+| hokage | 321.400 | 126 |
+| JJIM | 24.252 | 39 |
+
+### Galáxia A2 — 7 planetas
+| Jogador | Pontos | Roids |
+|---|---|---|
 | Kxsto | 2.456.774 | 172 |
+| Jah | 2.063.636 | 141 |
+| lordberwanger | 1.034.795 | 73 |
+| Codigo | 828.267 | 155 |
 | Hunter | 425.450 | 50 |
 | Reda | 357.978 | 602 |
-| hokage | 321.400 | 126 |
 | Kiloph | 254.074 | 79 |
 
 ## 🔵 LADO B
@@ -50,21 +50,21 @@
 ### Galáxia B1 — 7 planetas
 | Jogador | Pontos | Roids |
 |---|---|---|
-| Felipe | 5.173.739 | 190 |
 | BGNWEB | 3.906.422 | 213 |
-| Turs | 2.312.410 | 150 |
-| Ramb2016 | 1.453.205 | 125 |
-| DarkSol | 373.792 | 537 |
-| Morgan Aliguiere | 336.423 | 139 |
+| Califa | 2.750.958 | 32 |
 | Black Phillip | 217.883 | 506 |
-
-### Galáxia B2 — 6 planetas
-| Jogador | Pontos | Roids |
-|---|---|---|
 | Endless | 202.243 | 61 |
 | Zima | 193.917 | 99 |
 | Enders | 185.133 | 60 |
 | Rafa Porto | 42.358 | 38 |
+
+### Galáxia B2 — 6 planetas
+| Jogador | Pontos | Roids |
+|---|---|---|
+| Felipe | 5.173.739 | 190 |
+| Ramb2016 | 1.453.205 | 125 |
+| DarkSol | 373.792 | 537 |
+| Morgan Aliguiere | 336.423 | 139 |
 | Lion | 133.861 | 50 |
 | Starlord | 38.403 | 33 |
 
@@ -72,10 +72,13 @@
 
 ## 🤝 Agrupamentos respeitados
 
-- **BGN + Felipe** → juntos (Lado B, galáxia B1) ✅
-- **Jah + lythorf + JJIM + MuOST** → juntos (Lado A, galáxia A1) ✅
-- **Hokage + Kxsto + Soraggi + Hunter** → juntos (Lado A, galáxia A2) ✅
-- **Endless + Zima + Enders + Rafa Porto** → juntos na mesma galáxia (Lado B, galáxia B2) ✅
+- **BGN + Felipe + Califa** → mesmo lado (Lado B) ✅ *(Califa veio pro lado do Felipe, por pedido)*
+- **Jah + lythorf + JJIM + MuOST + Reda** → mesmo lado (Lado A) ✅
+- **Hokage + Kxsto + Soraggi + Hunter** → mesmo lado (Lado A) ✅
+- **Endless + Zima + Enders + Rafa Porto** → juntos na mesma galáxia (Lado B, galáxia B1) ✅
+
+> **Desistentes/inativos** (ex.: o planeta de **6:3:3**) não entram na realocação — ficam onde
+> estão, como slot inativo pra quem estiver na galáxia deles aproveitar.
 
 ---
 
