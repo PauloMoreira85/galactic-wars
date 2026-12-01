@@ -3,7 +3,7 @@ import { api } from "../api";
 import { CoordLink } from "../components/CoordLink";
 
 function fmt(n: number) { return n.toLocaleString("pt-BR"); }
-type Tab = "planetas" | "galaxias" | "aliancas";
+type Tab = "planetas" | "galaxias" | "setores" | "aliancas";
 
 // Símbolos de relação (cumulativos). Estáticos: 🔵 mesma galáxia, 🟢 aliado.
 // Combate (só o VIEWER vê, não vaza — mesma info do Tráfego dele):
@@ -64,56 +64,98 @@ export function Ranking() {
     <div className="panel">
       <h2>🏆 Rankings</h2>
       <RaceDistribution />
-      <div className="auth-tabs" style={{ maxWidth: 520, marginBottom: 14 }}>
+      <div className="auth-tabs" style={{ maxWidth: 640, marginBottom: 14 }}>
         <button className={tab === "planetas" ? "active" : ""} onClick={() => setTab("planetas")}>🪐 Planetas</button>
         <button className={tab === "galaxias" ? "active" : ""} onClick={() => setTab("galaxias")}>🌌 Galáxias</button>
+        <button className={tab === "setores" ? "active" : ""} onClick={() => setTab("setores")}>🗺️ Setores</button>
         <button className={tab === "aliancas" ? "active" : ""} onClick={() => setTab("aliancas")}>🤝 Alianças</button>
       </div>
       {tab === "planetas" && <RankPlanetas />}
       {tab === "galaxias" && <RankGalaxias />}
+      {tab === "setores" && <RankSetores />}
       {tab === "aliancas" && <RankAliancas />}
     </div>
   );
 }
 
-type SortKey = "score" | "roids" | "username" | "planet";
+type Criterio = "score" | "roids";
 
+// Ranking de planetas no ESTILO DO ORIGINAL: painel "Ordenar por" + "Em caso de
+// empate decidir por" + filtros "Do setor" / "Do paralelo", colunas Rank (do
+// filtro) · Planeta · Pontuação · Asteroides · Rank Geral. (Sem a coluna Moral.)
 function RankPlanetas() {
   const [rows, setRows] = useState<Awaited<ReturnType<typeof api.ranking>>["ranking"]>([]);
-  // Ordenação tipo "Excel" (pedido do Lythorf): clica no cabeçalho pra ordenar.
-  // Default = pontuação desc (como vem do servidor).
-  const [sortKey, setSortKey] = useState<SortKey>("score");
-  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+  const [ordenar, setOrdenar] = useState<Criterio>("score");   // Ordenar por
+  const [empate, setEmpate] = useState<Criterio>("roids");     // Em caso de empate decidir por
+  const [setor, setSetor] = useState<string>("todos");         // Do setor (1º número da coord)
+  const [paralelo, setParalelo] = useState<string>("todos");   // Do paralelo (2º número da coord)
   const myRowRef = useRef<HTMLTableRowElement>(null);
   useEffect(() => { api.ranking().then((d) => setRows(d.ranking)).catch(() => {}); }, []);
-  // Posição OFICIAL (por pontuação, como o servidor manda) — não muda com a ordenação.
+
+  const coordParts = (c: string) => { const [s, p] = c.split(":"); return { setor: s ?? "", paralelo: p ?? "" }; };
+  // Rank GERAL = posição por pontuação no universo inteiro (ordem que o servidor manda).
+  const geralPos = new Map(rows.map((r, i) => [r, i]));
+  // Listas de setores/paralelos existentes, pros selects.
+  const setores = Array.from(new Set(rows.map((r) => coordParts(r.coords).setor))).filter(Boolean).sort((a, b) => Number(a) - Number(b));
+  const paralelos = Array.from(new Set(rows.map((r) => coordParts(r.coords).paralelo))).filter(Boolean).sort((a, b) => Number(a) - Number(b));
+
+  const val = (r: typeof rows[number], k: Criterio) => (k === "score" ? r.score : r.roids);
+  // Filtra por setor/paralelo e ordena pelo critério (desempate pelo 2º critério).
+  const filtered = rows.filter((r) => {
+    const cp = coordParts(r.coords);
+    return (setor === "todos" || cp.setor === setor) && (paralelo === "todos" || cp.paralelo === paralelo);
+  }).sort((a, b) => {
+    let cmp = val(b, ordenar) - val(a, ordenar);
+    if (cmp === 0 && empate !== ordenar) cmp = val(b, empate) - val(a, empate);
+    if (cmp === 0) cmp = (geralPos.get(a) ?? 0) - (geralPos.get(b) ?? 0);
+    return cmp;
+  });
+
   const myPos = rows.findIndex((r) => r.you);
   const scrollToMe = () => myRowRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-  // Clica no cabeçalho: alterna direção se já é a coluna atual; senão vira a nova coluna.
-  const clickSort = (k: SortKey) => {
-    if (k === sortKey) setSortDir((d) => (d === "desc" ? "asc" : "desc"));
-    else { setSortKey(k); setSortDir(k === "username" || k === "planet" ? "asc" : "desc"); }
-  };
-  const arrow = (k: SortKey) => (k === sortKey ? (sortDir === "desc" ? " ▼" : " ▲") : "");
-  const sorted = rows.map((r, idx) => ({ r, idx })).sort((a, b) => {
-    let cmp = 0;
-    if (sortKey === "score") cmp = a.r.score - b.r.score;
-    else if (sortKey === "roids") cmp = a.r.roids - b.r.roids;
-    else if (sortKey === "username") cmp = a.r.username.localeCompare(b.r.username, "pt-BR");
-    else cmp = a.r.planet.localeCompare(b.r.planet, "pt-BR");
-    if (cmp === 0) cmp = a.idx - b.idx; // desempate = ordem oficial (pontuação)
-    return sortDir === "desc" ? -cmp : cmp;
-  }).map((x) => x.r);
-  const thSort = { cursor: "pointer", userSelect: "none" as const, whiteSpace: "nowrap" as const };
+  const radio = (name: string, v: Criterio, cur: Criterio, set: (c: Criterio) => void, label: string) => (
+    <label style={{ display: "inline-flex", alignItems: "center", gap: 5, cursor: "pointer", marginRight: 16 }}>
+      <input type="radio" name={name} checked={cur === v} onChange={() => set(v)} style={{ margin: 0, width: "auto" }} /> {label}
+    </label>
+  );
+  const ctrlRow = { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" as const, marginBottom: 8 };
+  const ctrlLabel = { minWidth: 140, fontWeight: 700 as const, color: "var(--muted, #9bb)" };
+
   return (
     <>
+      {/* Painel de controles — igual ao GW original */}
+      <div style={{ border: "1px solid var(--border)", borderRadius: 8, padding: "10px 12px", marginBottom: 12 }}>
+        <div style={ctrlRow}>
+          <span style={ctrlLabel}>Ordenar por:</span>
+          {radio("ord", "score", ordenar, setOrdenar, "Pontuação")}
+          {radio("ord", "roids", ordenar, setOrdenar, "Roids")}
+        </div>
+        <div style={ctrlRow}>
+          <span style={ctrlLabel}>Em caso de empate decidir por:</span>
+          {radio("emp", "score", empate, setEmpate, "Pontuação")}
+          {radio("emp", "roids", empate, setEmpate, "Roids")}
+        </div>
+        <div style={ctrlRow}>
+          <span style={ctrlLabel}>Do setor:</span>
+          <select value={setor} onChange={(e) => setSetor(e.target.value)} style={{ width: 120, margin: 0, padding: "5px 8px" }}>
+            <option value="todos">Todos</option>
+            {setores.map((s) => <option key={s} value={s}>{s}</option>)}
+          </select>
+          <span style={{ ...ctrlLabel, minWidth: 90 }}>Do paralelo:</span>
+          <select value={paralelo} onChange={(e) => setParalelo(e.target.value)} style={{ width: 120, margin: 0, padding: "5px 8px" }}>
+            <option value="todos">Todos</option>
+            {paralelos.map((p) => <option key={p} value={p}>{p}</option>)}
+          </select>
+        </div>
+      </div>
+
       {myPos >= 0 && (
         <div className="cost" style={{ marginBottom: 10, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-          <span>⭐ Você está em <b style={{ color: "var(--accent)" }}>{myPos + 1}º</b> lugar.</span>
+          <span>⭐ Você está em <b style={{ color: "var(--accent)" }}>{myPos + 1}º</b> lugar (geral).</span>
           <button className="link" onClick={scrollToMe}>ir pra minha posição →</button>
         </div>
       )}
-      {/* Legenda dos símbolos (pedido do Kxsto): o que cada bolinha/ícone significa. */}
+      {/* Legenda dos símbolos (pedido do Kxsto). */}
       <div className="cost rank-legend" style={{ marginBottom: 10, display: "flex", gap: 14, flexWrap: "wrap", alignItems: "center" }}>
         <span><b>Relações:</b></span>
         <span>🔵 mesma galáxia</span>
@@ -129,19 +171,26 @@ function RankPlanetas() {
       </div>
       <div style={{ overflowX: "auto" }}>
         <table>
-          <thead><tr><th className="rank-num" title="posição oficial (por pontuação)">#</th><th style={thSort} onClick={() => clickSort("username")}>Comandante{arrow("username")}</th><th style={thSort} onClick={() => clickSort("planet")}>Planeta{arrow("planet")}</th><th className="hide-sm">Coord.</th><th title="🔵 mesma galáxia · 🟢 aliado">Relações</th><th style={thSort} onClick={() => clickSort("score")} title="clique pra ordenar">Pontuação{arrow("score")}</th><th style={thSort} onClick={() => clickSort("roids")} title="clique pra ordenar">Roids{arrow("roids")}</th><th title="Dá pra atacar a partir do seu planeta?">Alvo</th></tr></thead>
+          <thead><tr>
+            <th className="rank-num" title="posição dentro do filtro">Rank</th>
+            <th>Planeta</th>
+            <th title="🔵 mesma galáxia · 🟢 aliado">Relações</th>
+            <th>Pontuação</th>
+            <th>Asteroides</th>
+            <th className="rank-num" title="posição no universo inteiro">Rank Geral</th>
+            <th title="Dá pra atacar a partir do seu planeta?">Alvo</th>
+          </tr></thead>
           <tbody>
-            {sorted.map((r) => {
-              const oficial = rows.indexOf(r); // posição oficial (por pontuação)
+            {filtered.map((r, i) => {
+              const geral = (geralPos.get(r) ?? 0) + 1; // posição oficial (por pontuação)
               return (
-              <tr key={oficial} ref={r.you ? myRowRef : undefined} className={r.you ? "rank-me" : undefined}>
-                <td className="rank-num">{r.you && "⭐ "}{oficial + 1}º</td>
-                <td><b>{r.username}</b>{r.you && <span className="roid-count" style={{ color: "var(--accent)" }}> (você)</span>}</td>
-                <td>{r.planet}<div className="hide-lg roid-count" style={{ fontSize: 11 }}><CoordLink c={r.coords} /></div></td>
-                <td className="hide-sm"><CoordLink c={r.coords} /></td>
+              <tr key={geral} ref={r.you ? myRowRef : undefined} className={r.you ? "rank-me" : undefined}>
+                <td className="rank-num">{r.you && "⭐ "}{i + 1}º</td>
+                <td><b>{r.planet}</b> <span className="roid-count">de {r.username}</span>{r.you && <span className="roid-count" style={{ color: "var(--accent)" }}> (você)</span>}<div className="roid-count" style={{ fontSize: 11 }}><CoordLink c={r.coords} /></div></td>
                 <td>{r.you ? <span className="roid-count">–</span> : <Relacoes sameGalaxy={r.sameGalaxy} ally={r.ally} iAttack={r.iAttack} attacksMe={r.attacksMe} attacksMyGalaxy={r.attacksMyGalaxy} attacksAlly={r.attacksAlly} />}</td>
                 <td>{fmt(r.score)}</td>
                 <td className="roid-count">{fmt(r.roids)}</td>
+                <td className="rank-num roid-count">{geral}º</td>
                 <td>
                   {r.you ? <span className="roid-count">—</span>
                     : r.inRange
@@ -151,6 +200,7 @@ function RankPlanetas() {
               </tr>
               );
             })}
+            {filtered.length === 0 && <tr><td colSpan={7} className="roid-count">Nenhum planeta nesse filtro.</td></tr>}
           </tbody>
         </table>
       </div>
@@ -186,6 +236,52 @@ function RankGalaxias() {
               <td>{g.planets}</td>
               <td>{fmt(g.score)}</td>
               <td className="roid-count">{fmt(g.roids)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+// Ranking por SETOR (o 1º número da coord). Agrega pontuação/roids/planetas dos
+// planetas de cada setor. O original tinha essa aba (Planetas/Galáxias/Setores/Alianças).
+function RankSetores() {
+  const [rows, setRows] = useState<Awaited<ReturnType<typeof api.ranking>>["ranking"]>([]);
+  const [sortKey, setSortKey] = useState<"score" | "roids" | "planets">("score");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+  useEffect(() => { api.ranking().then((d) => setRows(d.ranking)).catch(() => {}); }, []);
+  // Agrega por setor (coord = "setor:paralelo:slot").
+  const bySetor = new Map<string, { setor: string; planets: number; score: number; roids: number }>();
+  for (const r of rows) {
+    const setor = r.coords.split(":")[0] ?? "?";
+    const g = bySetor.get(setor) ?? { setor, planets: 0, score: 0, roids: 0 };
+    g.planets++; g.score += r.score; g.roids += r.roids;
+    bySetor.set(setor, g);
+  }
+  const clickSort = (k: "score" | "roids" | "planets") => {
+    if (k === sortKey) setSortDir((d) => (d === "desc" ? "asc" : "desc"));
+    else { setSortKey(k); setSortDir("desc"); }
+  };
+  const arrow = (k: string) => (k === sortKey ? (sortDir === "desc" ? " ▼" : " ▲") : "");
+  const thSort = { cursor: "pointer", userSelect: "none" as const, whiteSpace: "nowrap" as const };
+  const sorted = [...bySetor.values()].sort((a, b) => {
+    const cmp = (a[sortKey] as number) - (b[sortKey] as number);
+    return sortDir === "desc" ? -cmp : cmp;
+  });
+  return (
+    <div style={{ overflowX: "auto" }}>
+      <div className="cost" style={{ marginBottom: 8, fontSize: 12 }}>Soma de cada setor (todas as galáxias dele). Clique no cabeçalho pra ordenar. 🗺️</div>
+      <table>
+        <thead><tr><th className="rank-num">#</th><th>Setor</th><th style={thSort} onClick={() => clickSort("planets")}>Planetas{arrow("planets")}</th><th style={thSort} onClick={() => clickSort("score")}>Pontuação{arrow("score")}</th><th style={thSort} onClick={() => clickSort("roids")}>Asteroides{arrow("roids")}</th></tr></thead>
+        <tbody>
+          {sorted.map((s, i) => (
+            <tr key={s.setor}>
+              <td className="rank-num">{i + 1}º</td>
+              <td><b>Setor {s.setor}</b></td>
+              <td>{s.planets}</td>
+              <td>{fmt(s.score)}</td>
+              <td className="roid-count">{fmt(s.roids)}</td>
             </tr>
           ))}
         </tbody>
