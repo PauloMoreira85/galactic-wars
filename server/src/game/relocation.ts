@@ -40,7 +40,33 @@ export async function relocate(planetId: string, galId: number): Promise<{ galax
   await leaveGalaxy(planetId, curGalId);
   const setor = galaxyWhere(galId).galaxy;
   await prisma.planet.update({ where: { id: planetId }, data: { galaxy: setor, system: free.system, slot: free.slot } });
+  await fixFleetsAfterMove(planetId, { galaxy: planet.galaxy, system: planet.system, slot: planet.slot }, { galaxy: setor, system: free.system, slot: free.slot });
   return { galaxy: setor, system: free.system, slot: free.slot };
+}
+
+// Quando um planeta MUDA DE COORDENADA, as frotas em trânsito precisam acompanhar,
+// senão viajam pra coord antiga (bug do Lythorf: tráfego "preso" no slot antigo).
+//  • Frotas DELE (origem = coord antiga): origem vira a coord NOVA (voltam pra casa certa).
+//  • Frotas que MIRAM ele (destino = coord antiga): destino vira a coord NOVA (seguem o alvo).
+export async function fixFleetsAfterMove(
+  planetId: string,
+  from: { galaxy: number; system: number; slot: number },
+  to: { galaxy: number; system: number; slot: number },
+) {
+  // 1) Frotas do próprio planeta: atualiza a ORIGEM.
+  await prisma.fleet.updateMany({
+    where: { ownerPlanetId: planetId },
+    data: { originGalaxy: to.galaxy, originSystem: to.system, originSlot: to.slot },
+  });
+  // 2) Frotas (de qualquer um) que MIRAM a coord antiga dele e ainda estão a caminho:
+  //    atualiza o DESTINO pra nova coord (seguem o alvo).
+  await prisma.fleet.updateMany({
+    where: {
+      targetGalaxy: from.galaxy, targetSystem: from.system, targetSlot: from.slot,
+      status: { in: ["scheduled", "outbound", "engaged", "garrison", "returning"] },
+    },
+    data: { targetGalaxy: to.galaxy, targetSystem: to.system, targetSlot: to.slot },
+  });
 }
 
 // Auto-exílio: cai numa galáxia ALEATÓRIA não-privada (≠ atual). Máx 3 por planeta.
@@ -69,6 +95,7 @@ export async function autoExile(planetId: string) {
         where: { id: planetId },
         data: { galaxy: setor, system: free.system, slot: free.slot, autoExiles: { decrement: 1 }, morale: { increment: 10 } },
       });
+      await fixFleetsAfterMove(planetId, { galaxy: planet.galaxy, system: planet.system, slot: planet.slot }, { galaxy: setor, system: free.system, slot: free.slot });
       const tick = (await prisma.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;
       await prisma.news.create({ data: { planetId, tick, message: `🪂 Auto-exílio: seu planeta foi realocado para ${setor}:${free.system}:${free.slot}` } });
       return { galaxy: setor, system: free.system, slot: free.slot, autoExilesLeft: planet.autoExiles - 1 };

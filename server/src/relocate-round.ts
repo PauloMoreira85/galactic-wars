@@ -14,6 +14,7 @@
 //   docker compose exec app node server/dist/relocate-round.js confirmar=sim → aplica
 import { prisma, withWrite } from "./db.js";
 import { NUM_SETORES, NUM_PARALELOS, galaxyId } from "./game/geo.js";
+import { fixFleetsAfterMove } from "./game/relocation.js";
 
 // Os 4 grupos de jogadores EM ORDEM (slot 1 = 1º da lista). Nomes = USERNAME.
 // A1/A2 = Lado A · B1/B2 = Lado B. As COORDS são escolhidas automaticamente.
@@ -194,7 +195,13 @@ async function main() {
       await prisma.planet.update({ where: { id: m.planetId }, data: { galaxy: m.g, system: m.s, slot: m.slot } });
     }
   });
-  console.log(`\n✅ Realocados ${moves.length} jogadores nas galáxias vazias escolhidas. Divisão montada.`);
+  // 3) frotas em trânsito acompanham a mudança (origem DELE → coord nova; frotas que
+  //    miravam a coord ANTIGA dele → passam a mirar a nova). Evita o "tráfego preso".
+  for (const m of moves) {
+    const [fg, fs, fsl] = m.from.split(":").map(Number);
+    await fixFleetsAfterMove(m.planetId, { galaxy: fg, system: fs, slot: fsl }, { galaxy: m.g, system: m.s, slot: m.slot });
+  }
+  console.log(`\n✅ Realocados ${moves.length} jogadores nas galáxias vazias escolhidas. Divisão montada (frotas em trânsito ajustadas).`);
 }
 
 main().catch((e) => { console.error(e); process.exit(1); }).finally(() => prisma.$disconnect());
