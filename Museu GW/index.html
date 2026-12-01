@@ -106,9 +106,24 @@
   .lb .close{position:fixed;top:18px;right:18px;background:rgba(14,22,48,.8);border:1px solid var(--border2);color:var(--text);font-size:20px;width:42px;height:42px;border-radius:50%;cursor:pointer}
   .lb .close:hover{border-color:var(--accent);color:var(--accent)}
   .menu-toggle{display:none}
+  .menu-backdrop{display:none}
+  .aside-close{display:none}
   @media (max-width:860px){
-    aside{position:fixed;z-index:30;left:0;top:0;transform:translateX(-100%);transition:transform .2s;box-shadow:var(--shadow)}
+    aside{
+      position:fixed;z-index:40;left:0;top:0;height:100dvh;width:280px;max-width:86vw;
+      transform:translateX(-100%);transition:transform .22s ease;
+      background:var(--bg2);               /* fundo SÓLIDO (não vaza o conteúdo atrás) */
+      border-right:1px solid var(--accent);box-shadow:0 0 50px rgba(0,0,0,.7);
+      padding-top:52px;
+    }
     aside.open{transform:translateX(0)}
+    .aside-close{display:flex;position:absolute;top:10px;right:10px;width:36px;height:36px;
+      align-items:center;justify-content:center;background:rgba(0,0,0,.35);
+      border:1px solid var(--border2);color:var(--text);border-radius:50%;font-size:18px;cursor:pointer}
+    .aside-close:hover{border-color:var(--accent);color:var(--accent)}
+    /* escurece o conteúdo atrás quando o menu está aberto */
+    .menu-backdrop{display:block;position:fixed;inset:0;z-index:35;background:rgba(3,6,14,.6);opacity:0;pointer-events:none;transition:opacity .22s}
+    .menu-backdrop.open{opacity:1;pointer-events:auto}
     .menu-toggle{display:inline-flex;align-items:center;gap:8px;margin-top:10px;background:rgba(53,211,255,.14);border:1px solid var(--accent);color:#eafcff;border-radius:9px;padding:8px 14px;font-size:14px;cursor:pointer}
     main{padding:14px 16px 60px}
     .grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
@@ -119,10 +134,12 @@
 <header>
   <h1>🌌 Museu Galactic War <span class="badge">Arquivo histórico</span></h1>
   <p>Prints dos rounds do Galactic War original, resgatados do Facebook da comunidade. Navegue pelos rounds no menu.</p>
-  <button class="menu-toggle" onclick="document.querySelector('aside').classList.toggle('open')">☰ Rounds</button>
+  <button class="menu-toggle" onclick="toggleMenu(true)">☰ Rounds</button>
 </header>
+<div class="menu-backdrop" id="backdrop" onclick="toggleMenu(false)"></div>
 <div class="layout">
-  <aside>
+  <aside id="aside">
+    <button class="aside-close" onclick="toggleMenu(false)" aria-label="fechar">✕</button>
     <div class="title">Rounds</div>
     <nav class="nav" id="nav"></nav>
   </aside>
@@ -146,6 +163,12 @@
 <script src="museu-data.js"></script>
 <script>
   const DATA = (window.MUSEU || []);
+  // Menu mobile: abre/fecha o aside + backdrop juntos.
+  function toggleMenu(open){
+    const a=document.getElementById("aside"), b=document.getElementById("backdrop");
+    const on = open === undefined ? !a.classList.contains("open") : open;
+    a.classList.toggle("open", on); b.classList.toggle("open", on);
+  }
   // Rótulo bonito de cada round/pasta.
   function label(r){
     if(r==="beta") return "Beta";
@@ -165,7 +188,7 @@
   rounds.forEach((r,i)=>{
     const a=document.createElement("a");
     a.innerHTML=`<span>${label(r)}</span><span class="count">${byRound[r].length}</span>`;
-    a.onclick=()=>{selectRound(r); document.querySelector('aside').classList.remove('open');};
+    a.onclick=()=>{selectRound(r); toggleMenu(false);};
     a.dataset.round=r;
     nav.appendChild(a);
   });
