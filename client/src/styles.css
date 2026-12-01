@@ -756,19 +756,50 @@ td { font-family: var(--mono); }
 .rank-me td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 .rank-me td { font-weight: 600; }
 
-/* ===== Lista da Galáxia — estilo do GW original (tabela "planilha") ===== */
-.gal-list { width: 100%; border-collapse: collapse; }
+/* ===== Lista da Galáxia — visual "planilha retrô" do GW original ===== */
+/* Moldura escura com grade dura em TODAS as células, como o original. */
+.gal-list-retro {
+  background: #050810;
+  border: 1px solid #39506e;
+  border-radius: 4px;
+  padding: 0;
+  margin-top: 10px;
+  overflow-x: auto;
+}
+/* Cabeçalho "- Nome ⭐" + caixas Pontuação | Rank | Moral (grade com bordas). */
+.gal-head-retro {
+  border-bottom: 1px solid #39506e;
+  padding: 8px 10px 0;
+}
+.gal-head-retro .gh-title {
+  font-size: 15px; font-weight: 700; color: #cfe0ff; margin-bottom: 7px;
+  letter-spacing: .3px;
+}
+.gal-head-retro .gh-boxes {
+  display: grid; grid-template-columns: 1fr 1fr 1fr; border: 1px solid #39506e;
+  border-bottom: none;
+}
+.gal-head-retro .gh-boxes > div {
+  padding: 5px 10px; font-size: 13px; color: #c3d2ea;
+  border-right: 1px solid #39506e;
+}
+.gal-head-retro .gh-boxes > div:last-child { border-right: none; }
+.gal-head-retro .gh-boxes b { color: #fff; }
+
+.gal-list { width: 100%; border-collapse: collapse; background: transparent; }
 .gal-list th {
   text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .4px;
-  color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--border2, #2b3c6e);
+  color: #9fb4d6; padding: 5px 8px;
+  border: 1px solid #39506e; background: #0b1324;
   white-space: nowrap;
 }
 .gal-list td {
-  padding: 7px 8px; border-bottom: 1px solid var(--border);
+  padding: 6px 8px; border: 1px solid #2a3a56;
   vertical-align: middle; white-space: nowrap;
 }
-.gal-list tbody tr:hover td { background: rgba(255,255,255,0.03); }
-.gal-list .gal-me td { background: rgba(92,200,255,0.10); }
+.gal-list tbody tr:nth-child(even) td { background: rgba(255,255,255,0.015); }
+.gal-list tbody tr:hover td { background: rgba(92,160,255,0.07); }
+.gal-list .gal-me td { background: rgba(92,200,255,0.12); }
 .gal-list .gal-me td:first-child { box-shadow: inset 3px 0 0 #5cc8ff; }
 .gal-list .gal-empty td { opacity: .4; }
 /* barra de atividade (verde cheia = ativo agora) */

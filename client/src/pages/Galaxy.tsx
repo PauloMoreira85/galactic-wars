@@ -390,7 +390,16 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
         })()}
 
         {gview === "list" && (
-        <div style={{ overflowX: "auto" }}>
+        <div className="gal-list-retro">
+          {/* Cabeçalho estilo original: "- Nome ⭐" + caixas Pontuação | Rank | Moral */}
+          <div className="gal-head-retro">
+            <div className="gh-title">- {data?.name ?? `Galáxia ${galaxy}:${system}`} <span style={{ color: "#ffd23f" }}>⭐</span></div>
+            <div className="gh-boxes">
+              <div>Pontuação: <b>{fmt(data?.score ?? 0)}</b></div>
+              <div>Rank: <b>{data?.rank ?? "—"}º</b></div>
+              <div>Moral: <b>{data?.morale ?? "—"}</b></div>
+            </div>
+          </div>
         <table className="gal-list">
           <thead>
             <tr>
