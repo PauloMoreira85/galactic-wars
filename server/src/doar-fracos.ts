@@ -13,18 +13,12 @@ import { planetScore } from "./game/score.js";
 const DOACAO = 2_000_000; // 2M de CADA recurso
 
 // Quem RECEBE — por COORDENADA (g:s:slot). Mais seguro que nome (evita conta errada).
+// OS 11 ABAIXO JÁ RECEBERAM (doação aplicada) — não doar de novo pra não duplicar!
+//   "4:2:3" Morgan · "4:2:5" Lion · "4:2:6" Starlord · "4:1:3" Kiloph · "4:1:4" Endless
+//   "4:1:5" Zima · "4:1:6" Enders · "4:1:7" Rafa Porto · "3:1:6" JJIM · "3:2:4" Hunter
+//   "3:2:6" hokage
+// Agora só falta o CALIFA (entrou depois da doação):
 const RECEBEM_COORDS = [
-  "4:2:3",  // Morgan (Claude Planet)
-  "4:2:5",  // Lion (Floresta)
-  "4:2:6",  // Starlord (Alecrim)
-  "4:1:3",  // Kiloph (Coruscant)
-  "4:1:4",  // Endless (Andromeda)
-  "4:1:5",  // Zima (SanoZima)
-  "4:1:6",  // Enders (Outro Planeta)
-  "4:1:7",  // Rafa Porto (Planeta Cooge)
-  "3:1:6",  // JJIM (Zoeira)
-  "3:2:4",  // Hunter (Kain)
-  "3:2:6",  // hokage (teste)
   "4:2:2",  // Califa (Bagdá)
 ];
 
