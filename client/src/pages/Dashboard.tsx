@@ -12,6 +12,7 @@ import { Noticias } from "./Noticias";
 import { Aliancas } from "./Aliancas";
 import { Ranking, Relacoes } from "./Ranking";
 import { Associados } from "./Associados";
+import { Museu } from "./Museu";
 import { Forum } from "./Forum";
 import { Chat } from "./Chat";
 import { Mensagens } from "./Mensagens";
@@ -135,7 +136,7 @@ function useRoundStatus(view: PlanetView | null) {
   return { label: "Próximo round", time: fmtDur(Math.floor((next - now) / 1000)) };
 }
 
-type Section = "planeta" | "missoes" | "galaxia" | "frotas" | "trafego" | "tecnologia" | "naves" | "recursos" | "combates" | "votacao" | "cargoCG" | "cargoME" | "cargoMG" | "cargoMD" | "economia" | "noticias" | "aliancas" | "ranking" | "associados" | "preferencias" | "forum" | "forumgalaxia" | "chat" | "chatGalaxia" | "chatAlianca" | "chatAtaque" | "mensagens" | "sabotagem" | "intel" | "enquetes";
+type Section = "planeta" | "missoes" | "galaxia" | "frotas" | "trafego" | "tecnologia" | "naves" | "recursos" | "combates" | "votacao" | "cargoCG" | "cargoME" | "cargoMG" | "cargoMD" | "economia" | "noticias" | "aliancas" | "ranking" | "associados" | "preferencias" | "forum" | "forumgalaxia" | "chat" | "chatGalaxia" | "chatAlianca" | "chatAtaque" | "mensagens" | "sabotagem" | "intel" | "enquetes" | "museu";
 
 interface MenuItem {
   key: string;
@@ -187,6 +188,7 @@ const MENU: MenuItem[][] = [
     { key: "aliancas", label: "🤝 Alianças" },
     { key: "ranking", label: "🏆 Rankings" },
     { key: "associados", label: "⭐ Associados" },
+    { key: "museu", label: "🏛️ Museu GW" },
     { key: "preferencias", label: "⚙️ Preferências" },
   ],
   [
@@ -226,6 +228,7 @@ const TITLES: Record<Section, string> = {
   sabotagem: "Sabotagem",
   intel: "Inteligência",
   enquetes: "Enquetes",
+  museu: "Museu GW",
 };
 
 export function Dashboard({ onLogout }: { onLogout: () => void }) {
@@ -1112,6 +1115,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
         {section === "ranking" && <Ranking />}
 
         {section === "associados" && <Associados onChanged={refresh} />}
+        {section === "museu" && <Museu />}
         {section === "preferencias" && <Preferencias view={view} onChanged={refresh} />}
 
         {section === "forum" && <Forum />}
