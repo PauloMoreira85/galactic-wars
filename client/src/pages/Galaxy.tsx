@@ -185,9 +185,9 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
         </div>
       ))}
       <div className="panel">
-        {/* Cabeçalho da galáxia: nome CENTRALIZADO (com bandeira) + navegação ao lado */}
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 10 }}>
-          <div style={{ flex: 1, minWidth: 220, textAlign: "center" }}>
+        {/* Cabeçalho da galáxia: nome e navegação CENTRALIZADOS (como o GW original) */}
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
+          <div style={{ textAlign: "center" }}>
             <h2 style={{ marginBottom: 2 }}>
               ⭐ {data?.name ? data.name : `Galáxia ${galaxy}:${system}`}
               {galaxy > 5 && <span className="roid-count" style={{ fontSize: 13, color: "var(--accent)", marginLeft: 8 }}>🔒 privada</span>}

@@ -772,8 +772,8 @@ td { font-family: var(--mono); }
   padding: 8px 10px 0;
 }
 .gal-head-retro .gh-title {
-  font-size: 15px; font-weight: 700; color: #cfe0ff; margin-bottom: 7px;
-  letter-spacing: .3px;
+  font-size: 16px; font-weight: 700; color: #cfe0ff; margin-bottom: 7px;
+  letter-spacing: .3px; text-align: center;
 }
 .gal-head-retro .gh-boxes {
   display: grid; grid-template-columns: 1fr 1fr 1fr; border: 1px solid #39506e;
