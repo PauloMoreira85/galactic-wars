@@ -682,6 +682,10 @@ td { font-family: var(--mono); }
 .radar-ring { fill: none; stroke: rgba(37,211,255,0.14); stroke-width: 1; }
 .radar-cross { stroke: rgba(37,211,255,0.08); stroke-width: 1; }
 .radar-core { fill: var(--accent); filter: drop-shadow(0 0 6px var(--accent)); }
+/* Sol da galáxia (núcleo do radar) — imagem com blend screen apaga o fundo preto */
+.galaxy-sun { pointer-events: none; mix-blend-mode: screen; animation: sun-breathe 4.5s ease-in-out infinite; }
+@keyframes sun-breathe { 0%,100% { opacity: 0.92; transform: scale(1); } 50% { opacity: 1; transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .galaxy-sun { animation: none; } }
 .planet-node:hover circle:nth-child(2) { stroke: #fff; stroke-width: 1.5; }
 .planet-sel { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 4 4; }
 .planet-empty { fill: #1a2740; stroke: #2a3c5c; stroke-width: 1; }

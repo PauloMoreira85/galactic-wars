@@ -363,9 +363,10 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
                       </g>
                     );
                   })}
-                  {/* núcleo */}
-                  <circle cx={cx} cy={cy} r="6" className="radar-core" />
-                  <text x={cx} y={cy + 20} className="planet-label dim">galáxia {galaxy}:{system}</text>
+                  {/* núcleo: sol da galáxia (imagem) — blend screen apaga o fundo preto */}
+                  <image href="/art/sol.jpg" x={cx - 46} y={cy - 46} width={92} height={92}
+                    className="galaxy-sun" style={{ transformOrigin: `${cx}px ${cy}px` }} />
+                  <text x={cx} y={cy + 58} className="planet-label dim">galáxia {galaxy}:{system}</text>
                 </svg>
               </div>
               {/* painel do planeta selecionado */}
