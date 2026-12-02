@@ -834,3 +834,10 @@ td { font-family: var(--mono); }
 }
 .agent-link:disabled { cursor: default; color: var(--muted); }
 .agent-link:not(:disabled):hover { text-decoration: underline; color: #eafcff; }
+
+/* Ajuda colapsável nas calculadoras (não rouba espaço dos campos) */
+.calc-help summary { cursor: pointer; list-style: none; user-select: none; }
+.calc-help summary::-webkit-details-marker { display: none; }
+.calc-help summary::before { content: "▸ "; color: var(--muted); }
+.calc-help[open] summary::before { content: "▾ "; }
+.calc-help summary:hover { color: var(--accent); }

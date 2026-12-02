@@ -356,10 +356,13 @@ function Calculadora() {
 
       {/* Roidcap rápido: só pontos atk/def + roids, sem montar frota. */}
       <div style={{ background: "rgba(69,230,165,0.06)", border: "1px solid var(--border)", borderRadius: 8, padding: "10px 12px", marginBottom: 12 }}>
-        <div className="cost" style={{ marginBottom: 8 }}>
-          💰 <b>Roidcap rápido</b> — informe a <b>pontuação do ataque</b>, a <b>pontuação da defesa</b> e os <b>roids do alvo</b> pra ver o <b>% de cap</b> e o saque por tick, sem precisar montar frota.
-        </div>
-        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+        <details className="calc-help">
+          <summary>💰 <b>Roidcap rápido</b> <span className="roid-count" style={{ fontSize: 11 }}>— o que é? (toque)</span></summary>
+          <div className="cost" style={{ marginTop: 6 }}>
+            Informe a <b>pontuação do ataque</b>, a <b>pontuação da defesa</b> e os <b>roids do alvo</b> pra ver o <b>% de cap</b> e o saque por tick, sem precisar montar frota.
+          </div>
+        </details>
+        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 8 }}>
           <span className="roid-count">⚔️ pts ataque</span>
           <input type="text" inputMode="numeric" placeholder="ex: 50000" value={rcAtk}
             onChange={(e) => setRcAtk(e.target.value.replace(/\D/g, ""))} style={{ width: 110, margin: 0, padding: "6px 8px" }} />
