@@ -35,13 +35,21 @@ async function main() {
 
   console.log(`\n=== CHECAGEM (${planets.length} planeta(s)) ===`);
   const now = Date.now();
+  // Com 1 planeta só, mostra DE QUEM ele é multi (nomes + coords das contas ligadas).
+  const detalhar = planets.length === 1;
   for (const p of planets.sort((a, b) => a.slot - b.slot)) {
     const score = planetScore(p, parseUnits(p.units));
     const roids = p.roidMetalium + p.roidCarbonum + p.roidPlutonium;
     const diasLogin = Math.floor((now - new Date(p.user.lastSeen).getTime()) / (24 * 60 * 60 * 1000));
     const linked = await linkedUserIds(p.user.id);
-    const multi = linked.length > 0 ? ` · ⚠MULTI(${linked.length})` : "";
+    const multi = linked.length > 0 ? ` · ⚠MULTI(${linked.length})` : " · IP único (não é multi)";
     console.log(`  ${p.galaxy}:${p.system}:${p.slot} — "${p.name}" (${p.user.username}) · ${score.toLocaleString()} pts · ${roids} roids · login há ${diasLogin}d${multi}`);
+    if (detalhar && linked.length > 0) {
+      // Busca os planetas das contas ligadas pra mostrar quem são.
+      const outros = await prisma.planet.findMany({ where: { userId: { in: linked } }, include: { user: { select: { username: true } } } });
+      console.log(`     Compartilha IP com:`);
+      for (const o of outros) console.log(`       • "${o.name}" (${o.user.username}) @ ${o.galaxy}:${o.system}:${o.slot}`);
+    }
   }
 }
 
