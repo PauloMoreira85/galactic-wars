@@ -55,6 +55,17 @@ gameRouter.use(async (req, res, next) => {
   next();
 });
 
+// Log de ATIVIDADE (anti-bot): registra cada AÇÃO (POST) com horário, sem bloquear a
+// resposta. Alimenta o relatório admin que detecta padrão de bot (madrugada, cadência,
+// reação a ataque). Normaliza IDs na rota pra agrupar. Fire-and-forget.
+gameRouter.use((req: AuthedRequest, _res, next) => {
+  if (req.method === "POST" && req.userId) {
+    const path = req.path.replace(/\/c[a-z0-9]{20,}/gi, "/:id"); // cuid → :id
+    prisma.activityLog.create({ data: { userId: req.userId, path } }).catch(() => {});
+  }
+  next();
+});
+
 // Monta o "snapshot" do planeta + dados derivados pro front.
 async function planetView(userId: string) {
   const planet = await prisma.planet.findUnique({
