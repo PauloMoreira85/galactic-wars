@@ -183,7 +183,7 @@ async function applySabotageEffect(saboteurPlanetId: string, target: { galaxy: n
       const lose = { m: steal.m * 2, c: steal.c * 2, p: steal.p * 2 }; // metade vai pro saboteur, metade é destruída
       await prisma.planet.update({ where: { id: tgt.id }, data: { metalium: { decrement: lose.m }, carbonum: { decrement: lose.c }, plutonium: { decrement: lose.p } } });
       await prisma.planet.update({ where: { id: saboteurPlanetId }, data: { metalium: { increment: steal.m }, carbonum: { increment: steal.c }, plutonium: { increment: steal.p } } }).catch(() => {});
-      detail = `roubou ${steal.m}M ${steal.c}C ${steal.p}P (e destruiu o mesmo tanto)`; break;
+      detail = `roubou ${steal.m.toLocaleString("pt-BR")}M ${steal.c.toLocaleString("pt-BR")}C ${steal.p.toLocaleString("pt-BR")}P (e destruiu o mesmo tanto)`; break;
     }
     case "forjar_ordem": {
       // Ordem falsa: faz TODAS as frotas do alvo recuarem — as em trânsito (indo/agendadas)
