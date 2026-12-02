@@ -7,6 +7,7 @@
 import { prisma, withWrite } from "./db.js";
 import { parseUnits } from "./game/unitmap.js";
 import { planetScore } from "./game/score.js";
+import { addNews } from "./game/news.js";
 
 function arg(name: string): string {
   const a = process.argv.slice(2).find((x) => x.startsWith(name + "="));
@@ -34,12 +35,14 @@ async function main() {
 
   if (!has("confirmar")) { console.log(`\n(dry-run) Nada doado. Rode com "confirmar=sim" pra aplicar.`); return; }
 
+  const tick = (await prisma.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;
   await withWrite(async () => {
     await prisma.planet.update({ where: { id: p.id }, data: {
       metalium: { increment: valor }, carbonum: { increment: valor }, plutonium: { increment: valor },
     } });
+    await addNews(p.id, tick, `🎁 Você recebeu uma doação de recursos: ${valor.toLocaleString("pt-BR")} M · ${valor.toLocaleString("pt-BR")} C · ${valor.toLocaleString("pt-BR")} P.`);
   });
-  console.log(`\n✅ Doado +${valor.toLocaleString()} de cada recurso pra "${p.name}" (${coord}).`);
+  console.log(`\n✅ Doado +${valor.toLocaleString()} de cada recurso pra "${p.name}" (${coord}). Notícia enviada.`);
 }
 
 main().catch((e) => { console.error(e); process.exit(1); }).finally(() => prisma.$disconnect());
