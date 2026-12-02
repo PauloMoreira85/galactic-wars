@@ -354,9 +354,9 @@ function oneRound(st: BattleState, firedA?: UnitMap, firedD?: UnitMap): { aAssim
   for (const t of Object.keys(st.dActive)) if (st.dActive[t] > 0) firers.push({ side: "d", type: t, ini: unitByName(t)?.ini ?? 999 });
   firers.sort((x, y) => (x.ini - y.ini) || (x.side === y.side ? 0 : x.side === "d" ? -1 : 1));
   const aAssim: UnitMap = {}, dAssim: UnitMap = {}; // naves assimiladas nesta rodada
-  // Bônus da RAINHA: +20% de fogo às naves Insecta se há ao menos 1 Rainha viva no lado
+  // Bônus da RAINHA: +30% de fogo às naves Insecta se há ao menos 1 Rainha viva no lado
   // (fixo — 1 ou 50 Rainhas dá o mesmo buff). Recalculado a cada rodada (Rainha pode morrer).
-  const QUEEN_FOGO = 1.2;
+  const QUEEN_FOGO = 1.3;
   const temRainha = (active: UnitMap) => (active["Rainha"] ?? 0) > 0;
   const aFogo = temRainha(st.aActive) ? QUEEN_FOGO : 1;
   const dFogo = temRainha(st.dActive) ? QUEEN_FOGO : 1;
