@@ -19,7 +19,7 @@ import { deleteOwnPlanet } from "../game/deleteplanet.js";
 import { randomBytes } from "node:crypto";
 import { createPrivateGalaxy, recreatePrivateGalaxy, invitePrivate, joinPrivate, declinePrivate, privateView } from "../game/privategalaxy.js";
 import { effectiveTec, galaxyPenalty, travelTime } from "../game/travel.js";
-import { vote, appoint, setTax, setMarketFee, setMarketLocked, donate, contributeToFund, govView, mgFleets, warInfo, economyInfo, setGalaxyName, setGalaxyFlag, proposeTreaty, acceptTreaty, cancelTreaty } from "../game/governance.js";
+import { vote, banVote, banUnvote, appoint, setTax, setMarketFee, setMarketLocked, donate, contributeToFund, govView, mgFleets, warInfo, economyInfo, setGalaxyName, setGalaxyFlag, proposeTreaty, acceptTreaty, cancelTreaty } from "../game/governance.js";
 import { planetScore } from "../game/score.js";
 import { clampMorale, moraleMult } from "../game/morale.js";
 import { addNews, recentNews } from "../game/news.js";
@@ -711,6 +711,25 @@ gameRouter.post("/galaxy/vote", async (req: AuthedRequest, res) => {
   if (!planet) return res.status(404).json({ error: "Planeta nao encontrado" });
   try { await vote(planet.id, parsed.data.candidatePlanetId); }
   catch (e: any) { return res.status(400).json({ error: e.message ?? "Falha ao votar" }); }
+  res.json(await govView(planet.id));
+});
+
+// Votação de banimento: votar/desistir de expulsar um membro da galáxia.
+gameRouter.post("/galaxy/ban-vote", async (req: AuthedRequest, res) => {
+  const parsed = z.object({ targetPlanetId: z.string() }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Pedido invalido" });
+  const planet = await myPlanet(req.userId!);
+  if (!planet) return res.status(404).json({ error: "Planeta nao encontrado" });
+  try { await banVote(planet.id, parsed.data.targetPlanetId); }
+  catch (e: any) { return res.status(400).json({ error: e.message ?? "Falha ao votar" }); }
+  res.json(await govView(planet.id));
+});
+
+gameRouter.post("/galaxy/ban-unvote", async (req: AuthedRequest, res) => {
+  const planet = await myPlanet(req.userId!);
+  if (!planet) return res.status(404).json({ error: "Planeta nao encontrado" });
+  try { await banUnvote(planet.id); }
+  catch (e: any) { return res.status(400).json({ error: e.message ?? "Falha" }); }
   res.json(await govView(planet.id));
 });
 

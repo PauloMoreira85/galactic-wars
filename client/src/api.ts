@@ -160,11 +160,12 @@ export interface PlanetView {
   };
 }
 
-export interface GovMember { id: string; name: string; commander: string; coords: string; votes: number;
+export interface GovMember { id: string; name: string; commander: string; coords: string; votes: number; banVotes?: number;
   donation?: { recv: number; cap: number; canReceive: number; resetIn: number } }
 export interface GovView {
   galaxy: number;
   galaxyCoord?: string;
+  myPlanetId?: string;
   galaxyName: string | null; flag: string | null;
   cg: string | null; cgId: string | null;
   me: string | null; meId: string | null;
@@ -177,6 +178,7 @@ export interface GovView {
   treaties: { other: number; otherCoord?: string; status: string; proposedByMe: boolean }[];
   iAmCG: boolean; iAmME: boolean; iAmMG: boolean; iAmMD: boolean;
   myVote: string | null;
+  myBanVote?: string | null; banNeeded?: number; banEnabled?: boolean; banMinMembers?: number;
   members: GovMember[];
   donations?: { from: string; to: string; metalium: number; carbonum: number; plutonium: number; tick: number }[];
 }
@@ -524,6 +526,10 @@ export const api = {
   gov: () => request<GovView>("/game/galaxy/gov"),
   govVote: (candidatePlanetId: string) =>
     request<GovView>("/game/galaxy/vote", { method: "POST", body: JSON.stringify({ candidatePlanetId }) }),
+  govBanVote: (targetPlanetId: string) =>
+    request<GovView>("/game/galaxy/ban-vote", { method: "POST", body: JSON.stringify({ targetPlanetId }) }),
+  govBanUnvote: () =>
+    request<GovView>("/game/galaxy/ban-unvote", { method: "POST" }),
   govAppoint: (role: "me" | "mg" | "md", planetId: string) =>
     request<GovView>("/game/galaxy/appoint", { method: "POST", body: JSON.stringify({ role, planetId }) }),
   treatyAction: (action: "propose" | "accept" | "cancel", otherGalaxy: number) =>

@@ -393,6 +393,16 @@ model GalaxyVote {
   @@index([galaxy])
 }
 
+// Votação de BANIMENTO: cada planeta vota (ou não) pra expulsar UM membro da galáxia.
+// Quando o alvo junta mais da metade dos membros, é exilado pra uma galáxia pública.
+model GalaxyBanVote {
+  voterPlanetId  String @id
+  galaxy         Int
+  targetPlanetId String
+
+  @@index([galaxy])
+}
+
 // Cooldown de doacao: um planeta so recebe doacao a cada DONATION_WINDOW ticks.
 model DonationCooldown {
   planetId    String @id

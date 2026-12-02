@@ -5,6 +5,7 @@ import { addMorale } from "./morale.js";
 import { galaxyId, galaxyWhere, galaxyDecompose } from "./geo.js";
 import { parseUnits, totalUnits } from "./unitmap.js";
 import { radarVisibleCount } from "./catalog.js";
+import { exileToRandomPublic } from "./relocation.js";
 
 // "setor:paralelo" para exibir uma galáxia (a partir do id interno).
 function coordLabel(id: number): string {
@@ -56,6 +57,62 @@ export async function vote(voterPlanetId: string, candidatePlanetId: string) {
     create: { voterPlanetId, candidatePlanetId, galaxy: g },
   });
   await recomputeCG(g);
+}
+
+// ===== Votação de BANIMENTO =====
+// Cada planeta vota (no máximo um alvo) pra EXPULSAR um membro da galáxia. Quando o
+// alvo junta MAIS DA METADE dos membros da galáxia, é exilado pra uma galáxia pública
+// aleatória e a votação zera. O próprio alvo não conta no quórum da sua expulsão.
+export const BAN_MIN_MEMBERS = 3; // galáxia pequena demais não bane ninguém
+
+export async function banVote(voterPlanetId: string, targetPlanetId: string) {
+  const g = await planetGalaxy(voterPlanetId);
+  const gt = await planetGalaxy(targetPlanetId);
+  if (g == null) throw new Error("Planeta nao encontrado");
+  if (gt !== g) throw new Error("So pode votar para banir planetas da sua galaxia");
+  if (voterPlanetId === targetPlanetId) throw new Error("Você não pode votar para banir a si mesmo");
+  await ensureGalaxy(g);
+  await prisma.galaxyBanVote.upsert({
+    where: { voterPlanetId },
+    update: { targetPlanetId, galaxy: g },
+    create: { voterPlanetId, targetPlanetId, galaxy: g },
+  });
+  await checkBan(g);
+}
+
+// Tira o voto de banimento do planeta (desistir).
+export async function banUnvote(voterPlanetId: string) {
+  await prisma.galaxyBanVote.deleteMany({ where: { voterPlanetId } });
+}
+
+// Apura a votação: se algum alvo tem > metade dos membros (excluindo ele), exila.
+async function checkBan(galaxy: number) {
+  const members = await prisma.planet.findMany({ where: galaxyWhere(galaxy), select: { id: true, name: true } });
+  if (members.length < BAN_MIN_MEMBERS) return;
+  const votes = await prisma.galaxyBanVote.findMany({ where: { galaxy } });
+  const tally: Record<string, number> = {};
+  for (const v of votes) tally[v.targetPlanetId] = (tally[v.targetPlanetId] || 0) + 1;
+  for (const target of Object.keys(tally)) {
+    // Quórum: maioria dos OUTROS membros (todos menos o alvo).
+    const eligible = members.length - 1;
+    const needed = Math.floor(eligible / 2) + 1;
+    if (tally[target] >= needed) {
+      const name = members.find((m) => m.id === target)?.name ?? "planeta";
+      const dest = await exileToRandomPublic(target);
+      // Zera a votação de banimento da galáxia (votos no alvo e feitos por ele).
+      await prisma.galaxyBanVote.deleteMany({ where: { galaxy } });
+      const tick = (await prisma.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;
+      if (dest) {
+        await addNews(target, tick, `🚫 Você foi BANIDO da galáxia por votação e realocado para ${dest.galaxy}:${dest.system}:${dest.slot}.`);
+        // Avisa os membros restantes da galáxia.
+        const restantes = await prisma.planet.findMany({ where: galaxyWhere(galaxy), select: { id: true } });
+        for (const m of restantes) await addNews(m.id, tick, `🚫 ${name} foi banido da galáxia por votação.`);
+      } else {
+        await addNews(target, tick, `🚫 A galáxia votou pelo seu banimento, mas não há galáxia pública com espaço livre no momento.`);
+      }
+      return; // um banimento por apuração
+    }
+  }
 }
 
 // CG nomeia Ministro da Economia (me), da Guerra (mg) ou da Diplomacia (md).
@@ -304,6 +361,14 @@ export async function govView(planetId: string) {
   const nameOf = (id: string | null) => id ? planets.find((p) => p.id === id)?.name ?? null : null;
   const myVote = votes.find((v) => v.voterPlanetId === planetId)?.candidatePlanetId ?? null;
 
+  // Votação de banimento: contagem por alvo, meu voto e o quórum necessário.
+  const banVotes = await prisma.galaxyBanVote.findMany({ where: { galaxy: g } });
+  const banTally: Record<string, number> = {};
+  for (const v of banVotes) banTally[v.targetPlanetId] = (banTally[v.targetPlanetId] || 0) + 1;
+  const myBanVote = banVotes.find((v) => v.voterPlanetId === planetId)?.targetPlanetId ?? null;
+  const banNeeded = Math.floor((planets.length - 1) / 2) + 1; // maioria dos outros membros
+  const banEnabled = planets.length >= BAN_MIN_MEMBERS;
+
   // Teto de doação por membro (acumulado na janela): já recebido e quanto ainda pode.
   const tick = (await prisma.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;
   const fundTotalNow = st.fundMetalium + st.fundCarbonum + st.fundPlutonium;
@@ -320,6 +385,7 @@ export async function govView(planetId: string) {
 
   return {
     galaxy: g, galaxyCoord: coordLabel(g),
+    myPlanetId: planetId,
     galaxyName: st.name, flag: st.flag,
     cg: nameOf(st.cgPlanetId), cgId: st.cgPlanetId,
     me: nameOf(st.mePlanetId), meId: st.mePlanetId,
@@ -332,7 +398,8 @@ export async function govView(planetId: string) {
     treaties: await listTreaties(g),
     iAmCG: st.cgPlanetId === planetId, iAmME: st.mePlanetId === planetId, iAmMG: st.mgPlanetId === planetId, iAmMD: st.mdPlanetId === planetId,
     myVote,
-    members: planets.map((p) => ({ id: p.id, name: p.name, commander: p.user.username, coords: `${p.galaxy}:${p.system}:${p.slot}`, votes: tally[p.id] || 0, donation: donInfo(p.id) })),
+    myBanVote, banNeeded, banEnabled, banMinMembers: BAN_MIN_MEMBERS,
+    members: planets.map((p) => ({ id: p.id, name: p.name, commander: p.user.username, coords: `${p.galaxy}:${p.system}:${p.slot}`, votes: tally[p.id] || 0, banVotes: banTally[p.id] || 0, donation: donInfo(p.id) })),
     // Livro caixa: últimas 30 doações do fundo desta galáxia (mais recentes primeiro).
     donations: (await prisma.donationLog.findMany({ where: { galaxy: g }, orderBy: { createdAt: "desc" }, take: 30 }))
       .map((d) => ({ from: d.fromName, to: d.toName, metalium: d.metalium, carbonum: d.carbonum, plutonium: d.plutonium, tick: d.tick })),

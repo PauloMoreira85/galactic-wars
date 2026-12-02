@@ -97,6 +97,42 @@ export function Votacao() {
         </table>
         {error && <div className="error" style={{ marginTop: 8 }}>{error}</div>}
       </div>
+
+      <div className="panel">
+        <h2>🚫 Votação de Banimento</h2>
+        <div className="cost">
+          Vote para <b>expulsar</b> um membro da galáxia. Quando um planeta junta <b>mais da metade</b> dos votos dos outros membros
+          {typeof gov.banNeeded === "number" && <> (<b style={{ color: "var(--danger)" }}>{gov.banNeeded}</b> voto(s) agora)</>}, ele é <b>banido</b> e realocado para uma galáxia pública aleatória.
+          {gov.banEnabled === false && <div style={{ marginTop: 4, color: "var(--muted)" }}>⚠️ A galáxia precisa de pelo menos {gov.banMinMembers ?? 3} membros para banir alguém.</div>}
+        </div>
+        <table style={{ marginTop: 8 }}>
+          <thead><tr><th>Planeta</th><th>Comandante</th><th>Coord.</th><th>Votos p/ banir</th><th></th></tr></thead>
+          <tbody>
+            {gov.members.map((m) => {
+              const meuAlvo = gov.myBanVote === m.id;
+              const souEu = gov.myPlanetId === m.id; // não dá pra votar em si mesmo
+              return (
+                <tr key={m.id} style={{ background: meuAlvo ? "rgba(255,80,80,0.1)" : undefined }}>
+                  <td><b>{m.name}</b></td>
+                  <td>{m.commander}</td>
+                  <td><CoordLink c={m.coords} /></td>
+                  <td style={{ color: (m.banVotes ?? 0) > 0 ? "var(--danger)" : undefined }}>
+                    <b>{m.banVotes ?? 0}</b>{typeof gov.banNeeded === "number" ? <span className="roid-count"> / {gov.banNeeded}</span> : null}
+                  </td>
+                  <td>
+                    {souEu ? <span className="roid-count">—</span>
+                      : meuAlvo
+                        ? <button onClick={() => act(() => api.govBanUnvote())} style={{ borderColor: "var(--danger)" }}>desistir</button>
+                        : <button disabled={gov.banEnabled === false} onClick={() => act(() => api.govBanVote(m.id))}>votar banir</button>}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        {gov.myBanVote && <div className="cost" style={{ marginTop: 6 }}>Seu voto de banimento está em <b>{gov.members.find((m) => m.id === gov.myBanVote)?.name ?? "?"}</b>. Você pode trocar votando em outro ou desistir.</div>}
+        {error && <div className="error" style={{ marginTop: 8 }}>{error}</div>}
+      </div>
     </>
   );
 }

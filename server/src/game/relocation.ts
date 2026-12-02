@@ -25,8 +25,9 @@ async function leaveGalaxy(planetId: string, oldGalaxy: number) {
     if (st.mdPlanetId === planetId) data.mdPlanetId = null;
     if (Object.keys(data).length) await prisma.galaxyState.update({ where: { galaxy: oldGalaxy }, data });
   }
-  // Remove o voto do planeta e votos feitos NELE.
+  // Remove o voto do planeta e votos feitos NELE (CG e banimento).
   await prisma.galaxyVote.deleteMany({ where: { OR: [{ voterPlanetId: planetId }, { candidatePlanetId: planetId }] } });
+  await prisma.galaxyBanVote.deleteMany({ where: { OR: [{ voterPlanetId: planetId }, { targetPlanetId: planetId }] } });
 }
 
 // Move o planeta para uma galáxia específica (pelo id; base de galáxia privada).
@@ -102,6 +103,35 @@ export async function autoExile(planetId: string) {
     }
   }
   throw new Error("Não há galáxia pública com espaço livre");
+}
+
+// Exílio por BANIMENTO (votação da galáxia): move o planeta pra uma galáxia pública
+// aleatória (≠ atual). NÃO gasta auto-exílio nem dá bônus de moral (é expulsão, não
+// fuga voluntária). Retorna a nova coord, ou null se não houver galáxia com espaço.
+export async function exileToRandomPublic(planetId: string): Promise<{ galaxy: number; system: number; slot: number } | null> {
+  const planet = await prisma.planet.findUnique({ where: { id: planetId } });
+  if (!planet) return null;
+  const privates = new Set(
+    (await prisma.galaxyState.findMany({ where: { isPrivate: true }, select: { galaxy: true } })).map((s) => s.galaxy)
+  );
+  const curGalId = galaxyId(planet.galaxy, planet.system);
+  const candidates: number[] = [];
+  for (let id = 1; id <= GALAXIES; id++) if (id !== curGalId && !privates.has(id)) candidates.push(id);
+  for (let i = candidates.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+  }
+  for (const id of candidates) {
+    const free = await findFreeSlot(id);
+    if (free) {
+      const setor = galaxyWhere(id).galaxy;
+      await leaveGalaxy(planetId, curGalId);
+      await prisma.planet.update({ where: { id: planetId }, data: { galaxy: setor, system: free.system, slot: free.slot } });
+      await fixFleetsAfterMove(planetId, { galaxy: planet.galaxy, system: planet.system, slot: planet.slot }, { galaxy: setor, system: free.system, slot: free.slot });
+      return { galaxy: setor, system: free.system, slot: free.slot };
+    }
+  }
+  return null;
 }
 
 export { MAX_AUTO_EXILES };

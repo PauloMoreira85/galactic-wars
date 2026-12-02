@@ -34,3 +34,6 @@ docs/*.tmp
 # Segredos
 vapid-para-o-droplet.txt
 *.vapid
+
+# Museu GW: zips são duplicados das pastas extraídas
+Museu GW/*.zip
