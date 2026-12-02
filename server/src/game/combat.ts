@@ -211,9 +211,13 @@ function assimiShareByContributor(
 // surtiram efeito). O excedente (count − usadas) são naves que "sobraram sem atirar":
 // ex.: 100 Osíris precisam só de poucas pra paralisar 2 Perseu — o resto sobra.
 // Retorna 0 se não havia arma ou alvo (nenhuma foi usada).
-function fireAt(typeName: string, count: number, enemyActive: UnitMap, enemyLost: UnitMap, enemyPem: UnitMap, log?: LogEvent[], side?: "a" | "d", assimOut?: UnitMap, selfActive?: UnitMap, selfLost?: UnitMap): number {
+function fireAt(typeName: string, count: number, enemyActive: UnitMap, enemyLost: UnitMap, enemyPem: UnitMap, log?: LogEvent[], side?: "a" | "d", assimOut?: UnitMap, selfActive?: UnitMap, selfLost?: UnitMap, fogoMult = 1): number {
   const A = unitByName(typeName);
   if (!A || A.qarm <= 0 || count <= 0) return 0;
+  // Bônus da RAINHA (nave-mãe Insecta): +20% de poder de fogo pras naves Insecta
+  // (tipo "Inseto") quando há ao menos 1 Rainha viva no lado. fogoMult já vem 1.2
+  // nesse caso; aplicamos só às naves Insecta (o enxame coordenado pela Rainha).
+  const pfog = A.pfog * (A.tipo === "Inseto" ? fogoMult : 1);
   // Naves PARALISADAS (enemyPem) são alvos VÁLIDOS pra destruição/assimilação —
   // estão indefesas. (PEM não pode paralisar quem já está paralisado, então o
   // disparador PEM continua mirando só as ativas.) Alvejável = ativas + paralisadas.
@@ -256,7 +260,7 @@ function fireAt(typeName: string, count: number, enemyActive: UnitMap, enemyLost
       return hitAll > 0 ? (enemyActive[t] || 0) / hitAll : Infinity;
     }
     const cmaAll = Math.max(0, Math.min(100, 25 + A.varm - T.agi)) / 100;
-    return (cmaAll > 0 && A.pfog > 0) ? (pool(t) * T.fusel) / (cmaAll * A.pfog) : Infinity;
+    return (cmaAll > 0 && pfog > 0) ? (pool(t) * T.fusel) / (cmaAll * pfog) : Infinity;
   };
   // Percorre os alvos CLASSE POR CLASSE (na ordem de prioridade). Em cada classe,
   // reparte os tiros disponíveis entre TODOS os alvos daquela classe, proporcional
@@ -297,13 +301,13 @@ function fireAt(typeName: string, count: number, enemyActive: UnitMap, enemyLost
     } else {
       // Chance Média de Acerto (oficial): CMA% = 25 + (Varm atacante - Agi defensor)
       const cma = Math.max(0, Math.min(100, 25 + A.varm - T.agi)) / 100;
-      const dmg = shotsT * cma * A.pfog;
+      const dmg = shotsT * cma * pfog;
       const killed = Math.min(pool(t), Math.floor(dmg / T.fusel));
       // Tiros que o alvo absorve: se ainda sobrou alvo deste tipo, TODOS os tiros
       // alocados foram úteis; se o alvo acabou, só os tiros que bastaram pra abatê-lo.
-      if (cma > 0 && A.pfog > 0) {
+      if (cma > 0 && pfog > 0) {
         const poolLeft = pool(t) - killed;
-        const needed = poolLeft > 0 ? shotsT : (killed * T.fusel) / (cma * A.pfog);
+        const needed = poolLeft > 0 ? shotsT : (killed * T.fusel) / (cma * pfog);
         usefulShots += Math.min(shotsT, needed);
       }
       // Abate primeiro as PARALISADAS (indefesas), depois as ativas.
@@ -350,12 +354,18 @@ function oneRound(st: BattleState, firedA?: UnitMap, firedD?: UnitMap): { aAssim
   for (const t of Object.keys(st.dActive)) if (st.dActive[t] > 0) firers.push({ side: "d", type: t, ini: unitByName(t)?.ini ?? 999 });
   firers.sort((x, y) => (x.ini - y.ini) || (x.side === y.side ? 0 : x.side === "d" ? -1 : 1));
   const aAssim: UnitMap = {}, dAssim: UnitMap = {}; // naves assimiladas nesta rodada
+  // Bônus da RAINHA: +20% de fogo às naves Insecta se há ao menos 1 Rainha viva no lado
+  // (fixo — 1 ou 50 Rainhas dá o mesmo buff). Recalculado a cada rodada (Rainha pode morrer).
+  const QUEEN_FOGO = 1.2;
+  const temRainha = (active: UnitMap) => (active["Rainha"] ?? 0) > 0;
+  const aFogo = temRainha(st.aActive) ? QUEEN_FOGO : 1;
+  const dFogo = temRainha(st.dActive) ? QUEEN_FOGO : 1;
   for (const f of firers) {
     const me = f.side === "a" ? st.aActive : st.dActive;
     if ((me[f.type] || 0) <= 0) continue; // pode ter sido destruída/paralisada antes de atirar
     const usadas = f.side === "a"
-      ? fireAt(f.type, me[f.type], st.dActive, st.dLost, st.dPem, st.log, "a", aAssim, st.aActive, st.aLost)
-      : fireAt(f.type, me[f.type], st.aActive, st.aLost, st.aPem, st.log, "d", dAssim, st.dActive, st.dLost);
+      ? fireAt(f.type, me[f.type], st.dActive, st.dLost, st.dPem, st.log, "a", aAssim, st.aActive, st.aLost, aFogo)
+      : fireAt(f.type, me[f.type], st.aActive, st.aLost, st.aPem, st.log, "d", dAssim, st.dActive, st.dLost, dFogo);
     // Acumula quantas naves deste tipo FORAM USADAS (tiros surtiram efeito) neste tick.
     // O excedente (vivas − usadas) = "sobraram sem atirar".
     if (usadas > 0) { const acc = f.side === "a" ? firedA : firedD; if (acc) acc[f.type] = (acc[f.type] || 0) + usadas; }
