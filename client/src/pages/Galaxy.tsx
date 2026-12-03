@@ -432,7 +432,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
               // Barra de atividade (verde = ativo agora → some conforme inatividade).
               const act = sl.idleMs == null ? null : Math.max(0, Math.min(1, 1 - sl.idleMs / (60 * 60 * 1000))); // 1h = vazio
               return (
-                <tr key={sl.slot} className={isSelf ? "gal-me" : undefined} style={rowColor ? { color: rowColor } : undefined}>
+                <tr key={sl.slot} className={isSelf ? "gal-me" : undefined}>
                   <td className="rank-num">{sl.slot}</td>
                   <td title={sl.online == null ? "visível só na sua galáxia" : sl.online ? "online" : "offline"} style={{ fontWeight: 700 }}>
                     {sl.online == null ? "—" : sl.online ? "On" : "Off"}
@@ -443,7 +443,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
                     )}
                   </td>
                   <td>
-                    <span style={sl.role ? { fontWeight: 700 } : undefined}
+                    <span style={{ fontWeight: 700, color: sl.role ? ROLE_COLOR[sl.role] : undefined }}
                       title={sl.role ? ROLE_LABEL[sl.role] : undefined}>
                       {sl.commander}
                     </span>
@@ -497,7 +497,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
                   <td title={sl.online == null ? "visível só na sua galáxia" : sl.online ? "online" : "offline"}>{sl.online == null ? "—" : sl.online ? "🟢" : "⚫"}</td>
                   <td className="roid-count">{sl.idleMs == null ? "—" : idle(sl.idleMs)}</td>
                   <td>
-                    <span style={sl.role ? { fontWeight: 700 } : undefined}
+                    <span style={{ fontWeight: 700, color: sl.role ? ROLE_COLOR[sl.role] : undefined }}
                       title={sl.role ? ROLE_LABEL[sl.role] : undefined}>
                       {sl.commander}
                     </span>
