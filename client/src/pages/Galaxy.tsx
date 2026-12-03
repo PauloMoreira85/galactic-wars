@@ -429,9 +429,9 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
               else if (sameGalaxy) rowColor = "#4bd47a";
               else if (myAllianceTag && sl.allianceTag === myAllianceTag) rowColor = "#25d3ff";
               else if (r?.ok) rowColor = "#ff6a6a";
-              // Nome do planeta: na SUA PRÓPRIA galáxia os vizinhos ficam neutros
-              // (não pinta todos de verde). Você continua azul; outras galáxias usam o status.
-              const planetColor = (sameGalaxy && !isSelf) ? undefined : rowColor;
+              // Nome do líder E do planeta na MESMA cor = a cor do CARGO na galáxia
+              // (CG amarelo, ME azul, MG vermelho, MD laranja); sem cargo = branco.
+              const roleColor = sl.role ? ROLE_COLOR[sl.role] : undefined;
               // Barra de atividade (verde = ativo agora → some conforme inatividade).
               const act = sl.idleMs == null ? null : Math.max(0, Math.min(1, 1 - sl.idleMs / (60 * 60 * 1000))); // 1h = vazio
               return (
@@ -446,14 +446,14 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
                     )}
                   </td>
                   <td>
-                    <span style={{ fontWeight: 700, color: sl.role ? ROLE_COLOR[sl.role] : undefined }}
+                    <span style={{ fontWeight: 700, color: roleColor }}
                       title={sl.role ? ROLE_LABEL[sl.role] : undefined}>
                       {sl.commander}
                     </span>
-                    {sl.role && <span className="roid-count gal-role-tag" style={{ color: ROLE_COLOR[sl.role] }}> {ROLE_TAG[sl.role]}</span>}
+                    {sl.role && <span className="roid-count gal-role-tag" style={{ color: roleColor }}> {ROLE_TAG[sl.role]}</span>}
                   </td>
                   <td className="gal-col-opt roid-count" style={{ textAlign: "center" }}>{sl.preposition ?? "de"}</td>
-                  <td><div className="gal-planet-cell"><b style={{ color: planetColor }}>{sl.name}</b> <span className="roid-count">[{sl.raceTag ?? "?"}]</span>{sl.allianceTag && <span className="gal-atag" style={{ color: "var(--accent)" }}> {`{${sl.allianceTag}}`}</span>}{sl.protected && <span className="prot-badge" title="Proteção de novato — não pode ser atacado">P</span>}</div></td>
+                  <td><div className="gal-planet-cell"><b style={{ color: roleColor }}>{sl.name}</b> <span className="roid-count">[{sl.raceTag ?? "?"}]</span>{sl.allianceTag && <span className="gal-atag" style={{ color: "var(--accent)" }}> {`{${sl.allianceTag}}`}</span>}{sl.protected && <span className="prot-badge" title="Proteção de novato — não pode ser atacado">P</span>}</div></td>
                   <td><span className="gal-score-full">{fmt(sl.roids ?? 0)}</span><span className="gal-score-short">{fmtShort(sl.roids ?? 0)}</span></td>
                   <td><span className="gal-score-full">{fmt(sl.score ?? 0)}</span><span className="gal-score-short">{fmtShort(sl.score ?? 0)}</span></td>
                   <td className="roid-count">{sl.rank}º</td>
@@ -506,7 +506,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
                     </span>
                     {sl.role && <span className="roid-count" style={{ color: ROLE_COLOR[sl.role] }}> {ROLE_TAG[sl.role]}</span>}
                   </td>
-                  <td><span className="roid-count">{sl.preposition ?? "de"} </span><b>{sl.name}</b> <span className="roid-count">[{sl.raceTag ?? "?"}]</span>{sl.allianceTag && <span style={{ color: "var(--accent)" }}> {`{${sl.allianceTag}}`}</span>}{sl.protected && <span className="prot-badge" title="Proteção de novato — não pode ser atacado">P</span>}</td>
+                  <td><span className="roid-count">{sl.preposition ?? "de"} </span><b style={{ color: sl.role ? ROLE_COLOR[sl.role] : undefined }}>{sl.name}</b> <span className="roid-count">[{sl.raceTag ?? "?"}]</span>{sl.allianceTag && <span style={{ color: "var(--accent)" }}> {`{${sl.allianceTag}}`}</span>}{sl.protected && <span className="prot-badge" title="Proteção de novato — não pode ser atacado">P</span>}</td>
                   <td>{fmt(sl.roids ?? 0)}</td>
                   <td>{fmt(sl.score ?? 0)}</td>
                   <td className="roid-count">{sl.rank}º</td>
