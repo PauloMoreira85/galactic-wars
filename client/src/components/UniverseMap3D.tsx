@@ -61,8 +61,7 @@ function armPos(setor: number, paralelo: number, setores: number, paralelos: num
   const jr = (((setor * 7 + paralelo * 13) % 10) / 10 - 0.5) * 1.4; // ruído
   const x = Math.cos(ang) * (rad + jr);
   const y = Math.sin(ang) * (rad + jr);
-  const z = (((setor * 5 + paralelo * 3) % 5) - 2) * 0.12; // leve relevo p/ 3D
-  return new THREE.Vector3(x, y, z);
+  return new THREE.Vector3(x, y, 0.1); // plano puro, logo acima da arte
 }
 
 // ============ Galáxia de fundo: pôster vertical, de FRENTE ============
@@ -188,10 +187,10 @@ function Scene({ galaxies, mySetor, myParalelo, sel, setSel, openGalaxy }: {
             onOpen={() => openGalaxy(gal.setor, gal.paralelo)} />
         );
       })}
-      <OrbitControls enablePan={false} minDistance={18} maxDistance={46}
-        minPolarAngle={Math.PI * 0.42} maxPolarAngle={Math.PI * 0.58}
-        minAzimuthAngle={-Math.PI * 0.18} maxAzimuthAngle={Math.PI * 0.18}
-        enableRotate />
+      {/* Galáxia fixa de FRENTE: só zoom (sem girar — a arte é 2D, o verso ficaria
+          vazio). Zoom com scroll/pinça; sem pan nem rotação. */}
+      <OrbitControls enablePan={false} enableRotate={false}
+        minDistance={18} maxDistance={46} />
     </>
   );
 }
