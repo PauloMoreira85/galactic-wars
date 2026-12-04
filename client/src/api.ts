@@ -613,6 +613,8 @@ export const api = {
     request<AssociadoView>("/game/associado/skin", { method: "POST", body: JSON.stringify({ skin }) }),
   associadoShield: () =>
     request<AssociadoView>("/game/associado/shield", { method: "POST" }),
+  associadoShieldOff: () =>
+    request<AssociadoView>("/game/associado/shield/off", { method: "POST" }),
 
   privateView: () =>
     request<PrivateView>("/game/private"),

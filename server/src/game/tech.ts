@@ -82,7 +82,7 @@ const DESLOCAMENTO = track("tec", [
 // definem o nível de espionagem (INTEL_TIERS).
 const INTELIGENCIA = track("espionagem", [
   { key: "pesqEscolaEspionagem", name: "Escola de Espionagem", kind: "research", desc: "Treinamento básico de agentes.", cost: 2500, ticks: 12 },
-  { key: "centralInteligencia", name: "Central de Inteligência", kind: "building", desc: "Treina Coordenadores de Operações e Contra-Espionagem. Permite espionar (revela a raça do alvo).", cost: 10000, ticks: 12 },
+  { key: "centralInteligencia", name: "Central de Inteligência", kind: "building", desc: "Treina Coordenadores de Operações e Contra-Espionagem. Habilita o programa de espionagem (revela a raça do alvo) — mas para espionar de fato você precisa treinar e gastar Agentes de Espionagem (AE).", cost: 10000, ticks: 12 },
   { key: "pesqTreinamentoPadrao", name: "Treinamento padrão", kind: "research", desc: "Treina agentes para infiltração em planetas inimigos.", cost: 15000, ticks: 24 },
   { key: "servicoSecreto", name: "Formação do Serviço Secreto", kind: "building", desc: "Agentes Padrão: raça, pontuação, recursos, roids e qtd de naves + status online.", cost: 20000, ticks: 36 },
   { key: "pesqEspecialistas", name: "Treinamento de especialistas", kind: "research", desc: "Escola de agentes especializados em capacidade militar.", cost: 35000, ticks: 48 },

@@ -1,13 +1,20 @@
 // Sistema de viagem (TEC) — canônico.
-// TEC base por classe (dentro da galáxia); Propulsão reduz até -4.
+// TEC base por classe (dentro da galáxia, SEM propulsão); Propulsão reduz até -4.
 // Distância: mesmo setor OU paralelo = +2; resto = +4. Frota viaja na nave mais lenta.
+//
+// O TEC MÍNIMO (com toda a tecnologia de deslocamento = propulsão máx -4) tem de
+// bater com a tabela de unidades (unitTable.ts), por classe:
+//   Caça=2 · Corveta=3 · Fragata=4 · Destroyer=4 · Cruzador=5 · Nave-mãe=5.
+// Logo a BASE (sem propulsão) = tabela + 4:
+//   Ca 6-4=2 · Co 7-4=3 · Fr 8-4=4 · De 8-4=4 · Cr 9-4=5 · Na 9-4=5.
+// Roider segue a classe real da nave (Fr/Co/Cr…), então a entrada Ro é só fallback.
 
 import type { ClasseCode } from "./unitTable.js";
 import { unitByName } from "./catalog.js";
 import type { UnitMap } from "./unitmap.js";
 import { galaxyDecompose } from "./geo.js";
 
-const BASE_TEC: Record<ClasseCode, number> = { Ca: 6, Co: 7, Fr: 8, De: 9, Cr: 9, Na: 10, Ro: 6 };
+const BASE_TEC: Record<ClasseCode, number> = { Ca: 6, Co: 7, Fr: 8, De: 8, Cr: 9, Na: 9, Ro: 8 };
 const MAX_PROPULSAO_REDUCTION = 4;
 
 export function effectiveTec(classe: ClasseCode, propulsaoLevel: number): number {

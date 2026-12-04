@@ -86,7 +86,13 @@ export function Associados({ onChanged }: { onChanged: () => void }) {
             É um recurso de <b>uso único</b>: só dá pra usar <b>1 vez</b>. Se você ainda estiver sob proteção de novato, o escudo começa a contar quando ela acabar.
           </div>
           {view.shield.active ? (
-            <div className="status-row"><span>Escudo</span><b style={{ color: "var(--carbonum)" }}>🛡️ ativo — {view.shield.ticksLeft} tick(s) restantes</b></div>
+            <>
+              <div className="status-row"><span>Escudo</span><b style={{ color: "var(--carbonum)" }}>🛡️ ativo — {view.shield.ticksLeft} tick(s) restantes</b></div>
+              <button style={{ marginTop: 8 }} disabled={busy} onClick={() => {
+                if (!window.confirm("Desativar o escudo AGORA?\n\nVocê poderá atacar/interagir, mas também ficará vulnerável a ataques. O escudo é de uso único — desligar NÃO devolve o recurso.")) return;
+                act(() => api.associadoShieldOff());
+              }}>{busy ? "..." : "🔓 Desativar proteção agora"}</button>
+            </>
           ) : view.shield.used ? (
             <div className="status-row"><span>Escudo</span><b style={{ color: "var(--muted)" }}>já utilizado (acabou)</b></div>
           ) : (

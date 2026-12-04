@@ -13,7 +13,7 @@ import { galaxyId, galaxyDecompose, NUM_SETORES, NUM_PARALELOS } from "../game/g
 import { recallFleet, BATTLE_TICKS, simulateCombat, roidCapRate } from "../game/combat.js";
 import { unitsOfRace, isUnitUnlocked, CLASS_LABEL, unitByName, shipImage, radarVisibleCount } from "../game/catalog.js";
 import { UNIT_TABLE } from "../game/unitTable.js";
-import { associadoView, becomeAssociado, changeName, changeSkin, activateShield } from "../game/associados.js";
+import { associadoView, becomeAssociado, changeName, changeSkin, activateShield, deactivateShield } from "../game/associados.js";
 import { autoExile } from "../game/relocation.js";
 import { deleteOwnPlanet } from "../game/deleteplanet.js";
 import { randomBytes } from "node:crypto";
@@ -1649,6 +1649,11 @@ gameRouter.post("/associado/skin", async (req: AuthedRequest, res) => {
 // Ativar o ESCUDO de proteção (72 ticks) — uso ÚNICO por planeta.
 gameRouter.post("/associado/shield", async (req: AuthedRequest, res) => {
   try { await activateShield(req.userId!); }
+  catch (e: any) { return res.status(400).json({ error: e.message ?? "Falha" }); }
+  res.json(await associadoView(req.userId!));
+});
+gameRouter.post("/associado/shield/off", async (req: AuthedRequest, res) => {
+  try { await deactivateShield(req.userId!); }
   catch (e: any) { return res.status(400).json({ error: e.message ?? "Falha" }); }
   res.json(await associadoView(req.userId!));
 });

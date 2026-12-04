@@ -359,6 +359,9 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
 
   async function build(resource: Resource, count = 1) {
     setError("");
+    const lbl = RES_META.find((r) => r.key === resource)?.label ?? resource;
+    const custo = roidTotalCost(resource, count);
+    if (!window.confirm(`Iniciar ${count} roid${count > 1 ? "s" : ""} de ${lbl}?\n\nCusto: ${fmt(custo)} de Metalium.`)) return;
     setBusy(resource);
     try {
       setView(await api.buildRoid(resource, count));
@@ -381,6 +384,10 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
     setMktErr("");
     if (mktFrom === mktTo) { setMktErr("Escolha recursos diferentes."); return; }
     if (mktAmt <= 0) { setMktErr("Informe uma quantidade."); return; }
+    const lFrom = RES_META.find((r) => r.key === mktFrom)?.label ?? mktFrom;
+    const lTo = RES_META.find((r) => r.key === mktTo)?.label ?? mktTo;
+    const recebe = Math.floor(mktAmt * 0.75);
+    if (!window.confirm(`Mercado Negro (taxa 25%):\n\nVocê DÁ ${fmt(mktAmt)} de ${lFrom}\nVocê RECEBE ${fmt(recebe)} de ${lTo}\n\nConfirmar a troca?`)) return;
     setMktBusy(true);
     try { setView(await api.marketTrade(mktFrom, mktTo, mktAmt)); setMktAmt(0); }
     catch (e: any) { setMktErr(e.message ?? "Falha na troca"); }
@@ -391,6 +398,11 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
     setFgErr("");
     if (fgFrom === fgTo) { setFgErr("Escolha recursos diferentes."); return; }
     if (fgAmt <= 0) { setFgErr("Informe uma quantidade."); return; }
+    if (!view) return;
+    const lFrom = RES_META.find((r) => r.key === fgFrom)?.label ?? fgFrom;
+    const lTo = RES_META.find((r) => r.key === fgTo)?.label ?? fgTo;
+    const recebe = Math.floor(fgAmt * (1 - view.galaxyFund.marketFee / 100));
+    if (!window.confirm(`Trocar com o FUNDO da galáxia (taxa ${view.galaxyFund.marketFee}%):\n\nVocê DÁ ${fmt(fgAmt)} de ${lFrom}\nVocê RECEBE ${fmt(recebe)} de ${lTo}\n\nConfirmar a troca?`)) return;
     setFgBusy(true);
     try { setView(await api.marketFundTrade(fgFrom, fgTo, fgAmt)); setFgAmt(0); }
     catch (e: any) { setFgErr(e.message ?? "Falha na troca"); }

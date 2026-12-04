@@ -22,6 +22,22 @@ export async function activateShield(userId: string) {
   return { shieldUntilTick: until, start, ticksLeft: until - tick };
 }
 
+// Desativa o ESCUDO manual ANTES da hora — pra poder atacar/interagir sem esperar
+// os 72 ticks. ATENÇÃO: o escudo é de uso único; desligar NÃO devolve o recurso
+// (shieldUsed continua true). Só zera a proteção ativa.
+export async function deactivateShield(userId: string) {
+  const user = await prisma.user.findUnique({ where: { id: userId }, include: { planet: true } });
+  if (!user?.planet) throw new Error("Planeta nao encontrado");
+  const p = user.planet;
+  const tick = (await prisma.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;
+  if (tick >= (p.shieldUntilTick ?? 0)) throw new Error("Seu escudo não está ativo.");
+  // Proteção de NOVATO não é desligável aqui (é automática dos primeiros ticks).
+  const novatoUntil = p.createdTick + NEWBIE_PROTECTION_TICKS;
+  if (tick < novatoUntil) throw new Error("Você ainda está sob proteção de novato (automática) — ela não pode ser desligada.");
+  await prisma.planet.update({ where: { id: p.id }, data: { shieldUntilTick: tick } });
+  return { ok: true };
+}
+
 // No início do jogo, qualquer um pode virar Associado (grátis).
 export async function becomeAssociado(userId: string) {
   const user = await prisma.user.findUnique({ where: { id: userId } });

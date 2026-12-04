@@ -284,22 +284,22 @@ export async function donate(mePlanetId: string, toPlanetId: string, amounts: { 
   const doacao = m + c + p;
 
   // Teto ACUMULADO por JANELA: um planeta pode RECEBER até DONATION_MAX_PCT% do fundo
-  // dentro de DONATION_WINDOW ticks — em QUANTAS doações quiser. O teto é fixado em
-  // 50% do fundo no INÍCIO da janela (previsível); quando a janela passa, zera e o
-  // planeta pode receber outros 50%. (Pedido da galera: o 50% é sobre a janela, não
-  // por doação individual.)
+  // dentro de DONATION_WINDOW ticks — em QUANTAS doações quiser. O teto ACOMPANHA o
+  // fundo: é sempre 50% do fundo ATUAL, descontando o que o planeta já recebeu na
+  // janela. Se o fundo cresce, o planeta pode receber mais sem esperar a janela zerar;
+  // quando a janela passa, o `jaRecebido` zera. (Pedido da galera.)
   const fundTotal = st.fundMetalium + st.fundCarbonum + st.fundPlutonium;
   const cd = await prisma.donationCooldown.findUnique({ where: { planetId: toPlanetId } });
-  const janelaAtiva = cd && (tick - cd.windowStart) < DONATION_WINDOW && cd.capInWindow > 0;
-  // Teto e acumulado da janela corrente (ou uma janela nova começando agora).
-  const cap = janelaAtiva ? cd!.capInWindow : Math.floor(fundTotal * DONATION_MAX_PCT / 100);
+  const janelaAtiva = cd && (tick - cd.windowStart) < DONATION_WINDOW;
   const jaRecebido = janelaAtiva ? cd!.recvInWindow : 0;
   const windowStart = janelaAtiva ? cd!.windowStart : tick;
+  // Teto = 50% do fundo ATUAL (recalculado a cada doação).
+  const cap = Math.floor(fundTotal * DONATION_MAX_PCT / 100);
   if (jaRecebido + doacao > cap) {
     const resta = Math.max(0, cap - jaRecebido);
     const faltam = janelaAtiva ? DONATION_WINDOW - (tick - cd!.windowStart) : 0;
     throw new Error(
-      `Esse planeta já recebeu ${jaRecebido} nesta janela (teto ${cap} = ${DONATION_MAX_PCT}% do fundo). ` +
+      `Esse planeta já recebeu ${jaRecebido} nesta janela (teto ${cap} = ${DONATION_MAX_PCT}% do fundo atual). ` +
       `Pode receber mais ${resta} agora${janelaAtiva ? ` (janela zera em ${faltam}t)` : ""}. Você pediu ${doacao}.`
     );
   }
@@ -376,8 +376,9 @@ export async function govView(planetId: string) {
   const cdBy = new Map(cds.map((c) => [c.planetId, c]));
   const donInfo = (pid: string) => {
     const cd = cdBy.get(pid);
-    const ativa = cd && (tick - cd.windowStart) < DONATION_WINDOW && cd.capInWindow > 0;
-    const cap = ativa ? cd!.capInWindow : Math.floor(fundTotalNow * DONATION_MAX_PCT / 100);
+    const ativa = cd && (tick - cd.windowStart) < DONATION_WINDOW;
+    // Teto ACOMPANHA o fundo: sempre 50% do fundo atual (recv zera quando a janela passa).
+    const cap = Math.floor(fundTotalNow * DONATION_MAX_PCT / 100);
     const recv = ativa ? cd!.recvInWindow : 0;
     const resetIn = ativa ? Math.max(0, DONATION_WINDOW - (tick - cd!.windowStart)) : 0;
     return { recv, cap, canReceive: Math.max(0, cap - recv), resetIn };

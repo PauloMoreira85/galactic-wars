@@ -89,6 +89,7 @@ function RankPlanetas() {
   const [empate, setEmpate] = useState<Criterio>("roids");     // Em caso de empate decidir por
   const [setor, setSetor] = useState<string>("todos");         // Do setor (1º número da coord)
   const [paralelo, setParalelo] = useState<string>("todos");   // Do paralelo (2º número da coord)
+  const [ajuda, setAjuda] = useState(false);                   // "Como funciona a pontuação"
   const myRowRef = useRef<HTMLTableRowElement>(null);
   useEffect(() => { api.ranking().then((d) => setRows(d.ranking)).catch(() => {}); }, []);
 
@@ -147,6 +148,33 @@ function RankPlanetas() {
             {paralelos.map((p) => <option key={p} value={p}>{p}</option>)}
           </select>
         </div>
+      </div>
+
+      {/* Como funciona a pontuação (vive gerando dúvida — Lion, JJIM). */}
+      <div style={{ border: "1px solid var(--border)", borderRadius: 8, marginBottom: 12, overflow: "hidden" }}>
+        <button
+          onClick={() => setAjuda((v) => !v)}
+          style={{ width: "100%", textAlign: "left", background: "rgba(0,0,0,0.25)", border: "none", color: "var(--text)", padding: "10px 12px", cursor: "pointer", fontWeight: 700 }}
+        >
+          {ajuda ? "▾" : "▸"} ℹ️ Como funciona a pontuação
+        </button>
+        {ajuda && (
+          <div style={{ padding: "10px 14px", fontSize: 13, lineHeight: 1.6 }}>
+            <div style={{ marginBottom: 8, color: "var(--muted, #9bb)" }}>
+              A pontuação é um retrato do que você tem <b>agora</b>. O que gera pontos:
+            </div>
+            <ul style={{ margin: "0 0 10px 0", paddingLeft: 18 }}>
+              <li>🚀 <b>Naves</b> — cerca de 10% do que você gastou pra construí-las (1 ponto a cada 10 de Metalium+Carbonum).</li>
+              <li>📦 <b>Recursos guardados</b> — 1 ponto a cada 100 (somando Metalium + Carbonum + Plutônio no estoque).</li>
+              <li>💎 <b>Asteroides (roids)</b> — 250 pontos cada.</li>
+              <li>🕵️ <b>Agentes de inteligência</b> — 50 pontos cada.</li>
+              <li>🔬 <b>Pesquisas e construções concluídas</b> — <b>(nº concluídas)² × 200</b>. É <b>quadrático</b>: 1 evolução = 200 pts, 5 = 5.000, 10 = 20.000, 20 = 80.000. Quanto mais você evolui, mais cada evolução vale — é o que mais sobe no ranking.</li>
+            </ul>
+            <div style={{ color: "var(--muted, #9bb)" }}>
+              Você <b>perde pontos</b> quando perde o que os gera: naves destruídas em combate, roids roubados num ataque, agentes gastos em espionagem/sabotagem e recursos consumidos.
+            </div>
+          </div>
+        )}
       </div>
 
       {myPos >= 0 && (
