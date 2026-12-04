@@ -43,30 +43,35 @@ function glowTexture(): THREE.Texture {
   return _glowTex;
 }
 
-// Posição de cada galáxia (setor:paralelo) SOBRE um braço da espiral. O setor
-// escolhe o braço (ângulo base) e o paralelo o avanço ao longo dele (raio).
+// Tamanho do pôster da galáxia (plano vertical, de FRENTE pra câmera).
+const OMEGA_W = 52, OMEGA_H = 29;   // 16:9 aprox, preenche a tela
+
+// Posição de cada galáxia (setor:paralelo) SOBRE os braços da espiral, no plano
+// XY (a galáxia é vista de frente). Setor = braço (ângulo), paralelo = avanço do
+// núcleo pra borda. Espiral logarítmica pra acompanhar os braços da arte.
 function armPos(setor: number, paralelo: number, setores: number, paralelos: number): THREE.Vector3 {
-  const arm = (setor - 1) / setores;                 // qual braço (0..1)
-  const t = (paralelo - 0.5) / paralelos;            // avanço no braço (0..1)
-  const spin = 2.3;                                   // nº de voltas da espiral
-  const baseAng = arm * Math.PI * 2;
-  const ang = baseAng + t * Math.PI * 2 * spin;
-  const rad = 2.2 + t * 15;                           // do núcleo pra fora
-  // leve ruído determinístico pra não ficar perfeitamente alinhado
-  const jr = (((setor * 7 + paralelo * 13) % 10) / 10 - 0.5) * 1.4;
+  const arm = (setor - 1) / setores;
+  const t0 = (paralelo - 0.5) / paralelos;           // 0 (núcleo) .. 1 (borda)
+  const t = Math.sqrt(Math.max(0, t0));              // empurra pontos pra fora do miolo
+  const spin = 2.3;
+  const ang = arm * Math.PI * 2 + t * Math.PI * 2 * spin;
+  // raio: começa longe do núcleo e vai até quase a borda do pôster
+  const R_MIN = 5.5, R_MAX = OMEGA_H * 0.47;
+  const rad = R_MIN + t * (R_MAX - R_MIN);
+  const jr = (((setor * 7 + paralelo * 13) % 10) / 10 - 0.5) * 1.4; // ruído
   const x = Math.cos(ang) * (rad + jr);
-  const z = Math.sin(ang) * (rad + jr);
-  const y = (((setor * 5 + paralelo * 3) % 5) - 2) * 0.25; // quase plano
+  const y = Math.sin(ang) * (rad + jr);
+  const z = (((setor * 5 + paralelo * 3) % 5) - 2) * 0.12; // leve relevo p/ 3D
   return new THREE.Vector3(x, y, z);
 }
 
-// ============ Galáxia de fundo (1 arte grande, plana) ============
+// ============ Galáxia de fundo: pôster vertical, de FRENTE ============
 function OmegaDisk() {
   const tex = useLoader(THREE.TextureLoader, "/art/galaxies/omega.jpg");
   return (
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.4, 0]}>
-      <planeGeometry args={[42, 42]} />
-      <meshBasicMaterial map={tex} transparent depthWrite={false} opacity={0.92} />
+    <mesh position={[0, 0, -1]}>
+      <planeGeometry args={[OMEGA_W, OMEGA_H]} />
+      <meshBasicMaterial map={tex} transparent depthWrite={false} opacity={0.96} />
     </mesh>
   );
 }
@@ -143,8 +148,8 @@ function Scene({ galaxies, mySetor, myParalelo, sel, setSel, openGalaxy }: {
             onOpen={() => openGalaxy(gal.setor, gal.paralelo)} />
         );
       })}
-      <OrbitControls enablePan={false} minDistance={10} maxDistance={70}
-        maxPolarAngle={Math.PI * 0.49} />
+      <OrbitControls enablePan={false} minDistance={14} maxDistance={48}
+        minPolarAngle={Math.PI * 0.32} maxPolarAngle={Math.PI * 0.68} enableRotate />
     </>
   );
 }
@@ -222,7 +227,7 @@ export default function UniverseMap3D({ galaxies, myCoord, onOpenGalaxy }: Props
         </div>
       )}
 
-      <Canvas camera={{ position: [0, 34, 30], fov: 50 }} dpr={1} gl={{ antialias: false, powerPreference: "high-performance" }} onCreated={onCreated}>
+      <Canvas camera={{ position: [0, 2, 30], fov: 54 }} dpr={1} gl={{ antialias: false, powerPreference: "high-performance" }} onCreated={onCreated}>
         <color attach="background" args={["#03040a"]} />
         <Scene galaxies={galaxies} mySetor={mySetor} myParalelo={myParalelo}
           sel={sel} setSel={setSel} openGalaxy={openGalaxy} />
