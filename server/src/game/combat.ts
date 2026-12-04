@@ -23,7 +23,7 @@ export const BATTLE_TICKS = 3;
 // roiders tem score 0 → teto 15%). `defScore` = PONTUAÇÃO TOTAL do planeta alvo (roids+
 // estoque+pesquisa+naves da base) + frotas ALIADAS defensoras.
 const CAP_MAX = 0.15;      // teto (GW usa 15%; Planetarion usava 25%)
-const CAP_MIN = 0.02;      // piso: overkill extremo nunca zera (Planetarion: "down to 2%")
+const CAP_MIN = 0.05;      // piso: overkill extremo nunca zera (mínimo 5% por tick)
 
 export function roidCapRate(atkScore: number, defScore: number): number {
   const cap = CAP_MAX * Math.sqrt(Math.max(1, defScore) / Math.max(1, atkScore));

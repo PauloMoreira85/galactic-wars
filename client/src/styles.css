@@ -18,7 +18,72 @@
   --plutonium: #c08bff;
   --danger: #ff5a6e;
   --mono: "Share Tech Mono", "Consolas", monospace;
+  --star-opacity: 0.7;
+  --glow1: rgba(37, 211, 255, 0.14);
+  --glow2: rgba(120, 80, 255, 0.10);
 }
+
+/* ===== Tema CLARO (toggle) — mesma identidade ciano, fundo claro ===== */
+:root[data-theme="light"] {
+  --bg: #eef4fb;
+  --bg2: #dce9f6;
+  --panel: rgba(255, 255, 255, 0.86);
+  --panel-solid: #ffffff;
+  --border: rgba(10, 110, 150, 0.28);
+  --border-strong: rgba(10, 110, 150, 0.55);
+  --text: #0d2237;
+  --muted: #5a748c;
+  --accent: #0c86b3;
+  --accent-dim: #0a6f95;
+  --glow: rgba(12, 134, 179, 0.4);
+  --metalium: #4a6072;
+  --carbonum: #119c6c;
+  --plutonium: #7a3fd0;
+  --danger: #d33247;
+  --star-opacity: 0;
+  --glow1: rgba(12, 134, 179, 0.10);
+  --glow2: rgba(120, 80, 255, 0.07);
+}
+
+/* Correções de legibilidade no tema CLARO: muitas regras têm cor de texto branca
+   (#eaffff/#cfeeff) e sombra neon fixas que somem no fundo claro. Aqui forçamos
+   texto escuro e tiramos o brilho só no claro. */
+:root[data-theme="light"] .status-name,
+:root[data-theme="light"] .sh-name,
+:root[data-theme="light"] .page-title,
+:root[data-theme="light"] .landing-tagline,
+:root[data-theme="light"] .landing-h2,
+:root[data-theme="light"] .howto-step h3,
+:root[data-theme="light"] .section-title,
+:root[data-theme="light"] .res-card .label,
+:root[data-theme="light"] .res-card .amount,
+:root[data-theme="light"] .auth-tabs button.active {
+  color: var(--text) !important;
+  text-shadow: none !important;
+}
+:root[data-theme="light"] .race-show-info h3,
+:root[data-theme="light"] .hall-round-title,
+:root[data-theme="light"] .install-os,
+:root[data-theme="light"] .coord-link:hover,
+:root[data-theme="light"] .menu-link.active,
+:root[data-theme="light"] .action-tab.active {
+  text-shadow: none !important;
+}
+/* Inputs: fundo escuro fixo → claro no tema claro. */
+:root[data-theme="light"] input,
+:root[data-theme="light"] select,
+:root[data-theme="light"] textarea,
+:root[data-theme="light"] .action-tab {
+  background: rgba(255, 255, 255, 0.9);
+}
+:root[data-theme="light"] .status-box,
+:root[data-theme="light"] .ship-slot {
+  background: rgba(255, 255, 255, 0.6);
+}
+:root[data-theme="light"] .howto-step p { color: var(--text); }
+:root[data-theme="light"] .howto-step b { color: var(--accent); }
+:root[data-theme="light"] .howto-cta { color: var(--text); text-shadow: none; }
+:root[data-theme="light"] .howto-cta b { color: var(--accent); }
 
 * { box-sizing: border-box; }
 
@@ -27,8 +92,8 @@ body {
   font-family: "Segoe UI", system-ui, sans-serif;
   color: var(--text);
   background:
-    radial-gradient(1200px 700px at 82% -12%, rgba(37, 211, 255, 0.14), transparent 60%),
-    radial-gradient(900px 600px at 8% 112%, rgba(120, 80, 255, 0.10), transparent 60%),
+    radial-gradient(1200px 700px at 82% -12%, var(--glow1), transparent 60%),
+    radial-gradient(900px 600px at 8% 112%, var(--glow2), transparent 60%),
     linear-gradient(180deg, var(--bg2), var(--bg) 60%);
   background-attachment: fixed;
   min-height: 100vh;
@@ -37,7 +102,7 @@ body {
 /* Estrelas */
 body::before {
   content: "";
-  position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0.7;
+  position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: var(--star-opacity);
   background-image:
     radial-gradient(1.2px 1.2px at 20% 30%, #fff, transparent),
     radial-gradient(1.2px 1.2px at 70% 60%, #bfefff, transparent),
@@ -845,3 +910,38 @@ td { font-family: var(--mono); }
 .calc-help summary::before { content: "▸ "; color: var(--muted); }
 .calc-help[open] summary::before { content: "▾ "; }
 .calc-help summary:hover { color: var(--accent); }
+
+/* ===== Mapa 3D da galáxia (GalaxyMap3D) ===== */
+.g3d-wrap { position: relative; width: 100%; height: 72vh; min-height: 440px;
+  border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #04060d; }
+.g3d-wrap.full { position: fixed; inset: 0; width: 100vw; height: 100vh;
+  border: none; border-radius: 0; z-index: 50; }
+.g3d-title { position: absolute; top: 14px; left: 16px; z-index: 2;
+  font-weight: 700; font-size: 15px; letter-spacing: .5px; color: var(--ink);
+  text-shadow: 0 1px 6px #000; pointer-events: none;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace; }
+/* HUD tático sci-fi: linha conectora + tag chanfrada */
+.g3d-tac { --sc: #36e0a0; display: flex; flex-direction: column; align-items: center;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  white-space: nowrap; text-shadow: 0 1px 3px #000; }
+.g3d-tac-stem { width: 1px; height: 14px; background: linear-gradient(to bottom, transparent, var(--sc)); opacity: .8; }
+.g3d-tac-box { background: rgba(8,14,26,0.6); border: 1px solid color-mix(in srgb, var(--sc) 55%, transparent);
+  border-radius: 2px; padding: 3px 7px; display: flex; flex-direction: column; align-items: center; line-height: 1.25;
+  clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px));
+  backdrop-filter: blur(2px); }
+.g3d-tac.sel .g3d-tac-box { border-color: var(--sc); box-shadow: 0 0 10px color-mix(in srgb, var(--sc) 50%, transparent); }
+.g3d-tac-box b { font-size: 11px; color: #eef3fb; letter-spacing: .3px; }
+.g3d-tac-coord { font-size: 10px; color: var(--sc); font-weight: 700; letter-spacing: 1px; }
+.g3d-tac-cmd { font-size: 9px; color: #8ea0bd; display: inline-flex; align-items: center; gap: 4px; }
+.g3d-dot { width: 5px; height: 5px; border-radius: 50%; background: #36e0a0; display: inline-block;
+  box-shadow: 0 0 5px #36e0a0; animation: g3d-pulse 1.4s ease-in-out infinite; }
+@keyframes g3d-pulse { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+.g3d-card { position: absolute; right: 14px; bottom: 14px; z-index: 3; width: 230px;
+  background: rgba(14,20,34,0.94); border: 1px solid var(--line); border-radius: 10px;
+  padding: 12px 14px; backdrop-filter: blur(6px); box-shadow: 0 8px 24px rgba(0,0,0,0.5); }
+.g3d-card-x { position: absolute; top: 6px; right: 8px; background: none; border: none;
+  color: var(--muted); cursor: pointer; font-size: 13px; padding: 2px 5px; }
+.g3d-card-x:hover { color: var(--ink); }
+.g3d-card-name { font-weight: 700; font-size: 15px; margin-bottom: 2px; }
+.g3d-card-sub { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+.g3d-card-stats { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--ink); }
