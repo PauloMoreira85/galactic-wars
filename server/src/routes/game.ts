@@ -66,6 +66,31 @@ gameRouter.use((req: AuthedRequest, _res, next) => {
   next();
 });
 
+// Ordem canônica das classes de nave (igual ao Hangar/Frotas): Caça > Corveta >
+// Fragata > Destroyer > Cruzador > Nave-mãe > Roider.
+const SHIP_CLASS_ORDER: Record<string, number> = { Ca: 0, Co: 1, Fr: 2, De: 3, Cr: 4, Na: 5, Ro: 6 };
+function shipSortKey(name: string): [number, number] {
+  const u = unitByName(name);
+  const cls = u ? (SHIP_CLASS_ORDER[u.classe] ?? 9) : 9;
+  // Desempate: ordem da nave dentro da tabela oficial (mantém estável por raça).
+  const idx = UNIT_TABLE.findIndex((r) => r.nome === name);
+  return [cls, idx < 0 ? 999 : idx];
+}
+// Ordena uma lista de NOMES de nave por classe (depois pela tabela).
+function sortShipNames(names: string[]): string[] {
+  return [...names].sort((a, b) => {
+    const ka = shipSortKey(a), kb = shipSortKey(b);
+    return ka[0] - kb[0] || ka[1] - kb[1];
+  });
+}
+// Reconstrói um mapa {nome: qtd} com as chaves em ordem de classe (a ordem de
+// inserção das chaves é o que o front usa pra montar a grade de espionagem).
+function sortUnitMap(u: Record<string, number>): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const name of sortShipNames(Object.keys(u))) out[name] = u[name];
+  return out;
+}
+
 // Monta o "snapshot" do planeta + dados derivados pro front.
 async function planetView(userId: string) {
   const planet = await prisma.planet.findUnique({
@@ -615,7 +640,7 @@ gameRouter.post("/spy", async (req: AuthedRequest, res) => {
     // Militar: QUAIS e quantas naves — TODAS do alvo (base + todas as frotas, já
     // somadas em `units` acima). Rakshasa: só roiders aparecem.
     const u = raceKey === "rakshasa" ? Object.fromEntries(Object.entries(units).filter(([n]) => unitByName(n)?.roider)) : units;
-    intel.ships = Object.keys(u).map((name) => ({ name, count: u[name] }));
+    intel.ships = sortShipNames(Object.keys(u)).map((name) => ({ name, count: u[name] }));
   } else if (agent === "T") {
     // Transmissão: notícias recentes do alvo.
     intel.news = (await recentNews(target.id, 20)).map((n) => `#${n.tick} ${n.message}`);
@@ -636,10 +661,10 @@ gameRouter.post("/spy", async (req: AuthedRequest, res) => {
           status: STATUS_PT[f.status] ?? f.status,
           target: moving ? `${f.targetGalaxy}:${f.targetSystem}:${f.targetSlot}` : "—",
           ticksRemaining: moving ? (f.status === "engaged" ? Math.max(0, BATTLE_TICKS - f.battleTicksDone) : Math.max(0, f.arriveTick - tick)) : 0,
-          units: parseUnits(f.units),
+          units: sortUnitMap(parseUnits(f.units)),
         };
       });
-    intel.base = units; // naves que ficaram na base
+    intel.base = sortUnitMap(units); // naves que ficaram na base (ordenadas por classe)
   }
   // O alvo é notificado da espionagem (com a coordenada do espião — assim, via
   // agente T, dá pra ver quem andou espionando o alvo).
