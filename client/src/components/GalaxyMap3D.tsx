@@ -121,8 +121,38 @@ function makeGlowTexture(): THREE.Texture {
   return new THREE.CanvasTexture(c);
 }
 
+// Superfície do sol gerada em canvas — cobre a esfera INTEIRA de amarelo/laranja/
+// vermelho (sem a parte preta da sol.jpg). Manchas suaves pra dar textura de plasma.
+let _sunSurf: THREE.Texture | null = null;
+function makeSunSurface(): THREE.Texture {
+  if (_sunSurf) return _sunSurf;
+  const W = 1024, H = 512;
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const g = c.getContext("2d")!;
+  // base: gradiente vertical quente (não há polo preto)
+  const base = g.createLinearGradient(0, 0, 0, H);
+  base.addColorStop(0.0, "#ff7a16");
+  base.addColorStop(0.5, "#ffb300");
+  base.addColorStop(1.0, "#ff6a0a");
+  g.fillStyle = base; g.fillRect(0, 0, W, H);
+  // manchas de plasma: amarelo claro (quentes) e laranja/vermelho (mais frias)
+  const blobs = ["rgba(255,236,150,0.55)", "rgba(255,170,40,0.5)", "rgba(228,70,10,0.45)", "rgba(255,255,210,0.5)"];
+  for (let i = 0; i < 260; i++) {
+    const x = Math.random() * W, y = Math.random() * H;
+    const r = 18 + Math.random() * 70;
+    const col = blobs[(Math.random() * blobs.length) | 0];
+    const rg = g.createRadialGradient(x, y, 0, x, y, r);
+    rg.addColorStop(0, col); rg.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = rg; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = THREE.RepeatWrapping; // emenda horizontal some na esfera
+  _sunSurf = t;
+  return t;
+}
+
 function Sun() {
-  const tex = useLoader(THREE.TextureLoader, "/art/sol.jpg");
+  const tex = useMemo(makeSunSurface, []);
   const glow = useMemo(makeGlowTexture, []);
   const core = useRef<THREE.Mesh>(null);
   const flare = useRef<THREE.Sprite>(null);
@@ -144,7 +174,7 @@ function Sun() {
       </sprite>
       <mesh ref={core}>
         <sphereGeometry args={[1.7, 64, 64]} />
-        <meshBasicMaterial map={tex} color={new THREE.Color(1.5, 1.25, 0.8)} />
+        <meshBasicMaterial map={tex} color={new THREE.Color(1.25, 1.1, 0.95)} />
       </mesh>
     </group>
   );
