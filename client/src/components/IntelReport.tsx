@@ -40,6 +40,23 @@ function intelToText(intel: any): string {
   return L.join("\n");
 }
 
+// Exporta uma frota (base ou frota em movimento) pra Calculadora de Combate, como
+// DEFESA. Grava o preset e avisa a Ferramentas (se estiver aberta) pra trocar de aba;
+// senão, abre a Ferramentas na calculadora. Para espionagem AD (várias frotas), cada
+// coluna tem seu botão — o jogador escolhe qual frota exportar.
+function exportToCalc(units: Record<string, number>, race?: string) {
+  const clean: Record<string, number> = {};
+  for (const [n, q] of Object.entries(units)) { const v = Number(q) || 0; if (v > 0) clean[n] = v; }
+  try { localStorage.setItem("gw_calc_preset", JSON.stringify({ defUnits: clean, race })); } catch {}
+  // Se a Ferramentas está montada, ela troca pra aba calculadora sem recarregar.
+  const ev = new CustomEvent("gw-open-calc");
+  window.dispatchEvent(ev);
+  // Fallback (fora da Ferramentas): abre a Ferramentas já na calculadora.
+  setTimeout(() => {
+    if (!(window as any).__gwCalcOpened) window.location.href = "/ferramentas?tool=calculadora";
+  }, 60);
+}
+
 export function IntelReport({ intel }: { intel: any }) {
   const [copied, setCopied] = useState(false);
   if (!intel) return null;
@@ -69,13 +86,21 @@ export function IntelReport({ intel }: { intel: any }) {
         <div className="roid-count">Total de naves: {fmt(intel.totalShips)} (use agente M p/ detalhar)</div>
       )}
       {intel.ships && (
-        <table>
-          <thead><tr><th>Nave</th><th>Qtd</th></tr></thead>
-          <tbody>
-            {intel.ships.map((x: any) => <tr key={x.name}><td>{x.name}</td><td>{fmt(x.count)}</td></tr>)}
-            <tr><td className="roid-count"><b>Total de naves</b></td><td className="roid-count"><b>{fmt(intel.ships.reduce((s: number, x: any) => s + (x.count ?? 0), 0))}</b></td></tr>
-          </tbody>
-        </table>
+        <>
+          <table>
+            <thead><tr><th>Nave</th><th>Qtd</th></tr></thead>
+            <tbody>
+              {intel.ships.map((x: any) => <tr key={x.name}><td>{x.name}</td><td>{fmt(x.count)}</td></tr>)}
+              <tr><td className="roid-count"><b>Total de naves</b></td><td className="roid-count"><b>{fmt(intel.ships.reduce((s: number, x: any) => s + (x.count ?? 0), 0))}</b></td></tr>
+            </tbody>
+          </table>
+          <div style={{ marginTop: 4 }}>
+            <button className="link" title="Exportar a frota total do alvo pra Calculadora de Combate como defesa"
+              onClick={() => { const u: Record<string, number> = {}; for (const x of intel.ships) { const v = Number(x.count) || 0; if (v > 0) u[x.name] = (u[x.name] || 0) + v; } exportToCalc(u, intel.race); }}>
+              → exportar pra Calculadora de Combate
+            </button>
+          </div>
+        </>
       )}
       {intel.news && (
         <div>
@@ -103,6 +128,13 @@ export function IntelReport({ intel }: { intel: any }) {
                 ))}
                 <tr><td className="roid-count">Estado</td>{cols.map((c) => <td key={c.key} className="roid-count">{c.info ? c.info.status : "na base"}</td>)}</tr>
                 <tr><td className="roid-count">Destino</td>{cols.map((c) => <td key={c.key} className="roid-count">{c.info && c.info.target && c.info.target !== "—" ? <><CoordLink c={c.info.target} /> ({c.info.ticksRemaining}t)</> : "—"}</td>)}</tr>
+                {/* exportar cada frota (coluna) direto pra Calculadora de Combate */}
+                <tr><td className="roid-count">Calc.</td>{cols.map((c) => {
+                  const tot = Object.values(c.units).reduce((a, b) => a + (Number(b) || 0), 0);
+                  return <td key={c.key}>{tot > 0
+                    ? <button className="link" title={`Exportar ${c.label} (${fmt(tot)} naves) pra Calculadora de Combate como defesa`} onClick={() => exportToCalc(c.units, intel.race)}>→ calc</button>
+                    : "·"}</td>;
+                })}</tr>
               </tbody>
             </table>
           </div>

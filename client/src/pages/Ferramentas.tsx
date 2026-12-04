@@ -1,4 +1,4 @@
-import { useEffect, useState, Fragment } from "react";
+import { useEffect, useRef, useState, Fragment } from "react";
 import { api } from "../api";
 import { CoordLink, CoordNavContext } from "../components/CoordLink";
 import { IntelReport } from "../components/IntelReport";
@@ -26,6 +26,13 @@ export function Ferramentas({ onClose }: { onClose: () => void }) {
   })();
   const [tool, setTool] = useState<Tool>(initialTool);
   useEffect(() => { api.markSeen("tools"); }, []); // missão tutorial
+  // "exportar pra calculadora" (botão da espionagem): troca pra aba calculadora sem
+  // recarregar. Marca a flag pra o fallback de navegação do IntelReport não disparar.
+  useEffect(() => {
+    const onOpenCalc = () => { (window as any).__gwCalcOpened = true; setTool("calculadora"); };
+    window.addEventListener("gw-open-calc", onOpenCalc);
+    return () => window.removeEventListener("gw-open-calc", onOpenCalc);
+  }, []);
 
   const MENU: { key: Tool | "voltar"; label: string }[] = [
     { key: "voltar", label: "‹ Tela principal" },
@@ -190,15 +197,51 @@ function Calculadora() {
   const [myMsg, setMyMsg] = useState("");
 
   useEffect(() => { api.toolUnits().then((d) => setUnits(d.units)).catch(() => {}); }, []);
-  // Preset vindo da Galáxia ("🎯 Simular"): hash do alvo pra carregar na defesa.
+  // Restaura as frotas montadas ao reabrir/voltar de aba (não perde o que digitou).
+  const restored = useRef(false);
   useEffect(() => {
+    try {
+      const raw = localStorage.getItem("gw_calc_state");
+      if (raw) {
+        const s = JSON.parse(raw);
+        if (s?.atk && typeof s.atk === "object") setAtk(cleanUnits(s.atk));
+        if (s?.def && typeof s.def === "object") setDef(cleanUnits(s.def));
+        if (s?.race) setRace(String(s.race));
+        if (s?.targetRoids) setTargetRoids(String(s.targetRoids));
+      }
+    } catch {}
+    restored.current = true;
+  }, []);
+  // Salva o estado sempre que mudar (debounce via microtask simples).
+  useEffect(() => {
+    if (!restored.current) return;
+    try { localStorage.setItem("gw_calc_state", JSON.stringify({ atk, def, race, targetRoids })); } catch {}
+  }, [atk, def, race, targetRoids]);
+  // Preset vindo da Galáxia/Espionagem ("🎯 Simular" / "exportar"): hash do alvo
+  // (carrega na defesa) OU frota já pronta (defUnits/atkUnits) escolhida na espionagem.
+  function consumePreset() {
     try {
       const raw = localStorage.getItem("gw_calc_preset");
       if (!raw) return;
       localStorage.removeItem("gw_calc_preset");
       const p = JSON.parse(raw);
-      if (p?.defHash) { setHash(String(p.defHash)); setTimeout(() => loadHash(String(p.defHash)), 0); }
+      if (p?.defUnits && typeof p.defUnits === "object") {
+        const u = cleanUnits(p.defUnits); setDef(u);
+        if (p?.race) setRace(String(p.race));
+        setHashMsg(`✅ Defesa importada da espionagem: ${fmt(totalOf(u))} nave(s). Monte seu ataque e simule.`);
+      } else if (p?.atkUnits && typeof p.atkUnits === "object") {
+        const u = cleanUnits(p.atkUnits); setAtk(u);
+        if (p?.race) setRace(String(p.race));
+        setHashMsg(`✅ Ataque importado da espionagem: ${fmt(totalOf(u))} nave(s).`);
+      } else if (p?.defHash) { setHash(String(p.defHash)); setTimeout(() => loadHash(String(p.defHash)), 0); }
     } catch {}
+  }
+  useEffect(() => { consumePreset(); }, []);
+  // Se a calculadora já está montada e chega um "exportar pra calc", reprocessa o preset.
+  useEffect(() => {
+    const h = () => consumePreset();
+    window.addEventListener("gw-open-calc", h);
+    return () => window.removeEventListener("gw-open-calc", h);
   }, []);
   // "todas" = sem filtro de raça (pedido da galera): mostra o catálogo inteiro.
   const races = ["todas", ...Array.from(new Set(units.map((u) => u.race)))];
