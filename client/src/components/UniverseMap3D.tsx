@@ -4,7 +4,7 @@
 // num ponto dá zoom no SISTEMA dela (GalaxyMap3D) com os planetas reais. Painel
 // lateral + legenda por cima. NÃO muda coordenada nem mecânica do jogo.
 import { useMemo, useRef, useState, lazy, Suspense } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
+import { Canvas, useFrame, useLoader } from "@react-three/fiber";
 import { OrbitControls, Html } from "@react-three/drei";
 import * as THREE from "three";
 import type { Planet3D, Fleet3D } from "./GalaxyMap3D";
@@ -43,103 +43,73 @@ function glowTexture(): THREE.Texture {
   return _glowTex;
 }
 
-// Raio do disco da galáxia (no plano XZ — a galáxia fica DEITADA, girável em 3D).
-const R_GAL = 26;          // raio do disco de estrelas
-const SPIN = 2.6;          // quão enrolados são os braços
-const NUM_ARMS = 3;        // braços da espiral de fundo
+// Tamanho do pôster da galáxia (plano vertical, de FRENTE pra câmera).
+const OMEGA_W = 52, OMEGA_H = 29;   // 16:9 aprox, preenche a tela
 
-// Posição de cada galáxia (setor:paralelo) sobre o disco espiral, no plano XZ.
-// Setor = ângulo de partida (espalha ao redor), paralelo = distância do núcleo.
-// y (altura) pequena: dá espessura real ao disco → volume 3D de verdade.
+// Posição de cada galáxia (setor:paralelo) SOBRE os braços da espiral, no plano
+// XY (a galáxia é vista de frente). Setor = braço (ângulo), paralelo = avanço do
+// núcleo pra borda. Espiral logarítmica pra acompanhar os braços da arte.
 function armPos(setor: number, paralelo: number, setores: number, paralelos: number): THREE.Vector3 {
   const arm = (setor - 1) / setores;
   const t0 = (paralelo - 0.5) / paralelos;           // 0 (núcleo) .. 1 (borda)
-  const t = Math.sqrt(Math.max(0.02, t0));           // empurra pra fora do miolo
-  const ang = arm * Math.PI * 2 + t * Math.PI * 2 * SPIN;
-  const R_MIN = 4.5, rad = R_MIN + t * (R_GAL * 0.9 - R_MIN);
-  const jr = (((setor * 7 + paralelo * 13) % 10) / 10 - 0.5) * 2.2; // ruído radial
+  const t = Math.sqrt(Math.max(0, t0));              // empurra pontos pra fora do miolo
+  const spin = 2.3;
+  const ang = arm * Math.PI * 2 + t * Math.PI * 2 * spin;
+  // raio: começa longe do núcleo e vai até quase a borda do pôster
+  const R_MIN = 5.5, R_MAX = OMEGA_H * 0.47;
+  const rad = R_MIN + t * (R_MAX - R_MIN);
+  const jr = (((setor * 7 + paralelo * 13) % 10) / 10 - 0.5) * 1.4; // ruído
   const x = Math.cos(ang) * (rad + jr);
-  const z = Math.sin(ang) * (rad + jr);
-  const y = (((setor * 5 + paralelo * 3) % 7) - 3) * 0.18;          // espessura
-  return new THREE.Vector3(x, y, z);
+  const y = Math.sin(ang) * (rad + jr);
+  return new THREE.Vector3(x, y, 0.1); // plano puro, logo acima da arte
 }
 
-// ============ Galáxia de fundo: DISCO DE PARTÍCULAS 3D (estrelas) ============
-// Milhares de estrelas distribuídas em braços espirais logarítmicos, com núcleo
-// denso e espessura no eixo Y. Gira em 3D de verdade — sem "verso vazio".
-function GalaxyParticles() {
-  const ref = useRef<THREE.Points>(null);
-  const { geom, mat } = useMemo(() => {
-    const N = 9000;
-    const pos = new Float32Array(N * 3);
-    const col = new Float32Array(N * 3);
-    const cCore = new THREE.Color("#fff2cf");   // núcleo quente
-    const cMid = new THREE.Color("#ffd27a");
-    const cArm = new THREE.Color("#8fb6ff");    // braços azulados
-    const cEdge = new THREE.Color("#b79cff");   // borda arroxeada
-    for (let i = 0; i < N; i++) {
-      // fração do raio com viés pro centro (núcleo mais denso)
-      const t = Math.pow(Math.random(), 1.6);
-      const rad = t * R_GAL;
-      const arm = Math.floor(Math.random() * NUM_ARMS) / NUM_ARMS;
-      // ângulo segue a espiral; espalhamento ANGULAR estreito → braços nítidos.
-      // o desvio é em radianos fixos (não cresce com o raio) pra manter o braço fino.
-      const spreadAng = 0.35 * (0.5 + (1 - t) * 0.8);
-      const ang = arm * Math.PI * 2 + t * Math.PI * 2 * SPIN
-        + (Math.random() - 0.5) * spreadAng;
-      // espessura do disco: grossa no núcleo (bojo), fina e achatada nas bordas
-      const thick = (0.4 + (1 - t) * 2.2) * (Math.random() - 0.5);
-      // pequeno jitter radial pra não virar uma linha perfeita
-      const rj = (Math.random() - 0.5) * (1.2 + t * 2.5);
-      pos[i * 3] = Math.cos(ang) * (rad + rj);
-      pos[i * 3 + 1] = thick;
-      pos[i * 3 + 2] = Math.sin(ang) * (rad + rj);
-      // cor por raio: núcleo→meio→braço→borda
-      const c = t < 0.12 ? cCore : t < 0.3 ? cMid : t < 0.75 ? cArm : cEdge;
-      col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-    g.setAttribute("color", new THREE.BufferAttribute(col, 3));
-    const m = new THREE.PointsMaterial({
-      size: 0.42, vertexColors: true, transparent: true, opacity: 0.95,
-      map: glowTexture(), blending: THREE.AdditiveBlending, depthWrite: false,
-      sizeAttenuation: true,
-    });
-    return { geom: g, mat: m };
-  }, []);
-  // giro lento automático (o disco inteiro, pontos dos sistemas acompanham via grupo pai)
-  useFrame((_, dt) => { if (ref.current) ref.current.rotation.y += dt * 0.02; });
-  return <points ref={ref} geometry={geom} material={mat} />;
-}
-
-// Núcleo brilhante no centro (bojo) — dá o "miolo" da galáxia.
-function GalaxyCore() {
-  const glow = useMemo(glowTexture, []);
+// ============ Galáxia de fundo: pôster vertical, de FRENTE ============
+function OmegaDisk() {
+  const tex = useLoader(THREE.TextureLoader, "/art/galaxies/omega.jpg");
   return (
-    <sprite scale={[16, 16, 1]}>
-      <spriteMaterial map={glow} color="#fff0c0" transparent opacity={0.9}
-        blending={THREE.AdditiveBlending} depthWrite={false} />
-    </sprite>
+    <mesh position={[0, 0, -1]}>
+      <planeGeometry args={[OMEGA_W, OMEGA_H]} />
+      <meshBasicMaterial map={tex} transparent depthWrite={false} opacity={0.96} side={THREE.DoubleSide} />
+    </mesh>
   );
 }
 
-// Rótulos "Setor N" ao redor do disco, no plano XZ (deitado, acompanha o 3D).
+// Grade radial + rótulos "Setor N" ao redor do núcleo (estilo mockup do BGN).
 function SectorGrid({ setores }: { setores: number }) {
-  const R = R_GAL * 0.95;
+  const R = OMEGA_H * 0.47;
   const items = useMemo(() => {
     const arr: { ang: number; label: number }[] = [];
-    for (let s = 0; s < setores; s++) arr.push({ ang: (s / setores) * Math.PI * 2, label: s + 1 });
+    for (let s = 0; s < setores; s++) {
+      arr.push({ ang: (s / setores) * Math.PI * 2, label: s + 1 });
+    }
     return arr;
   }, [setores]);
+  // geometria das linhas radiais (do miolo até a borda), uma por fronteira de setor
+  const lines = useMemo(() => {
+    const g = new THREE.BufferGeometry();
+    const pts: number[] = [];
+    for (let s = 0; s < setores; s++) {
+      const a = ((s + 0.5) / setores) * Math.PI * 2; // fronteira entre setores
+      pts.push(Math.cos(a) * 4, Math.sin(a) * 4, 0, Math.cos(a) * R, Math.sin(a) * R, 0);
+    }
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
+    return g;
+  }, [setores, R]);
   return (
-    <group>
-      {items.map((it) => (
-        <Html key={it.label} center position={[Math.cos(it.ang) * R, 0.4, Math.sin(it.ang) * R]}
-          style={{ pointerEvents: "none" }} distanceFactor={44}>
-          <div className="u3d-sector">Setor {it.label}</div>
-        </Html>
-      ))}
+    <group position={[0, 0, 0.05]}>
+      <lineSegments geometry={lines}>
+        <lineBasicMaterial color="#5a7fb5" transparent opacity={0.18} />
+      </lineSegments>
+      {items.map((it) => {
+        const lr = R * 0.82;
+        return (
+          <Html key={it.label} center position={[Math.cos(it.ang) * lr, Math.sin(it.ang) * lr, 0]}
+            style={{ pointerEvents: "none" }} distanceFactor={34}>
+            <div className="u3d-sector">Setor {it.label}</div>
+          </Html>
+        );
+      })}
     </group>
   );
 }
@@ -153,21 +123,27 @@ function SystemDot({ gal, pos, kind, selected, onOpen, onHover }: {
   const ref = useRef<THREE.Mesh>(null);
   const glow = useMemo(glowTexture, []);
   const col = DOT[kind];
-  const r = 0.17 + Math.min(7, gal.planets) * 0.018;
+  // Pontos bem mais DESTACADOS que a arte de fundo (pedido do FC).
+  const r = 0.34 + Math.min(7, gal.planets) * 0.03;
   useFrame((st) => {
     if (ref.current) {
-      const s = 1 + Math.sin(st.clock.elapsedTime * 2 + gal.setor + gal.paralelo) * 0.12;
+      const s = 1 + Math.sin(st.clock.elapsedTime * 2 + gal.setor + gal.paralelo) * 0.14;
       ref.current.scale.setScalar(hover || selected ? s * 1.5 : s);
     }
   });
   return (
     <group position={pos}>
-      {/* halo (textura radial — sem quadrado) */}
-      <sprite scale={[r * 5, r * 5, 1]}>
-        <spriteMaterial map={glow} color={col} transparent opacity={kind === "mine" ? 0.8 : 0.42}
+      {/* halo forte (textura radial — sem quadrado) pra sobressair na arte */}
+      <sprite scale={[r * 7, r * 7, 1]}>
+        <spriteMaterial map={glow} color={col} transparent opacity={kind === "mine" ? 1 : 0.7}
           blending={THREE.AdditiveBlending} depthWrite={false} />
       </sprite>
-      {/* ponto visível */}
+      {/* anel/borda branca pra contrastar com o fundo */}
+      <mesh>
+        <ringGeometry args={[r * 1.15, r * 1.5, 24]} />
+        <meshBasicMaterial color="#ffffff" transparent opacity={0.85} side={THREE.DoubleSide} depthWrite={false} />
+      </mesh>
+      {/* ponto visível (núcleo sólido) */}
       <mesh ref={ref}>
         <sphereGeometry args={[r, 16, 16]} />
         <meshBasicMaterial color={col} />
@@ -177,7 +153,7 @@ function SystemDot({ gal, pos, kind, selected, onOpen, onHover }: {
         onClick={(e) => { e.stopPropagation(); onOpen(); }}
         onPointerOver={(e) => { e.stopPropagation(); setHover(true); onHover(true); }}
         onPointerOut={() => { setHover(false); onHover(false); }}>
-        <sphereGeometry args={[Math.max(0.8, r * 2.6), 10, 10]} />
+        <sphereGeometry args={[Math.max(0.9, r * 2.4), 10, 10]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
       {(hover || selected || kind === "mine") && (
@@ -203,8 +179,7 @@ function Scene({ galaxies, mySetor, myParalelo, sel, setSel, openGalaxy }: {
   return (
     <>
       <ambientLight intensity={0.6} />
-      <GalaxyCore />
-      <GalaxyParticles />
+      <Suspense fallback={null}><OmegaDisk /></Suspense>
       <SectorGrid setores={setores} />
       {galaxies.map((gal) => {
         const kind: "mine" | "ally" | "neutral" =
@@ -218,11 +193,10 @@ function Scene({ galaxies, mySetor, myParalelo, sel, setSel, openGalaxy }: {
             onOpen={() => openGalaxy(gal.setor, gal.paralelo)} />
         );
       })}
-      {/* Disco 3D girável: arraste pra orbitar, scroll pra zoom. Inclinação limitada
-          pra não ver o disco totalmente de lado. */}
-      <OrbitControls enablePan={false} enableRotate
-        minDistance={18} maxDistance={60}
-        minPolarAngle={Math.PI * 0.12} maxPolarAngle={Math.PI * 0.46} />
+      {/* Galáxia fixa de FRENTE: só zoom (sem girar — a arte é 2D, o verso ficaria
+          vazio). Zoom com scroll/pinça; sem pan nem rotação. */}
+      <OrbitControls enablePan={false} enableRotate={false}
+        minDistance={18} maxDistance={46} />
     </>
   );
 }
@@ -306,7 +280,7 @@ export default function UniverseMap3D({ galaxies, myCoord, onOpenGalaxy }: Props
         </div>
       )}
 
-      <Canvas camera={{ position: [0, 26, 34], fov: 50 }} dpr={1} gl={{ antialias: false, powerPreference: "high-performance" }} onCreated={onCreated}>
+      <Canvas camera={{ position: [0, 0, 34], fov: 50 }} dpr={1} gl={{ antialias: false, powerPreference: "high-performance" }} onCreated={onCreated}>
         <color attach="background" args={["#03040a"]} />
         <Scene galaxies={galaxies} mySetor={mySetor} myParalelo={myParalelo}
           sel={sel} setSel={setSel} openGalaxy={openGalaxy} />
