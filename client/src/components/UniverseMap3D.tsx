@@ -4,7 +4,7 @@
 // num ponto dá zoom no SISTEMA dela (GalaxyMap3D) com os planetas reais. Painel
 // lateral + legenda por cima. NÃO muda coordenada nem mecânica do jogo.
 import { useMemo, useRef, useState, lazy, Suspense } from "react";
-import { Canvas, useFrame, useLoader } from "@react-three/fiber";
+import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
 import { OrbitControls, Html } from "@react-three/drei";
 import * as THREE from "three";
 import type { Planet3D, Fleet3D } from "./GalaxyMap3D";
@@ -238,30 +238,51 @@ function SectorScene({ galaxies, setor, mySetor, myParalelo, sel, setSel, openGa
 }) {
   const list = useMemo(() => galaxies.filter((g) => g.setor === setor)
     .sort((a, b) => a.paralelo - b.paralelo), [galaxies, setor]);
-  // grade centrada: distribui as galáxias do setor em linhas/colunas
-  const cols = Math.ceil(Math.sqrt(list.length)) || 1;
-  const GAP = 8;
+  // disposição 3D: galáxias espalhadas em PROFUNDIDADE (anel + altura + Z) pra dar
+  // paralaxe ao orbitar — não é mais uma grade plana.
+  const GAP = 9;
+  const positions = useMemo(() => list.map((_, i) => {
+    const n = list.length;
+    const ang = (i / Math.max(1, n)) * Math.PI * 2 + 0.3;
+    const ring = 7 + (i % 2) * 5;                 // dois anéis intercalados
+    const x = Math.cos(ang) * ring * 1.15;
+    const z = Math.sin(ang) * ring * 0.9;          // profundidade
+    const y = (((i * 5) % 7) - 3) * GAP * 0.34;    // altura alternada
+    return new THREE.Vector3(x, y, z);
+  }), [list]);
   return (
     <>
+      <SectorCameraInit />
       <ambientLight intensity={0.8} />
       <Starfield />
       <Suspense fallback={null}>
-        {list.map((gal, i) => {
-          const r = Math.floor(i / cols), c = i % cols;
-          const rows = Math.ceil(list.length / cols);
-          const x = (c - (cols - 1) / 2) * GAP;
-          const y = ((rows - 1) / 2 - r) * GAP;
-          return (
-            <SystemDot key={gal.coord} gal={gal} pos={new THREE.Vector3(x, y, 0)} big
-              kind={kindOf(gal, mySetor, myParalelo)} selected={sel === gal.coord}
-              onHover={(h) => setSel(h ? gal.coord : null)}
-              onOpen={() => openGalaxy(gal.setor, gal.paralelo)} />
-          );
-        })}
+        {list.map((gal, i) => (
+          <SystemDot key={gal.coord} gal={gal} pos={positions[i]} big
+            kind={kindOf(gal, mySetor, myParalelo)} selected={sel === gal.coord}
+            onHover={(h) => setSel(h ? gal.coord : null)}
+            onOpen={() => openGalaxy(gal.setor, gal.paralelo)} />
+        ))}
       </Suspense>
-      <OrbitControls enablePan={false} enableRotate={false} minDistance={20} maxDistance={70} />
+      {/* 3D de verdade: orbita pra ver profundidade (paralaxe) entre as galáxias */}
+      <OrbitControls enablePan={false} enableRotate makeDefault
+        minDistance={16} maxDistance={70}
+        minPolarAngle={Math.PI * 0.2} maxPolarAngle={Math.PI * 0.8} />
     </>
   );
+}
+
+// Coloca a câmera num ângulo elevado ao ENTRAR no setor (1x), pra começar já com
+// perspectiva 3D. Depois o OrbitControls assume o giro/zoom.
+function SectorCameraInit() {
+  const { camera } = useThree();
+  const done = useRef(false);
+  useFrame(() => {
+    if (done.current) return;
+    camera.position.set(0, 15, 24);
+    camera.lookAt(0, 0, 0);
+    done.current = true;
+  });
+  return null;
 }
 
 // Campo de estrelas de fundo (3D, esparso).
