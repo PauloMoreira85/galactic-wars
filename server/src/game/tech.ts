@@ -175,9 +175,10 @@ export function miningBonus(levels: TechLevels): { metalium: number; carbonum: n
     plutonium: (levelOf(levels, "labEonio") >= 1 ? 3000 : 0) + (levelOf(levels, "labReforcado") >= 1 ? 25000 : 0),
   };
 }
-// Redução do tempo de viagem (em ticks): 1 por construção de deslocamento (até 4).
+// Redução do tempo de viagem (em ticks): 1 por construção de deslocamento.
+// Só existem 2 construções na árvore (geradorSubvacuo, reguladorPortais) → máx −2.
 export function travelReductionTicks(levels: TechLevels): number {
-  return ["geradorSubvacuo", "reguladorPortais", "estabilizadorVortex", "reatorHiperespaco"]
+  return ["geradorSubvacuo", "reguladorPortais"]
     .filter((k) => levelOf(levels, k) >= 1).length;
 }
 export function canBuildShip(levels: TechLevels, cls: ShipClass): boolean {
