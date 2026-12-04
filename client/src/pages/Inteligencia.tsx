@@ -36,7 +36,7 @@ function AgentIcon({ k, race, size = 30, onZoom }: { k: string; race?: string; s
   const box = {
     display: "inline-flex", alignItems: "center", justifyContent: "center",
     width: size, height: size, borderRadius: 7, border: "1px solid var(--border)",
-    background: "rgba(0,0,0,0.3)", overflow: "hidden", flex: "0 0 auto",
+    background: "var(--inset-strong)", overflow: "hidden", flex: "0 0 auto",
     cursor: clickable ? "zoom-in" : undefined,
     ...(hasImg ? {} : { fontSize: size * 0.56 }),
   } as const;
@@ -155,7 +155,7 @@ export function Inteligencia() {
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               {data.training.map((t) => (
-                <div key={t.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "6px 10px", border: "1px solid var(--border)", borderRadius: 8, background: "rgba(0,0,0,0.2)" }}>
+                <div key={t.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "6px 10px", border: "1px solid var(--border)", borderRadius: 8, background: "var(--inset)" }}>
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
                     <AgentIcon k={t.key} race={data.race} size={34} onZoom={(src, alt) => setZoom({ src, alt })} />
                     <span><b style={{ color: "var(--text)" }}>{t.quantity}x {t.key}</b> <span className="roid-count">— faltam <b style={{ color: "var(--accent)" }}>{t.ticksRemaining}t</b></span></span>

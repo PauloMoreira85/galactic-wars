@@ -580,7 +580,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
               }}
               disabled={sameGalaxy}
               title="Falso = a frota vai até a órbita e volta SEM engajar (finta, pra enganar o inimigo)"
-              style={{ width: "auto", margin: 0, background: "rgba(0,0,0,0.3)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6, padding: "4px 8px" }}
+              style={{ width: "auto", margin: 0, background: "var(--inset-strong)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6, padding: "4px 8px" }}
             >
               {!sameGalaxy && <option value="attack">⚔️ Atacar</option>}
               <option value="transport">🛡️ Defender</option>
@@ -591,7 +591,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
               <>
                 <span>· {mission === "attack" ? "atacar" : "defender"} por:</span>
                 <select value={atkTicks} onChange={(e) => setAtkTicks(Number(e.target.value))}
-                  style={{ width: "auto", margin: 0, background: "rgba(0,0,0,0.3)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6, padding: "4px 8px" }}>
+                  style={{ width: "auto", margin: 0, background: "var(--inset-strong)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6, padding: "4px 8px" }}>
                   {Array.from({ length: mission === "transport" ? 6 : 3 }, (_, i) => i + 1).map((n) => (
                     <option key={n} value={n}>{n} tick{n > 1 ? "s" : ""}</option>
                   ))}

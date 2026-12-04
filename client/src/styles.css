@@ -24,6 +24,8 @@
   --glow2: rgba(120, 80, 255, 0.10);
   --field-bg: rgba(2, 8, 18, 0.7);   /* fundo de inputs/cards escuros */
   --field-bg2: rgba(3, 10, 22, 0.55);
+  --inset: rgba(0, 0, 0, 0.25);      /* fundo "afundado" (blocos, bolhas, listas) */
+  --inset-strong: rgba(0, 0, 0, 0.3);
 }
 
 /* ===== Tema CLARO (toggle) — mesma identidade ciano, fundo claro ===== */
@@ -49,6 +51,8 @@
   --glow2: rgba(120, 80, 255, 0.07);
   --field-bg: rgba(255, 255, 255, 0.9);
   --field-bg2: rgba(255, 255, 255, 0.7);
+  --inset: rgba(10, 60, 100, 0.07);
+  --inset-strong: rgba(10, 60, 100, 0.1);
 }
 
 /* ===== Tema CLARO — ajustes que NÃO dão pra resolver só com variável =====

@@ -12,7 +12,7 @@ export function ShipIcon({ name, size = 24 }: { name: string; size?: number }) {
   if (err) return <span style={{ fontSize: size * 0.7, lineHeight: 1 }}>🚀</span>;
   return (
     <img src={shipImg(name)} alt="" width={size} height={size} loading="lazy" onError={() => setErr(true)}
-      style={{ width: size, height: size, objectFit: "cover", borderRadius: 5, border: "1px solid var(--border)", verticalAlign: "middle", background: "rgba(0,0,0,0.3)" }} />
+      style={{ width: size, height: size, objectFit: "cover", borderRadius: 5, border: "1px solid var(--border)", verticalAlign: "middle", background: "var(--inset-strong)" }} />
   );
 }
 

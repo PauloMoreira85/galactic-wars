@@ -134,7 +134,7 @@ export function Aliancas() {
                   <td>
                     {a.canManage && !targetLocked ? (
                       <select value={m.role} onChange={(e) => act(() => api.allianceRole(m.planetId, e.target.value))}
-                        style={{ background: "rgba(0,0,0,0.3)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6, padding: "2px 6px" }}>
+                        style={{ background: "var(--inset-strong)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6, padding: "2px 6px" }}>
                         {assignable.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
                       </select>
                     ) : <b>{ROLE_LABEL[m.role] ?? m.role}</b>}

@@ -98,7 +98,7 @@ export function Museu() {
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(190px, 1fr))", gap: 14 }}>
         {list.map((it, i) => (
           <div key={it.src} onClick={() => setLb(i)}
-            style={{ border: "1px solid var(--border)", borderRadius: 10, overflow: "hidden", cursor: "pointer", background: "rgba(0,0,0,0.25)", display: "flex", flexDirection: "column" }}>
+            style={{ border: "1px solid var(--border)", borderRadius: 10, overflow: "hidden", cursor: "pointer", background: "var(--inset)", display: "flex", flexDirection: "column" }}>
             <div style={{ aspectRatio: "4 / 3", background: "#060a14", overflow: "hidden" }}>
               <img loading="lazy" src={"/" + it.src} alt={it.caption || ""} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
             </div>

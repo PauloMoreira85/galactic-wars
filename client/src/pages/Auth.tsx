@@ -239,7 +239,7 @@ export function Auth({ onAuthed }: { onAuthed: () => void }) {
               <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                 <input placeholder="Nome do líder" value={username} onChange={(e) => setUsername(e.target.value)} style={{ flex: 1, minWidth: 140, margin: 0 }} />
                 <select value={preposition} onChange={(e) => setPreposition(e.target.value)}
-                  style={{ background: "rgba(0,0,0,0.3)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6, padding: "8px" }}>
+                  style={{ background: "var(--inset-strong)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6, padding: "8px" }}>
                   <option value="de">de</option>
                   <option value="da">da</option>
                   <option value="do">do</option>

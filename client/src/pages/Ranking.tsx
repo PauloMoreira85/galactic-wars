@@ -154,7 +154,7 @@ function RankPlanetas() {
       <div style={{ border: "1px solid var(--border)", borderRadius: 8, marginBottom: 12, overflow: "hidden" }}>
         <button
           onClick={() => setAjuda((v) => !v)}
-          style={{ width: "100%", textAlign: "left", background: "rgba(0,0,0,0.25)", border: "none", color: "var(--text)", padding: "10px 12px", cursor: "pointer", fontWeight: 700 }}
+          style={{ width: "100%", textAlign: "left", background: "var(--inset)", border: "none", color: "var(--text)", padding: "10px 12px", cursor: "pointer", fontWeight: 700 }}
         >
           {ajuda ? "▾" : "▸"} ℹ️ Como funciona a pontuação
         </button>

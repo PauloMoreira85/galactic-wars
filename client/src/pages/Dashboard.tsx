@@ -876,12 +876,12 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
             </div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
               <select value={fgFrom} onChange={(e) => { const v = e.target.value as Resource; setFgFrom(v); if (fgTo === v) setFgTo(RES_META.find((r) => r.key !== v)!.key); }}
-                style={{ background: "rgba(0,0,0,0.3)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6, padding: "6px 8px" }}>
+                style={{ background: "var(--inset-strong)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6, padding: "6px 8px" }}>
                 {RES_META.map((r) => <option key={r.key} value={r.key}>{r.label} (tem {fmt(planet.resources[r.key])})</option>)}
               </select>
               <span>→</span>
               <select value={fgTo} onChange={(e) => setFgTo(e.target.value as Resource)}
-                style={{ background: "rgba(0,0,0,0.3)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6, padding: "6px 8px" }}>
+                style={{ background: "var(--inset-strong)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6, padding: "6px 8px" }}>
                 {RES_META.filter((r) => r.key !== fgFrom).map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}
               </select>
               <input type="number" min={1} value={fgAmt || ""} placeholder="quantidade"
@@ -944,12 +944,12 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
             </div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
               <select value={mktFrom} onChange={(e) => { const v = e.target.value as Resource; setMktFrom(v); if (mktTo === v) setMktTo(RES_META.find((r) => r.key !== v)!.key); }}
-                style={{ background: "rgba(0,0,0,0.3)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6, padding: "6px 8px" }}>
+                style={{ background: "var(--inset-strong)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6, padding: "6px 8px" }}>
                 {RES_META.map((r) => <option key={r.key} value={r.key}>{r.label} (tem {fmt(planet.resources[r.key])})</option>)}
               </select>
               <span>→</span>
               <select value={mktTo} onChange={(e) => setMktTo(e.target.value as Resource)}
-                style={{ background: "rgba(0,0,0,0.3)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6, padding: "6px 8px" }}>
+                style={{ background: "var(--inset-strong)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6, padding: "6px 8px" }}>
                 {RES_META.filter((r) => r.key !== mktFrom).map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}
               </select>
               <input type="number" min={1} value={mktAmt || ""} placeholder="quantidade"

@@ -406,7 +406,7 @@ function Calculadora() {
             )}
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               {mySources.map((s, i) => (
-                <div key={i} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", background: "rgba(0,0,0,0.25)", border: "1px solid var(--border)", borderRadius: 6, padding: "6px 8px" }}>
+                <div key={i} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", background: "var(--inset)", border: "1px solid var(--border)", borderRadius: 6, padding: "6px 8px" }}>
                   <div style={{ flex: "1 1 220px", minWidth: 180 }}>
                     <b>{s.label}</b> <span className="roid-count">· {fmt(s.total)} nave(s)</span>
                     {s.detail && <span className="roid-count" style={{ fontSize: 11 }}> · {s.detail}</span>}
@@ -449,7 +449,7 @@ function Calculadora() {
             )}
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               {hashSources.map((s, i) => (
-                <div key={i} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", background: "rgba(0,0,0,0.25)", border: "1px solid var(--border)", borderRadius: 6, padding: "6px 8px" }}>
+                <div key={i} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", background: "var(--inset)", border: "1px solid var(--border)", borderRadius: 6, padding: "6px 8px" }}>
                   <div style={{ flex: "1 1 220px", minWidth: 180 }}>
                     <b>{s.label}</b> <span className="roid-count">· {fmt(s.total)} nave(s)</span>
                     {s.detail && <span className="roid-count" style={{ fontSize: 11 }}> · {s.detail}</span>}
@@ -613,13 +613,13 @@ function SabotagemCalc() {
       <div className="grid3" style={{ marginBottom: 12 }}>
         <label className="roid-count" style={{ display: "block" }}>
           Sabotagem
-          <select value={key} onChange={(e) => setKey(e.target.value)} style={{ width: "100%", marginTop: 4, padding: "6px 8px", background: "rgba(0,0,0,0.3)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6 }}>
+          <select value={key} onChange={(e) => setKey(e.target.value)} style={{ width: "100%", marginTop: 4, padding: "6px 8px", background: "var(--inset-strong)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6 }}>
             {sabos.map((s) => <option key={s.key} value={s.key}>{s.name}</option>)}
           </select>
         </label>
         <label className="roid-count" style={{ display: "block" }}>
           Raça do alvo
-          <select value={tgtRace} onChange={(e) => setTgtRace(e.target.value)} style={{ width: "100%", marginTop: 4, padding: "6px 8px", background: "rgba(0,0,0,0.3)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6 }}>
+          <select value={tgtRace} onChange={(e) => setTgtRace(e.target.value)} style={{ width: "100%", marginTop: 4, padding: "6px 8px", background: "var(--inset-strong)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6 }}>
             {SAB_RACES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </select>
         </label>

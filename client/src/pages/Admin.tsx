@@ -203,7 +203,7 @@ export function Admin() {
 
         <label className="sub">Onde aparece</label>
         <select value={form.placement ?? "game"} onChange={(e) => setForm((s) => ({ ...s, placement: e.target.value as any }))}
-          style={{ background: "rgba(0,0,0,0.3)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6, padding: "8px", width: "100%" }}>
+          style={{ background: "var(--inset-strong)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6, padding: "8px", width: "100%" }}>
           {Object.entries(PLACEMENT_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
 

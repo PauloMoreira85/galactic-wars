@@ -313,14 +313,14 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 10 }}>
             <span className="roid-count">De:</span>
             <select value={tFrom} onChange={(e) => { setTFrom(e.target.value); setTUnits({}); }}
-              style={{ width: "auto", margin: 0, background: "rgba(0,0,0,0.3)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6, padding: "6px 8px" }}>
+              style={{ width: "auto", margin: 0, background: "var(--inset-strong)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6, padding: "6px 8px" }}>
               <option value="base">🏠 Base</option>
               {fleets.filter((f) => f.idle).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
             </select>
             <span style={{ fontSize: 18 }}>➜</span>
             <span className="roid-count">Para:</span>
             <select value={tTo} onChange={(e) => setTTo(e.target.value)}
-              style={{ width: "auto", margin: 0, background: "rgba(0,0,0,0.3)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6, padding: "6px 8px" }}>
+              style={{ width: "auto", margin: 0, background: "var(--inset-strong)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6, padding: "6px 8px" }}>
               <option value="">destino...</option>
               <option value="base">🏠 Base</option>
               {fleets.filter((f) => f.idle && f.id !== tFrom).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
@@ -371,27 +371,27 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
               value={dFake ? `${dMission}_fake` : dMission}
               onChange={(e) => { const v = e.target.value; const m = v.replace("_fake", "") as "attack" | "transport"; setDFake(v.endsWith("_fake")); setDMission(m); setDTicks((t) => Math.min(t, m === "transport" ? 6 : 3)); }}
               title="Falso = a frota vai até a órbita e volta SEM engajar (finta, pra enganar o inimigo)"
-              style={{ width: "auto", margin: 0, background: "rgba(0,0,0,0.3)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6, padding: "6px 8px" }}>
+              style={{ width: "auto", margin: 0, background: "var(--inset-strong)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6, padding: "6px 8px" }}>
               <option value="attack">⚔️ Atacar</option>
               <option value="transport">🛡️ Defender</option>
               <option value="attack_fake">🎭 Ataque falso</option>
               <option value="transport_fake">🎭 Defesa falsa</option>
             </select>
             {!dFake && (
-              <select value={dTicks} onChange={(e) => setDTicks(Number(e.target.value))} title={dMission === "attack" ? "ticks de combate" : "ticks de defesa"} style={{ width: "auto", margin: 0, background: "rgba(0,0,0,0.3)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6, padding: "6px 8px" }}>
+              <select value={dTicks} onChange={(e) => setDTicks(Number(e.target.value))} title={dMission === "attack" ? "ticks de combate" : "ticks de defesa"} style={{ width: "auto", margin: 0, background: "var(--inset-strong)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6, padding: "6px 8px" }}>
                 {/* ataque: máx 3 ticks · defesa: máx 6 */}
                 {Array.from({ length: dMission === "transport" ? 6 : 3 }, (_, i) => i + 1).map((n) => (
                   <option key={n} value={n}>{dMission === "attack" ? "atacar" : "defender"} {n} tick{n > 1 ? "s" : ""}</option>
                 ))}
               </select>
             )}
-            <select value={dDelay} onChange={(e) => setDDelay(Number(e.target.value))} title="Envio agendado: a frota só parte daqui a N ticks (o alvo só é avisado na partida). Máx 6." style={{ width: "auto", margin: 0, background: "rgba(0,0,0,0.3)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6, padding: "6px 8px" }}>
+            <select value={dDelay} onChange={(e) => setDDelay(Number(e.target.value))} title="Envio agendado: a frota só parte daqui a N ticks (o alvo só é avisado na partida). Máx 6." style={{ width: "auto", margin: 0, background: "var(--inset-strong)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6, padding: "6px 8px" }}>
               <option value={0}>🕓 partir agora</option>
               {Array.from({ length: 6 }, (_, i) => i + 1).map((n) => (
                 <option key={n} value={n}>🕓 partir em {n} tick{n > 1 ? "s" : ""}</option>
               ))}
             </select>
-            <select value={dFleet} onChange={(e) => setDFleet(e.target.value)} style={{ width: "auto", margin: 0, background: "rgba(0,0,0,0.3)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6, padding: "6px 8px" }}>
+            <select value={dFleet} onChange={(e) => setDFleet(e.target.value)} style={{ width: "auto", margin: 0, background: "var(--inset-strong)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6, padding: "6px 8px" }}>
               <option value="">escolha a frota...</option>
               {fleets.filter((f) => f.idle && f.totalShips > 0).map((f) => <option key={f.id} value={f.id}>{f.name} ({fmt(f.totalShips)} naves)</option>)}
             </select>

@@ -264,7 +264,7 @@ export function CargoCG() {
             <select
               defaultValue=""
               onChange={(e) => e.target.value && act(() => api.govAppoint(role, e.target.value))}
-              style={{ background: "rgba(0,0,0,0.3)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6, padding: "4px 8px" }}
+              style={{ background: "var(--inset-strong)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6, padding: "4px 8px" }}
             >
               <option value="">nomear...</option>
               {gov.members.filter((m) => m.id !== gov.cgId).map((m) => <option key={m.id} value={m.id}>{m.name} ({m.commander})</option>)}
@@ -334,7 +334,7 @@ export function CargoME() {
           )}
         </div>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", marginTop: 6 }}>
-          <select value={donTo} onChange={(e) => setDonTo(e.target.value)} style={{ background: "rgba(0,0,0,0.3)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6, padding: "4px 8px" }}>
+          <select value={donTo} onChange={(e) => setDonTo(e.target.value)} style={{ background: "var(--inset-strong)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6, padding: "4px 8px" }}>
             <option value="">planeta...</option>
             {gov.members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
           </select>

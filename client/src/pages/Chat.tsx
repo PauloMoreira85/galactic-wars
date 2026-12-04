@@ -132,7 +132,7 @@ export function Chat({ myName = "", initialRoom = "universo" }: { myName?: strin
       <div
         ref={boxRef}
         onScroll={(e) => { const el = e.currentTarget; atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40; if (el.scrollTop < 60) loadOlder(); }}
-        style={{ height: 400, overflowY: "auto", background: "rgba(2,8,18,0.7)", border: "1px solid var(--border)", borderRadius: 6, padding: "10px 12px", display: "flex", flexDirection: "column", gap: 8 }}
+        style={{ height: 400, overflowY: "auto", background: "var(--field-bg)", border: "1px solid var(--border)", borderRadius: 6, padding: "10px 12px", display: "flex", flexDirection: "column", gap: 8 }}
       >
         {!error && msgs.length > 0 && (
           <div className="roid-count" style={{ textAlign: "center", padding: "2px 0 6px", opacity: 0.6 }}>
@@ -147,7 +147,7 @@ export function Chat({ myName = "", initialRoom = "universo" }: { myName?: strin
             return (
               <div key={m.id} style={{ alignSelf: mine ? "flex-end" : "flex-start", maxWidth: "82%" }}>
                 <div style={{
-                  background: mine ? "rgba(37,211,255,0.16)" : citedMe ? "rgba(255,176,32,0.12)" : "rgba(255,255,255,0.06)",
+                  background: mine ? "rgba(37,211,255,0.16)" : citedMe ? "rgba(255,176,32,0.12)" : "var(--inset)",
                   border: `1px solid ${mine ? "var(--border-hi, var(--border))" : citedMe ? "rgba(255,176,32,0.4)" : "var(--border)"}`,
                   borderRadius: 10, padding: "6px 11px", wordBreak: "break-word",
                 }}>

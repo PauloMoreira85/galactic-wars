@@ -273,7 +273,7 @@ export function Preferencias({ view, onChanged }: { view: PlanetView; onChanged:
         <h2>👤 Meu perfil</h2>
         <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "flex-start" }}>
           <div style={{ textAlign: "center" }}>
-            <div style={{ width: 96, height: 96, borderRadius: "50%", overflow: "hidden", border: "1px solid var(--border)", background: "rgba(0,0,0,0.3)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <div style={{ width: 96, height: 96, borderRadius: "50%", overflow: "hidden", border: "1px solid var(--border)", background: "var(--inset-strong)", display: "flex", alignItems: "center", justifyContent: "center" }}>
               {avatar ? <img src={avatar} alt="avatar" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <span style={{ fontSize: 40 }}>🪐</span>}
             </div>
             <div style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 4 }}>
