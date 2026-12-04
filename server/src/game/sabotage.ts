@@ -11,7 +11,6 @@ import { finalize } from "./combat.js";
 import { parseAgents, spySuccessChance } from "./agents.js";
 import { addMorale } from "./morale.js";
 
-export const SAB_COOLDOWN = 5; // ticks entre sabotagens do mesmo sabotador
 export const SUBORNO_TICKS = 8; // duração do Suborno: CE cortada pela metade por 8 ticks
 
 // Categoria da sabotagem (Fase 1 da proposta bgnweb, fórum t=38): dá especialização
@@ -110,13 +109,17 @@ export async function executeSabotage(saboteurPlanetId: string, target: { galaxy
   // SEM restrição de alcance: sabotagem pode ser mandada em QUALQUER planeta, independente
   // da pontuação (igual à espionagem). Pedido do FC — forte pode sabotar fraco e vice-versa.
   const tick = (await prisma.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;
-  const cd = await prisma.sabotageCooldown.findUnique({ where: { planetId: saboteurPlanetId } });
-  if (cd && tick - cd.lastTick < SAB_COOLDOWN) throw new Error(`Aguarde ${SAB_COOLDOWN - (tick - cd.lastTick)} tick(s) para sabotar de novo`);
+  // SEM cooldown global (pedido do FC): pode usar qualquer sabotagem disponível a qualquer
+  // momento. A única trava é não repetir a MESMA sabotagem no MESMO alvo enquanto a anterior
+  // ainda não concluiu (não dá pra empilhar duas iguais simultâneas no mesmo planeta).
+  const pendente = await prisma.sabotageOrder.findFirst({ where: {
+    saboteurPlanetId, key, targetGalaxy: target.galaxy, targetSystem: target.system, targetSlot: target.slot,
+  } });
+  if (pendente) throw new Error(`Você já tem uma "${def.name}" em andamento contra esse alvo — espere ela concluir.`);
 
   // Custo da operação: só PLUTONIUM, caro, pago AGORA (mesmo se a sabotagem falhar).
   if (me.plutonium < def.plut) throw new Error(`Plutonium insuficiente: a operação custa ${def.plut} (você tem ${me.plutonium})`);
   await prisma.planet.update({ where: { id: me.id }, data: { plutonium: { decrement: def.plut } } });
-  await prisma.sabotageCooldown.upsert({ where: { planetId: saboteurPlanetId }, update: { lastTick: tick }, create: { planetId: saboteurPlanetId, lastTick: tick } });
 
   // Sucesso = disputa AE (seu) × AC (do alvo), pesada pelos roids do alvo (nunca 0/100%).
   const tgtCE = parseAgents(tgt.agents)["CE"] ?? 0;
@@ -135,8 +138,10 @@ export async function executeSabotage(saboteurPlanetId: string, target: { galaxy
   } });
   if (recent > 0) succ = Math.max(succ * DR_FLOOR, succ * (1 - DR_STEP * recent));
   const coord = `${target.galaxy}:${target.system}:${target.slot}`;
+  const meCoord = `${me.galaxy}:${me.system}:${me.slot}`;
+  const meNome = `${me.name} (${meCoord})`;
   if (Math.random() > succ) {
-    await addNews(tgt.id, tick, `🛡️ Sua contra-espionagem barrou uma tentativa de sabotagem (${def.name})`);
+    await addNews(tgt.id, tick, `🛡️ Sua contra-espionagem barrou uma tentativa de sabotagem de ${meNome} (${def.name})`);
     // Log + notícia pro saboteur: tentativa falha também entra no histórico.
     await prisma.sabotageLog.create({ data: {
       saboteurPlanetId: me.id, targetGalaxy: target.galaxy, targetSystem: target.system, targetSlot: target.slot,
@@ -161,6 +166,10 @@ export async function executeSabotage(saboteurPlanetId: string, target: { galaxy
 async function applySabotageEffect(saboteurPlanetId: string, target: { galaxy: number; system: number; slot: number }, key: string, tick: number): Promise<string> {
   const tgt = await prisma.planet.findUnique({ where: { galaxy_system_slot: target } });
   if (!tgt) return ""; // alvo sumiu (reset/exílio) — efeito perdido
+  // Identificação do sabotador pra notícia da vítima (quem fez + coordenada).
+  const saboteur = await prisma.planet.findUnique({ where: { id: saboteurPlanetId }, select: { name: true, galaxy: true, system: true, slot: true } });
+  const sabCoord = saboteur ? `${saboteur.galaxy}:${saboteur.system}:${saboteur.slot}` : "?";
+  const sabNome = saboteur ? `${saboteur.name} (${sabCoord})` : "um inimigo desconhecido";
   let detail = "";
   switch (key) {
     case "explosao_mina":
@@ -241,9 +250,9 @@ async function applySabotageEffect(saboteurPlanetId: string, target: { galaxy: n
   }
   const sd = SAB_BY_KEY[key];
   const coord = `${target.galaxy}:${target.system}:${target.slot}`;
-  await addNews(tgt.id, tick, `💥 Você sofreu sabotagem: ${sd?.name ?? key} (${detail})`);
+  await addNews(tgt.id, tick, `💥 Você sofreu sabotagem de ${sabNome}: ${sd?.name ?? key} (${detail})`);
   // Push (categoria "Notícias"): sofrer sabotagem é importante e não tinha aviso.
-  pushToUser(tgt.userId, { title: "💥 Você foi sabotado!", body: `${sd?.name ?? key} — ${detail}`, tag: "noticia", url: "/" }).catch(() => {});
+  pushToUser(tgt.userId, { title: "💥 Você foi sabotado!", body: `${sabNome} — ${sd?.name ?? key}: ${detail}`, tag: "noticia", url: "/" }).catch(() => {});
 
   // Log + notícia pro SABOTEUR (pedido do lythorf): histórico de quem você sabotou.
   await prisma.sabotageLog.create({ data: {
