@@ -423,7 +423,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
               <span><i className="dot" style={{ background: "#78beff" }} />sua galáxia</span>
               <span><i className="dot" style={{ background: "#46dc96" }} />tem aliado</span>
               <span><i className="dot" style={{ background: "#b496ff" }} />neutra</span>
-              <span>· scroll pra dar zoom · clique numa galáxia pra entrar no sistema</span>
+              <span>· arraste pra girar · clique numa galáxia pra entrar no sistema</span>
             </div>
             {!universe ? <div className="roid-count" style={{ padding: 24 }}>Carregando o universo…</div> : (
               <Suspense fallback={<div className="roid-count" style={{ padding: 24 }}>Carregando o mapa 3D…</div>}>
