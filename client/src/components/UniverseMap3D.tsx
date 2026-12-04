@@ -76,6 +76,45 @@ function OmegaDisk() {
   );
 }
 
+// Grade radial + rótulos "Setor N" ao redor do núcleo (estilo mockup do BGN).
+function SectorGrid({ setores }: { setores: number }) {
+  const R = OMEGA_H * 0.47;
+  const items = useMemo(() => {
+    const arr: { ang: number; label: number }[] = [];
+    for (let s = 0; s < setores; s++) {
+      arr.push({ ang: (s / setores) * Math.PI * 2, label: s + 1 });
+    }
+    return arr;
+  }, [setores]);
+  // geometria das linhas radiais (do miolo até a borda), uma por fronteira de setor
+  const lines = useMemo(() => {
+    const g = new THREE.BufferGeometry();
+    const pts: number[] = [];
+    for (let s = 0; s < setores; s++) {
+      const a = ((s + 0.5) / setores) * Math.PI * 2; // fronteira entre setores
+      pts.push(Math.cos(a) * 4, Math.sin(a) * 4, 0, Math.cos(a) * R, Math.sin(a) * R, 0);
+    }
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
+    return g;
+  }, [setores, R]);
+  return (
+    <group position={[0, 0, 0.05]}>
+      <lineSegments geometry={lines}>
+        <lineBasicMaterial color="#5a7fb5" transparent opacity={0.18} />
+      </lineSegments>
+      {items.map((it) => {
+        const lr = R * 0.82;
+        return (
+          <Html key={it.label} center position={[Math.cos(it.ang) * lr, Math.sin(it.ang) * lr, 0]}
+            style={{ pointerEvents: "none" }} distanceFactor={34}>
+            <div className="u3d-sector">Setor {it.label}</div>
+          </Html>
+        );
+      })}
+    </group>
+  );
+}
+
 // Ponto luminoso de um sistema sobre a espiral.
 function SystemDot({ gal, pos, kind, selected, onOpen, onHover }: {
   gal: Gal; pos: THREE.Vector3; kind: "mine" | "ally" | "neutral";
@@ -85,7 +124,7 @@ function SystemDot({ gal, pos, kind, selected, onOpen, onHover }: {
   const ref = useRef<THREE.Mesh>(null);
   const glow = useMemo(glowTexture, []);
   const col = DOT[kind];
-  const r = 0.26 + Math.min(7, gal.planets) * 0.03;
+  const r = 0.17 + Math.min(7, gal.planets) * 0.018;
   useFrame((st) => {
     if (ref.current) {
       const s = 1 + Math.sin(st.clock.elapsedTime * 2 + gal.setor + gal.paralelo) * 0.12;
@@ -95,8 +134,8 @@ function SystemDot({ gal, pos, kind, selected, onOpen, onHover }: {
   return (
     <group position={pos}>
       {/* halo (textura radial — sem quadrado) */}
-      <sprite scale={[r * 6, r * 6, 1]}>
-        <spriteMaterial map={glow} color={col} transparent opacity={kind === "mine" ? 0.75 : 0.5}
+      <sprite scale={[r * 5, r * 5, 1]}>
+        <spriteMaterial map={glow} color={col} transparent opacity={kind === "mine" ? 0.8 : 0.42}
           blending={THREE.AdditiveBlending} depthWrite={false} />
       </sprite>
       {/* ponto visível */}
@@ -136,6 +175,7 @@ function Scene({ galaxies, mySetor, myParalelo, sel, setSel, openGalaxy }: {
     <>
       <ambientLight intensity={0.6} />
       <Suspense fallback={null}><OmegaDisk /></Suspense>
+      <SectorGrid setores={setores} />
       {galaxies.map((gal) => {
         const kind: "mine" | "ally" | "neutral" =
           (gal.setor === mySetor && gal.paralelo === myParalelo) || gal.isMine ? "mine"
@@ -216,6 +256,12 @@ export default function UniverseMap3D({ galaxies, myCoord, onOpenGalaxy }: Props
       <div className="g3d-title" style={{ left: "auto", right: 16 }}>clique numa galáxia pra entrar</div>
       {loading && <div className="u3d-loading">abrindo galáxia…</div>}
 
+      {/* Mini-overview (visão geral) */}
+      <div className="u3d-mini">
+        <div className="u3d-mini-h">VISÃO GERAL</div>
+        <img src="/art/galaxies/omega.jpg" alt="Galáxia Ômega" />
+      </div>
+
       {/* Card do sistema selecionado (hover) */}
       {selGal && (
         <div className="u3d-sys-card">
@@ -227,7 +273,7 @@ export default function UniverseMap3D({ galaxies, myCoord, onOpenGalaxy }: Props
         </div>
       )}
 
-      <Canvas camera={{ position: [0, 2, 30], fov: 54 }} dpr={1} gl={{ antialias: false, powerPreference: "high-performance" }} onCreated={onCreated}>
+      <Canvas camera={{ position: [0, 0, 34], fov: 50 }} dpr={1} gl={{ antialias: false, powerPreference: "high-performance" }} onCreated={onCreated}>
         <color attach="background" args={["#03040a"]} />
         <Scene galaxies={galaxies} mySetor={mySetor} myParalelo={myParalelo}
           sel={sel} setSel={setSel} openGalaxy={openGalaxy} />

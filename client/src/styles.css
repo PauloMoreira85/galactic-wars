@@ -947,6 +947,16 @@ td { font-family: var(--mono); }
   padding: 5px 9px; display: flex; flex-direction: column; gap: 1px; white-space: nowrap;
   font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; color: var(--ink);
   text-shadow: 0 1px 3px #000; transform: translateY(-140%); }
+.u3d-sector { font-family: 'Orbitron', ui-monospace, monospace; font-size: 12px;
+  font-weight: 700; letter-spacing: .5px; color: rgba(200,220,255,0.72);
+  text-shadow: 0 1px 4px #000, 0 0 10px rgba(80,130,220,0.5); white-space: nowrap;
+  pointer-events: none; }
+.u3d-mini { position: absolute; right: 14px; bottom: 14px; z-index: 6; width: 150px;
+  background: rgba(6,12,26,0.82); border: 1px solid rgba(120,160,230,0.35);
+  border-radius: 10px; padding: 8px; backdrop-filter: blur(3px); }
+.u3d-mini-h { font: 700 10px/1 'Orbitron', monospace; color: rgba(200,220,255,0.75);
+  letter-spacing: .5px; margin-bottom: 6px; }
+.u3d-mini img { width: 100%; border-radius: 6px; display: block; opacity: .85; }
 .u3d-tag b { font-size: 12px; }
 .u3d-tag span { opacity: .8; }
 .u3d-back { position: absolute; top: 12px; left: 14px; z-index: 6; margin: 0;
