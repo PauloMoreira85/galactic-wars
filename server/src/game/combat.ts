@@ -9,6 +9,7 @@ import { addNews } from "./news.js";
 import { addMorale } from "./morale.js";
 import { isLinked } from "./ipguard.js";
 import { planetScore } from "./score.js";
+import { isProtected } from "./constants.js";
 
 // ===== Balanceamento =====
 export const BATTLE_TICKS = 3;
@@ -536,6 +537,19 @@ export async function resolveSiege(target: { galaxy: number; system: number; slo
   if (engaged.length === 0) return;
   const def = await prisma.planet.findUnique({ where: { galaxy_system_slot: target }, include: { user: { select: { race: true, username: true } } } });
   if (!def) { for (const f of engaged) await finalize(f.id, tick); return; }
+
+  // PROTEÇÃO na CHEGADA: se o alvo ativou escudo (ou ainda está sob proteção de
+  // novato) DEPOIS que a frota partiu, o ataque NÃO acontece — a frota recua (volta
+  // pra base) e os dois lados são avisados. Fecha o furo de "frota agendada antes do
+  // escudo" (bug reportado): sem isso, a proteção só valia no envio.
+  if (isProtected(def, tick)) {
+    for (const f of engaged) {
+      await addNews(f.ownerPlanetId, tick, `🛡️ Seu ataque a ${def.name} (${target.galaxy}:${target.system}:${target.slot}) foi barrado: o alvo está sob proteção. A frota está voltando.`).catch(() => {});
+      await finalize(f.id, tick); // devolve a frota (recuo), sem combate
+    }
+    await addNews(def.id, tick, `🛡️ Um ataque chegou enquanto você estava protegido — foi barrado e a frota inimiga recuou.`).catch(() => {});
+    return;
+  }
 
   // Atacantes vivos (frotas vazias finalizam direto).
   const atkContribs: { id: string; units: UnitMap }[] = [];
