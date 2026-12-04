@@ -71,7 +71,7 @@ function OmegaDisk() {
   return (
     <mesh position={[0, 0, -1]}>
       <planeGeometry args={[OMEGA_W, OMEGA_H]} />
-      <meshBasicMaterial map={tex} transparent depthWrite={false} opacity={0.96} />
+      <meshBasicMaterial map={tex} transparent depthWrite={false} opacity={0.96} side={THREE.DoubleSide} />
     </mesh>
   );
 }
@@ -188,8 +188,10 @@ function Scene({ galaxies, mySetor, myParalelo, sel, setSel, openGalaxy }: {
             onOpen={() => openGalaxy(gal.setor, gal.paralelo)} />
         );
       })}
-      <OrbitControls enablePan={false} minDistance={14} maxDistance={48}
-        minPolarAngle={Math.PI * 0.32} maxPolarAngle={Math.PI * 0.68} enableRotate />
+      <OrbitControls enablePan={false} minDistance={18} maxDistance={46}
+        minPolarAngle={Math.PI * 0.42} maxPolarAngle={Math.PI * 0.58}
+        minAzimuthAngle={-Math.PI * 0.18} maxAzimuthAngle={Math.PI * 0.18}
+        enableRotate />
     </>
   );
 }
