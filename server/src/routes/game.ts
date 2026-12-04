@@ -13,7 +13,7 @@ import { galaxyId, galaxyDecompose, NUM_SETORES, NUM_PARALELOS } from "../game/g
 import { recallFleet, BATTLE_TICKS, simulateCombat, roidCapRate } from "../game/combat.js";
 import { unitsOfRace, isUnitUnlocked, CLASS_LABEL, unitByName, shipImage, radarVisibleCount } from "../game/catalog.js";
 import { UNIT_TABLE } from "../game/unitTable.js";
-import { associadoView, becomeAssociado, changeName, changeSkin, activateShield, deactivateShield } from "../game/associados.js";
+import { associadoView, becomeAssociado, changeName, changePlanetName, changeSkin, activateShield, deactivateShield } from "../game/associados.js";
 import { autoExile } from "../game/relocation.js";
 import { deleteOwnPlanet } from "../game/deleteplanet.js";
 import { randomBytes } from "node:crypto";
@@ -1661,6 +1661,13 @@ gameRouter.post("/associado/join", async (req: AuthedRequest, res) => {
 gameRouter.post("/associado/rename", async (req: AuthedRequest, res) => {
   const name = typeof req.body?.name === "string" ? req.body.name : "";
   try { await changeName(req.userId!, name); }
+  catch (e: any) { return res.status(400).json({ error: e.message ?? "Falha" }); }
+  res.json(await associadoView(req.userId!));
+});
+// Trocar o NOME do planeta — recurso de Associado (compartilha o pool de trocas).
+gameRouter.post("/associado/rename-planet", async (req: AuthedRequest, res) => {
+  const name = typeof req.body?.name === "string" ? req.body.name : "";
+  try { await changePlanetName(req.userId!, name); }
   catch (e: any) { return res.status(400).json({ error: e.message ?? "Falha" }); }
   res.json(await associadoView(req.userId!));
 });

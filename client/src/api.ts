@@ -609,6 +609,8 @@ export const api = {
     request<AssociadoView>("/game/associado/join", { method: "POST" }),
   associadoRename: (name: string) =>
     request<AssociadoView>("/game/associado/rename", { method: "POST", body: JSON.stringify({ name }) }),
+  associadoRenamePlanet: (name: string) =>
+    request<AssociadoView>("/game/associado/rename-planet", { method: "POST", body: JSON.stringify({ name }) }),
   associadoSkin: (skin: string) =>
     request<AssociadoView>("/game/associado/skin", { method: "POST", body: JSON.stringify({ skin }) }),
   associadoShield: () =>
@@ -675,6 +677,7 @@ export interface PrivateView {
 export interface AssociadoView {
   associado: boolean;
   username: string;
+  planetName: string;
   nameChanges: number;
   nameChangesLeft: number;
   maxNameChanges: number;

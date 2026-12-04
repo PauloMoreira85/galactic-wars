@@ -7,6 +7,7 @@ import { CoordLink } from "../components/CoordLink";
 export function Associados({ onChanged }: { onChanged: () => void }) {
   const [view, setView] = useState<AssociadoView | null>(null);
   const [name, setName] = useState("");
+  const [planetName, setPlanetName] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -43,13 +44,21 @@ export function Associados({ onChanged }: { onChanged: () => void }) {
 
       {view.associado && (
         <div className="panel">
-          <h2>Trocar nome de comandante</h2>
-          <div className="cost">Restam <b>{view.nameChangesLeft}</b> de {view.maxNameChanges} trocas.</div>
+          <h2>Trocar nomes</h2>
+          <div className="cost">Restam <b>{view.nameChangesLeft}</b> de {view.maxNameChanges} trocas. Cada troca (comandante <b>ou</b> planeta) usa 1.</div>
           {view.nameChangesLeft > 0 ? (
-            <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="novo nome..." maxLength={30} style={{ width: 220, margin: 0, padding: "6px 10px" }} />
-              <button disabled={busy || !name.trim()} onClick={() => act(() => api.associadoRename(name.trim()))}>{busy ? "..." : "trocar"}</button>
-            </div>
+            <>
+              <div className="cost" style={{ marginTop: 12, marginBottom: 4 }}>Nome do comandante <span className="roid-count">(atual: {view.username})</span></div>
+              <div style={{ display: "flex", gap: 8 }}>
+                <input value={name} onChange={(e) => setName(e.target.value)} placeholder="novo nome do comandante..." maxLength={30} style={{ width: 240, margin: 0, padding: "6px 10px" }} />
+                <button disabled={busy || !name.trim()} onClick={() => act(async () => { const v = await api.associadoRename(name.trim()); setName(""); return v; })}>{busy ? "..." : "trocar"}</button>
+              </div>
+              <div className="cost" style={{ marginTop: 14, marginBottom: 4 }}>Nome do planeta <span className="roid-count">(atual: {view.planetName})</span></div>
+              <div style={{ display: "flex", gap: 8 }}>
+                <input value={planetName} onChange={(e) => setPlanetName(e.target.value)} placeholder="novo nome do planeta..." maxLength={30} style={{ width: 240, margin: 0, padding: "6px 10px" }} />
+                <button disabled={busy || !planetName.trim()} onClick={() => act(async () => { const v = await api.associadoRenamePlanet(planetName.trim()); setPlanetName(""); return v; })}>{busy ? "..." : "trocar"}</button>
+              </div>
+            </>
           ) : <div className="roid-count" style={{ marginTop: 8 }}>Você já usou todas as trocas de nome.</div>}
         </div>
       )}

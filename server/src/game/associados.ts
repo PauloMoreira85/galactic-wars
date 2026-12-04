@@ -62,6 +62,22 @@ export async function changeName(userId: string, newName: string) {
   return { username: name, nameChanges: user.nameChanges + 1, remaining: MAX_NAME_CHANGES - (user.nameChanges + 1) };
 }
 
+// Associado pode trocar o nome do PLANETA. Compartilha o MESMO pool de 3 trocas do
+// nome de comandante (cada troca — de comandante OU de planeta — consome 1).
+export async function changePlanetName(userId: string, newName: string) {
+  const name = newName.trim();
+  if (name.length < 1 || name.length > 30) throw new Error("Nome deve ter de 1 a 30 caracteres");
+  const user = await prisma.user.findUnique({ where: { id: userId }, include: { planet: true } });
+  if (!user) throw new Error("Usuario nao encontrado");
+  if (!user.associado) throw new Error("Apenas Associados podem trocar de nome");
+  if (!user.planet) throw new Error("Planeta nao encontrado");
+  if (user.nameChanges >= MAX_NAME_CHANGES) throw new Error(`Você já usou suas ${MAX_NAME_CHANGES} trocas de nome`);
+  if (name === user.planet.name) throw new Error("Esse já é o nome do seu planeta");
+  await prisma.planet.update({ where: { id: user.planet.id }, data: { name } });
+  await prisma.user.update({ where: { id: userId }, data: { nameChanges: { increment: 1 } } });
+  return { planetName: name, nameChanges: user.nameChanges + 1, remaining: MAX_NAME_CHANGES - (user.nameChanges + 1) };
+}
+
 // Trocar a aparência (skin) do planeta — recurso de ASSOCIADO. Cosmético e neutro
 // quanto à raça (não revela a raça no mapa); sem limite de trocas. Quem não é
 // associado fica com a skin padrão ("terra").
@@ -84,6 +100,7 @@ export async function associadoView(userId: string) {
   return {
     associado: user.associado,
     username: user.username,
+    planetName: p?.name ?? "",
     nameChanges: user.nameChanges,
     nameChangesLeft: user.associado ? Math.max(0, MAX_NAME_CHANGES - user.nameChanges) : 0,
     maxNameChanges: MAX_NAME_CHANGES,
