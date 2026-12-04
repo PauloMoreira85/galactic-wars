@@ -9,7 +9,7 @@ import { addNews } from "./news.js";
 import { addMorale } from "./morale.js";
 import { isLinked } from "./ipguard.js";
 import { planetScore } from "./score.js";
-import { isProtected } from "./constants.js";
+import { isProtected, NEWBIE_PROTECTION_TICKS } from "./constants.js";
 
 // ===== Balanceamento =====
 export const BATTLE_TICKS = 3;
@@ -538,17 +538,35 @@ export async function resolveSiege(target: { galaxy: number; system: number; slo
   const def = await prisma.planet.findUnique({ where: { galaxy_system_slot: target }, include: { user: { select: { race: true, username: true } } } });
   if (!def) { for (const f of engaged) await finalize(f.id, tick); return; }
 
-  // PROTEÇÃO na CHEGADA: se o alvo ativou escudo (ou ainda está sob proteção de
-  // novato) DEPOIS que a frota partiu, o ataque NÃO acontece — a frota recua (volta
-  // pra base) e os dois lados são avisados. Fecha o furo de "frota agendada antes do
-  // escudo" (bug reportado): sem isso, a proteção só valia no envio.
+  // PROTEÇÃO na CHEGADA (regra do dono): a proteção NÃO é retroativa. Quem mandou a
+  // frota ANTES de o alvo se proteger ATACA normalmente — só recuam as frotas que
+  // partiram DEPOIS do início da proteção (não dá pra usar escudo como anti-ataque de
+  // última hora). O início da proteção ATIVA é o começo do novato (createdTick) e/ou
+  // do escudo manual (shieldUntilTick − 72); pega o MENOR entre as que ainda cobrem o
+  // tick atual. Frota que partiu nesse tick ou depois = barrada.
   if (isProtected(def, tick)) {
-    for (const f of engaged) {
-      await addNews(f.ownerPlanetId, tick, `🛡️ Seu ataque a ${def.name} (${target.galaxy}:${target.system}:${target.slot}) foi barrado: o alvo está sob proteção. A frota está voltando.`).catch(() => {});
-      await finalize(f.id, tick); // devolve a frota (recuo), sem combate
+    const novatoActive = tick < def.createdTick + NEWBIE_PROTECTION_TICKS;
+    const shieldActive = tick < (def.shieldUntilTick ?? 0);
+    const starts: number[] = [];
+    if (novatoActive) starts.push(def.createdTick);
+    if (shieldActive) starts.push((def.shieldUntilTick ?? 0) - NEWBIE_PROTECTION_TICKS);
+    const protStart = starts.length ? Math.min(...starts) : tick;
+    const barradas = engaged.filter((f) => f.departTick >= protStart);
+    const passam = engaged.filter((f) => f.departTick < protStart);
+    // Recua só as que partiram DEPOIS da proteção.
+    for (const f of barradas) {
+      await addNews(f.ownerPlanetId, tick, `🛡️ Seu ataque a ${def.name} (${target.galaxy}:${target.system}:${target.slot}) foi barrado: o alvo se protegeu antes da sua frota partir. A frota está voltando.`).catch(() => {});
+      await finalize(f.id, tick, true); // recuo, sem combate e sem notícia de "terminou o combate"
     }
-    await addNews(def.id, tick, `🛡️ Um ataque chegou enquanto você estava protegido — foi barrado e a frota inimiga recuou.`).catch(() => {});
-    return;
+    if (barradas.length > 0) {
+      await addNews(def.id, tick, `🛡️ Um ataque enviado DEPOIS da sua proteção foi barrado e a frota inimiga recuou.`).catch(() => {});
+    }
+    // Se TODAS foram barradas, acabou. Se alguma partiu antes, o combate segue só com
+    // essas (segue o fluxo normal abaixo, mas apenas com `passam`).
+    if (passam.length === 0) return;
+    // Continua o cerco só com as frotas que partiram antes da proteção.
+    engaged.length = 0;
+    engaged.push(...passam);
   }
 
   // Atacantes vivos (frotas vazias finalizam direto).
@@ -821,7 +839,7 @@ export async function resolveSiege(target: { galaxy: number; system: number; slo
 }
 
 // Manda a frota de volta pra casa com o que sobrou (+ espólio já acumulado).
-export async function finalize(fleetId: string, tick: number) {
+export async function finalize(fleetId: string, tick: number, quiet = false) {
   const fleet = await prisma.fleet.findUnique({ where: { id: fleetId } });
   if (!fleet) return;
   const atkP = await prisma.planet.findUnique({ where: { id: fleet.ownerPlanetId } });
@@ -889,7 +907,7 @@ export async function finalize(fleetId: string, tick: number) {
   }});
   // Os roids saqueados já foram creditados no planeta (roidar instantâneo), então
   // aqui a notícia só avisa que a frota está voltando.
-  if (atkP && arrived) await addNews(atkP.id, tick, `⚔️ Sua frota terminou o combate em ${tgtLabel} e está voltando`);
+  if (atkP && arrived && !quiet) await addNews(atkP.id, tick, `⚔️ Sua frota terminou o combate em ${tgtLabel} e está voltando`);
   // Recuo ANTES de chegar (desistência): avisa os dois lados — ataque E defesa.
   const tgtCoord = tgtLabel;
   if (!arrived && !fleet.fake) {
