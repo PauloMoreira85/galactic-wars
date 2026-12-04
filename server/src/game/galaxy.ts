@@ -533,6 +533,23 @@ export async function processFleets(uptoTick: number) {
     }
     await scheduleReturn(fleet.id, fleet, parseUnits(fleet.units));
   }
+
+  // SWEEP de segurança: nenhuma frota pode ficar presa FORA da base com 0 naves
+  // (ex.: 100% assimilada/dizimada num combate combinado onde outra frota do mesmo
+  // ataque ainda tinha naves — a vazia não entrava na finalização e travava no alvo
+  // com "0 naves" na tela). Zera essas pra idle na base, limpando o estado órfão.
+  const stuck = await prisma.fleet.findMany({
+    where: { status: { in: ["outbound", "engaged", "returning", "garrison"] } },
+    select: { id: true, units: true, ownerPlanetId: true, status: true, name: true },
+  });
+  for (const f of stuck) {
+    if (totalUnits(parseUnits(f.units)) > 0) continue; // tem naves: segue normal
+    // Vira idle na base (sem naves). Zera carga e tempos pra sumir do alvo.
+    await prisma.fleet.update({
+      where: { id: f.id },
+      data: { status: "idle", units: "{}", battleState: null, departTick: 0, arriveTick: 0, launchTick: 0, capMetalium: 0, capCarbonum: 0, capPlutonium: 0 },
+    });
+  }
 }
 
 const RACE_TAG: Record<string, string> = { humanos: "Hum", daharan: "Dah", rakshasa: "Rak", mech: "c-M", insecta: "Ins" };
