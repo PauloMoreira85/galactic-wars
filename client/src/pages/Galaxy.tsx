@@ -5,8 +5,24 @@ import { IntelReport } from "../components/IntelReport";
 import { UniverseMap } from "../components/UniverseMap";
 import type { Planet3D, Fleet3D } from "../components/GalaxyMap3D";
 
-// Mapa 3D carregado só quando o jogador escolhe a visão 3D (chunk pesado, lazy).
-const GalaxyMap3D = lazy(() => import("../components/GalaxyMap3D"));
+// Mapa 3D do universo (navegação: universo → galáxia → sistema) — chunk pesado, lazy.
+const UniverseMap3D = lazy(() => import("../components/UniverseMap3D"));
+
+// Converte os slots de uma galáxia (api.galaxy) nos planetas/frotas do mapa 3D.
+function slotsToPlanets3D(d: Awaited<ReturnType<typeof api.galaxy>>, myCoords: string, sameGalaxy: boolean, myAllianceTag: string | null, canAttack: (sl: any) => boolean): Planet3D[] {
+  return d.slots.filter((sl) => sl.occupied).map((sl) => {
+    const coord = `${d.galaxy}:${d.system}:${sl.slot}`;
+    let status: Planet3D["status"] = "neutral";
+    if (coord === myCoords) status = "self";
+    else if (sameGalaxy || (myAllianceTag && sl.allianceTag === myAllianceTag)) status = "ally";
+    else if (canAttack(sl)) status = "enemy";
+    return {
+      slot: sl.slot, name: sl.name ?? "", commander: sl.commander ?? "",
+      race: "Humanos", roids: sl.roids ?? 0, score: sl.score ?? 0,
+      status, coord, online: sl.online === true, skin: sl.skin ?? "terra",
+    };
+  });
+}
 
 function fmt(n: number) {
   return n.toLocaleString("pt-BR");
@@ -86,7 +102,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
   const [mapSel, setMapSel] = useState<number | null>(null); // planeta selecionado no mapa
   // Dados do universo (grade de galáxias) — carregado quando entra na visão universo.
   const [universe, setUniverse] = useState<Awaited<ReturnType<typeof api.universe>> | null>(null);
-  useEffect(() => { if ((gview === "universe" || gview === "vizinhanca") && !universe) api.universe().then(setUniverse).catch(() => {}); }, [gview, universe]);
+  useEffect(() => { if ((gview === "universe" || gview === "vizinhanca" || gview === "3d") && !universe) api.universe().then(setUniverse).catch(() => {}); }, [gview, universe]);
   // Tráfego entrante (frotas a caminho do setor) — pras linhas do mapa tático.
   const [traffic, setTraffic] = useState<Awaited<ReturnType<typeof api.trafficAt>>["fleets"]>([]);
   async function loadTraffic() { try { setTraffic((await api.trafficAt(galaxy, system)).fleets); } catch {} }
@@ -401,48 +417,49 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
           );
         })()}
 
-        {gview === "3d" && data && (() => {
-          // Monta os planetas reais da galáxia pro mapa 3D (usa as skins reais).
-          const planets3d: Planet3D[] = data.slots.filter((sl) => sl.occupied).map((sl) => {
-            const coord = `${galaxy}:${system}:${sl.slot}`;
-            let status: Planet3D["status"] = "neutral";
-            if (coord === myCoords) status = "self";
-            else if (sameGalaxy || (myAllianceTag && sl.allianceTag === myAllianceTag)) status = "ally";
-            else if (attackRange(sl)?.ok) status = "enemy";
-            return {
-              slot: sl.slot, name: sl.name ?? "", commander: sl.commander ?? "",
-              race: "Humanos", roids: sl.roids ?? 0, score: sl.score ?? 0,
-              status, coord, online: sl.online === true, skin: sl.skin ?? "terra",
-            };
-          });
-          // Frotas a caminho de planetas deste sistema → setas no mapa.
-          const fleets3d: Fleet3D[] = traffic
-            .filter((f) => { const [tg, ts] = f.target.split(":").map(Number); return tg === galaxy && ts === system && f.ships > 0; })
-            .map((f) => {
-              const [og, os, oslot] = f.origin.split(":").map(Number);
-              const toSlot = Number(f.target.split(":")[2]);
-              const fromSlot = (og === galaxy && os === system) ? oslot : null;
-              return { fromSlot, toSlot, mission: f.mission === "attack" ? "attack" : "defense" } as Fleet3D;
-            });
-          return (
-            <div>
-              <div className="gmap-legend" style={{ marginBottom: 8 }}>
-                <span><i className="dot" style={{ background: "#4ea8ff" }} />você</span>
-                <span><i className="dot" style={{ background: "#36e0a0" }} />aliado</span>
-                <span><i className="dot" style={{ background: "#ff5a5a" }} />alvo</span>
-                <span>· arraste pra girar · clique num planeta pra ver</span>
-              </div>
+        {gview === "3d" && (
+          <div>
+            <div className="gmap-legend" style={{ marginBottom: 8 }}>
+              <span><i className="dot" style={{ background: "#78beff" }} />sua galáxia</span>
+              <span><i className="dot" style={{ background: "#46dc96" }} />tem aliado</span>
+              <span><i className="dot" style={{ background: "#b496ff" }} />neutra</span>
+              <span>· arraste pra girar · clique numa galáxia pra entrar no sistema</span>
+            </div>
+            {!universe ? <div className="roid-count" style={{ padding: 24 }}>Carregando o universo…</div> : (
               <Suspense fallback={<div className="roid-count" style={{ padding: 24 }}>Carregando o mapa 3D…</div>}>
-                <GalaxyMap3D
-                  name={`Galáxia ${data?.name ?? `${galaxy}:${system}`}`}
-                  planets={planets3d}
-                  fleets={fleets3d}
-                  onPlanetClick={(p) => setMapSel(p.slot)}
+                <UniverseMap3D
+                  galaxies={universe.galaxies}
+                  myCoord={myCoords}
+                  onOpenGalaxy={async (setor, paralelo) => {
+                    const d = await api.galaxy(setor, paralelo);
+                    const sg = setor === myGalaxy && paralelo === mySystem;
+                    const myTag = d.slots.find((x: any) => `${setor}:${paralelo}:${x.slot}` === myCoords)?.allianceTag ?? null;
+                    // alcance de ataque simplificado pro 3D (mesma regra da tela)
+                    const canAtk = (sl: any) => {
+                      if (`${setor}:${paralelo}:${sl.slot}` === myCoords) return false;
+                      if (sg) return false;
+                      if (myTag && sl.allianceTag === myTag) return false;
+                      if (sl.protected) return false;
+                      if ((view.game?.tickNumber ?? 0) < 72) return false;
+                      if (myScore > 0 && (sl.score ?? 0) < (myScore * 50) / 100) return false;
+                      return true;
+                    };
+                    const planets = slotsToPlanets3D(d, myCoords, sg, myTag, canAtk);
+                    const fleets: Fleet3D[] = (await api.trafficAt(setor, paralelo)).fleets
+                      .filter((f) => f.ships > 0)
+                      .map((f) => {
+                        const [og, os, oslot] = f.origin.split(":").map(Number);
+                        const toSlot = Number(f.target.split(":")[2]);
+                        const fromSlot = (og === setor && os === paralelo) ? oslot : null;
+                        return { fromSlot, toSlot, mission: f.mission === "attack" ? "attack" : "defense" } as Fleet3D;
+                      });
+                    return { planets, fleets, name: d.name ?? `${setor}:${paralelo}` };
+                  }}
                 />
               </Suspense>
-            </div>
-          );
-        })()}
+            )}
+          </div>
+        )}
 
         {gview === "list" && (<>
         <div className="gal-list-retro gal-only-desktop">

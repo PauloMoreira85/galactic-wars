@@ -8,10 +8,21 @@ import { ResetPassword } from "./pages/ResetPassword";
 import { ThemeToggle } from "./components/ThemeToggle";
 
 const GalaxyMap3D = lazy(() => import("./components/GalaxyMap3D"));
+const UniverseMap3D = lazy(() => import("./components/UniverseMap3D"));
 
 export default function App() {
   return (<><ThemeToggle /><AppBody /></>);
 }
+
+// Galáxias fictícias pro teste do universo 3D (/universo3d, sem login).
+const DEMO_GALAXIES = Array.from({ length: 30 }, (_, i) => {
+  const setor = Math.floor(i / 6) + 1, paralelo = (i % 6) + 1;
+  return {
+    setor, paralelo, coord: `${setor}:${paralelo}`, name: null,
+    planets: 3 + ((setor * 2 + paralelo) % 5), hasAlly: paralelo === 2,
+    isMine: setor === 4 && paralelo === 1, distanceTicks: setor === 4 ? 0 : 4,
+  };
+});
 
 function AppBody() {
   const [authed, setAuthed] = useState(!!getToken());
@@ -20,6 +31,21 @@ function AppBody() {
     return <Suspense fallback={<div style={{ padding: 24, color: "#9fb0c8" }}>Carregando o mapa 3D…</div>}>
       <GalaxyMap3D fullscreen />
     </Suspense>;
+  }
+  // Universo 3D de teste (dados fictícios) — rota isolada, sem login.
+  if (window.location.pathname.replace(/\/+$/, "") === "/universo3d") {
+    return <div style={{ height: "100vh" }}><Suspense fallback={<div style={{ padding: 24, color: "#9fb0c8" }}>Carregando o universo 3D…</div>}>
+      <UniverseMap3D galaxies={DEMO_GALAXIES} myCoord="4:1:1"
+        onOpenGalaxy={async (setor, paralelo) => ({
+          name: `${setor}:${paralelo}`,
+          planets: Array.from({ length: 5 }, (_, k) => ({
+            slot: k + 1, name: `Planeta ${k + 1}`, commander: `Cmd${k}`, race: "Humanos" as const,
+            roids: 100 + k * 30, score: 500000, status: (k === 0 && setor === 4 ? "self" : "neutral") as any,
+            coord: `${setor}:${paralelo}:${k + 1}`, online: k % 2 === 0, skin: ["terra", "gas", "toxico", "gelo", "vulcanico"][k],
+          })),
+          fleets: [],
+        })} />
+    </Suspense></div>;
   }
   // Redefinição de senha (link do e-mail) — funciona logado ou não.
   if (window.location.pathname.replace(/\/+$/, "") === "/reset") return <ResetPassword />;
