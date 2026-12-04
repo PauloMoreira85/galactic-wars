@@ -45,17 +45,19 @@
   --glow2: rgba(120, 80, 255, 0.07);
 }
 
-/* Correções de legibilidade no tema CLARO: muitas regras têm cor de texto branca
-   (#eaffff/#cfeeff) e sombra neon fixas que somem no fundo claro. Aqui forçamos
-   texto escuro e tiramos o brilho só no claro. */
+/* ===== Correções de legibilidade no tema CLARO =====
+   Muitas regras têm cor de texto branca (#eaffff/#cfeeff/#c6def2) e sombra neon
+   fixas que somem no fundo claro. Aqui forçamos texto escuro e tiramos o brilho. */
+
+/* Títulos e textos que usavam branco-ciano fixo → texto escuro, sem glow. */
 :root[data-theme="light"] .status-name,
-:root[data-theme="light"] .sh-name,
 :root[data-theme="light"] .page-title,
 :root[data-theme="light"] .landing-tagline,
 :root[data-theme="light"] .landing-h2,
 :root[data-theme="light"] .howto-step h3,
 :root[data-theme="light"] .section-title,
-:root[data-theme="light"] .res-card .label,
+:root[data-theme="light"] .panel h2,
+:root[data-theme="light"] .res-card .name,
 :root[data-theme="light"] .res-card .amount,
 :root[data-theme="light"] .auth-tabs button.active {
   color: var(--text) !important;
@@ -65,11 +67,21 @@
 :root[data-theme="light"] .hall-round-title,
 :root[data-theme="light"] .install-os,
 :root[data-theme="light"] .coord-link:hover,
-:root[data-theme="light"] .menu-link.active,
 :root[data-theme="light"] .action-tab.active {
   text-shadow: none !important;
 }
-/* Inputs: fundo escuro fixo → claro no tema claro. */
+/* Produção "+X/t" dos recursos (barra do topo e cards): verde legível, sem glow. */
+:root[data-theme="light"] .resbar-prod,
+:root[data-theme="light"] .res-card .prod { color: var(--carbonum); text-shadow: none; }
+
+/* A SIDEBAR continua ESCURA nos dois temas (visual painel escuro) — então o texto
+   do menu precisa ficar CLARO mesmo no tema claro (senão fica escuro-sobre-escuro). */
+:root[data-theme="light"] .sidebar .menu-link,
+:root[data-theme="light"] .sidebar .menu-sep + * { color: #c8e6ff; }
+:root[data-theme="light"] .sidebar .menu-link.active { color: var(--accent); }
+:root[data-theme="light"] .sidebar .menu-link.soon { color: #5f86ad; }
+
+/* Inputs e controles: fundo escuro fixo → claro no tema claro. */
 :root[data-theme="light"] input,
 :root[data-theme="light"] select,
 :root[data-theme="light"] textarea,
@@ -80,6 +92,8 @@
 :root[data-theme="light"] .ship-slot {
   background: rgba(255, 255, 255, 0.6);
 }
+/* Cards de recurso tinham fundo escuro fixo → claro. */
+:root[data-theme="light"] .res-card { background: rgba(255, 255, 255, 0.7); }
 :root[data-theme="light"] .howto-step p { color: var(--text); }
 :root[data-theme="light"] .howto-step b { color: var(--accent); }
 :root[data-theme="light"] .howto-cta { color: var(--text); text-shadow: none; }
