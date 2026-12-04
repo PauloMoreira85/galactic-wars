@@ -21,47 +21,47 @@ interface Props {
   onOpenGalaxy: (setor: number, paralelo: number) => Promise<{ planets: Planet3D[]; fleets: Fleet3D[]; name: string }>;
 }
 
-// ============ Textura de galáxia espiral (canvas) ============
-const _galTexCache: Record<string, THREE.Texture> = {};
-function spiralTexture(kind: "mine" | "ally" | "enemy" | "neutral"): THREE.Texture {
-  if (_galTexCache[kind]) return _galTexCache[kind];
-  const S = 256;
+// ============ Artes de galáxia (geradas por IA, em /art/galaxies) ============
+// Sua galáxia = azul · aliada = verde · neutra = violeta/âmbar (alterna pra dar
+// variedade). São billboards com AdditiveBlending (o preto da arte vira transparente).
+const GAL_ART: Record<string, string> = {
+  azul: "/art/galaxies/azul.jpg",
+  verde: "/art/galaxies/verde.jpg",
+  violeta: "/art/galaxies/violeta.jpg",
+  ambar: "/art/galaxies/ambar.jpg",
+};
+function artFor(kind: "mine" | "ally" | "neutral", seed: number): string {
+  if (kind === "mine") return GAL_ART.azul;
+  if (kind === "ally") return GAL_ART.verde;
+  return seed % 2 === 0 ? GAL_ART.violeta : GAL_ART.ambar; // neutras variam
+}
+
+// Carrega a arte e recorta num DISCO suave (mata qualquer moldura/canto residual
+// da imagem — algumas vêm com borda que o blending não apaga). Cache por URL.
+const _galDiskCache: Record<string, THREE.Texture> = {};
+function galaxyDiskTexture(url: string): THREE.Texture {
+  if (_galDiskCache[url]) return _galDiskCache[url];
+  const S = 512;
   const c = document.createElement("canvas"); c.width = c.height = S;
   const g = c.getContext("2d")!;
-  const cx = S / 2, cy = S / 2;
-  // cor do braço por tipo (sua=azul, aliada=verde, inimiga=vermelha, neutra=violeta)
-  const arm = kind === "mine" ? [120, 190, 255] : kind === "ally" ? [70, 220, 150]
-    : kind === "enemy" ? [255, 95, 95] : [180, 150, 255];
-  // núcleo quente
-  const core = g.createRadialGradient(cx, cy, 0, cx, cy, S * 0.16);
-  core.addColorStop(0, "rgba(255,245,220,1)");
-  core.addColorStop(1, "rgba(255,210,150,0)");
-  g.fillStyle = core; g.beginPath(); g.arc(cx, cy, S * 0.16, 0, Math.PI * 2); g.fill();
-  // braços espirais: pontos ao longo de 2 espirais logarítmicas
-  for (let a = 0; a < 2; a++) {
-    for (let i = 0; i < 900; i++) {
-      const t = i / 900;
-      const ang = t * Math.PI * 3.6 + a * Math.PI + (Math.random() - 0.5) * 0.25;
-      const rad = t * S * 0.46;
-      const x = cx + Math.cos(ang) * rad + (Math.random() - 0.5) * 10;
-      const y = cy + Math.sin(ang) * rad + (Math.random() - 0.5) * 10;
-      const al = (1 - t) * 0.6 + 0.1;
-      const bright = Math.random() > 0.9;
-      g.fillStyle = bright
-        ? `rgba(255,255,255,${al})`
-        : `rgba(${arm[0]},${arm[1]},${arm[2]},${al * 0.8})`;
-      g.fillRect(x, y, bright ? 2 : 1.4, bright ? 2 : 1.4);
-    }
-  }
-  // recorta num disco suave
-  g.globalCompositeOperation = "destination-in";
-  const disk = g.createRadialGradient(cx, cy, 0, cx, cy, S / 2);
-  disk.addColorStop(0.0, "rgba(255,255,255,1)");
-  disk.addColorStop(0.82, "rgba(255,255,255,1)");
-  disk.addColorStop(1.0, "rgba(255,255,255,0)");
-  g.fillStyle = disk; g.fillRect(0, 0, S, S);
   const tex = new THREE.CanvasTexture(c);
-  _galTexCache[kind] = tex;
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.onload = () => {
+    g.clearRect(0, 0, S, S);
+    g.drawImage(img, 0, 0, S, S);
+    // recorta em disco: fora do círculo vira transparente, com borda suave
+    g.globalCompositeOperation = "destination-in";
+    const disk = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+    disk.addColorStop(0.0, "rgba(255,255,255,1)");
+    disk.addColorStop(0.66, "rgba(255,255,255,1)");
+    disk.addColorStop(0.92, "rgba(255,255,255,0.5)");
+    disk.addColorStop(1.0, "rgba(255,255,255,0)");
+    g.fillStyle = disk; g.fillRect(0, 0, S, S);
+    tex.needsUpdate = true;
+  };
+  img.src = url;
+  _galDiskCache[url] = tex;
   return tex;
 }
 
@@ -81,14 +81,15 @@ function galPos(setor: number, paralelo: number, setores: number): THREE.Vector3
 function GalaxyNode({ gal, setores, mine, onOpen }: {
   gal: Gal; setores: number; mine: boolean; onOpen: () => void;
 }) {
-  const kind = mine ? "mine" : gal.isMine ? "mine" : gal.hasAlly ? "ally" : "neutral";
-  const tex = useMemo(() => spiralTexture(kind), [kind]);
+  const kind: "mine" | "ally" | "neutral" = mine || gal.isMine ? "mine" : gal.hasAlly ? "ally" : "neutral";
+  const art = useMemo(() => artFor(kind, gal.setor * 7 + gal.paralelo), [kind, gal.setor, gal.paralelo]);
+  const tex = useMemo(() => galaxyDiskTexture(art), [art]);
   const ref = useRef<THREE.Group>(null);
   const [hover, setHover] = useState(false);
   const pos = useMemo(() => galPos(gal.setor, gal.paralelo, setores), [gal.setor, gal.paralelo, setores]);
   // tamanho pelo nº de planetas (galáxia mais populosa = maior)
   const size = 3.0 + Math.min(7, gal.planets) * 0.5;
-  useFrame((st) => { if (ref.current) ref.current.rotation.z = st.clock.elapsedTime * 0.04 + gal.setor; });
+  useFrame((st) => { if (ref.current) ref.current.rotation.z = st.clock.elapsedTime * 0.025 + gal.setor; });
   return (
     <group position={pos}
       onClick={(e) => { e.stopPropagation(); onOpen(); }}
@@ -102,8 +103,8 @@ function GalaxyNode({ gal, setores, mine, onOpen }: {
       <group ref={ref} rotation={[Math.PI / 2.4, 0, 0]}>
         <mesh>
           <planeGeometry args={[size, size]} />
-          <meshBasicMaterial map={tex} transparent depthWrite={false} blending={THREE.AdditiveBlending}
-            opacity={hover ? 1 : 0.92} side={THREE.DoubleSide} />
+          <meshBasicMaterial map={tex} transparent depthWrite={false}
+            opacity={hover ? 1 : 0.96} side={THREE.DoubleSide} />
         </mesh>
       </group>
       {/* anel de seleção/hover + rótulo */}
