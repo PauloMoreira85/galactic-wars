@@ -81,6 +81,10 @@
 :root[data-theme="light"] .gal-list-retro { --text: #cfe0ff; --text-bright: #eaffff; --muted: #9fb4d6; }
 /* Botões: sem brilho neon no claro (atrapalha a leitura). */
 :root[data-theme="light"] button { text-shadow: none; }
+/* Cabeçalho de raça na grade (DAHARAN etc.) e headers de coluna: mais contraste
+   no claro (o ciano claro fica fraco sobre fundo claro). */
+:root[data-theme="light"] .ship-race-head td { background: rgba(12,134,179,0.12); color: var(--accent-dim); }
+:root[data-theme="light"] .fleet-grid .fg-meta td { background: rgba(12,134,179,0.06); }
 /* Produção "+X/t": verde legível. */
 :root[data-theme="light"] .resbar-prod,
 :root[data-theme="light"] .res-card .prod { color: var(--carbonum); text-shadow: none; }
