@@ -6,6 +6,26 @@ import { galaxyId, galaxyWhere, galaxyDecompose } from "./geo.js";
 import { parseUnits, totalUnits } from "./unitmap.js";
 import { radarVisibleCount } from "./catalog.js";
 import { exileToRandomPublic } from "./relocation.js";
+import { config } from "../config.js";
+
+// Converte um instante (ISO/Date) para o número de tick correspondente, ancorado
+// no início do round. Usado pela diplomacia pra o MD escolher data/hora de início
+// e fim do pacto (o jogador pensa em relógio; o jogo roda em ticks).
+async function dateToTick(when: Date | string): Promise<number | null> {
+  const st = await prisma.gameState.findUnique({ where: { id: 1 } });
+  if (!st?.roundStartAt) return null;
+  const ms = (typeof when === "string" ? new Date(when) : when).getTime();
+  if (!Number.isFinite(ms)) return null;
+  const intervalMs = config.tickIntervalSeconds * 1000;
+  const tick = Math.round((ms - new Date(st.roundStartAt).getTime()) / intervalMs);
+  return tick;
+}
+async function tickToDate(tick: number): Promise<string | null> {
+  const st = await prisma.gameState.findUnique({ where: { id: 1 } });
+  if (!st?.roundStartAt) return null;
+  const intervalMs = config.tickIntervalSeconds * 1000;
+  return new Date(new Date(st.roundStartAt).getTime() + tick * intervalMs).toISOString();
+}
 
 // "setor:paralelo" para exibir uma galáxia (a partir do id interno).
 function coordLabel(id: number): string {
@@ -143,24 +163,35 @@ async function requireMD(planetId: string) {
   return g;
 }
 
-// MD propõe um tratado de não-agressão com outra galáxia.
-export async function proposeTreaty(mdPlanetId: string, otherGalaxy: number) {
+// MD propõe um tratado de não-agressão com outra galáxia. Pode ter prazo:
+// startISO/endISO (data+hora). Omitir endISO = prazo indefinido. A proposta
+// guarda o prazo; a OUTRA galáxia vê e assina com o mesmo prazo.
+export async function proposeTreaty(
+  mdPlanetId: string, otherGalaxy: number,
+  opts?: { startISO?: string | null; endISO?: string | null },
+) {
   const g = await requireMD(mdPlanetId);
   if (otherGalaxy === g) throw new Error("Escolha outra galaxia");
+  const startTick = opts?.startISO ? await dateToTick(opts.startISO) : null;
+  const endTick = opts?.endISO ? await dateToTick(opts.endISO) : null;
+  if (startTick != null && endTick != null && endTick <= startTick) {
+    throw new Error("O fim do pacto tem que ser depois do início");
+  }
   const [a, b] = pair(g, otherGalaxy);
   await prisma.galaxyTreaty.upsert({
     where: { galaxyA_galaxyB: { galaxyA: a, galaxyB: b } },
-    update: {}, create: { galaxyA: a, galaxyB: b, status: "proposed", proposedBy: g },
+    update: { status: "proposed", proposedBy: g, startTick, endTick },
+    create: { galaxyA: a, galaxyB: b, status: "proposed", proposedBy: g, startTick, endTick },
   });
 }
 
-// MD da outra galáxia aceita o tratado.
+// MD da outra galáxia assina (aceita) o tratado — com o MESMO prazo proposto.
 export async function acceptTreaty(mdPlanetId: string, otherGalaxy: number) {
   const g = await requireMD(mdPlanetId);
   const [a, b] = pair(g, otherGalaxy);
   const t = await prisma.galaxyTreaty.findUnique({ where: { galaxyA_galaxyB: { galaxyA: a, galaxyB: b } } });
   if (!t) throw new Error("Nao ha proposta dessa galaxia");
-  if (t.proposedBy === g) throw new Error("Voce propôs esse tratado; aguarde a outra galaxia aceitar");
+  if (t.proposedBy === g) throw new Error("Voce propôs esse tratado; aguarde a outra galaxia assinar");
   await prisma.galaxyTreaty.update({ where: { id: t.id }, data: { status: "active" } });
 }
 
@@ -172,18 +203,38 @@ export async function cancelTreaty(mdPlanetId: string, otherGalaxy: number) {
 
 export async function listTreaties(galaxy: number) {
   const ts = await prisma.galaxyTreaty.findMany({ where: { OR: [{ galaxyA: galaxy }, { galaxyB: galaxy }] } });
-  return ts.map((t) => {
+  const tick = (await prisma.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;
+  return Promise.all(ts.map(async (t) => {
     const other = t.galaxyA === galaxy ? t.galaxyB : t.galaxyA;
-    return { other, otherCoord: coordLabel(other), status: t.status, proposedByMe: t.proposedBy === galaxy };
-  });
+    // "Fase" da vigência pra UI: aguardando início, vigente, ou encerrado.
+    let phase: "pending" | "scheduled" | "active" | "ended" = "pending";
+    if (t.status === "active") {
+      if (t.endTick != null && tick >= t.endTick) phase = "ended";
+      else if (t.startTick != null && tick < t.startTick) phase = "scheduled";
+      else phase = "active";
+    }
+    return {
+      other, otherCoord: coordLabel(other), status: t.status,
+      proposedByMe: t.proposedBy === galaxy,
+      startTick: t.startTick, endTick: t.endTick,
+      startISO: t.startTick != null ? await tickToDate(t.startTick) : null,
+      endISO: t.endTick != null ? await tickToDate(t.endTick) : null,
+      indefinite: t.endTick == null,
+      phase,
+    };
+  }));
 }
 
-// Existe tratado ATIVO entre as duas galáxias? (bloqueia ataque)
+// Existe tratado ATIVO E VIGENTE (dentro da janela) entre as galáxias? (bloqueia ataque)
 export async function hasActiveTreaty(gA: number, gB: number): Promise<boolean> {
   if (gA === gB) return false;
   const [a, b] = pair(gA, gB);
   const t = await prisma.galaxyTreaty.findUnique({ where: { galaxyA_galaxyB: { galaxyA: a, galaxyB: b } } });
-  return !!t && t.status === "active";
+  if (!t || t.status !== "active") return false;
+  const tick = (await prisma.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;
+  if (t.startTick != null && tick < t.startTick) return false; // ainda não começou
+  if (t.endTick != null && tick >= t.endTick) return false;    // já terminou
+  return true;
 }
 
 // CG define o nome da galáxia.

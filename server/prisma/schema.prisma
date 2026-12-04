@@ -332,8 +332,10 @@ model GalaxyTreaty {
   id         String   @id @default(cuid())
   galaxyA    Int      // sempre o menor
   galaxyB    Int      // sempre o maior
-  status     String   @default("proposed") // proposed | active
+  status     String   @default("proposed") // proposed | active | expired
   proposedBy Int      // galáxia que propôs
+  startTick  Int?     // tick de início da vigência (null = vale assim que aceito)
+  endTick    Int?     // tick de término (null = prazo indefinido)
   createdAt  DateTime @default(now())
 
   @@unique([galaxyA, galaxyB])

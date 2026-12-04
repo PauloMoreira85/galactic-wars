@@ -175,7 +175,11 @@ export interface GovView {
   marketFee: number;
   marketLocked: boolean;
   fund: Record<Resource, number>;
-  treaties: { other: number; otherCoord?: string; status: string; proposedByMe: boolean }[];
+  treaties: {
+    other: number; otherCoord?: string; status: string; proposedByMe: boolean;
+    startISO: string | null; endISO: string | null; indefinite: boolean;
+    phase: "pending" | "scheduled" | "active" | "ended";
+  }[];
   iAmCG: boolean; iAmME: boolean; iAmMG: boolean; iAmMD: boolean;
   myVote: string | null;
   myBanVote?: string | null; banNeeded?: number; banEnabled?: boolean; banMinMembers?: number;
@@ -532,8 +536,8 @@ export const api = {
     request<GovView>("/game/galaxy/ban-unvote", { method: "POST" }),
   govAppoint: (role: "me" | "mg" | "md", planetId: string) =>
     request<GovView>("/game/galaxy/appoint", { method: "POST", body: JSON.stringify({ role, planetId }) }),
-  treatyAction: (action: "propose" | "accept" | "cancel", otherGalaxy: number) =>
-    request<GovView>(`/game/galaxy/treaty/${action}`, { method: "POST", body: JSON.stringify({ otherGalaxy }) }),
+  treatyAction: (action: "propose" | "accept" | "cancel", otherGalaxy: number, opts?: { startISO?: string | null; endISO?: string | null }) =>
+    request<GovView>(`/game/galaxy/treaty/${action}`, { method: "POST", body: JSON.stringify({ otherGalaxy, ...opts }) }),
   govTax: (rate: number) =>
     request<GovView>("/game/galaxy/tax", { method: "POST", body: JSON.stringify({ rate }) }),
   govMarketFee: (rate: number) =>

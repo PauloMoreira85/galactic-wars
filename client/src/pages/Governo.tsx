@@ -524,34 +524,77 @@ export function InfoEconomia() {
 // ===================================================================
 // 🕊️ MINISTRO DA DIPLOMACIA (MD) — tratados de não-agressão.
 // ===================================================================
+// Formata um ISO pra exibição curta em pt-BR (dd/mm hh:mm).
+function fmtDT(iso: string | null): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  return d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+}
+
 export function CargoMD() {
   const { gov, error, act } = useGov();
   const [treatySetor, setTreatySetor] = useState(1);
   const [treatySistema, setTreatySistema] = useState(1);
+  const [indefinido, setIndefinido] = useState(true);
+  const [inicio, setInicio] = useState("");
+  const [fim, setFim] = useState("");
   const treatyGalId = (treatySetor - 1) * 6 + treatySistema;
   if (!gov) return LOADING;
   if (!gov.iAmMD) return <div className="panel"><div className="roid-count">Você não é o Ministro da Diplomacia. (Este menu só aparece pra quem ocupa o cargo.)</div></div>;
+
+  function propor() {
+    const startISO = inicio ? new Date(inicio).toISOString() : null;
+    const endISO = indefinido || !fim ? null : new Date(fim).toISOString();
+    act(() => api.treatyAction("propose", treatyGalId, { startISO, endISO }));
+  }
+
+  // Rótulo de status + prazo pra cada tratado na lista.
+  function statusLabel(t: NonNullable<typeof gov>["treaties"][number]): string {
+    if (t.status !== "active") return t.proposedByMe ? "⏳ aguardando a outra galáxia assinar" : "📨 proposta recebida — assine pra fechar";
+    if (t.phase === "scheduled") return "🗓️ assinado — começa " + fmtDT(t.startISO);
+    if (t.phase === "ended") return "⌛ encerrado (prazo acabou)";
+    return "✅ vigente" + (t.indefinite ? " (indefinido)" : " até " + fmtDT(t.endISO));
+  }
+
   return (
     <div className="panel">
       <h2>🕊️ Ministro da Diplomacia</h2>
-      <div className="cost">Tratados de não-agressão entre galáxias (ambas precisam aceitar). Com tratado ativo, ninguém ataca a outra galáxia.</div>
-      <div style={{ display: "flex", gap: 6, alignItems: "center", margin: "8px 0" }}>
+      <div className="cost">Pactos de não-agressão (NAP) entre galáxias. Os <b>dois</b> Ministros da Diplomacia precisam assinar pra fechar. Enquanto o pacto estiver <b>vigente</b>, ninguém pode atacar a outra galáxia. Dá pra definir <b>início e fim</b> (data/hora) ou deixar por tempo <b>indefinido</b>.</div>
+
+      <div style={{ display: "flex", gap: 6, alignItems: "center", margin: "10px 0 6px" }}>
         <span className="roid-count">Galáxia (setor:paralelo)</span>
         <input type="number" min={1} max={5} value={treatySetor} title="Setor (1-5)" onChange={(e) => setTreatySetor(Math.max(1, Math.min(5, Number(e.target.value))))} style={{ width: 56, margin: 0, padding: "4px 8px" }} />
         <span>:</span>
         <input type="number" min={1} max={6} value={treatySistema} title="Paralelo (1-6)" onChange={(e) => setTreatySistema(Math.max(1, Math.min(6, Number(e.target.value))))} style={{ width: 56, margin: 0, padding: "4px 8px" }} />
-        <button onClick={() => act(() => api.treatyAction("propose", treatyGalId))}>propor tratado</button>
       </div>
-      {(gov.treaties?.length ?? 0) === 0 ? <div className="roid-count">Nenhum tratado.</div> : (
+
+      <div style={{ display: "flex", gap: 14, alignItems: "flex-end", flexWrap: "wrap", margin: "4px 0 8px" }}>
+        <label style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+          <span className="roid-count">Início (opcional)</span>
+          <input type="datetime-local" value={inicio} onChange={(e) => setInicio(e.target.value)} style={{ margin: 0, padding: "4px 8px" }} />
+        </label>
+        <label style={{ display: "flex", flexDirection: "column", gap: 2, opacity: indefinido ? 0.4 : 1 }}>
+          <span className="roid-count">Fim</span>
+          <input type="datetime-local" value={fim} disabled={indefinido} onChange={(e) => setFim(e.target.value)} style={{ margin: 0, padding: "4px 8px" }} />
+        </label>
+        <label style={{ display: "flex", gap: 6, alignItems: "center", cursor: "pointer" }}>
+          <input type="checkbox" checked={indefinido} onChange={(e) => setIndefinido(e.target.checked)} style={{ margin: 0 }} />
+          <span className="roid-count">tempo indefinido</span>
+        </label>
+        <button onClick={propor}>propor pacto</button>
+      </div>
+
+      {(gov.treaties?.length ?? 0) === 0 ? <div className="roid-count">Nenhum pacto.</div> : (
         <table>
-          <thead><tr><th>Galáxia</th><th>Status</th><th></th></tr></thead>
+          <thead><tr><th>Galáxia</th><th>Situação</th><th>Prazo</th><th></th></tr></thead>
           <tbody>
             {gov.treaties!.map((t) => (
               <tr key={t.other}>
                 <td>Galáxia {t.otherCoord ?? t.other}</td>
-                <td className="roid-count">{t.status === "active" ? "✅ ativo" : t.proposedByMe ? "⏳ aguardando aceite deles" : "📨 proposta recebida"}</td>
+                <td className="roid-count">{statusLabel(t)}</td>
+                <td className="roid-count">{t.startISO || t.endISO ? `${fmtDT(t.startISO)} → ${t.indefinite ? "∞" : fmtDT(t.endISO)}` : (t.indefinite ? "∞ indefinido" : "—")}</td>
                 <td>
-                  {t.status === "proposed" && !t.proposedByMe && <button onClick={() => act(() => api.treatyAction("accept", t.other))}>aceitar</button>}{" "}
+                  {t.status === "proposed" && !t.proposedByMe && <button onClick={() => act(() => api.treatyAction("accept", t.other))}>✍️ assinar</button>}{" "}
                   <button onClick={() => act(() => api.treatyAction("cancel", t.other))}>cancelar</button>
                 </td>
               </tr>

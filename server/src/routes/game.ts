@@ -852,13 +852,21 @@ gameRouter.post("/galaxy/flag", async (req: AuthedRequest, res) => {
 
 // Diplomacia (MD): tratados de não-agressão entre galáxias.
 gameRouter.post("/galaxy/treaty/:action", async (req: AuthedRequest, res) => {
-  const parsed = z.object({ otherGalaxy: z.number().int().min(1) }).safeParse(req.body);
+  const parsed = z.object({
+    otherGalaxy: z.number().int().min(1),
+    startISO: z.string().datetime().nullish(),
+    endISO: z.string().datetime().nullish(),
+  }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Pedido invalido" });
   const planet = await myPlanet(req.userId!);
   if (!planet) return res.status(404).json({ error: "Planeta nao encontrado" });
-  const fn = req.params.action === "propose" ? proposeTreaty : req.params.action === "accept" ? acceptTreaty : req.params.action === "cancel" ? cancelTreaty : null;
-  if (!fn) return res.status(400).json({ error: "Acao invalida" });
-  try { await fn(planet.id, parsed.data.otherGalaxy); }
+  const { otherGalaxy, startISO, endISO } = parsed.data;
+  try {
+    if (req.params.action === "propose") await proposeTreaty(planet.id, otherGalaxy, { startISO, endISO });
+    else if (req.params.action === "accept") await acceptTreaty(planet.id, otherGalaxy);
+    else if (req.params.action === "cancel") await cancelTreaty(planet.id, otherGalaxy);
+    else return res.status(400).json({ error: "Acao invalida" });
+  }
   catch (e: any) { return res.status(400).json({ error: e.message ?? "Falha" }); }
   res.json(await govView(planet.id));
 });
