@@ -47,7 +47,8 @@ function intelToText(intel: any): string {
 function exportToCalc(units: Record<string, number>, race?: string) {
   const clean: Record<string, number> = {};
   for (const [n, q] of Object.entries(units)) { const v = Number(q) || 0; if (v > 0) clean[n] = v; }
-  try { localStorage.setItem("gw_calc_preset", JSON.stringify({ defUnits: clean, race })); } catch {}
+  // add:true → soma na defesa (permite juntar vários defensores de relatórios diferentes)
+  try { localStorage.setItem("gw_calc_preset", JSON.stringify({ defUnits: clean, race, add: true })); } catch {}
   // Se a Ferramentas está montada, ela troca pra aba calculadora sem recarregar.
   const ev = new CustomEvent("gw-open-calc");
   window.dispatchEvent(ev);

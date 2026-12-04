@@ -225,14 +225,15 @@ function Calculadora() {
       if (!raw) return;
       localStorage.removeItem("gw_calc_preset");
       const p = JSON.parse(raw);
+      const add = p?.add === true;
       if (p?.defUnits && typeof p.defUnits === "object") {
-        const u = cleanUnits(p.defUnits); setDef(u);
+        const u = cleanUnits(p.defUnits); putOnSide(u, "d", add);
         if (p?.race) setRace(String(p.race));
-        setHashMsg(`✅ Defesa importada da espionagem: ${fmt(totalOf(u))} nave(s). Monte seu ataque e simule.`);
+        setHashMsg(`✅ Defesa ${add ? "somada da" : "importada da"} espionagem: ${fmt(totalOf(u))} nave(s). Monte seu ataque e simule.`);
       } else if (p?.atkUnits && typeof p.atkUnits === "object") {
-        const u = cleanUnits(p.atkUnits); setAtk(u);
+        const u = cleanUnits(p.atkUnits); putOnSide(u, "a", add);
         if (p?.race) setRace(String(p.race));
-        setHashMsg(`✅ Ataque importado da espionagem: ${fmt(totalOf(u))} nave(s).`);
+        setHashMsg(`✅ Ataque ${add ? "somado da" : "importado da"} espionagem: ${fmt(totalOf(u))} nave(s).`);
       } else if (p?.defHash) { setHash(String(p.defHash)); setTimeout(() => loadHash(String(p.defHash)), 0); }
     } catch {}
   }
@@ -291,61 +292,84 @@ function Calculadora() {
     return out;
   };
 
-  // Carrega o relatório pelo hash e lista as FONTES de naves (base + cada frota).
-  // O jogador escolhe DEPOIS qual fonte entra, e se vai pro ataque ou pra defesa.
+  // Carrega UM OU VÁRIOS relatórios (códigos separados por ";") e ACUMULA as FONTES
+  // de naves de todos (base + cada frota de cada código). Assim dá pra somar vários
+  // atacantes e vários defensores de espionagens diferentes (pedido do FC). O jogador
+  // escolhe DEPOIS cada fonte (somar no ataque/defesa) ou importa tudo de uma vez.
   async function loadHash(preset?: string) {
-    const h = (preset ?? hash).trim().toUpperCase();
-    if (!h) return;
-    if (preset) setHash(h);
+    const raw = (preset ?? hash).trim().toUpperCase();
+    if (!raw) return;
+    if (preset) setHash(raw);
+    const codes = raw.split(/[;\s,]+/).map((c) => c.trim()).filter(Boolean);
     setHashBusy(true); setHashMsg(""); setErr(""); setHashSources([]); setHashInfo(null);
     try {
-      const r = await api.spyLookup(h);
-      const intel = r.intel ?? {};
       const sources: { label: string; detail?: string; units: Record<string, number>; total: number }[] = [];
-      // Agente Militar (M): só o total de naves do alvo (sem separar por frota).
-      if (Array.isArray(intel.ships)) {
-        const u: Record<string, number> = {};
-        for (const s of intel.ships) { const v = Number(s.count) || 0; if (v > 0) u[s.name] = (u[s.name] || 0) + v; }
-        if (totalOf(u) > 0) sources.push({ label: "Frota total do alvo", detail: "visão Militar (M)", units: u, total: totalOf(u) });
+      const bad: string[] = [];
+      let firstInfo: { targetName: string; targetCoords: string; commander?: string; race?: string } | null = null;
+      let lastRace: string | undefined;
+      for (const h of codes) {
+        let r: Awaited<ReturnType<typeof api.spyLookup>>;
+        try { r = await api.spyLookup(h); } catch { bad.push(h); continue; }
+        const intel = r.intel ?? {};
+        // prefixo com o alvo quando há mais de um código, pra não confundir as frotas.
+        const pre = codes.length > 1 ? `${r.targetName} (${r.targetCoords}) · ` : "";
+        if (Array.isArray(intel.ships)) {
+          const u: Record<string, number> = {};
+          for (const s of intel.ships) { const v = Number(s.count) || 0; if (v > 0) u[s.name] = (u[s.name] || 0) + v; }
+          if (totalOf(u) > 0) sources.push({ label: `${pre}Frota total`, detail: "visão Militar (M)", units: u, total: totalOf(u) });
+        }
+        if (intel.base) { const u = cleanUnits(intel.base); if (totalOf(u) > 0) sources.push({ label: `${pre}Naves na base`, units: u, total: totalOf(u) }); }
+        if (Array.isArray(intel.fleets)) for (const f of intel.fleets) {
+          const u = cleanUnits(f?.units); if (totalOf(u) === 0) continue;
+          const det = [f.status, f.target && f.target !== "—" ? `→ ${f.target}` : "", f.ticksRemaining ? `${f.ticksRemaining}t` : ""].filter(Boolean).join(" · ");
+          sources.push({ label: `${pre}${f.name || "Frota"}`, detail: det || undefined, units: u, total: totalOf(u) });
+        }
+        if (!firstInfo) firstInfo = { targetName: r.targetName, targetCoords: r.targetCoords, commander: intel.commander, race: intel.race };
+        if (intel.race) lastRace = intel.race;
       }
-      // Agente Duplo (D): base + cada frota em movimento, separadas.
-      if (intel.base) { const u = cleanUnits(intel.base); if (totalOf(u) > 0) sources.push({ label: "Naves na base", units: u, total: totalOf(u) }); }
-      if (Array.isArray(intel.fleets)) for (const f of intel.fleets) {
-        const u = cleanUnits(f?.units); if (totalOf(u) === 0) continue;
-        const det = [f.status, f.target && f.target !== "—" ? `→ ${f.target}` : "", f.ticksRemaining ? `${f.ticksRemaining}t` : ""].filter(Boolean).join(" · ");
-        sources.push({ label: f.name || "Frota", detail: det || undefined, units: u, total: totalOf(u) });
-      }
+      if (bad.length) setHashMsg(`⚠️ Não encontrado(s): ${bad.join(", ")}`);
       if (sources.length === 0) {
-        setHashMsg("⚠️ Esse relatório não lista as naves do alvo. Use uma espionagem com agente Militar (M) ou Duplo (D), que revelam a frota.");
+        setHashMsg((bad.length ? `⚠️ Não encontrado(s): ${bad.join(", ")}. ` : "") + "Nenhum relatório listou as naves. Use agente Militar (M) ou Duplo (D), que revelam a frota.");
         return;
       }
-      setHashInfo({ targetName: r.targetName, targetCoords: r.targetCoords, commander: intel.commander, race: intel.race });
+      setHashInfo(codes.length > 1
+        ? { targetName: `${codes.length} relatórios`, targetCoords: "vários alvos", commander: undefined, race: lastRace }
+        : firstInfo);
       setHashSources(sources);
       // Alinha a aba de raça com a do alvo, pra facilitar conferir.
-      if (intel.race && races.includes(intel.race)) setRace(intel.race);
+      if (lastRace && races.includes(lastRace)) setRace(lastRace);
       // Veio da Galáxia ("Simular"): já joga a frota do alvo na DEFESA automaticamente
       // (se só há uma fonte; com várias, deixa o jogador escolher qual).
       if (preset && sources.length === 1) {
         setDef({ ...sources[0].units });
-        setHashMsg(`✅ Defesa carregada: ${fmt(sources[0].total)} nave(s) de ${r.targetName}. Monte seu ataque e simule.`);
+        setHashMsg(`✅ Defesa carregada: ${fmt(sources[0].total)} nave(s). Monte seu ataque e simule.`);
       }
     } catch (e: any) {
       setHashMsg(`❌ ${e.message ?? "Código não encontrado"}`);
     } finally { setHashBusy(false); }
   }
 
-  // Joga uma fonte escolhida no lado escolhido (SUBSTITUI o lado).
-  function applySource(units: Record<string, number>, side: "a" | "d") {
-    if (side === "a") setAtk({ ...units }); else setDef({ ...units });
-    setHashMsg(`✅ ${fmt(totalOf(units))} nave(s) → ${side === "a" ? "ATAQUE ⚔️" : "DEFESA 🛡️"}.`);
+  // SOMA um mapa de naves ao lado (acumula com o que já tiver lá) — base do "somar
+  // vários atacantes/defensores". addMode: true = soma; false = substitui.
+  function putOnSide(units: Record<string, number>, side: "a" | "d", addMode: boolean) {
+    const merge = (prev: Record<string, number>) => {
+      const out = addMode ? { ...prev } : {};
+      for (const [n, q] of Object.entries(units)) { const v = Number(q) || 0; if (v > 0) out[n] = (out[n] || 0) + v; }
+      return out;
+    };
+    if (side === "a") setAtk(merge); else setDef(merge);
   }
-  // Soma TODAS as fontes do relatório (base + cada frota) num lado só — pra não precisar
-  // adicionar frota por frota. Substitui o lado pelo total somado.
-  function applyAll(side: "a" | "d") {
+  // Fonte escolhida → lado. Clique normal SOMA (acumula); segurar Alt SUBSTITUI.
+  function applySource(units: Record<string, number>, side: "a" | "d", add = true) {
+    putOnSide(units, side, add);
+    setHashMsg(`✅ ${fmt(totalOf(units))} nave(s) ${add ? "somada(s) ao" : "→"} ${side === "a" ? "ATAQUE ⚔️" : "DEFESA 🛡️"}.`);
+  }
+  // Soma TODAS as fontes do relatório atual (base + cada frota) num lado.
+  function applyAll(side: "a" | "d", add = true) {
     const total: Record<string, number> = {};
     for (const s of hashSources) for (const [n, q] of Object.entries(s.units)) total[n] = (total[n] || 0) + q;
-    if (side === "a") setAtk(total); else setDef(total);
-    setHashMsg(`✅ Tudo importado: ${fmt(totalOf(total))} nave(s) (base + ${hashSources.length - (hashSources.some((s) => s.label === "Naves na base") ? 1 : 0)} frota(s)) → ${side === "a" ? "ATAQUE ⚔️" : "DEFESA 🛡️"}.`);
+    putOnSide(total, side, add);
+    setHashMsg(`✅ Tudo ${add ? "somado ao" : "importado no"} ${side === "a" ? "ATAQUE ⚔️" : "DEFESA 🛡️"}: ${fmt(totalOf(total))} nave(s).`);
   }
 
   // Carrega as MINHAS naves: base (planeta) + cada frota minha. Pra simular sem digitar.
@@ -368,12 +392,12 @@ function Calculadora() {
     } catch (e: any) { setMyMsg(`❌ ${e.message ?? "Falha ao carregar suas naves"}`); }
     finally { setMyBusy(false); }
   }
-  // Soma todas as minhas fontes (base + frotas) num lado.
-  function applyAllMine(side: "a" | "d") {
+  // Soma todas as minhas fontes (base + frotas) num lado (Alt = substituir).
+  function applyAllMine(side: "a" | "d", add = true) {
     const total: Record<string, number> = {};
     for (const s of mySources) for (const [n, q] of Object.entries(s.units)) total[n] = (total[n] || 0) + q;
-    if (side === "a") setAtk(total); else setDef(total);
-    setMyMsg(`✅ Todas as suas naves (${fmt(totalOf(total))}) → ${side === "a" ? "ATAQUE ⚔️" : "DEFESA 🛡️"}.`);
+    putOnSide(total, side, add);
+    setMyMsg(`✅ Suas naves (${fmt(totalOf(total))}) ${add ? "somadas ao" : "→"} ${side === "a" ? "ATAQUE ⚔️" : "DEFESA 🛡️"}.`);
   }
 
   const VERDICT: Record<SimResult["winner"], string> = {
@@ -442,9 +466,9 @@ function Calculadora() {
           <div>
             {mySources.length > 1 && (
               <div style={{ display: "flex", gap: 8, marginBottom: 8, flexWrap: "wrap" }}>
-                <b className="roid-count" style={{ alignSelf: "center" }}>Adicionar TODAS ({fmt(mySources.reduce((a, s) => a + s.total, 0))} naves):</b>
-                <button onClick={() => applyAllMine("a")} style={{ padding: "4px 12px" }}>⚔️ Ataque</button>
-                <button onClick={() => applyAllMine("d")} style={{ padding: "4px 12px" }}>🛡️ Defesa</button>
+                <b className="roid-count" style={{ alignSelf: "center" }}>Somar TODAS ({fmt(mySources.reduce((a, s) => a + s.total, 0))} naves):</b>
+                <button onClick={(e) => applyAllMine("a", !e.altKey)} title="Soma no ATAQUE (Alt = substituir)" style={{ padding: "4px 12px" }}>⚔️ Ataque</button>
+                <button onClick={(e) => applyAllMine("d", !e.altKey)} title="Soma na DEFESA (Alt = substituir)" style={{ padding: "4px 12px" }}>🛡️ Defesa</button>
               </div>
             )}
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -455,8 +479,8 @@ function Calculadora() {
                     {s.detail && <span className="roid-count" style={{ fontSize: 11 }}> · {s.detail}</span>}
                     <div className="roid-count" style={{ fontSize: 11, opacity: 0.8 }}>{Object.entries(s.units).map(([n, q]) => `${fmt(q)}× ${n}`).join(" · ")}</div>
                   </div>
-                  <button onClick={() => applySource(s.units, "a")} style={{ padding: "4px 10px" }}>⚔️ Ataque</button>
-                  <button onClick={() => applySource(s.units, "d")} style={{ padding: "4px 10px" }}>🛡️ Defesa</button>
+                  <button onClick={(e) => applySource(s.units, "a", !e.altKey)} title="Soma no ATAQUE (Alt = substituir)" style={{ padding: "4px 10px" }}>⚔️ +Ataque</button>
+                  <button onClick={(e) => applySource(s.units, "d", !e.altKey)} title="Soma na DEFESA (Alt = substituir)" style={{ padding: "4px 10px" }}>🛡️ +Defesa</button>
                 </div>
               ))}
             </div>
@@ -468,12 +492,13 @@ function Calculadora() {
       {/* Importar frota de uma espionagem (evita digitar nave por nave). */}
       <div style={{ background: "rgba(37,211,255,0.06)", border: "1px solid var(--border)", borderRadius: 8, padding: "10px 12px", marginBottom: 12 }}>
         <div className="cost" style={{ marginBottom: 8 }}>
-          🛰️ <b>Importar de uma espionagem</b> — cole o <b>código (hash)</b> de um relatório <b>Militar (M)</b> ou <b>Duplo (D)</b>, carregue e escolha qual frota entra no <b>ataque ⚔️</b> ou na <b>defesa 🛡️</b>.
+          🛰️ <b>Importar de espionagens</b> — cole um ou <b>vários códigos (hash)</b> separados por <b>;</b> de relatórios <b>Militar (M)</b> ou <b>Duplo (D)</b>. Cada frota <b>SOMA</b> no lado escolhido, então dá pra juntar <b>vários atacantes</b> e <b>vários defensores</b>. <span className="roid-count">(segure <b>Alt</b> ao clicar pra substituir em vez de somar)</span>
         </div>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
           <input value={hash} onChange={(e) => setHash(e.target.value.toUpperCase())} onKeyDown={(e) => { if (e.key === "Enter") loadHash(); }}
-            placeholder="código da espionagem (ex: A1B2C3)" maxLength={16} style={{ width: 240, margin: 0, padding: "6px 8px" }} />
+            placeholder="código(s): A1B2C3 ; D4E5F6" maxLength={120} style={{ width: 280, margin: 0, padding: "6px 8px" }} />
           <button disabled={hashBusy || !hash.trim()} onClick={() => loadHash()}>{hashBusy ? "carregando…" : "carregar"}</button>
+          {(totA > 0 || totD > 0) && <button className="link" title="Zera o ataque e a defesa montados" onClick={() => { setAtk({}); setDef({}); setHashMsg("Ataque e defesa zerados."); }}>limpar frotas</button>}
         </div>
 
         {hashInfo && hashSources.length > 0 && (
@@ -485,9 +510,9 @@ function Calculadora() {
             {/* Botão ADICIONAR TUDO: soma base + todas as frotas de uma vez (pedido do jogador). */}
             {hashSources.length > 1 && (
               <div style={{ display: "flex", gap: 8, marginBottom: 8, flexWrap: "wrap" }}>
-                <b className="roid-count" style={{ alignSelf: "center" }}>Adicionar TUDO ({fmt(hashSources.reduce((a, s) => a + s.total, 0))} naves):</b>
-                <button onClick={() => applyAll("a")} title="Soma base + todas as frotas no ATAQUE" style={{ padding: "4px 12px" }}>⚔️ Ataque</button>
-                <button onClick={() => applyAll("d")} title="Soma base + todas as frotas na DEFESA" style={{ padding: "4px 12px" }}>🛡️ Defesa</button>
+                <b className="roid-count" style={{ alignSelf: "center" }}>Somar TUDO ({fmt(hashSources.reduce((a, s) => a + s.total, 0))} naves):</b>
+                <button onClick={(e) => applyAll("a", !e.altKey)} title="Soma tudo no ATAQUE (Alt = substituir)" style={{ padding: "4px 12px" }}>⚔️ Ataque</button>
+                <button onClick={(e) => applyAll("d", !e.altKey)} title="Soma tudo na DEFESA (Alt = substituir)" style={{ padding: "4px 12px" }}>🛡️ Defesa</button>
               </div>
             )}
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -498,8 +523,8 @@ function Calculadora() {
                     {s.detail && <span className="roid-count" style={{ fontSize: 11 }}> · {s.detail}</span>}
                     <div className="roid-count" style={{ fontSize: 11, opacity: 0.8 }}>{Object.entries(s.units).map(([n, q]) => `${fmt(q)}× ${n}`).join(" · ")}</div>
                   </div>
-                  <button onClick={() => applySource(s.units, "a")} title="Importar esta frota para o ATAQUE" style={{ padding: "4px 10px" }}>⚔️ Ataque</button>
-                  <button onClick={() => applySource(s.units, "d")} title="Importar esta frota para a DEFESA" style={{ padding: "4px 10px" }}>🛡️ Defesa</button>
+                  <button onClick={(e) => applySource(s.units, "a", !e.altKey)} title="Somar esta frota no ATAQUE (Alt = substituir)" style={{ padding: "4px 10px" }}>⚔️ +Ataque</button>
+                  <button onClick={(e) => applySource(s.units, "d", !e.altKey)} title="Somar esta frota na DEFESA (Alt = substituir)" style={{ padding: "4px 10px" }}>🛡️ +Defesa</button>
                 </div>
               ))}
             </div>
