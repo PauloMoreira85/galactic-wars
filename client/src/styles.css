@@ -924,6 +924,10 @@ td { font-family: var(--mono); }
   border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #04060d; }
 .g3d-wrap.full { position: fixed; inset: 0; width: 100vw; height: 100vh;
   border: none; border-radius: 0; z-index: 50; }
+.g3d-lost { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 10px; text-align: center;
+  background: rgba(4,6,13,0.82); color: var(--ink); font-size: 14px; padding: 20px; }
+.g3d-lost button { margin: 0; }
 .g3d-title { position: absolute; top: 14px; left: 16px; z-index: 2;
   font-weight: 700; font-size: 15px; letter-spacing: .5px; color: var(--ink);
   text-shadow: 0 1px 6px #000; pointer-events: none;

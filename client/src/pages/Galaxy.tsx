@@ -1,8 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, lazy, Suspense } from "react";
 import { api, REFRESH_MS, type PlanetView } from "../api";
 import { CoordLink } from "../components/CoordLink";
 import { IntelReport } from "../components/IntelReport";
 import { UniverseMap } from "../components/UniverseMap";
+import type { Planet3D, Fleet3D } from "../components/GalaxyMap3D";
+
+// Mapa 3D carregado só quando o jogador escolhe a visão 3D (chunk pesado, lazy).
+const GalaxyMap3D = lazy(() => import("../components/GalaxyMap3D"));
 
 function fmt(n: number) {
   return n.toLocaleString("pt-BR");
@@ -77,8 +81,8 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
   }, []);
   useEffect(() => { api.markSeen("galaxy"); }, []); // missão tutorial
   // Visão: universo (grade toda) · vizinhanca (+2t) · mapa (radar da galáxia) · lista.
-  const [gview, setGview] = useState<"universe" | "vizinhanca" | "map" | "list">(() => { try { return (localStorage.getItem("gw_galaxy_view") as any) || "map"; } catch { return "map"; } });
-  function setGalaxyView(v: "universe" | "vizinhanca" | "map" | "list") { setGview(v); try { localStorage.setItem("gw_galaxy_view", v); } catch {} }
+  const [gview, setGview] = useState<"universe" | "vizinhanca" | "map" | "3d" | "list">(() => { try { return (localStorage.getItem("gw_galaxy_view") as any) || "map"; } catch { return "map"; } });
+  function setGalaxyView(v: "universe" | "vizinhanca" | "map" | "3d" | "list") { setGview(v); try { localStorage.setItem("gw_galaxy_view", v); } catch {} }
   const [mapSel, setMapSel] = useState<number | null>(null); // planeta selecionado no mapa
   // Dados do universo (grade de galáxias) — carregado quando entra na visão universo.
   const [universe, setUniverse] = useState<Awaited<ReturnType<typeof api.universe>> | null>(null);
@@ -226,6 +230,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
             <button className={gview === "universe" ? "active" : ""} onClick={() => setGalaxyView("universe")}>🌌 Universo</button>
             <button className={gview === "vizinhanca" ? "active" : ""} onClick={() => setGalaxyView("vizinhanca")}>🧭 Vizinhança</button>
             <button className={gview === "map" ? "active" : ""} onClick={() => setGalaxyView("map")}>🗺️ Galáxia</button>
+            <button className={gview === "3d" ? "active" : ""} onClick={() => setGalaxyView("3d")}>🪐 3D</button>
             <button className={gview === "list" ? "active" : ""} onClick={() => setGalaxyView("list")}>📋 Lista</button>
           </div>
         </div>
@@ -392,6 +397,49 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
                   </div>
                 );
               })()}
+            </div>
+          );
+        })()}
+
+        {gview === "3d" && data && (() => {
+          // Monta os planetas reais da galáxia pro mapa 3D (usa as skins reais).
+          const planets3d: Planet3D[] = data.slots.filter((sl) => sl.occupied).map((sl) => {
+            const coord = `${galaxy}:${system}:${sl.slot}`;
+            let status: Planet3D["status"] = "neutral";
+            if (coord === myCoords) status = "self";
+            else if (sameGalaxy || (myAllianceTag && sl.allianceTag === myAllianceTag)) status = "ally";
+            else if (attackRange(sl)?.ok) status = "enemy";
+            return {
+              slot: sl.slot, name: sl.name ?? "", commander: sl.commander ?? "",
+              race: "Humanos", roids: sl.roids ?? 0, score: sl.score ?? 0,
+              status, coord, online: sl.online === true, skin: sl.skin ?? "terra",
+            };
+          });
+          // Frotas a caminho de planetas deste sistema → setas no mapa.
+          const fleets3d: Fleet3D[] = traffic
+            .filter((f) => { const [tg, ts] = f.target.split(":").map(Number); return tg === galaxy && ts === system && f.ships > 0; })
+            .map((f) => {
+              const [og, os, oslot] = f.origin.split(":").map(Number);
+              const toSlot = Number(f.target.split(":")[2]);
+              const fromSlot = (og === galaxy && os === system) ? oslot : null;
+              return { fromSlot, toSlot, mission: f.mission === "attack" ? "attack" : "defense" } as Fleet3D;
+            });
+          return (
+            <div>
+              <div className="gmap-legend" style={{ marginBottom: 8 }}>
+                <span><i className="dot" style={{ background: "#4ea8ff" }} />você</span>
+                <span><i className="dot" style={{ background: "#36e0a0" }} />aliado</span>
+                <span><i className="dot" style={{ background: "#ff5a5a" }} />alvo</span>
+                <span>· arraste pra girar · clique num planeta pra ver</span>
+              </div>
+              <Suspense fallback={<div className="roid-count" style={{ padding: 24 }}>Carregando o mapa 3D…</div>}>
+                <GalaxyMap3D
+                  name={`Galáxia ${data?.name ?? `${galaxy}:${system}`}`}
+                  planets={planets3d}
+                  fleets={fleets3d}
+                  onPlanetClick={(p) => setMapSel(p.slot)}
+                />
+              </Suspense>
             </div>
           );
         })()}
