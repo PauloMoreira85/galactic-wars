@@ -98,6 +98,9 @@ async function planetView(userId: string) {
     include: { user: { select: { username: true, race: true, avatar: true, raceRound: true, onlineMs: true } } },
   });
   if (!planet) return null;
+  // Planeta "abandonado" (o dono já pediu exclusão; só espera os combates nele
+  // resolverem). Trata como se não existisse — o jogador já saiu do jogo.
+  if (planet.pendingDeleteTick > 0) return null;
   const state = await prisma.gameState.findUnique({ where: { id: 1 } });
   // Ciclo diário: se o round atual (roundStartAt) != round da última escolha de
   // raça, o player precisa (re)escolher a raça antes de jogar (tela obrigatória).

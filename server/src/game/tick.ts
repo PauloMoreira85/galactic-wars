@@ -10,6 +10,7 @@ import { addNews } from "./news.js";
 import { moraleMult, decayAndClampMorale, MORALE_DECAY_EVERY } from "./morale.js";
 import { softResetRound } from "./round.js";
 import { runBotsTick } from "./bots.js";
+import { finalizePendingDeletes } from "./deleteplanet.js";
 import { NEWBIE_PROTECTION_TICKS } from "./constants.js";
 import { pushToUser } from "./push.js";
 
@@ -130,6 +131,7 @@ async function applyTicks(fromTick: number, toTick: number) {
     await launchScheduledFleets(t); // frotas agendadas partem antes de processar viagens
     await processFleets(t);
     await resolveSabotages(t);
+    await finalizePendingDeletes(t); // remove planetas "abandonados" sem mais combate
     await runBotsTick(t); // RUR: bots ativos crescem (no-op fora do RUR)
     if (t % MORALE_DECAY_EVERY === 0) await decayAndClampMorale(); // moral decai -1 a cada 5 ticks
   }

@@ -126,6 +126,11 @@ model Planet {
   isBot     Boolean @default(false)
   botActive Boolean @default(false)
 
+  // Exclusão adiada: quando o dono pede pra excluir mas ainda há ataques nele ou
+  // indo até ele, o planeta vira "abandonado" (pendingDeleteTick > 0). Os combates
+  // resolvem normalmente e o tick remove o planeta de vez quando não sobra ataque.
+  pendingDeleteTick Int @default(0)
+
   buildOrders BuildOrder[]
   fleets      Fleet[]
 
