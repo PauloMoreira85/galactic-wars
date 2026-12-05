@@ -136,7 +136,8 @@ export async function executeSabotage(saboteurPlanetId: string, target: { galaxy
   const myAE = parseAgents(me.agents)["AE"] ?? 0;
   // Fase 1 (bgnweb): chance com especialização racial — bônus ofensivo da raça do
   // sabotador e resistência da raça do alvo, conforme a categoria da sabotagem.
-  let succ = sabotageChance(myAE, me.user.race, tgtCE, tgtRoids, tgt.user.race, def.category);
+  const baseSucc = sabotageChance(myAE, me.user.race, tgtCE, tgtRoids, tgt.user.race, def.category);
+  let succ = baseSucc;
   // Diminishing returns (bgnweb, princípio 4): a MESMA sabotagem repetida no mesmo alvo
   // em pouco tempo rende cada vez menos — o alvo já está prevenido. Cada sucesso do
   // mesmo tipo nos últimos DR_WINDOW ticks corta DR_STEP da chance (piso DR_FLOOR).
@@ -146,6 +147,8 @@ export async function executeSabotage(saboteurPlanetId: string, target: { galaxy
     targetGalaxy: target.galaxy, targetSystem: target.system, targetSlot: target.slot,
   } });
   if (recent > 0) succ = Math.max(succ * DR_FLOOR, succ * (1 - DR_STEP * recent));
+  // O DR foi o que derrubou a chance? (a base era boa, mas caiu por repetição)
+  const drCut = recent > 0 && baseSucc - succ > 0.1;
   const coord = `${target.galaxy}:${target.system}:${target.slot}`;
   const meCoord = `${me.galaxy}:${me.system}:${me.slot}`;
   const meNome = `${me.name} (${meCoord})`;
@@ -156,11 +159,17 @@ export async function executeSabotage(saboteurPlanetId: string, target: { galaxy
     //  • CE>0  → a contra-espionagem REAL do alvo barrou.
     //  • senão → faltou força (AE baixo pros roids do alvo).
     const chancePct = Math.round(succ * 100);
+    const basePct = Math.round(baseSucc * 100);
     let saboteurMsg: string;
     let detail: string;
     if (myAE <= 0) {
       saboteurMsg = `❌ Sua sabotagem (${def.name}) em ${tgt.name} (${coord}) falhou: você não tem Agente de Espionagem (AE). Treine AE na Inteligência.`;
       detail = "sem Agente de Espionagem (AE)";
+    } else if (drCut) {
+      // A chance caiu por REPETIÇÃO (diminishing returns), não por falta de AE nem
+      // por CE do alvo. Deixa isso claro pra não mandar o jogador treinar AE à toa.
+      saboteurMsg = `⏳ Sua sabotagem (${def.name}) em ${tgt.name} (${coord}) falhou: o alvo já está PREVENIDO (você repetiu essa sabotagem nele há pouco). A chance caiu de ${basePct}% pra ${chancePct}% — espere alguns ticks ou varie a sabotagem.`;
+      detail = "alvo prevenido (repetição recente)";
     } else if (tgtCE > 0) {
       saboteurMsg = `🛡️ Sua sabotagem (${def.name}) em ${tgt.name} (${coord}) foi barrada pela contra-espionagem do alvo (chance era ${chancePct}%).`;
       detail = "barrada pela contra-espionagem do alvo";
