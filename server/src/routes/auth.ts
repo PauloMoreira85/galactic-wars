@@ -126,9 +126,9 @@ authRouter.post("/register", async (req, res) => {
   }
   const { email, username, password, planetName, preposition, race, whatsapp, fullName } = parsed.data;
 
-  const exists = await prisma.user.findFirst({
-    where: { OR: [{ email }, { username }] },
-  });
+  // Checa duplicata ignorando maiúsculas/minúsculas (não pode existir "jah" e
+  // "JAH" — senão o login case-insensitive ficaria ambíguo).
+  const exists = (await findUserByLogin(email)) ?? (await findUserByLogin(username));
   if (exists) {
     return res.status(409).json({ error: "Email ou nome de usuario ja em uso" });
   }
@@ -182,6 +182,16 @@ const loginSchema = z.object({
   password: z.string(),
 });
 
+// Acha o usuário por e-mail OU username, ignorando maiúsculas/minúsculas.
+// Usa SQL cru com LOWER() porque o SQLite no Prisma não suporta mode:"insensitive".
+async function findUserByLogin(login: string): Promise<{ id: string; username: string; email: string; password: string } | null> {
+  const rows = await prisma.$queryRaw<{ id: string; username: string; email: string; password: string }[]>`
+    SELECT id, username, email, password FROM User
+    WHERE LOWER(username) = LOWER(${login}) OR LOWER(email) = LOWER(${login})
+    LIMIT 1`;
+  return rows[0] ?? null;
+}
+
 authRouter.post("/login", async (req, res) => {
   const parsed = loginSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -189,9 +199,9 @@ authRouter.post("/login", async (req, res) => {
   }
   const { login, password } = parsed.data;
 
-  const user = await prisma.user.findFirst({
-    where: { OR: [{ email: login }, { username: login }] },
-  });
+  // Login case-insensitive (SQLite não tem mode:insensitive do Prisma): compara
+  // por LOWER(). "JaH", "jah" e "JAH" chegam no mesmo usuário.
+  const user = await findUserByLogin(login);
   if (!user || !(await bcrypt.compare(password, user.password))) {
     return res.status(401).json({ error: "Credenciais invalidas" });
   }
@@ -208,7 +218,7 @@ authRouter.post("/forgot", async (req, res) => {
   const parsed = z.object({ login: z.string().min(1) }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Informe e-mail ou usuário" });
   const { login } = parsed.data;
-  const user = await prisma.user.findFirst({ where: { OR: [{ email: login }, { username: login }] } });
+  const user = await findUserByLogin(login);
   if (user) {
     const token = randomBytes(24).toString("hex");
     const expires = new Date(Date.now() + 60 * 60 * 1000); // 1h
