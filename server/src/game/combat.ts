@@ -882,10 +882,11 @@ export async function finalize(fleetId: string, tick: number, quiet = false) {
         where: { galaxy_system_slot: { galaxy: fleet.targetGalaxy, system: fleet.targetSystem, slot: fleet.targetSlot } },
         select: { id: true },
       });
-      if (tgt0) await addNews(tgt0.id, tick, `🏳️ Um ataque a caminho recuou — o atacante desistiu antes de chegar`);
+      const atkLabel = atkP ? `${atkP.name} (${atkP.galaxy}:${atkP.system}:${atkP.slot})` : "um atacante";
+      if (tgt0) await addNews(tgt0.id, tick, `🏳️ O ataque de ${atkLabel} recuou — desistiu antes de chegar`);
       await notifyDefendersAttackEnded(
         { galaxy: fleet.targetGalaxy, system: fleet.targetSystem, slot: fleet.targetSlot },
-        tick, "Um ataque recuou", tgt0?.id);
+        tick, `O ataque de ${atkLabel} recuou`, tgt0?.id);
     }
     return;
   }
@@ -920,10 +921,11 @@ export async function finalize(fleetId: string, tick: number, quiet = false) {
       // Avisa o ALVO e os defensores só se a frota era VISÍVEL no radar (se era
       // invisível, o alvo nunca soube da ameaça — avisar do recuo vazaria).
       if (radarVisibleCount(atkSurv) > 0) {
-        if (tgt) await addNews(tgt.id, tick, `🏳️ Um ataque a caminho recuou — o atacante desistiu antes de chegar`);
+        const atkLabel = atkP ? `${atkP.name} (${atkP.galaxy}:${atkP.system}:${atkP.slot})` : "um atacante";
+        if (tgt) await addNews(tgt.id, tick, `🏳️ O ataque de ${atkLabel} recuou — desistiu antes de chegar`);
         await notifyDefendersAttackEnded(
           { galaxy: fleet.targetGalaxy, system: fleet.targetSystem, slot: fleet.targetSlot },
-          tick, "Um ataque recuou", tgt?.id);
+          tick, `O ataque de ${atkLabel} recuou`, tgt?.id);
       }
     } else {
       // Defesa recuada (o reforço voltou antes de chegar ao aliado).
