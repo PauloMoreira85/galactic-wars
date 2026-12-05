@@ -1089,7 +1089,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {groupUnitsByRace(view.units, view.race.name).map((grp) => (
+                  {groupUnitsByRace(view.units, view.race.table).map((grp) => (
                     <Fragment key={grp.race}>
                       {grp.showHeader && (
                         <tr className="ship-race-head">

@@ -12,7 +12,7 @@ import { createFleet, setFleetComposition, transferUnits, renameFleet, dispatchF
 import { galaxyId, galaxyDecompose, NUM_SETORES, NUM_PARALELOS } from "../game/geo.js";
 import { allocateRurSlot } from "../game/round.js";
 import { recallFleet, BATTLE_TICKS, simulateCombat, roidCapRate } from "../game/combat.js";
-import { unitsOfRace, isUnitUnlocked, CLASS_LABEL, unitByName, shipImage, radarVisibleCount } from "../game/catalog.js";
+import { unitsOfRace, isUnitUnlocked, CLASS_LABEL, unitByName, shipImage, radarVisibleCount, raceTable } from "../game/catalog.js";
 import { UNIT_TABLE } from "../game/unitTable.js";
 import { associadoView, becomeAssociado, changeName, changePlanetName, changeSkin, activateShield, deactivateShield } from "../game/associados.js";
 import { autoExile } from "../game/relocation.js";
@@ -222,7 +222,10 @@ async function planetView(userId: string) {
     commanderAvatar: planet.user.avatar ?? null,
     commanderTitle: `${planet.user.username} ${planet.preposition} ${planet.name}`,
     onlineMs: Number(planet.user.onlineMs ?? 0n), // tempo total no GW (brincadeira do Lythorf)
-    race: { key: race.key, name: race.name, tagline: race.tagline, lore: race.lore, traits: race.traits, img: `/art/races/${race.key}.png` },
+    // `table` = rótulo da raça na TABELA de naves ("Humana", "c-Mech"...), que é o
+    // que cada nave traz em `race`. O front compara por ele pra saber o que é da
+    // SUA raça x capturada (name "Humanos" != table "Humana" marcava tudo errado).
+    race: { key: race.key, name: race.name, table: raceTable(raceKey), tagline: race.tagline, lore: race.lore, traits: race.traits, img: `/art/races/${race.key}.png` },
     planet: {
       id: planet.id, name: planet.name, coords: `${planet.galaxy}:${planet.system}:${planet.slot}`,
       skin: isSkinKey(planet.skin) ? planet.skin : DEFAULT_SKIN,

@@ -137,7 +137,7 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
     ...fleets.flatMap((f) => Object.entries(f.units).filter(([, n]) => (n ?? 0) > 0).map(([nm]) => nm)),
   ]);
   const CLASS_ORDER: Record<string, number> = { Ca: 0, Co: 1, Fr: 2, De: 3, Cr: 4, Na: 5, Ro: 6 };
-  const ownRace = view.race.name;
+  const ownRace = view.race.table; // compara pelo rótulo da TABELA (naves trazem u.race = "Humana" etc.)
   const raceRank = (r: string) => (r === ownRace ? "" : r); // a própria raça primeiro
   const ordenadas = view.units
     .filter((u) => presentes.has(u.name))

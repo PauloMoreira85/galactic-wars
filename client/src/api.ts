@@ -114,6 +114,7 @@ export interface PlanetView {
   onlineMs: number; // tempo total online no GW
   race: RaceInfo & {
     traits: Record<string, unknown>;
+    table: string; // rótulo da raça na tabela de naves ("Humana", "c-Mech"...)
   };
   planet: {
     id: string;
