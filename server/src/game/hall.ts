@@ -9,7 +9,7 @@ const STARTING_ROIDS = STARTING.roidMetalium + STARTING.roidCarbonum + STARTING.
 // Grava o top-3 do round atual no Hall da Fama (antes de um reset).
 // Ranqueia por roids — a mesma métrica do ranking visível no jogo.
 export async function snapshotHallOfFame() {
-  const planets = await prisma.planet.findMany({ include: { user: { select: { username: true, race: true } } } });
+  const planets = await prisma.planet.findMany({ where: { isBot: false }, include: { user: { select: { username: true, race: true } } } });
   if (!planets.length) return;
   const fleets = await prisma.fleet.findMany({ select: { ownerPlanetId: true, units: true } });
   const fleetUnitsBy: Record<string, Record<string, number>> = {};

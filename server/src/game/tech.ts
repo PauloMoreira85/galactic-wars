@@ -144,6 +144,25 @@ export const TECH_BY_KEY: Record<string, TechDef> = Object.fromEntries(TECHS.map
 
 export type TechLevels = Record<string, number>;
 
+// RUR: estado de tech "penúltimo nível de tudo" — destrava TODA a árvore MENOS o
+// último item de cada categoria (na ordem da cadeia). Assim o jogador novo entra
+// com quase tudo pronto e só completa a última tech de cada linha, escolhendo a
+// ordem — sem desenvolver o planeta do zero. Cada item é max:1, então nível = 1.
+export function prefillTechPenultimate(): TechLevels {
+  const byCat = new Map<TechCategory, TechDef[]>();
+  for (const t of TECHS) {
+    const arr = byCat.get(t.category) ?? [];
+    arr.push(t);
+    byCat.set(t.category, arr);
+  }
+  const levels: TechLevels = {};
+  for (const arr of byCat.values()) {
+    // Destrava todos menos o ÚLTIMO da categoria (deixa o player terminar esse).
+    for (let i = 0; i < arr.length - 1; i++) levels[arr[i].key] = arr[i].max;
+  }
+  return levels;
+}
+
 export function levelOf(levels: TechLevels, key: string): number {
   return levels[key] ?? 0;
 }

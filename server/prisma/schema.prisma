@@ -120,6 +120,12 @@ model Planet {
   // Missões de novato já concluídas e recompensadas (JSON array de keys). Evita pagar 2x.
   missionsDone String @default("[]")
 
+  // Bot (RUR): planeta controlado pela máquina, só pra preencher o mundo e dar alvo.
+  // isBot = é bot; botActive = bot "ativo leve" (age no tick: minera/constrói/ataca
+  // outros bots). Bots não entram em ranking de premiação nem no Hall da Fama.
+  isBot     Boolean @default(false)
+  botActive Boolean @default(false)
+
   buildOrders BuildOrder[]
   fleets      Fleet[]
 

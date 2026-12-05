@@ -38,6 +38,20 @@ export const SLOTS_PER_SYSTEM = Number(process.env.SLOTS_PER_SYSTEM ?? 5);
 // Cada galáxia é o par (setor, sistema); os ids 1..30 vêm de galaxyId().
 export const GALAXIES = 30;
 
+// ===== RUR (round rápido) — preenchimento do mundo pra reter o jogador novo =====
+// Tudo gated por env: só liga no deploy do RUR, zero efeito no round principal.
+// RUR_PREFILL: liga tech no penúltimo nível + empurrão de recursos no reset.
+export const RUR_PREFILL = process.env.RUR_PREFILL === "true";
+// Bots por galáxia (0 = sem bots). Com SLOTS_PER_SYSTEM=3, 2 deixa 1 vaga pro player.
+export const RUR_BOTS_PER_GALAXY = Number(process.env.RUR_BOTS_PER_GALAXY ?? 0);
+// Fração (0..1) dos bots que são "ativos leves" (agem no tick). Resto é passivo (alvo).
+export const RUR_BOT_ACTIVE_RATIO = Number(process.env.RUR_BOT_ACTIVE_RATIO ?? 0.3);
+// A cada quantos ticks um bot ativo age (1 ação). Maior = menos custo/menos agressivo.
+export const RUR_BOT_ACT_EVERY = Number(process.env.RUR_BOT_ACT_EVERY ?? 10);
+// Multiplicador dos recursos iniciais do jogador no RUR (empurrão pra fechar as
+// últimas techs rápido). 1 = igual ao normal.
+export const RUR_START_MULT = Number(process.env.RUR_START_MULT ?? 1);
+
 // Auto-exílios por planeta.
 export const MAX_AUTO_EXILES = 3;
 
