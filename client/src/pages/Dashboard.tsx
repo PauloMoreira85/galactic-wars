@@ -479,11 +479,21 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
     ? [{ key: "chatAlianca", label: "🤝 Chat da Aliança" }, { key: "chatAtaque", label: "⚔️ Sala de Ataque" }]
     : [];
   const menuGroups: MenuItem[][] = MENU.map((group) => {
-    let g = group;
+    // Esconde itens ainda não implementados ("soon") — pesavam o menu à toa,
+    // principalmente no celular (foco do RUR).
+    let g = group.filter((it) => !it.soon);
     if (g.some((it) => it.key === "votacao")) g = [...g, ...cargoItems];
     if (g.some((it) => it.key === "chatGalaxia")) g = [...g, ...chatAllyItems];
     return g;
-  });
+  }).filter((g) => g.length > 0);
+
+  // Atalhos da barra inferior no celular (os 4 mais usados + o Menu).
+  const bottomNav: { key: Section; label: string; icon: string }[] = [
+    { key: "planeta", label: "Planeta", icon: "🪐" },
+    { key: "galaxia", label: "Galáxia", icon: "🌌" },
+    { key: "frotas", label: "Frotas", icon: "🚀" },
+    { key: "combates", label: "Combates", icon: "⚔️" },
+  ];
 
   // Todo roid é pago em METALIUM (canon original). planet.nextRoidCost[r] = custo
   // em metalium do próximo roid de r (escala com os roids daquele recurso).
@@ -632,6 +642,27 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
           </button>
         </nav>
       </aside>
+
+      {/* ===== Barra inferior (só celular): atalhos rápidos + Menu ===== */}
+      <nav className="bottom-nav" aria-label="Atalhos">
+        {bottomNav.map((b) => (
+          <button
+            key={b.key}
+            className={`bn-item ${section === b.key ? "active" : ""}`}
+            onClick={() => { setSection(b.key); setMenuOpen(false); }}
+          >
+            <span className="bn-icon">{b.icon}</span>
+            <span className="bn-label">{b.label}</span>
+          </button>
+        ))}
+        <button
+          className={`bn-item ${menuOpen ? "active" : ""}`}
+          onClick={() => setMenuOpen((o) => !o)}
+        >
+          <span className="bn-icon">{menuOpen ? "✕" : "☰"}</span>
+          <span className="bn-label">Menu</span>
+        </button>
+      </nav>
 
       {/* ===== Conteúdo ===== */}
       <main className={`content sec-${section}`}>

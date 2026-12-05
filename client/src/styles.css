@@ -570,6 +570,7 @@ td { font-family: var(--mono); }
 /* Barra mobile (logo + título + ☰) — escondida no desktop */
 .mobile-bar { display: none; }
 .menu-backdrop { display: none; }
+.bottom-nav { display: none; }
 
 @media (max-width: 760px) {
   .layout { flex-direction: column; }
@@ -604,17 +605,37 @@ td { font-family: var(--mono); }
   .sidebar.open { transform: translateX(0); }
   .sidebar-brand { margin-bottom: 12px; }
   .sidebar-logo { max-width: 150px; }
-  /* Dentro do painel, o menu é uma lista vertical normal (não chips) */
+  /* Dentro do painel, o menu é uma lista vertical normal (não chips).
+     Fonte maior no celular pra ficar legível e fácil de tocar. */
   .menu { display: block; }
-  .menu-link { width: 100%; padding: 10px 12px; font-size: 14px; }
+  .menu-link { width: 100%; padding: 13px 14px; font-size: 16px; }
   .menu-link.soon { display: none; }
 
-  .content { padding: 12px 10px 48px; max-width: 100%; }
-  .section-title { font-size: 16px; letter-spacing: 1px; margin: 2px 0 12px; }
+  /* Padding de baixo maior: deixa espaço pra barra inferior fixa não cobrir o conteúdo. */
+  .content { padding: 12px 10px calc(76px + env(safe-area-inset-bottom, 0px)); max-width: 100%; font-size: 15px; }
+  .section-title { font-size: 18px; letter-spacing: 1px; margin: 2px 0 12px; }
   /* Tabelas largas rolam na horizontal dentro do painel */
   .panel { padding: 14px 12px; overflow-x: auto; }
-  table { font-size: 12px; }
-  .panel h2 { font-size: 14px; }
+  table { font-size: 13.5px; }
+  .panel h2 { font-size: 16px; }
+
+  /* ===== Barra inferior fixa: atalhos rápidos (só celular) ===== */
+  .bottom-nav {
+    display: flex; position: fixed; left: 0; right: 0; z-index: 75;
+    bottom: 0; padding-bottom: env(safe-area-inset-bottom, 0px);
+    background: linear-gradient(180deg, rgba(6,16,33,0.98), rgba(3,8,18,0.99));
+    border-top: 1px solid var(--border-strong);
+    box-shadow: 0 -3px 16px rgba(0,0,0,0.55);
+  }
+  .bn-item {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 2px; padding: 8px 2px; margin: 0; min-height: 56px;
+    background: none; border: none; color: var(--muted); cursor: pointer;
+  }
+  .bn-item.active { color: var(--accent); }
+  .bn-item.active .bn-icon { filter: drop-shadow(0 0 6px var(--glow)); }
+  .bn-icon { font-size: 21px; line-height: 1; }
+  .bn-label { font-size: 11px; letter-spacing: 0.3px; }
 
   /* O cabeçalho do comandante + ações rápidas só aparecem na PÁGINA PRINCIPAL
      no celular (nas outras seções, somem pra ganhar espaço). */
