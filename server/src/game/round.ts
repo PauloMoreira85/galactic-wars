@@ -1,5 +1,5 @@
 import { prisma } from "../db.js";
-import { STARTING, SLOTS_PER_SYSTEM, GALAXIES, RUR_PREFILL, RUR_START_MULT, RUR_BOTS_PER_GALAXY } from "./constants.js";
+import { STARTING, SLOTS_PER_SYSTEM, GALAXIES, RUR_PREFILL, RUR_START_RESOURCES, RUR_BOTS_PER_GALAXY } from "./constants.js";
 import { galaxyDecompose } from "./geo.js";
 import { snapshotHallOfFame } from "./hall.js";
 import { prefillTechPenultimate } from "./tech.js";
@@ -42,13 +42,17 @@ export async function softResetRound(roundStartAt?: Date) {
   // RUR: no reset o jogador começa com a árvore quase pronta (penúltimo nível) e um
   // empurrão de recursos, pra fechar as últimas techs rápido no round curto.
   const prefillTech = RUR_PREFILL ? JSON.stringify(prefillTechPenultimate()) : JSON.stringify({});
-  const mult = RUR_PREFILL ? Math.max(1, RUR_START_MULT) : 1;
+  // RUR: recursos iniciais ABSOLUTOS (2 milhões de cada por padrão). Fora do RUR,
+  // os valores normais do STARTING.
+  const startMet = RUR_PREFILL ? RUR_START_RESOURCES : STARTING.metalium;
+  const startCar = RUR_PREFILL ? RUR_START_RESOURCES : STARTING.carbonum;
+  const startPlu = RUR_PREFILL ? RUR_START_RESOURCES : STARTING.plutonium;
 
   // Zera cada planeta REAL para o estado inicial (mantém id, dono, nome e coordenadas).
   const reset = await prisma.planet.updateMany({
     where: { isBot: false },
     data: {
-      metalium: STARTING.metalium * mult, carbonum: STARTING.carbonum * mult, plutonium: STARTING.plutonium * mult,
+      metalium: startMet, carbonum: startCar, plutonium: startPlu,
       roidMetalium: STARTING.roidMetalium, roidCarbonum: STARTING.roidCarbonum, roidPlutonium: STARTING.roidPlutonium,
       shipCaca: 0, shipCorveta: 0, shipFragata: 0, shipDestroyer: 0, shipCruzador: 0, shipNavemae: 0,
       roider1: 0, roider2: 0,

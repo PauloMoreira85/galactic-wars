@@ -49,8 +49,13 @@ export const RUR_BOT_ACTIVE_RATIO = Number(process.env.RUR_BOT_ACTIVE_RATIO ?? 0
 // A cada quantos ticks um bot ativo age (1 ação). Maior = menos custo/menos agressivo.
 export const RUR_BOT_ACT_EVERY = Number(process.env.RUR_BOT_ACT_EVERY ?? 10);
 // Multiplicador dos recursos iniciais do jogador no RUR (empurrão pra fechar as
-// últimas techs rápido). 1 = igual ao normal.
+// últimas techs rápido). 1 = igual ao normal. (Legado — hoje o RUR usa um valor
+// ABSOLUTO, RUR_START_RESOURCES, em vez de multiplicar o STARTING.)
 export const RUR_START_MULT = Number(process.env.RUR_START_MULT ?? 1);
+// Recursos iniciais ABSOLUTOS de cada recurso no RUR (metalium/carbonum/plutonium).
+// Default 2 milhões: o jogador entra com caixa cheio pra jogar a parte boa do
+// round curto. Sobrescrevível por RUR_START_RESOURCES.
+export const RUR_START_RESOURCES = Number(process.env.RUR_START_RESOURCES ?? 2_000_000);
 
 // Auto-exílios por planeta.
 export const MAX_AUTO_EXILES = 3;

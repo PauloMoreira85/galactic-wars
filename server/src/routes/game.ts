@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma, TX_OPTS, withWrite } from "../db.js";
 import { requireAuth, requireAdmin, type AuthedRequest } from "../auth.js";
-import { RESOURCES, ROID_PRODUCTION_PER_TICK, nextRoidCost, nextFleetSlotCost, MARKET_FEE, RESOURCE_CAP, NEWBIE_PROTECTION_TICKS, ATTACK_RANGE_MIN_PCT, STARTING, isProtected } from "../game/constants.js";
+import { RESOURCES, ROID_PRODUCTION_PER_TICK, nextRoidCost, nextFleetSlotCost, MARKET_FEE, RESOURCE_CAP, NEWBIE_PROTECTION_TICKS, ATTACK_RANGE_MIN_PCT, STARTING, isProtected, RUR_PREFILL, RUR_START_RESOURCES } from "../game/constants.js";
 import { buildRoid, totalRoids } from "../game/roids.js";
 import { RACES, isRaceKey, RACE_KEYS } from "../game/races.js";
 import { PLANET_SKINS, SKIN_KEYS, DEFAULT_SKIN, isSkinKey } from "../game/skins.js";
@@ -33,7 +33,7 @@ import { SABOTAGES, availableSabotages, executeSabotage, cancelSabotage, sabotag
 import { parseUnits, totalUnits } from "../game/unitmap.js";
 import {
   TECHS, TECH_BY_KEY, levelOf, upgradeCost, upgradeTicks, reqsMet, espionageLevel,
-  miningBonus, travelReductionTicks,
+  miningBonus, travelReductionTicks, prefillTechPenultimate,
 } from "../game/tech.js";
 import { config } from "../config.js";
 import { nextScheduledStart } from "../game/tick.js";
@@ -1642,14 +1642,18 @@ gameRouter.post("/account/race", async (req: AuthedRequest, res) => {
     where: { id: req.userId! },
     data: { race: parsed.data.race, raceRound: roundStartMs != null ? new Date(roundStartMs) : null },
   });
+  // RUR: entra com as tecnologias quase todas feitas (penúltimo nível de cada
+  // linha) e 2 milhões de cada recurso — pra jogar a parte boa do round curto sem
+  // desenvolver do zero. Fora do RUR, começa limpo (tech vazia, recursos padrão).
+  const startRes = RUR_PREFILL ? RUR_START_RESOURCES : null;
   await prisma.planet.update({
     where: { id: planet.id },
     data: {
-      metalium: STARTING.metalium, carbonum: STARTING.carbonum, plutonium: STARTING.plutonium,
+      metalium: startRes ?? STARTING.metalium, carbonum: startRes ?? STARTING.carbonum, plutonium: startRes ?? STARTING.plutonium,
       roidMetalium: STARTING.roidMetalium, roidCarbonum: STARTING.roidCarbonum, roidPlutonium: STARTING.roidPlutonium,
       shipCaca: 0, shipCorveta: 0, shipFragata: 0, shipDestroyer: 0, shipCruzador: 0, shipNavemae: 0,
       roider1: 0, roider2: 0, units: "{}", agents: "{}", researchTier: 0,
-      tech: JSON.stringify({}),
+      tech: RUR_PREFILL ? JSON.stringify(prefillTechPenultimate()) : JSON.stringify({}),
       prodMul: 100, travelMul: 100, fleetSlots: 0,
     },
   });
