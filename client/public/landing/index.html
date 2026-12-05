@@ -359,7 +359,7 @@ body.vid-open{overflow:hidden}
     <span class="pill">Beta</span>
     <nav>
       <a href="#rur">RUR</a><a href="#racas">Raças</a><a href="#frota">Frota</a><a href="#jogar">Como jogar</a><a href="#classico">Round clássico</a>
-      <a class="btn btn-line" href="/jogar">Entrar</a>
+      <a class="btn btn-line" href="/jogar?tab=entrar">Entrar</a>
       <a class="btn btn-cta" href="https://rur.galacticwar.com.br/">Partida rápida</a>
     </nav>
   </div>
@@ -635,7 +635,7 @@ body.vid-open{overflow:hidden}
           <p>Entre numa aliança, una-se à galáxia e dispute o governo (<b>ministros e comandante</b>). O round tem <b>2400 ticks</b> — cerca de 100 dias.</p>
         </div>
       </div>
-      <div class="play-cta"><a class="btn btn-line" href="/jogar">Criar conta no round clássico</a></div>
+      <div class="play-cta"><a class="btn btn-line" href="/jogar?tab=cadastro">Criar conta no round clássico</a></div>
     </div>
   </div>
 </section>
@@ -648,7 +648,7 @@ body.vid-open{overflow:hidden}
         <h2>Curtiu? Leve pro round longo.</h2>
         <p>No galacticwar.com.br o tick é de <b>1 hora</b> e o round tem <b>2400 ticks</b> — cerca de 100 dias. Você cresce o planeta ao longo das semanas, entra numa aliança, elege ministros e disputa o cargo de comandante da galáxia.</p>
         <div class="classic-facts"><span>Tick de 1 hora</span><span>2400 ticks</span><span>~100 dias</span></div>
-        <a class="btn btn-cta" href="/jogar">Criar conta no round clássico</a>
+        <a class="btn btn-cta" href="/jogar?tab=cadastro">Criar conta no round clássico</a>
       </div>
     </div>
   </div>
@@ -664,7 +664,7 @@ body.vid-open{overflow:hidden}
       <div class="eyebrow">Round clássico · cadastro grátis</div>
       <h2 style="font-size:clamp(28px,4vw,40px)">Assuma o comando.</h2>
       <p style="margin:14px auto 0;max-width:420px">Crie sua conta no servidor principal (tick de 1 hora), escolha uma das 5 raças e funde seu planeta. O RUR tem universo próprio, em <a href="https://rur.galacticwar.com.br/" style="color:var(--cyan)">rur.galacticwar.com.br</a>.</p>
-      <div class="row" style="margin-top:26px;justify-content:center"><a class="btn btn-cta" href="/jogar" style="min-width:220px">Entrar / Criar conta ↗</a></div>
+      <div class="row" style="margin-top:26px;justify-content:center"><a class="btn btn-cta" href="/jogar?tab=entrar" style="min-width:220px">Entrar / Criar conta ↗</a></div>
     </div>
   </div>
 </section>
@@ -802,8 +802,8 @@ $('#planets').innerHTML=P.map(([k,n])=>`<div class="planet ${k==='anelado'?'ring
   }
   tabs.forEach((t,i)=>t.onclick=()=>sel(i));
 })();
-/* escolher raça num card leva pro login real */
-$$('[data-pick]').forEach(b=>b.onclick=()=>{location.href='/jogar'});
+/* escolher raça num card leva pro cadastro real */
+$$('[data-pick]').forEach(b=>b.onclick=()=>{location.href='/jogar?tab=cadastro'});
 /* race videos (hosted on galacticwar.com.br, not bundled) */
 const VMETA={humanos:{dur:"1 min 5 s"},daharan:{dur:"1 min 33 s"},rakshasa:{dur:"1 min 11 s"},mech:{dur:"1 min 8 s"},insecta:{dur:"1 min 14 s"}};
 const VID_BASE="https://galacticwar.com.br/art/videos/raca-";
