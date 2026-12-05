@@ -1,6 +1,6 @@
 import { prisma } from "../db.js";
 import { STARTING, SLOTS_PER_SYSTEM, GALAXIES, RUR_PREFILL, RUR_START_RESOURCES, RUR_BOTS_PER_GALAXY } from "./constants.js";
-import { galaxyDecompose } from "./geo.js";
+import { galaxyDecompose, galaxyId, NUM_SETORES } from "./geo.js";
 import { snapshotHallOfFame } from "./hall.js";
 import { prefillTechPenultimate } from "./tech.js";
 import { seedBots } from "./bots.js";
@@ -78,18 +78,11 @@ export async function softResetRound(roundStartAt?: Date) {
   }
   const bots = RUR_BOTS_PER_GALAXY;
   if (bots > 0) {
-    // RUR com bots: idealmente 1 jogador real por galáxia no SLOT 1; os slots
-    // 2..(1+bots) ficam pros bots (seedBots preenche). Mas se houver MAIS reais
-    // que galáxias, não dá pra manter 1 por galáxia — então geramos coordenadas
-    // ÚNICAS (galaxia, slot) e atribuímos uma por real, sem nunca repetir a
-    // tripla (galaxy,system,slot) — senão estoura a constraint única (P2002).
-    // Preenche primeiro o slot 1 de todas as galáxias, depois slot 2, etc.
-    for (let i = 0; i < all.length; i++) {
-      const galId = (i % GALAXIES) + 1;
-      const slot = Math.floor(i / GALAXIES) + 1; // 1,1,...,2,2,... conforme excede 30 reais
-      const { setor, paralelo } = galaxyDecompose(galId);
-      await prisma.planet.update({ where: { id: all[i].id }, data: { galaxy: setor, system: paralelo, slot } });
-    }
+    // RUR com bots: os jogadores reais FICAM NO LIMBO (setor 1000+i, invisível no
+    // mapa 1..30) — não ocupam galáxia nenhuma até LOGAR e escolher a raça do
+    // round (quando allocateRurSlot dá a eles o slot 1 de uma galáxia). Assim o
+    // universo não fica cheio de player inativo com 6 roids: só quem entra aparece.
+    // (Nada a fazer aqui: o passo 1 acima já deixou todos em 1000+i.)
   } else {
     // 2º passo (padrão): coordenadas finais compactas (nenhuma colide — setor 1..30).
     const open = Math.min(GALAXIES, Math.max(2, Math.ceil(all.length / SLOTS_PER_SYSTEM)));
@@ -113,4 +106,52 @@ export async function softResetRound(roundStartAt?: Date) {
   });
 
   return reset.count;
+}
+
+// RUR: aloca a coordenada do jogador no momento em que ele LOGA e escolhe a raça.
+// Dá o SLOT 1 de uma galáxia que ainda não tem outro player real (preferindo as
+// que já têm bots, pra nascer perto de inimigos). Se todas as galáxias já têm um
+// real no slot 1, cai no primeiro slot livre de qualquer galáxia (divide galáxia).
+// Retorna null se o universo estiver realmente cheio (não deveria acontecer).
+export async function allocateRurSlot(): Promise<{ galaxy: number; system: number; slot: number } | null> {
+  // Planetas já posicionados no universo real (1..GALAXIES). Limbo (1000+) fica de fora.
+  const placed = await prisma.planet.findMany({
+    where: { galaxy: { gte: 1, lte: NUM_SETORES } },
+    select: { galaxy: true, system: true, slot: true, isBot: true },
+  });
+  const taken = new Set<string>();
+  const realInGal = new Set<number>(); // galId que já tem um PLAYER real
+  const hasBot = new Set<number>();     // galId que tem bot (bom lugar pra nascer)
+  for (const p of placed) {
+    taken.add(`${p.galaxy}:${p.system}:${p.slot}`);
+    const id = galaxyId(p.galaxy, p.system);
+    if (!p.isBot && p.slot === 1) realInGal.add(id);
+    if (p.isBot) hasBot.add(id);
+  }
+
+  // 1ª escolha: galáxia COM bot, SEM player real, slot 1 livre.
+  // 2ª escolha: qualquer galáxia sem player real, slot 1 livre.
+  const prefer: number[] = [];
+  const rest: number[] = [];
+  for (let galId = 1; galId <= GALAXIES; galId++) {
+    if (realInGal.has(galId)) continue;
+    const { setor, paralelo } = galaxyDecompose(galId);
+    if (taken.has(`${setor}:${paralelo}:1`)) continue; // slot 1 já ocupado (ex. bot) — pula
+    (hasBot.has(galId) ? prefer : rest).push(galId);
+  }
+  const firstChoice = [...prefer, ...rest][0];
+  if (firstChoice != null) {
+    const { setor, paralelo } = galaxyDecompose(firstChoice);
+    return { galaxy: setor, system: paralelo, slot: 1 };
+  }
+
+  // Fallback: todas as galáxias já têm real no slot 1 — divide galáxia, primeiro
+  // slot livre (2..SLOTS_PER_SYSTEM) de qualquer galáxia.
+  for (let galId = 1; galId <= GALAXIES; galId++) {
+    const { setor, paralelo } = galaxyDecompose(galId);
+    for (let slot = 1; slot <= SLOTS_PER_SYSTEM; slot++) {
+      if (!taken.has(`${setor}:${paralelo}:${slot}`)) return { galaxy: setor, system: paralelo, slot };
+    }
+  }
+  return null; // universo cheio
 }

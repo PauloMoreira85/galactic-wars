@@ -10,6 +10,7 @@ import { startUpgrade, buildUnit, buildAgent, parseTech, cancelOrder } from "../
 import { AGENTS, AGENT_KEYS, AGENT_FULL_NAME, isAgentKey, parseAgents, stringifyAgents, isShielded, ceNeeded, spySuccessChance, ROIDS_POR_CE } from "../game/agents.js";
 import { createFleet, setFleetComposition, transferUnits, renameFleet, dispatchFleet, fuelCost, viewSystem, galaxyTraffic, viewedTraffic, type ShipCounts } from "../game/galaxy.js";
 import { galaxyId, galaxyDecompose, NUM_SETORES, NUM_PARALELOS } from "../game/geo.js";
+import { allocateRurSlot } from "../game/round.js";
 import { recallFleet, BATTLE_TICKS, simulateCombat, roidCapRate } from "../game/combat.js";
 import { unitsOfRace, isUnitUnlocked, CLASS_LABEL, unitByName, shipImage, radarVisibleCount } from "../game/catalog.js";
 import { UNIT_TABLE } from "../game/unitTable.js";
@@ -1384,7 +1385,9 @@ gameRouter.get("/combats/:id", async (req: AuthedRequest, res) => {
 });
 
 gameRouter.get("/ranking", async (req: AuthedRequest, res) => {
-  const planets = await prisma.planet.findMany({ include: { user: { select: { username: true } } } });
+  // Só planetas NO UNIVERSO (setor 1..NUM_SETORES). No RUR, quem ainda não logou
+  // pra escolher raça fica no limbo (setor >NUM_SETORES) e não entra no ranking.
+  const planets = await prisma.planet.findMany({ where: { galaxy: { lte: NUM_SETORES } }, include: { user: { select: { username: true } } } });
   // Qual planeta é o DO JOGADOR (pra destacar a própria linha no ranking).
   const myP = await prisma.planet.findUnique({ where: { userId: req.userId! }, select: { id: true, galaxy: true, system: true, slot: true } });
   const myPlanetId = myP?.id ?? null;
@@ -1646,17 +1649,42 @@ gameRouter.post("/account/race", async (req: AuthedRequest, res) => {
   // linha) e 2 milhões de cada recurso — pra jogar a parte boa do round curto sem
   // desenvolver do zero. Fora do RUR, começa limpo (tech vazia, recursos padrão).
   const startRes = RUR_PREFILL ? RUR_START_RESOURCES : null;
-  await prisma.planet.update({
-    where: { id: planet.id },
-    data: {
-      metalium: startRes ?? STARTING.metalium, carbonum: startRes ?? STARTING.carbonum, plutonium: startRes ?? STARTING.plutonium,
-      roidMetalium: STARTING.roidMetalium, roidCarbonum: STARTING.roidCarbonum, roidPlutonium: STARTING.roidPlutonium,
-      shipCaca: 0, shipCorveta: 0, shipFragata: 0, shipDestroyer: 0, shipCruzador: 0, shipNavemae: 0,
-      roider1: 0, roider2: 0, units: "{}", agents: "{}", researchTier: 0,
-      tech: RUR_PREFILL ? JSON.stringify(prefillTechPenultimate()) : JSON.stringify({}),
-      prodMul: 100, travelMul: 100, fleetSlots: 0,
-    },
-  });
+
+  // RUR: no reset o planeta ficou no LIMBO (setor > NUM_SETORES), invisível no
+  // mapa. Agora que o jogador logou e escolheu a raça, aloca a coord de verdade
+  // (slot 1 de uma galáxia só dele + bots). Assim só quem entra ocupa galáxia —
+  // inativos não lotam o universo. Se já está posicionado, mantém a coord.
+  const needsSlot = RUR_PREFILL && planet.galaxy > NUM_SETORES;
+  const baseData = {
+    metalium: startRes ?? STARTING.metalium, carbonum: startRes ?? STARTING.carbonum, plutonium: startRes ?? STARTING.plutonium,
+    roidMetalium: STARTING.roidMetalium, roidCarbonum: STARTING.roidCarbonum, roidPlutonium: STARTING.roidPlutonium,
+    shipCaca: 0, shipCorveta: 0, shipFragata: 0, shipDestroyer: 0, shipCruzador: 0, shipNavemae: 0,
+    roider1: 0, roider2: 0, units: "{}", agents: "{}", researchTier: 0,
+    tech: RUR_PREFILL ? JSON.stringify(prefillTechPenultimate()) : JSON.stringify({}),
+    prodMul: 100, travelMul: 100, fleetSlots: 0,
+  };
+
+  if (needsSlot) {
+    // Aloca a coord e grava. Com vários jogadores escolhendo raça ao mesmo tempo,
+    // dois podem pegar o mesmo slot (corrida) → P2002; tenta de novo numa vaga nova.
+    let ok = false;
+    for (let attempt = 0; attempt < 5 && !ok; attempt++) {
+      const coords = await allocateRurSlot();
+      if (!coords) return res.status(400).json({ error: "Universo cheio — tente novamente em instantes." });
+      try {
+        await prisma.planet.update({
+          where: { id: planet.id },
+          data: { galaxy: coords.galaxy, system: coords.system, slot: coords.slot, ...baseData },
+        });
+        ok = true;
+      } catch (e: any) {
+        if (e?.code !== "P2002") throw e; // só retenta colisão de coordenada
+      }
+    }
+    if (!ok) return res.status(409).json({ error: "Muita gente entrando agora — tente de novo." });
+  } else {
+    await prisma.planet.update({ where: { id: planet.id }, data: baseData });
+  }
   res.json(await planetView(req.userId!));
 });
 
