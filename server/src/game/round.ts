@@ -60,20 +60,31 @@ export async function softResetRound(roundStartAt?: Date) {
 
   // Re-acomoda os planetas REAIS no universo compacto (setor:paralelo:slot).
   const all = await prisma.planet.findMany({ where: { isBot: false }, orderBy: { createdAt: "asc" }, select: { id: true } });
-  // 1º passo: estaciona TODOS em coords temporárias únicas (setor 900, fora do
+  // 1º passo: estaciona TODOS em coords temporárias ÚNICAS (setor 900, fora do
   // universo). Sem isso, reatribuir direto colide com a constraint única
   // (galaxy,system,slot), pois as coordenadas antigas ainda existem.
+  //
+  // Importante: cada planeta vai pra um SETOR temporário próprio (1000 + i). O
+  // jogo real só usa setores 1..30, e resets abortados antigos deixavam resíduos
+  // em 900/x — então 1000+i (um setor distinto por planeta) nunca é ocupado por
+  // ninguém. Nenhum update colide com a posição atual de outro: elimina o P2002
+  // que travava o reset e congelava o round inteiro em "encerrado".
   for (let i = 0; i < all.length; i++) {
-    await prisma.planet.update({ where: { id: all[i].id }, data: { galaxy: 900, system: 1, slot: i + 1 } });
+    await prisma.planet.update({ where: { id: all[i].id }, data: { galaxy: 1000 + i, system: 1, slot: 1 } });
   }
   const bots = RUR_BOTS_PER_GALAXY;
   if (bots > 0) {
-    // RUR com bots: 1 jogador real por galáxia no SLOT 1; os slots 2..(1+bots) ficam
-    // pros bots (seedBots preenche). Espalha os reais em galáxias sucessivas.
+    // RUR com bots: idealmente 1 jogador real por galáxia no SLOT 1; os slots
+    // 2..(1+bots) ficam pros bots (seedBots preenche). Mas se houver MAIS reais
+    // que galáxias, não dá pra manter 1 por galáxia — então geramos coordenadas
+    // ÚNICAS (galaxia, slot) e atribuímos uma por real, sem nunca repetir a
+    // tripla (galaxy,system,slot) — senão estoura a constraint única (P2002).
+    // Preenche primeiro o slot 1 de todas as galáxias, depois slot 2, etc.
     for (let i = 0; i < all.length; i++) {
       const galId = (i % GALAXIES) + 1;
+      const slot = Math.floor(i / GALAXIES) + 1; // 1,1,...,2,2,... conforme excede 30 reais
       const { setor, paralelo } = galaxyDecompose(galId);
-      await prisma.planet.update({ where: { id: all[i].id }, data: { galaxy: setor, system: paralelo, slot: 1 } });
+      await prisma.planet.update({ where: { id: all[i].id }, data: { galaxy: setor, system: paralelo, slot } });
     }
   } else {
     // 2º passo (padrão): coordenadas finais compactas (nenhuma colide — setor 1..30).
