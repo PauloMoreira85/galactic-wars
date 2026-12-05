@@ -1654,7 +1654,10 @@ gameRouter.post("/account/delete", async (req: AuthedRequest, res) => {
   if (!parsed.success) return res.status(400).json({ error: "Pedido invalido" });
   const user = await prisma.user.findUnique({ where: { id: req.userId! }, select: { id: true, username: true } });
   if (!user) return res.status(404).json({ error: "Usuario nao encontrado" });
-  if (parsed.data.confirm.trim() !== user.username) {
+  // Comparação tolerante (caixa + espaços nas pontas): evita rejeitar por acento de
+  // teclado/autocomplete ou espaço invisível. Ainda exige casar o nome de usuário.
+  const norm = (s: string) => s.trim().toLocaleLowerCase();
+  if (!parsed.data.confirm.trim() || norm(parsed.data.confirm) !== norm(user.username)) {
     return res.status(400).json({ error: "Confirmação incorreta: digite exatamente o seu nome de usuário." });
   }
   try { await deleteOwnPlanet(user.id); }

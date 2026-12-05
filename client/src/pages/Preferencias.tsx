@@ -168,14 +168,17 @@ export function Preferencias({ view, onChanged }: { view: PlanetView; onChanged:
 
   // Excluir o planeta DE VEZ (irreversível). Dupla confirmação + digitar o nome.
   async function doDeletePlanet() {
-    const nome = view.commander;
+    const nome = (view.commander ?? "").trim();
     if (!window.confirm("⚠️ EXCLUIR seu planeta PARA SEMPRE neste round?\n\nTudo é apagado (naves, roids, recursos, pontuação, cargos). NÃO DÁ PRA DESFAZER.")) return;
-    const typed = window.prompt(`Pra confirmar, digite exatamente o seu nome de usuário:\n\n${nome}`);
+    const typed = window.prompt(`Pra confirmar, digite o seu nome de usuário:\n\n${nome}`);
     if (typed == null) return; // cancelou
-    if (typed.trim() !== nome) { setError("Nome incorreto — exclusão cancelada."); return; }
+    // Comparação tolerante: ignora caixa e espaços nas pontas (evita "Nome incorreto"
+    // por acento de teclado/autocomplete ou espaço invisível). Precisa casar o nome.
+    const norm = (s: string) => s.trim().toLocaleLowerCase();
+    if (!typed.trim() || norm(typed) !== norm(nome)) { setError("Nome incorreto — exclusão cancelada."); return; }
     setError("");
     try {
-      await api.deleteAccount(typed.trim());
+      await api.deleteAccount(nome);
       // Conta apagada: desloga e volta pra tela inicial.
       try { localStorage.removeItem("gw_token"); } catch {}
       window.location.href = "/";
