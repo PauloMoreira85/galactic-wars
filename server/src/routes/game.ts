@@ -631,8 +631,17 @@ gameRouter.post("/spy", async (req: AuthedRequest, res) => {
   const myCoords = `${me.galaxy}:${me.system}:${me.slot}`;
   const succ = spySuccessChance(myAE, tgtCE, tgtRoids, target.user.race);
   if (Math.random() > succ) {
-    await addNews(target.id, tkNow, `🛡️ Sua contra-espionagem barrou um ${AGENT_FULL_NAME[agent]} de ${me.name} (${myCoords})`);
-    return res.json({ failed: true, error: `Espionagem barrada pela contra-espionagem do alvo. Perdeu 1 agente ${agent}.` });
+    // Mensagem honesta: só avisa o alvo (e credita à CE dele) se o alvo TEM CE.
+    // Sem AE / AE fraco não é "contra-espionagem do alvo".
+    const chancePct = Math.round(succ * 100);
+    if (myAE <= 0) {
+      return res.json({ failed: true, error: `Você não tem Agente de Espionagem (AE) — treine AE na Inteligência. Perdeu 1 agente ${agent}.` });
+    }
+    if (tgtCE > 0) {
+      await addNews(target.id, tkNow, `🛡️ Sua contra-espionagem barrou um ${AGENT_FULL_NAME[agent]} de ${me.name} (${myCoords})`);
+      return res.json({ failed: true, error: `Espionagem barrada pela contra-espionagem do alvo (chance era ${chancePct}%). Perdeu 1 agente ${agent}.` });
+    }
+    return res.json({ failed: true, error: `Espionagem falhou: AE insuficiente pro tamanho do alvo (chance era ${chancePct}%). Treine mais AE. Perdeu 1 agente ${agent}.` });
   }
   // Naves do alvo = base (hangar) + TODAS as frotas dele (idle/atacando/defendendo).
   // (Sem isso, a pontuação/força espionada saía MUITO menor que a real quando o

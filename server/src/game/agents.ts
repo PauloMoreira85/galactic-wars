@@ -90,7 +90,14 @@ export function spySuccessChance(attackerAE: number, targetCE: number, targetRoi
   // Somamos a cobertura-base de roids pra que um alvo cheio de roids e sem CE
   // ainda ofereça alguma resistência proporcional ao tamanho (não é 100% fácil).
   const ceRaw = effectiveCE(targetCE, targetRace);
-  const ceScaled = ceRaw + Math.max(0, targetRoids) / (ROIDS_POR_CE * 4); // roids dão defesa passiva leve
+  // Roids dão uma defesa passiva LEVE, mas com TETO: um alvo sem nenhum CE não
+  // vira "quase imbatível" só por acumular roids. Antes a defesa crescia linear
+  // (roids/8) sem limite — alvo gordo de roids e 0 CE barrava quase tudo. Agora a
+  // parcela passiva satura (máx ~15 de CE equivalente), então quem não investe em
+  // contra-espionagem REAL fica vulnerável, e o AE do atacante volta a valer.
+  const PASSIVE_CAP = 15;
+  const passive = Math.min(PASSIVE_CAP, Math.max(0, targetRoids) / (ROIDS_POR_CE * 8));
+  const ceScaled = ceRaw + passive;
   const a3 = ae ** 3;
   const c3 = ceScaled ** 3;
   const weight = isSabotage ? 2 : 1; // sabotagem: CE pesa o dobro

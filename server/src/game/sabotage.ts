@@ -150,14 +150,35 @@ export async function executeSabotage(saboteurPlanetId: string, target: { galaxy
   const meCoord = `${me.galaxy}:${me.system}:${me.slot}`;
   const meNome = `${me.name} (${meCoord})`;
   if (Math.random() > succ) {
-    await addNews(tgt.id, tick, `🛡️ Sua contra-espionagem barrou uma tentativa de sabotagem de ${meNome} (${def.name})`);
-    // Log + notícia pro saboteur: tentativa falha também entra no histórico.
+    // Mensagem HONESTA sobre a causa da falha (antes dizia sempre "contra-espionagem
+    // do alvo", mesmo quando o alvo não tinha CE nenhum — parecia bug):
+    //  • AE 0  → você não tem Agente de Espionagem (impossível operar).
+    //  • CE>0  → a contra-espionagem REAL do alvo barrou.
+    //  • senão → faltou força (AE baixo pros roids do alvo).
+    const chancePct = Math.round(succ * 100);
+    let saboteurMsg: string;
+    let detail: string;
+    if (myAE <= 0) {
+      saboteurMsg = `❌ Sua sabotagem (${def.name}) em ${tgt.name} (${coord}) falhou: você não tem Agente de Espionagem (AE). Treine AE na Inteligência.`;
+      detail = "sem Agente de Espionagem (AE)";
+    } else if (tgtCE > 0) {
+      saboteurMsg = `🛡️ Sua sabotagem (${def.name}) em ${tgt.name} (${coord}) foi barrada pela contra-espionagem do alvo (chance era ${chancePct}%).`;
+      detail = "barrada pela contra-espionagem do alvo";
+    } else {
+      saboteurMsg = `❌ Sua sabotagem (${def.name}) em ${tgt.name} (${coord}) falhou: AE insuficiente pro tamanho do alvo (chance era ${chancePct}%). Treine mais AE.`;
+      detail = "AE insuficiente (alvo sem contra-espionagem)";
+    }
+    // O alvo só é avisado se a defesa dele (CE) é que barrou — se o atacante só
+    // não tinha força, não vaza nada pro alvo.
+    if (tgtCE > 0) {
+      await addNews(tgt.id, tick, `🛡️ Sua contra-espionagem barrou uma tentativa de sabotagem de ${meNome} (${def.name})`);
+    }
     await prisma.sabotageLog.create({ data: {
       saboteurPlanetId: me.id, targetGalaxy: target.galaxy, targetSystem: target.system, targetSlot: target.slot,
-      targetName: tgt.name, key, success: false, detail: `barrada pela contra-espionagem do alvo`, tick,
+      targetName: tgt.name, key, success: false, detail, tick,
     } }).catch(() => {});
-    await addNews(me.id, tick, `🛡️ Sua sabotagem (${def.name}) em ${tgt.name} (${coord}) foi barrada pela contra-espionagem`);
-    return { success: false, message: `A sabotagem foi barrada pela contra-espionagem do alvo. Custou ${def.plut} de plutônio.` };
+    await addNews(me.id, tick, saboteurMsg);
+    return { success: false, message: `${saboteurMsg} Custou ${def.plut} de plutônio.` };
   }
 
   // Sucesso no lançamento: o efeito leva `def.ticks` ticks pra concluir.
