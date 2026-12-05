@@ -720,7 +720,11 @@ export async function resolveSiege(target: { galaxy: number; system: number; slo
     defenderRace: raceTable(raceOf(def.user.race)),
     attacker: rows(st.atkInit, st.aLost, st.aPem, dAssim),
     defender: rows(st.defInit, st.dLost, st.dPem, aAssim),
-    captured: roundCap, raid: { capacity, ratePct: Math.round(st.rate * 100), targetRoids: targetRoidsTotal, rows: raidRows, captured: roundCap.metalium + roundCap.carbonum + roundCap.plutonium },
+    captured: roundCap,
+    // Roids do alvo ANTES do saque, por recurso (pro relatório estilo original:
+    // Total | Perdidos | Sua captura). Perdidos do alvo = o que foi capturado.
+    targetRoidsByRes: { metalium: roids.metalium + roundCap.metalium, carbonum: roids.carbonum + roundCap.carbonum, plutonium: roids.plutonium + roundCap.plutonium },
+    raid: { capacity, ratePct: Math.round(st.rate * 100), targetRoids: targetRoidsTotal, rows: raidRows, captured: roundCap.metalium + roundCap.carbonum + roundCap.plutonium },
     attackers, defenders,
     // Assimilação (c-Mech): o que CADA lado capturou do outro, pra deixar claro que
     // essas naves voltam na frota do assimilador. dAssim = a defesa capturou do

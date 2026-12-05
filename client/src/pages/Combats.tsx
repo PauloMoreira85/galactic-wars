@@ -211,10 +211,12 @@ export function Combats() {
                   <th rowSpan={2}>Nave</th>
                   <th colSpan={3} style={youDef}>🛡️ Defendendo{d.allyDefense ? " (você + aliados)" : ""}</th>
                   <th colSpan={3} style={youAtk}>⚔️ Atacando</th>
+                  <th colSpan={3}>⭐ Suas naves</th>
                 </tr>
                 <tr>
                   <th style={youDef}>Total</th><th style={youDef}>Perdidas</th><th style={youDef}>PEM</th>
                   <th style={youAtk}>Total</th><th style={youAtk}>Perdidas</th><th style={youAtk}>PEM</th>
+                  <th>Total</th><th>Perdidas</th><th>PEM</th>
                 </tr>
               </thead>
               <tbody>
@@ -223,23 +225,43 @@ export function Combats() {
                     <td className="fg-name"><ShipName name={n} /></td>
                     {cell(defMap.get(n))}
                     {cell(atkMap.get(n))}
+                    {cell((youIsDefender ? defMap : atkMap).get(n))}
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          <div className="roid-count" style={{ marginTop: 6, fontSize: 11, opacity: 0.8 }}>
+            Perdidas = total abatidas (entre parênteses, quantas o inimigo assimilou). PEM = paralisadas. "Suas naves" repete o seu lado no combate.
+          </div>
         </div>
 
         <div className="panel">
           <h2>Asteroides</h2>
-          <table>
-            <thead><tr><th>Recurso</th><th>Capturado pelo atacante</th></tr></thead>
-            <tbody>
-              <tr><td><span className="dot metalium" /> Metalium</td><td>{fmt(cap.metalium)}</td></tr>
-              <tr><td><span className="dot carbonum" /> Carbonum</td><td>{fmt(cap.carbonum)}</td></tr>
-              <tr><td><span className="dot plutonium" /> Plutonium</td><td>{fmt(cap.plutonium)}</td></tr>
-            </tbody>
-          </table>
+          {(() => {
+            // Total = roids do alvo antes do saque; Perdidos = o que saiu do alvo (= capturado);
+            // Sua captura = o que VOCÊ embolsou (só o atacante leva roids).
+            const tot = d.targetRoidsByRes ?? { metalium: 0, carbonum: 0, plutonium: 0 };
+            const minha = iAmAtk ? cap : { metalium: 0, carbonum: 0, plutonium: 0 };
+            const linha = (label: string, dot: string, total: number, perd: number, cap: number) => (
+              <tr>
+                <td><span className={`dot ${dot}`} /> {label}</td>
+                <td>{fmt(total)}</td>
+                <td style={{ color: perd > 0 ? "var(--danger)" : undefined }}>{fmt(perd)}</td>
+                <td style={{ color: cap > 0 ? "var(--carbonum)" : undefined }}>{fmt(cap)}</td>
+              </tr>
+            );
+            return (
+              <table>
+                <thead><tr><th>Asteroides</th><th>Total</th><th>Perdidos</th><th>Sua captura</th></tr></thead>
+                <tbody>
+                  {linha("Asteroides de Metalium", "metalium", tot.metalium, cap.metalium, minha.metalium)}
+                  {linha("Asteroides de Carbonum", "carbonum", tot.carbonum, cap.carbonum, minha.carbonum)}
+                  {linha("Asteroides de Plutônium", "plutonium", tot.plutonium, cap.plutonium, minha.plutonium)}
+                </tbody>
+              </table>
+            );
+          })()}
           {!(cap.metalium || cap.carbonum || cap.plutonium) && <div className="roid-count" style={{ marginTop: 6 }}>Nenhum roid capturado neste combate.</div>}
 
           {d.raid && (

@@ -513,6 +513,7 @@ export const api = {
         defenderRace?: string;
         ticks: number;
         captured?: Record<Resource, number>;
+        targetRoidsByRes?: Record<Resource, number>; // roids do alvo (por recurso) antes do saque
         raid?: { capacity: number; ratePct: number; targetRoids?: number; captured: number; rows: { name: string; active: number; cargo: number; capacity: number }[] };
         attacker: { name: string; before: number; lost: number; pem: number; assim: number; survivors: number }[];
         defender: { name: string; before: number; lost: number; pem: number; assim: number; survivors: number }[];
