@@ -7,7 +7,7 @@
 //
 // Tudo é gated por env (ver constants.ts): só roda quando RUR_BOTS_PER_GALAXY>0.
 import { prisma } from "../db.js";
-import { GALAXIES, SLOTS_PER_SYSTEM, RUR_BOTS_PER_GALAXY, RUR_BOT_ACTIVE_RATIO, RUR_BOT_ACT_EVERY } from "./constants.js";
+import { GALAXIES, SLOTS_PER_SYSTEM, RUR_BOTS_PER_GALAXY, RUR_BOT_TOTAL, RUR_BOT_ACTIVE_RATIO, RUR_BOT_ACT_EVERY } from "./constants.js";
 import { galaxyDecompose } from "./geo.js";
 import { RACE_KEYS } from "./races.js";
 import { prefillTechPenultimate } from "./tech.js";
@@ -42,8 +42,10 @@ export async function seedBots(): Promise<number> {
   const tech = JSON.stringify(prefillTechPenultimate());
   let created = 0;
   for (let galId = 1; galId <= GALAXIES; galId++) {
+    if (RUR_BOT_TOTAL > 0 && created >= RUR_BOT_TOTAL) break; // teto total de bots
     const { setor, paralelo } = galaxyDecompose(galId);
     for (let s = 0; s < perGalaxy; s++) {
+      if (RUR_BOT_TOTAL > 0 && created >= RUR_BOT_TOTAL) break;
       const slot = s + 2; // slot 1 é do jogador real
       const race = pick(RACE_KEYS);
       const active = Math.random() < RUR_BOT_ACTIVE_RATIO;

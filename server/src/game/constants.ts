@@ -44,6 +44,9 @@ export const GALAXIES = 30;
 export const RUR_PREFILL = process.env.RUR_PREFILL === "true";
 // Bots por galáxia (0 = sem bots). Com SLOTS_PER_SYSTEM=3, 2 deixa 1 vaga pro player.
 export const RUR_BOTS_PER_GALAXY = Number(process.env.RUR_BOTS_PER_GALAXY ?? 0);
+// Teto TOTAL de bots no RUR (0 = sem teto, enche todas as galáxias). Default 40:
+// o mundo parece vivo sem lotar o universo. Preenche as primeiras galáxias.
+export const RUR_BOT_TOTAL = Number(process.env.RUR_BOT_TOTAL ?? 40);
 // Fração (0..1) dos bots que são "ativos leves" (agem no tick). Resto é passivo (alvo).
 export const RUR_BOT_ACTIVE_RATIO = Number(process.env.RUR_BOT_ACTIVE_RATIO ?? 0.3);
 // A cada quantos ticks um bot ativo age (1 ação). Maior = menos custo/menos agressivo.
