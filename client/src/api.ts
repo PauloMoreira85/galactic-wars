@@ -132,6 +132,7 @@ export interface PlanetView {
     fleetsActive: number;
     nextFleetSlotCost: Record<Resource, number> | null;
     autoExiles: number;
+    onVacation: boolean;
     morale: number;
     moralePct: number;
     protection: { active: boolean; ticksLeft: number };
@@ -447,6 +448,8 @@ export const api = {
 
   autoExile: () =>
     request<PlanetView>("/game/auto-exile", { method: "POST" }),
+  vacation: (on: boolean) =>
+    request<PlanetView>("/game/vacation", { method: "POST", body: JSON.stringify({ on }) }),
   changePassword: (current: string, next: string) =>
     request<{ ok: true }>("/game/change-password", { method: "POST", body: JSON.stringify({ current, next }) }),
   deleteAccount: (confirm: string) =>

@@ -131,6 +131,10 @@ model Planet {
   // resolvem normalmente e o tick remove o planeta de vez quando não sobra ataque.
   pendingDeleteTick Int @default(0)
 
+  // Modo férias: planeta CONGELADO — não produz recursos/roids, não evolui tech,
+  // não pode atacar, ser atacado, espionar/sabotar nem ser alvo. Entra/sai manual.
+  onVacation Boolean @default(false)
+
   buildOrders BuildOrder[]
   fleets      Fleet[]
 

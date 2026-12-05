@@ -241,6 +241,7 @@ async function planetView(userId: string) {
       fleetSlots: planet.fleetSlots, fleetsActive: myFleets.length,
       nextFleetSlotCost: nextFleetSlotCost(planet.fleetSlots),
       autoExiles: planet.autoExiles,
+      onVacation: planet.onVacation,
       morale: clampMorale(planet.morale),
       moralePct: Math.round(moraleMult(planet.morale) * 100), // % de produção pela moral
       protection: (() => {
@@ -321,6 +322,7 @@ gameRouter.post("/roids/build", async (req: AuthedRequest, res) => {
   if (!parsed.success) return res.status(400).json({ error: "Recurso invalido" });
   const planet = await prisma.planet.findUnique({ where: { userId: req.userId! } });
   if (!planet) return res.status(404).json({ error: "Planeta nao encontrado" });
+  if (planet.onVacation) return res.status(400).json({ error: "Planeta em modo férias — congelado. Saia das férias pra evoluir." });
   try { await buildRoid(planet.id, parsed.data.resource, parsed.data.count ?? 1); }
   catch (e: any) { return res.status(400).json({ error: e.message ?? "Falha ao produzir roid" }); }
   res.json(await planetView(req.userId!));
@@ -332,6 +334,7 @@ gameRouter.post("/upgrade", async (req: AuthedRequest, res) => {
   if (!parsed.success) return res.status(400).json({ error: "Pedido invalido" });
   const planet = await prisma.planet.findUnique({ where: { userId: req.userId! } });
   if (!planet) return res.status(404).json({ error: "Planeta nao encontrado" });
+  if (planet.onVacation) return res.status(400).json({ error: "Planeta em modo férias — congelado. Saia das férias pra evoluir." });
   try { await startUpgrade(planet.id, parsed.data.key); }
   catch (e: any) { return res.status(400).json({ error: e.message ?? "Falha no upgrade" }); }
   res.json(await planetView(req.userId!));
@@ -352,6 +355,7 @@ gameRouter.post("/units/build", async (req: AuthedRequest, res) => {
   if (!parsed.success) return res.status(400).json({ error: "Pedido invalido" });
   const planet = await prisma.planet.findUnique({ where: { userId: req.userId! } });
   if (!planet) return res.status(404).json({ error: "Planeta nao encontrado" });
+  if (planet.onVacation) return res.status(400).json({ error: "Planeta em modo férias — congelado. Saia das férias pra construir." });
   try { await buildUnit(planet.id, parsed.data.name, parsed.data.quantity); }
   catch (e: any) { return res.status(400).json({ error: e.message ?? "Falha na construcao" }); }
   res.json(await planetView(req.userId!));
@@ -565,6 +569,7 @@ gameRouter.post("/agents/build", async (req: AuthedRequest, res) => {
   if (!parsed.success) return res.status(400).json({ error: "Pedido invalido" });
   const planet = await prisma.planet.findUnique({ where: { userId: req.userId! } });
   if (!planet) return res.status(404).json({ error: "Planeta nao encontrado" });
+  if (planet.onVacation) return res.status(400).json({ error: "Planeta em modo férias — congelado. Saia das férias pra treinar agentes." });
   try { await buildAgent(planet.id, parsed.data.key, parsed.data.quantity); }
   catch (e: any) { return res.status(400).json({ error: e.message ?? "Falha no treino" }); }
   res.json(await planetView(req.userId!));
@@ -596,6 +601,9 @@ gameRouter.post("/spy", async (req: AuthedRequest, res) => {
   const target = await prisma.planet.findUnique({ where: { galaxy_system_slot: { galaxy, system, slot } }, include: { user: { select: { username: true, race: true, lastSeen: true } } } });
   if (!target) return res.status(404).json({ error: "Nenhum planeta nessas coordenadas" });
   if (target.id === me.id) return res.status(400).json({ error: "Você não espiona o próprio planeta" });
+  // Modo férias: planeta congelado não espiona e não pode ser espionado.
+  if (me.onVacation) return res.status(400).json({ error: "Seu planeta está em modo férias — saia das férias pra espionar." });
+  if (target.onVacation) return res.status(400).json({ error: "Esse planeta está em modo férias — não pode ser espionado." });
   // Tratado de não-agressão: não pode espionar galáxia com pacto ativo.
   if (await hasActiveTreaty(galaxyId(me.galaxy, me.system), galaxyId(target.galaxy, target.system))) {
     return res.status(400).json({ error: "Há um tratado de não-agressão com essa galáxia — não pode espionar." });
@@ -1671,6 +1679,42 @@ gameRouter.post("/auto-exile", async (req: AuthedRequest, res) => {
   if (!planet) return res.status(404).json({ error: "Planeta nao encontrado" });
   try { await autoExile(planet.id); }
   catch (e: any) { return res.status(400).json({ error: e.message ?? "Falha no auto-exílio" }); }
+  res.json(await planetView(req.userId!));
+});
+
+// Modo férias: congela o planeta (sem produção, pesquisa, ataque/defesa). Liga/desliga.
+// Entrar exige: sem combate mirando o planeta e sem frotas suas fora da base.
+const vacationSchema = z.object({ on: z.boolean() });
+gameRouter.post("/vacation", async (req: AuthedRequest, res) => {
+  const parsed = vacationSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Pedido invalido" });
+  const planet = await prisma.planet.findUnique({ where: { userId: req.userId! } });
+  if (!planet) return res.status(404).json({ error: "Planeta nao encontrado" });
+
+  if (parsed.data.on) {
+    if (planet.onVacation) return res.json(await planetView(req.userId!)); // já está
+    // Não pode entrar de férias com combate NELE ou indo até ele.
+    const incoming = await prisma.fleet.count({
+      where: {
+        ownerPlanetId: { not: planet.id },
+        mission: "attack",
+        targetGalaxy: planet.galaxy, targetSystem: planet.system, targetSlot: planet.slot,
+        status: { in: ["scheduled", "outbound", "engaged", "garrison"] },
+      },
+    });
+    if (incoming > 0) return res.status(400).json({ error: "Há ataque em andamento contra o seu planeta — não dá pra entrar de férias agora." });
+    // Não pode entrar com frotas SUAS fora da base (em missão/voltando).
+    const away = await prisma.fleet.count({
+      where: { ownerPlanetId: planet.id, status: { in: ["scheduled", "outbound", "engaged", "garrison", "returning"] } },
+    });
+    if (away > 0) return res.status(400).json({ error: "Você tem frotas fora da base — recolha todas antes de entrar de férias." });
+    // Não pode entrar com construção/pesquisa/treino na fila (senão evoluiria de férias).
+    const building = await prisma.buildOrder.count({ where: { planetId: planet.id } });
+    if (building > 0) return res.status(400).json({ error: "Você tem itens na fila (construção/pesquisa/treino) — espere terminar ou cancele antes de entrar de férias." });
+    await prisma.planet.update({ where: { id: planet.id }, data: { onVacation: true } });
+  } else {
+    await prisma.planet.update({ where: { id: planet.id }, data: { onVacation: false } });
+  }
   res.json(await planetView(req.userId!));
 });
 

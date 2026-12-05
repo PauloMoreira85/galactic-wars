@@ -98,7 +98,8 @@ async function processTicks(n: number) {
   // Uma ÚNICA transação com todos os updates: o motor pega o lock de escrita 1x
   // (não 1x por planeta). Isso reduz drasticamente a disputa pelo lock com as
   // ações do jogador (build/pesquisa), que antes esperavam até o busy_timeout (5s).
-  const updates = planets.map((p) => {
+  const updates = planets.filter((p) => !p.onVacation).map((p) => {
+    // Planeta de férias fica CONGELADO: não produz recursos nem minera.
     const b = miningBonus(parseTech(p.tech));
     const mm = moraleMult(p.morale); // produção × moral (0.7–1.3)
     return prisma.planet.update({

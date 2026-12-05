@@ -146,6 +146,8 @@ export async function dispatchFleet(planetId: string, fleetId: string, target: C
   const result = await withWrite(() => prisma.$transaction(async (tx) => {
     const planet = await tx.planet.findUnique({ where: { id: planetId } });
     if (!planet) throw new Error("Planeta nao encontrado");
+    // Modo férias: planeta congelado não envia frotas (nem ataque nem defesa).
+    if (planet.onVacation) throw new Error("Seu planeta está em modo férias — saia das férias pra enviar frotas.");
     const fleet = await tx.fleet.findUnique({ where: { id: fleetId } });
     if (!fleet || fleet.ownerPlanetId !== planetId) throw new Error("Frota nao encontrada");
     if (fleet.status !== "idle") throw new Error("Essa frota nao esta na base");
@@ -159,7 +161,11 @@ export async function dispatchFleet(planetId: string, fleetId: string, target: C
 
     const origin: Coords = { galaxy: planet.galaxy, system: planet.system, slot: planet.slot };
     // Nome + coord do alvo pras notícias (toda coord mostra o nome do planeta).
-    const tgtNamed = await tx.planet.findUnique({ where: { galaxy_system_slot: { galaxy: target.galaxy, system: target.system, slot: target.slot } }, select: { name: true } });
+    const tgtNamed = await tx.planet.findUnique({ where: { galaxy_system_slot: { galaxy: target.galaxy, system: target.system, slot: target.slot } }, select: { name: true, onVacation: true } });
+    // Modo férias: planeta congelado não pode ser atacado nem defendido.
+    if (tgtNamed?.onVacation) {
+      throw new Error(mission === "attack" ? "Esse planeta está em modo férias — não pode ser atacado." : "Esse planeta está em modo férias — não pode ser defendido.");
+    }
     const targetLabel = `${tgtNamed?.name ? `${tgtNamed.name} ` : ""}(${target.galaxy}:${target.system}:${target.slot})`;
     if (target.galaxy === origin.galaxy && target.system === origin.system && target.slot === origin.slot) {
       throw new Error("Voce nao pode enviar frota para o proprio planeta");

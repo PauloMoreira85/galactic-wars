@@ -169,6 +169,13 @@ export function Preferencias({ view, onChanged }: { view: PlanetView; onChanged:
     catch (e: any) { setError(e.message ?? "Falha"); }
   }
 
+  async function doVacation(on: boolean) {
+    if (on && !window.confirm("Entrar em MODO FÉRIAS? Seu planeta fica CONGELADO: não produz recursos, não minera, não evolui tecnologias e não pode atacar, ser atacado, espionar nem sabotar. Fica assim até você tirar das férias.")) return;
+    setError("");
+    try { await api.vacation(on); onChanged(); }
+    catch (e: any) { setError(e.message ?? "Falha"); }
+  }
+
   // Excluir o planeta DE VEZ (irreversível). Confirma marcando 1 checkbox no modal.
   async function doDeletePlanet() {
     setError("");
@@ -342,6 +349,24 @@ export function Preferencias({ view, onChanged }: { view: PlanetView; onChanged:
           </button>
         </div>
         {error && <div className="error" style={{ marginTop: 10 }}>{error}</div>}
+      </div>
+
+      {/* ===== Modo férias ===== */}
+      <div className="panel">
+        <h2>🏖️ Modo férias</h2>
+        <div className="cost">
+          Congela o planeta: <b>não produz recursos, não minera, não evolui tecnologias</b> e <b>não pode atacar, ser atacado, espionar nem sabotar</b>. Fica assim até você tirar das férias. Pra entrar, não pode haver ataque contra você nem frotas suas fora da base.
+        </div>
+        <div style={{ marginTop: 10 }}>
+          {view.planet.onVacation ? (
+            <>
+              <div style={{ color: "var(--accent)", fontWeight: 700, marginBottom: 8 }}>🏖️ Seu planeta está DE FÉRIAS (congelado).</div>
+              <button onClick={() => doVacation(false)}>▶️ Tirar das férias</button>
+            </>
+          ) : (
+            <button onClick={() => doVacation(true)}>🏖️ Entrar em modo férias</button>
+          )}
+        </div>
       </div>
 
       {/* ===== Zona de perigo: excluir planeta ===== */}

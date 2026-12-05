@@ -102,6 +102,9 @@ export async function executeSabotage(saboteurPlanetId: string, target: { galaxy
   if (!tgt) throw new Error("Nenhum planeta nessas coordenadas");
   if (tgt.id === me.id) throw new Error("Você não pode sabotar a si mesmo");
   if (tgt.galaxy === me.galaxy && tgt.system === me.system) throw new Error("Não dá pra sabotar planetas da sua galáxia (aliados)");
+  // Modo férias: planeta congelado não sabota e não pode ser sabotado.
+  if (me.onVacation) throw new Error("Seu planeta está em modo férias — saia das férias pra sabotar.");
+  if (tgt.onVacation) throw new Error("Esse planeta está em modo férias — não pode ser sabotado.");
   // Tratado de não-agressão: não pode sabotar galáxia com pacto ativo.
   if (await hasActiveTreaty(galaxyId(me.galaxy, me.system), galaxyId(tgt.galaxy, tgt.system))) {
     throw new Error("Há um tratado de não-agressão com essa galáxia — não pode sabotar.");
