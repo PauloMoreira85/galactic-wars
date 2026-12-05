@@ -24,12 +24,41 @@ const BOT_NAMES = [
 function pick<T>(arr: T[]): T { return arr[Math.floor(Math.random() * arr.length)]; }
 function rand(min: number, max: number): number { return Math.floor(min + Math.random() * (max - min + 1)); }
 
-// Frota inicial PEQUENA pro bot — umas naves das classes baixas da raça dele, pra
-// ele ser um alvo decente sem ser um monstro intransponível pro novato.
-function starterFleet(race: (typeof RACE_KEYS)[number]): Record<string, number> {
-  const ships = unitsOfRace(race).filter((u) => u.classe === "Ca" || u.classe === "Co" || u.classe === "Fr");
+// ===== Perfis de bot =====
+// turtle  = defensivo: frota de naves RESISTENTES (alta fuselagem), cresce devagar
+//           em naves mas acumula roids de defesa. Alvo duro de quebrar.
+// raider  = ofensivo: frota de naves de ATAQUE (alto poder de fogo, classes altas),
+//           maior e cresce rápido em naves. Parece um valentão.
+// farmer  = fazendeiro: frota pequena, mas MUITO roid (alvo gordo de recursos).
+export type BotProfile = "turtle" | "raider" | "farmer";
+// Distribuição dos perfis entre os bots (soma ~1). Mais raiders (mundo "vivo").
+function pickProfile(): BotProfile {
+  const r = Math.random();
+  if (r < 0.4) return "raider";
+  if (r < 0.7) return "turtle";
+  return "farmer";
+}
+
+// Naves "não-roider" da raça, separadas por tendência: ofensivas (maior poder de
+// fogo) e defensivas (maior fuselagem). Usadas pra montar a frota conforme o perfil.
+function shipsByTendency(race: (typeof RACE_KEYS)[number]) {
+  const all = unitsOfRace(race).filter((u) => !u.roider && u.classe !== "Ro");
+  const offensive = [...all].sort((a, b) => b.pfog - a.pfog); // mais ataque primeiro
+  const defensive = [...all].sort((a, b) => b.fusel - a.fusel); // mais resistência primeiro
+  return { offensive, defensive };
+}
+
+// Frota inicial do bot conforme o PERFIL. Mantém o bot um alvo decente sem virar
+// um monstro intransponível pro novato.
+function profileFleet(race: (typeof RACE_KEYS)[number], profile: BotProfile): Record<string, number> {
+  const { offensive, defensive } = shipsByTendency(race);
   const units: Record<string, number> = {};
-  for (const s of ships.slice(0, 3)) units[s.nome] = rand(20, 120);
+  const add = (list: typeof offensive, n: number, lo: number, hi: number) => {
+    for (const s of list.slice(0, n)) units[s.nome] = (units[s.nome] ?? 0) + rand(lo, hi);
+  };
+  if (profile === "raider") add(offensive, 3, 60, 200);        // frota ofensiva maior
+  else if (profile === "turtle") add(defensive, 3, 40, 140);   // frota resistente média
+  else add(offensive.slice(0, 1), 1, 10, 40);                  // farmer: frota mínima
   return units;
 }
 
@@ -49,7 +78,15 @@ export async function seedBots(): Promise<number> {
       const slot = s + 2; // slot 1 é do jogador real
       const race = pick(RACE_KEYS);
       const active = Math.random() < RUR_BOT_ACTIVE_RATIO;
+      const profile = pickProfile();
       const tag = `${galId}-${slot}`;
+      // Fazendeiro nasce com MUITOS roids (alvo gordo); defensivo tem roids medianos;
+      // ofensivo menos roid e mais naves. Recursos acompanham.
+      const roids = profile === "farmer"
+        ? { m: rand(25, 45), c: rand(20, 35), p: rand(10, 20) }
+        : profile === "turtle"
+          ? { m: rand(12, 28), c: rand(10, 22), p: rand(5, 14) }
+          : { m: rand(8, 18), c: rand(6, 14), p: rand(3, 10) };
       // User fake (email/username únicos). Senha impossível de logar (bot não entra).
       try {
         await prisma.user.create({
@@ -63,13 +100,13 @@ export async function seedBots(): Promise<number> {
                 name: `${pick(BOT_NAMES)} ${rand(1, 99)}`,
                 galaxy: setor, system: paralelo, slot,
                 metalium: rand(50_000, 300_000), carbonum: rand(40_000, 200_000), plutonium: rand(20_000, 120_000),
-                roidMetalium: rand(8, 25), roidCarbonum: rand(6, 20), roidPlutonium: rand(3, 12),
-                units: stringifyUnits(starterFleet(race)),
+                roidMetalium: roids.m, roidCarbonum: roids.c, roidPlutonium: roids.p,
+                units: stringifyUnits(profileFleet(race, profile)),
                 tech,
                 // createdTick bem no passado: o bot NÃO fica sob proteção de novato
                 // (já pode ser atacado/espionado/sabotado desde o tick 0).
                 createdTick: -10_000,
-                isBot: true, botActive: active,
+                isBot: true, botActive: active, botProfile: profile,
               },
             },
           },
@@ -93,16 +130,31 @@ export async function runBotsTick(tick: number): Promise<void> {
   const race = (r: string) => (RACE_KEYS as string[]).includes(r) ? (r as (typeof RACE_KEYS)[number]) : "humanos";
   for (const b of bots) {
     const u = await prisma.user.findUnique({ where: { id: b.userId }, select: { race: true } });
-    const extra = starterFleet(race(u?.race ?? "humanos"));
+    const r = race(u?.race ?? "humanos");
+    const profile: BotProfile = (b.botProfile as BotProfile) || "turtle";
     const cur: Record<string, number> = (() => { try { return JSON.parse(b.units || "{}"); } catch { return {}; } })();
-    for (const [n, q] of Object.entries(extra)) cur[n] = (cur[n] || 0) + Math.ceil(q / 4);
+
+    // Cada perfil CRESCE de um jeito:
+    // - raider: mais naves ofensivas, rápido; pouco roid.
+    // - turtle: naves resistentes, devagar; roids de defesa (M/C) até teto maior.
+    // - farmer: quase nada de nave; MUITO roid (vira alvo gordo).
+    const grow = profileFleet(r, profile);
+    const factor = profile === "raider" ? 2 : profile === "turtle" ? 4 : 10; // divisor do incremento de naves
+    for (const [n, q] of Object.entries(grow)) cur[n] = (cur[n] || 0) + Math.max(1, Math.ceil(q / factor));
+
+    // Roids: fazendeiro cresce bem mais e tem teto alto; defensivo médio; raider baixo.
+    const roidStep = profile === "farmer" ? 3 : profile === "turtle" ? 2 : 1;
+    const capM = profile === "farmer" ? 150 : profile === "turtle" ? 90 : 50;
+    const capC = profile === "farmer" ? 120 : profile === "turtle" ? 70 : 40;
+    const capP = profile === "farmer" ? 70 : profile === "turtle" ? 40 : 25;
+
     await prisma.planet.update({
       where: { id: b.id },
       data: {
         units: stringifyUnits(cur),
-        // Cresce 1 roid de vez em quando (até um teto modesto).
-        roidMetalium: { increment: b.roidMetalium < 60 ? 1 : 0 },
-        roidCarbonum: { increment: b.roidCarbonum < 50 ? 1 : 0 },
+        roidMetalium: { increment: b.roidMetalium < capM ? roidStep : 0 },
+        roidCarbonum: { increment: b.roidCarbonum < capC ? roidStep : 0 },
+        roidPlutonium: { increment: b.roidPlutonium < capP ? (profile === "farmer" ? 1 : 0) : 0 },
       },
     }).catch(() => {});
   }

@@ -121,10 +121,14 @@ model Planet {
   missionsDone String @default("[]")
 
   // Bot (RUR): planeta controlado pela máquina, só pra preencher o mundo e dar alvo.
-  // isBot = é bot; botActive = bot "ativo leve" (age no tick: minera/constrói/ataca
-  // outros bots). Bots não entram em ranking de premiação nem no Hall da Fama.
+  // isBot = é bot; botActive = bot "ativo leve" (cresce no tick). Bots não entram
+  // em ranking de premiação nem no Hall da Fama.
+  // botProfile = estilo de crescimento do bot: "turtle" (defensivo, acumula naves
+  // de defesa), "raider" (ofensivo, faz mais naves de ataque), "farmer" (fazendeiro,
+  // cresce roids/recursos). "" = bot sem perfil (passivo puro, legado).
   isBot     Boolean @default(false)
   botActive Boolean @default(false)
+  botProfile String @default("")
 
   // Exclusão adiada: quando o dono pede pra excluir mas ainda há ataques nele ou
   // indo até ele, o planeta vira "abandonado" (pendingDeleteTick > 0). Os combates
