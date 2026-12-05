@@ -49,7 +49,10 @@ export const config = {
   // volta ao modo livre (ticks pelo relógio, reset manual) — útil em dev.
   dailySchedule: (process.env.DAILY_SCHEDULE ?? "true") !== "false",
   roundStartTimes: parseStartTimes(),
-  roundResetLeadMinutes: Number(process.env.RESET_LEAD_MINUTES ?? (singleLead > 0 ? singleLead : 30)),
+  // Lead padrão de 60 min: a janela de entrada do próximo round (soft-reset →
+  // escolha de raça liberada) abre 1 HORA antes de cada início. No modo single
+  // respeita a diferença START−RESET se ela for maior.
+  roundResetLeadMinutes: Number(process.env.RESET_LEAD_MINUTES ?? Math.max(60, singleLead)),
   roundTzOffsetHours: Number(process.env.ROUND_TZ_OFFSET_HOURS ?? -3),
   // Pasta do client buildado a servir em produção (sobrescrevível por env).
   clientDist: process.env.CLIENT_DIST ?? "",

@@ -44,6 +44,8 @@ export const gameRouter = Router();
 gameRouter.use(requireAuth);
 
 // Round encerrado: congela AÇÕES (mutações). Leituras (GET) seguem liberadas.
+// A janela de entrada do próximo round abre no soft-reset (roundResetLeadMinutes
+// antes do início), quando o tick volta a 0 e este congelamento deixa de valer.
 gameRouter.use(async (req, res, next) => {
   if (req.method === "GET") return next();
   try {
