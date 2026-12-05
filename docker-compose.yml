@@ -47,8 +47,14 @@ services:
       ROUND_TICKS: "1200"                   # 1200 × 5s = 100 min por round
       ROUND_START_TIMES: "12:00,18:00,22:00"
       RESET_LEAD_MINUTES: "10"              # zera (soft) 10 min antes de cada início
-      SLOTS_PER_SYSTEM: "2"                 # galáxias de 2 planetas no RUR
+      SLOTS_PER_SYSTEM: "3"                 # galáxias de 3 planetas no RUR (1 jogador + 2 bots)
       ALLOW_MULTI_ACCOUNT: "true"           # RUR: libera interação entre contas do mesmo IP (round descartável)
+      # ===== Preenchimento do mundo (reter o jogador novo) =====
+      RUR_PREFILL: "true"                   # jogador nasce com tech no penúltimo nível + empurrão de recursos
+      RUR_START_MULT: "20"                  # recursos iniciais ×20 (fecha as últimas techs rápido no round curto)
+      RUR_BOTS_PER_GALAXY: "2"              # 2 bots por galáxia (deixa 1 slot livre pro jogador real)
+      RUR_BOT_ACTIVE_RATIO: "0.3"           # ~30% dos bots são "ativos leves" (crescem no tick; nunca atacam players)
+      RUR_BOT_ACT_EVERY: "10"               # bot ativo age a cada 10 ticks
       JWT_SECRET: ${JWT_SECRET}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
