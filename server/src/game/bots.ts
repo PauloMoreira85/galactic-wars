@@ -7,12 +7,15 @@
 //
 // Tudo é gated por env (ver constants.ts): só roda quando RUR_BOTS_PER_GALAXY>0.
 import { prisma } from "../db.js";
-import { GALAXIES, SLOTS_PER_SYSTEM, RUR_BOTS_PER_GALAXY, RUR_BOT_TOTAL, RUR_BOT_ACTIVE_RATIO, RUR_BOT_ACT_EVERY } from "./constants.js";
-import { galaxyDecompose } from "./geo.js";
+import { GALAXIES, SLOTS_PER_SYSTEM, RUR_BOTS_PER_GALAXY, RUR_BOT_TOTAL, RUR_BOT_ACTIVE_RATIO, RUR_BOT_ACT_EVERY, ATTACK_RANGE_MIN_PCT, NEWBIE_PROTECTION_TICKS } from "./constants.js";
+import { galaxyDecompose, galaxyId } from "./geo.js";
 import { RACE_KEYS } from "./races.js";
 import { prefillTechPenultimate } from "./tech.js";
 import { unitsOfRace } from "./catalog.js";
-import { stringifyUnits } from "./unitmap.js";
+import { stringifyUnits, parseUnits } from "./unitmap.js";
+import { planetScore } from "./score.js";
+import { galaxyPenalty } from "./travel.js";
+import { createFleet, setFleetComposition, dispatchFleet } from "./galaxy.js";
 
 // Nomes temáticos pros planetas-bot (só cosmético — some no fim do round).
 const BOT_NAMES = [
@@ -119,9 +122,9 @@ export async function seedBots(): Promise<number> {
   return created;
 }
 
-// IA leve dos bots ATIVOS: a cada RUR_BOT_ACT_EVERY ticks, o bot cresce um pouco
-// (mais roids e mais naves), pra o mundo parecer vivo. NÃO ataca jogadores reais.
-// Barato: um único updateMany-like em loop curto, só nos bots ativos.
+// IA leve dos bots ATIVOS: a cada RUR_BOT_ACT_EVERY ticks o bot cresce um pouco
+// (mais roids/naves) e, conforme o perfil, AGE: raiders atacam, turtles defendem
+// vizinhos. Barato: só os bots ativos, e só uma fração age por ciclo.
 export async function runBotsTick(tick: number): Promise<void> {
   if (RUR_BOTS_PER_GALAXY <= 0) return;
   if (tick % Math.max(1, RUR_BOT_ACT_EVERY) !== 0) return;
@@ -158,4 +161,116 @@ export async function runBotsTick(tick: number): Promise<void> {
       },
     }).catch(() => {});
   }
+
+  // NÃO chama o combate aqui: createFleet/dispatchFleet usam withWrite, e este
+  // runBotsTick roda DENTRO do withWrite do motor (aninhar trava a fila). O combate
+  // roda fora, via runBotCombat(), chamado pelo tick depois de liberar o lock.
+}
+
+// Fração dos raiders ATIVOS que tenta atacar por ciclo (moderado). O resto só cresce.
+const RAIDER_ATTACK_RATE = 0.4;
+// Parte do hangar que o bot envia num ataque (deixa o resto defendendo a base).
+const ATTACK_FLEET_FRACTION = 0.6;
+
+// IA de combate dos bots (reusa o MESMO fluxo de um player: createFleet →
+// setFleetComposition → dispatchFleet, respeitando proteção, alcance, tratados,
+// limite de 5 frotas e custo de recursos). Falhas (sem recurso, alvo protegido)
+// são silenciosas: o bot simplesmente não age nesse ciclo.
+//
+// IMPORTANTE: chamada pelo motor de tick FORA do withWrite (createFleet/dispatchFleet
+// têm seu próprio withWrite — aninhar travaria a fila de escrita).
+export async function runBotCombat(tick: number): Promise<void> {
+  if (RUR_BOTS_PER_GALAXY <= 0) return;
+  if (tick % Math.max(1, RUR_BOT_ACT_EVERY) !== 0) return;
+  if (tick < NEWBIE_PROTECTION_TICKS) return; // sem ataque no comecinho do round
+  const bots = await prisma.planet.findMany({ where: { isBot: true, botActive: true } });
+  if (bots.length === 0) return;
+  // Universo real (setor 1..): candidatos a alvo e a defender. Ignora limbo (1000+).
+  const all = await prisma.planet.findMany({
+    where: { galaxy: { lte: GALAXIES } },
+    include: { user: { select: { race: true } } },
+  });
+  const fleets = await prisma.fleet.findMany({ select: { ownerPlanetId: true, units: true, targetGalaxy: true, targetSystem: true, targetSlot: true, mission: true, status: true } });
+  // Naves de cada planeta (hangar + frotas) pra pontuação de alcance.
+  const fleetUnitsBy: Record<string, Record<string, number>> = {};
+  for (const f of fleets) { const fu = parseUnits(f.units); const m = (fleetUnitsBy[f.ownerPlanetId] ??= {}); for (const n of Object.keys(fu)) m[n] = (m[n] || 0) + fu[n]; }
+  // Pontuação = naves do hangar + todas as frotas (igual ao ranking/alcance).
+  const scoreOf = (p: typeof all[number]) => {
+    const u: Record<string, number> = { ...parseUnits(p.units) };
+    const fl = fleetUnitsBy[p.id] ?? {}; for (const n of Object.keys(fl)) u[n] = (u[n] || 0) + fl[n];
+    return planetScore(p, u);
+  };
+  const byId = new Map(all.map((p) => [p.id, p]));
+
+  // Teto de ações de combate por ciclo (mantém o custo por tick baixo e previsível).
+  const MAX_ACTIONS_PER_CYCLE = 5;
+  let actions = 0;
+  // Embaralha a ordem dos bots pra não ser sempre os mesmos que agem quando bate o teto.
+  const shuffled = [...bots].sort(() => Math.random() - 0.5);
+
+  for (const b of shuffled) {
+    if (actions >= MAX_ACTIONS_PER_CYCLE) break;
+    const profile = (b.botProfile as BotProfile) || "turtle";
+    const me = byId.get(b.id);
+    if (!me) continue;
+
+    // ===== RAIDER: ataca =====
+    if (profile === "raider" && Math.random() < RAIDER_ATTACK_RATE) {
+      const myScore = scoreOf(me);
+      // Alvos válidos: outra galáxia (não aliados), pontuação >= min% da minha, não em
+      // férias. Proteção do alvo é checada pelo dispatchFleet (deixa ele recusar).
+      const candidates = all.filter((p) => {
+        if (p.id === me.id) return false;
+        if (p.galaxy === me.galaxy && p.system === me.system) return false; // mesma galáxia = aliado
+        if (p.onVacation) return false;
+        if (myScore > 0 && scoreOf(p) < (myScore * ATTACK_RANGE_MIN_PCT) / 100) return false; // fora do alcance de pontuação
+        return true;
+      });
+      if (candidates.length === 0) continue;
+      // Prefere alvo mais próximo (penalidade de viagem menor) e mais fraco.
+      candidates.sort((a, c) =>
+        galaxyPenalty(galaxyId(me.galaxy, me.system), galaxyId(a.galaxy, a.system)) - galaxyPenalty(galaxyId(me.galaxy, me.system), galaxyId(c.galaxy, c.system))
+        || scoreOf(a) - scoreOf(c));
+      const target = candidates[Math.floor(Math.random() * Math.min(3, candidates.length))]; // 1 dos 3 melhores
+      await botAttack(b, target).catch(() => {});
+      actions++;
+    }
+
+    // ===== TURTLE: defende um bot vizinho sob ataque =====
+    if (profile === "turtle") {
+      // Bot da MESMA galáxia sob ataque (frota inimiga outbound/engaged mirando ele).
+      const neighbors = all.filter((p) => p.isBot && p.id !== me.id && p.galaxy === me.galaxy && p.system === me.system);
+      for (const nb of neighbors) {
+        const underAttack = fleets.some((f) =>
+          f.mission === "attack" && (f.status === "outbound" || f.status === "engaged") &&
+          f.targetGalaxy === nb.galaxy && f.targetSystem === nb.system && f.targetSlot === nb.slot &&
+          byId.get(f.ownerPlanetId)?.galaxy !== me.galaxy); // atacante de fora
+        if (underAttack) { await botDefend(b, nb).catch(() => {}); actions++; break; }
+      }
+    }
+  }
+}
+
+// Bot cria uma frota, carrega parte do hangar e ATACA o alvo (fluxo de player).
+async function botAttack(bot: { id: string; units: string }, target: { galaxy: number; system: number; slot: number }): Promise<void> {
+  const hangar = parseUnits(bot.units);
+  if (Object.keys(hangar).length === 0) return; // sem naves na base
+  const fleetUnits: Record<string, number> = {};
+  for (const [n, q] of Object.entries(hangar)) { const send = Math.floor(q * ATTACK_FLEET_FRACTION); if (send > 0) fleetUnits[n] = send; }
+  if (Object.keys(fleetUnits).length === 0) return;
+  const fleet = await createFleet(bot.id); // cobra recursos + respeita limite de 5
+  await setFleetComposition(bot.id, fleet.id, fleetUnits);
+  await dispatchFleet(bot.id, fleet.id, target, "attack", 3); // engaja 3 ticks
+}
+
+// Bot cria uma frota e DEFENDE (transport/guarnição) o vizinho sob ataque.
+async function botDefend(bot: { id: string; units: string }, ally: { galaxy: number; system: number; slot: number }): Promise<void> {
+  const hangar = parseUnits(bot.units);
+  if (Object.keys(hangar).length === 0) return;
+  const fleetUnits: Record<string, number> = {};
+  for (const [n, q] of Object.entries(hangar)) { const send = Math.floor(q * 0.5); if (send > 0) fleetUnits[n] = send; }
+  if (Object.keys(fleetUnits).length === 0) return;
+  const fleet = await createFleet(bot.id);
+  await setFleetComposition(bot.id, fleet.id, fleetUnits);
+  await dispatchFleet(bot.id, fleet.id, ally, "transport", 6); // guarnece até 6 ticks
 }

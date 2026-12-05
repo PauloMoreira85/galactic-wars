@@ -9,7 +9,7 @@ import { processEffects, resolveSabotages } from "./sabotage.js";
 import { addNews } from "./news.js";
 import { moraleMult, decayAndClampMorale, MORALE_DECAY_EVERY } from "./morale.js";
 import { softResetRound } from "./round.js";
-import { runBotsTick } from "./bots.js";
+import { runBotsTick, runBotCombat } from "./bots.js";
 import { finalizePendingDeletes } from "./deleteplanet.js";
 import { NEWBIE_PROTECTION_TICKS } from "./constants.js";
 import { pushToUser } from "./push.js";
@@ -221,6 +221,10 @@ async function advance() {
     // Na MESMA fila de escrita das ações do jogador: o tick e os cliques nunca
     // disputam o lock do SQLite (sem espera de busy_timeout).
     await withWrite(() => (config.dailySchedule ? advanceScheduled() : advanceFree()));
+    // Combate dos bots: FORA do withWrite acima (createFleet/dispatchFleet fazem o
+    // próprio withWrite — aninhar travaria a fila). Best-effort, nunca derruba o tick.
+    const st = await prisma.gameState.findUnique({ where: { id: 1 } });
+    if (st) await runBotCombat(st.tickNumber).catch((e) => console.error("[bots] combate:", e));
   } finally {
     running = false;
   }
