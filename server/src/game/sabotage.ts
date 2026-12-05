@@ -168,6 +168,26 @@ export async function executeSabotage(saboteurPlanetId: string, target: { galaxy
   return { success: true, message: `🕵️ ${def.name} infiltrada! Efeito em ${def.ticks} tick(s).` };
 }
 
+// Cancela/aborta uma sabotagem AINDA em andamento (antes do efeito concluir).
+// Só o dono (saboteur) pode cancelar a própria ordem. Devolve o plutônio
+// proporcional ao tempo que ainda FALTAVA (igual ao cancelamento de treino/
+// construção) — a parte já "gasta" na infiltração não volta.
+export async function cancelSabotage(saboteurPlanetId: string, orderId: string) {
+  const order = await prisma.sabotageOrder.findUnique({ where: { id: orderId } });
+  if (!order || order.saboteurPlanetId !== saboteurPlanetId) throw new Error("Sabotagem não encontrada (ou não é sua).");
+  const def = SAB_BY_KEY[order.key];
+  const tick = (await prisma.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;
+  // Fração do tempo que ainda falta pra concluir (0..1). total = resolveTick - launchTick.
+  const total = Math.max(1, order.resolveTick - order.launchTick);
+  const restante = Math.max(0, Math.min(total, order.resolveTick - tick));
+  const refund = def ? Math.floor(def.plut * (restante / total)) : 0;
+  await prisma.sabotageOrder.delete({ where: { id: order.id } });
+  if (refund > 0) await prisma.planet.update({ where: { id: saboteurPlanetId }, data: { plutonium: { increment: refund } } });
+  const coord = `${order.targetGalaxy}:${order.targetSystem}:${order.targetSlot}`;
+  await addNews(saboteurPlanetId, tick, `🚫 Você abortou a sabotagem (${def?.name ?? order.key}) em ${coord}${refund > 0 ? ` — ${refund} P devolvidos` : ""}.`).catch(() => {});
+  return { ok: true, refund, message: `Sabotagem abortada.${refund > 0 ? ` Reembolso: ${refund} de plutônio.` : ""}` };
+}
+
 // Aplica o EFEITO de uma sabotagem já infiltrada (chamado quando o resolveTick chega).
 async function applySabotageEffect(saboteurPlanetId: string, target: { galaxy: number; system: number; slot: number }, key: string, tick: number): Promise<string> {
   const tgt = await prisma.planet.findUnique({ where: { galaxy_system_slot: target } });

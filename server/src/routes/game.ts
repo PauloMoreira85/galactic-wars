@@ -29,7 +29,7 @@ import { sendChat, recentChat, olderChat, resolveRoom } from "../game/chat.js";
 import { pushPublicKey, saveSubscription, removeSubscription, PUSH_ENABLED, pushChatUniverso } from "../game/push.js";
 import { checkMissions, missionsView } from "../game/missions.js";
 import { sendPM, inbox, sentbox, markRead, unreadCount, conversations, conversation } from "../game/pm.js";
-import { SABOTAGES, availableSabotages, executeSabotage, sabotageOdds, sabotageCatalog } from "../game/sabotage.js";
+import { SABOTAGES, availableSabotages, executeSabotage, cancelSabotage, sabotageOdds, sabotageCatalog } from "../game/sabotage.js";
 import { parseUnits, totalUnits } from "../game/unitmap.js";
 import {
   TECHS, TECH_BY_KEY, levelOf, upgradeCost, upgradeTicks, reqsMet, espionageLevel,
@@ -1085,6 +1085,18 @@ gameRouter.post("/sabotage", async (req: AuthedRequest, res) => {
   if (!planet) return res.status(404).json({ error: "Planeta nao encontrado" });
   try {
     const r = await executeSabotage(planet.id, { galaxy: p.data.galaxy, system: p.data.system, slot: p.data.slot }, p.data.key);
+    res.json(r);
+  } catch (e: any) { res.status(400).json({ error: e.message ?? "Falha" }); }
+});
+
+// Cancelar/abortar uma sabotagem em andamento (devolve plutônio proporcional).
+gameRouter.post("/sabotage/cancel", async (req: AuthedRequest, res) => {
+  const p = z.object({ orderId: z.string() }).safeParse(req.body);
+  if (!p.success) return res.status(400).json({ error: "Pedido invalido" });
+  const planet = await myPlanet(req.userId!);
+  if (!planet) return res.status(404).json({ error: "Planeta nao encontrado" });
+  try {
+    const r = await cancelSabotage(planet.id, p.data.orderId);
     res.json(r);
   } catch (e: any) { res.status(400).json({ error: e.message ?? "Falha" }); }
 });

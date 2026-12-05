@@ -324,6 +324,8 @@ export const api = {
   }>("/game/sabotage"),
   sabotageRun: (galaxy: number, system: number, slot: number, key: string) =>
     request<{ success?: boolean; message?: string }>("/game/sabotage", { method: "POST", body: JSON.stringify({ galaxy, system, slot, key }) }),
+  sabotageCancel: (orderId: string) =>
+    request<{ ok: boolean; refund: number; message: string }>("/game/sabotage/cancel", { method: "POST", body: JSON.stringify({ orderId }) }),
 
   govName: (name: string) =>
     request<GovView>("/game/galaxy/name", { method: "POST", body: JSON.stringify({ name }) }),

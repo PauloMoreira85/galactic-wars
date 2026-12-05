@@ -28,6 +28,16 @@ export function Sabotagem() {
     } catch (e: any) { setError(e.message ?? "Falha"); }
   }
 
+  async function cancel(orderId: string, nome: string) {
+    setError(""); setMsg("");
+    if (!window.confirm(`Abortar a sabotagem "${nome}"? O reembolso do plutônio é proporcional ao tempo que ainda falta.`)) return;
+    try {
+      const r = await api.sabotageCancel(orderId);
+      setMsg(r.message ?? "Sabotagem abortada.");
+      reload();
+    } catch (e: any) { setError(e.message ?? "Falha"); }
+  }
+
   if (!data) return <div className="panel"><div className="roid-count">Carregando...</div></div>;
 
   return (
@@ -40,13 +50,14 @@ export function Sabotagem() {
           <h3 style={{ margin: "0 0 6px" }}>🕓 Em andamento</h3>
           <div style={{ overflowX: "auto" }}>
             <table>
-              <thead><tr><th>Sabotagem</th><th>Alvo</th><th title="Tempo Estimado de Chegada — ticks até o efeito">TEC</th></tr></thead>
+              <thead><tr><th>Sabotagem</th><th>Alvo</th><th title="Tempo Estimado de Chegada — ticks até o efeito">TEC</th><th></th></tr></thead>
               <tbody>
                 {data.pending.map((p) => (
                   <tr key={p.id}>
                     <td><b>{p.name}</b></td>
                     <td><PlanetTag planet={p.commander} commander={null} /> <span className="roid-count">(<CoordLink c={p.coords} />)</span></td>
                     <td><b style={{ color: "var(--accent)" }}>{p.tec}t</b></td>
+                    <td><button className="link" style={{ color: "var(--danger)" }} title="Abortar esta sabotagem (reembolso proporcional do plutônio)" onClick={() => cancel(p.id, p.name)}>🚫 abortar</button></td>
                   </tr>
                 ))}
               </tbody>
