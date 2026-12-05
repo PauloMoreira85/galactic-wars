@@ -1648,18 +1648,15 @@ gameRouter.post("/change-password", async (req: AuthedRequest, res) => {
 });
 
 // EXCLUIR o próprio planeta (irreversível, dentro do round): some pra sempre.
-// Exige digitar o próprio nome de usuário como confirmação (anti-clique acidental).
+// Exclui o próprio planeta. A confirmação é feita na UI (checkbox no modal);
+// aqui só exigimos a flag confirm=true pra evitar exclusão por chamada acidental.
 gameRouter.post("/account/delete", async (req: AuthedRequest, res) => {
-  const parsed = z.object({ confirm: z.string() }).safeParse(req.body);
+  const parsed = z.object({ confirm: z.union([z.boolean(), z.string()]) }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Pedido invalido" });
   const user = await prisma.user.findUnique({ where: { id: req.userId! }, select: { id: true, username: true } });
   if (!user) return res.status(404).json({ error: "Usuario nao encontrado" });
-  // Comparação tolerante (caixa + espaços nas pontas): evita rejeitar por acento de
-  // teclado/autocomplete ou espaço invisível. Ainda exige casar o nome de usuário.
-  const norm = (s: string) => s.trim().toLocaleLowerCase();
-  if (!parsed.data.confirm.trim() || norm(parsed.data.confirm) !== norm(user.username)) {
-    return res.status(400).json({ error: "Confirmação incorreta: digite exatamente o seu nome de usuário." });
-  }
+  const ok = parsed.data.confirm === true || String(parsed.data.confirm).trim().toLowerCase() === "true";
+  if (!ok) return res.status(400).json({ error: "Confirmação necessária." });
   try { await deleteOwnPlanet(user.id); }
   catch (e: any) { return res.status(500).json({ error: e.message ?? "Falha ao excluir" }); }
   res.json({ ok: true, deleted: true });

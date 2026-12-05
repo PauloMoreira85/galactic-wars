@@ -45,6 +45,9 @@ function fmtOnline(ms: number): string {
 // Minha Conta: avatar, e-mail, contato p/ premiação, senha + auto-exílio.
 export function Preferencias({ view, onChanged }: { view: PlanetView; onChanged: () => void }) {
   const [error, setError] = useState("");
+  // Excluir planeta: modal com 1 checkbox de confirmação.
+  const [delOpen, setDelOpen] = useState(false);
+  const [delChecked, setDelChecked] = useState(false);
 
   // ===== Notificações push =====
   const [pushOn, setPushOn] = useState(pushPermission() === "granted");
@@ -166,23 +169,15 @@ export function Preferencias({ view, onChanged }: { view: PlanetView; onChanged:
     catch (e: any) { setError(e.message ?? "Falha"); }
   }
 
-  // Excluir o planeta DE VEZ (irreversível). Dupla confirmação + digitar o nome.
+  // Excluir o planeta DE VEZ (irreversível). Confirma marcando 1 checkbox no modal.
   async function doDeletePlanet() {
-    const nome = (view.commander ?? "").trim();
-    if (!window.confirm("⚠️ EXCLUIR seu planeta PARA SEMPRE neste round?\n\nTudo é apagado (naves, roids, recursos, pontuação, cargos). NÃO DÁ PRA DESFAZER.")) return;
-    const typed = window.prompt(`Pra confirmar, digite o seu nome de usuário:\n\n${nome}`);
-    if (typed == null) return; // cancelou
-    // Comparação tolerante: ignora caixa e espaços nas pontas (evita "Nome incorreto"
-    // por acento de teclado/autocomplete ou espaço invisível). Precisa casar o nome.
-    const norm = (s: string) => s.trim().toLocaleLowerCase();
-    if (!typed.trim() || norm(typed) !== norm(nome)) { setError("Nome incorreto — exclusão cancelada."); return; }
     setError("");
     try {
-      await api.deleteAccount(nome);
+      await api.deleteAccount("true");
       // Conta apagada: desloga e volta pra tela inicial.
       try { localStorage.removeItem("gw_token"); } catch {}
       window.location.href = "/";
-    } catch (e: any) { setError(e.message ?? "Falha ao excluir"); }
+    } catch (e: any) { setError(e.message ?? "Falha ao excluir"); setDelOpen(false); }
   }
 
   const inp = { margin: 0, padding: "6px 10px" } as const;
@@ -356,9 +351,36 @@ export function Preferencias({ view, onChanged }: { view: PlanetView; onChanged:
           Apaga o seu planeta <b>para sempre</b> neste round — naves, roids, recursos, pontuação e cargos somem e <b>você sai do jogo</b>. <b style={{ color: "var(--danger)" }}>Não dá pra desfazer.</b> Pra voltar, teria que criar uma conta nova.
         </div>
         <div style={{ marginTop: 10 }}>
-          <button className="btn-danger" onClick={doDeletePlanet}>☠️ excluir meu planeta de vez</button>
+          <button className="btn-danger" onClick={() => { setDelChecked(false); setDelOpen(true); }}>☠️ excluir meu planeta de vez</button>
         </div>
       </div>
+
+      {/* Modal de confirmação: 1 checkbox + confirmar */}
+      {delOpen && (
+        <div
+          onClick={() => setDelOpen(false)}
+          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000, padding: 16 }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="panel"
+            style={{ borderColor: "var(--danger)", maxWidth: 420, width: "100%" }}
+          >
+            <h2 style={{ color: "var(--danger)", marginTop: 0 }}>☠️ Excluir planeta</h2>
+            <div className="cost">
+              Isso apaga o seu planeta <b>para sempre</b> neste round — naves, roids, recursos, pontuação e cargos somem e <b>você sai do jogo</b>. <b style={{ color: "var(--danger)" }}>Não dá pra desfazer.</b>
+            </div>
+            <label style={{ display: "flex", gap: 8, alignItems: "center", margin: "14px 0", cursor: "pointer" }}>
+              <input type="checkbox" checked={delChecked} onChange={(e) => setDelChecked(e.target.checked)} />
+              <span>Tenho certeza que quero excluir meu planeta.</span>
+            </label>
+            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
+              <button onClick={() => setDelOpen(false)}>Cancelar</button>
+              <button className="btn-danger" disabled={!delChecked} onClick={doDeletePlanet}>Excluir planeta</button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }
