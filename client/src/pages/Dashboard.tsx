@@ -199,12 +199,16 @@ const MENU: MenuItem[][] = [
 
 // Ícones custom (sprite neon gerado no Nim) por key de menu. Só as keys listadas
 // têm PNG — itens dinâmicos (cargos, chats de aliança) caem no emoji do label.
-const MENU_ICONS: Record<string, boolean> = {
-  planeta: true, noticias: true, missoes: true, galaxia: true, combates: true,
-  trafego: true, frotas: true, recursos: true, tecnologia: true, naves: true,
-  intel: true, sabotagem: true, forumgalaxia: true, mensagens: true, forum: true,
-  chat: true, chatGalaxia: true, enquetes: true, votacao: true, aliancas: true,
-  ranking: true, associados: true, museu: true, preferencias: true, ferramentas: true,
+// key do menu -> nome do arquivo png em /art/icons/. A maioria é 1:1; itens sem
+// png dedicado reaproveitam um do mesmo set (chat de aliança usa "chat", sala de
+// ataque usa "combates").
+const MENU_ICONS: Record<string, string> = {
+  planeta: "planeta", noticias: "noticias", missoes: "missoes", galaxia: "galaxia", combates: "combates",
+  trafego: "trafego", frotas: "frotas", recursos: "recursos", tecnologia: "tecnologia", naves: "naves",
+  intel: "intel", sabotagem: "sabotagem", forumgalaxia: "forumgalaxia", mensagens: "mensagens", forum: "forum",
+  chat: "chat", chatGalaxia: "chatGalaxia", enquetes: "enquetes", votacao: "votacao", aliancas: "aliancas",
+  ranking: "ranking", associados: "associados", museu: "museu", preferencias: "preferencias", ferramentas: "ferramentas",
+  chatAlianca: "chat", chatAtaque: "combates",
 };
 // Separa o emoji inicial do texto do label (labels são "🪐 Texto").
 function labelText(label: string) {
@@ -503,11 +507,11 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
   }).filter((g) => g.length > 0);
 
   // Atalhos da barra inferior no celular (os 4 mais usados + o Menu).
-  const bottomNav: { key: Section; label: string; icon: string }[] = [
-    { key: "planeta", label: "Planeta", icon: "🪐" },
-    { key: "galaxia", label: "Galáxia", icon: "🌌" },
-    { key: "frotas", label: "Frotas", icon: "🚀" },
-    { key: "combates", label: "Combates", icon: "⚔️" },
+  const bottomNav: { key: Section; label: string }[] = [
+    { key: "planeta", label: "Planeta" },
+    { key: "galaxia", label: "Galáxia" },
+    { key: "frotas", label: "Frotas" },
+    { key: "combates", label: "Combates" },
   ];
 
   // Todo roid é pago em METALIUM (canon original). planet.nextRoidCost[r] = custo
@@ -633,7 +637,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
                   onClick={() => go(it)}
                 >
                   {MENU_ICONS[it.key]
-                    ? <><img className="menu-icon" src={`/art/icons/${it.key}.png`} alt="" aria-hidden="true" /><span>{labelText(it.label)}</span></>
+                    ? <><img className="menu-icon" src={`/art/icons/${MENU_ICONS[it.key]}.png`} alt="" aria-hidden="true" /><span>{labelText(it.label)}</span></>
                     : it.label}
                   {it.key === "mensagens" && unreadMsgs > 0 ? ` ✉️ (${unreadMsgs})` : ""}{it.key === "noticias" && newsUnread > 0 ? ` 🔔 (${newsUnread})` : ""}{chatN > 0 ? ` 💬 (${chatN})` : ""}
                 </button>
@@ -669,7 +673,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
             className={`bn-item ${section === b.key ? "active" : ""}`}
             onClick={() => { setSection(b.key); setMenuOpen(false); }}
           >
-            <span className="bn-icon">{b.icon}</span>
+            <img className="bn-icon-img" src={`/art/icons/${b.key}.png`} alt="" aria-hidden="true" />
             <span className="bn-label">{b.label}</span>
           </button>
         ))}

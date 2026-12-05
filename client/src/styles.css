@@ -636,8 +636,10 @@ td { font-family: var(--mono); }
     background: none; border: none; color: var(--muted); cursor: pointer;
   }
   .bn-item.active { color: var(--accent); }
-  .bn-item.active .bn-icon { filter: drop-shadow(0 0 6px var(--glow)); }
+  .bn-item.active .bn-icon,
+  .bn-item.active .bn-icon-img { filter: drop-shadow(0 0 6px var(--glow)); }
   .bn-icon { font-size: 21px; line-height: 1; }
+  .bn-icon-img { width: 26px; height: 26px; object-fit: contain; opacity: 0.95; }
   .bn-label { font-size: 11px; letter-spacing: 0.3px; }
 
   /* O cabeçalho do comandante + ações rápidas só aparecem na PÁGINA PRINCIPAL
