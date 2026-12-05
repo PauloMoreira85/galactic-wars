@@ -49,7 +49,13 @@ function AppBody() {
   }
   // Redefinição de senha (link do e-mail) — funciona logado ou não.
   if (window.location.pathname.replace(/\/+$/, "") === "/reset") return <ResetPassword />;
-  if (!authed) return <Auth onAuthed={() => setAuthed(true)} />;
+  if (!authed) {
+    const p = window.location.pathname.replace(/\/+$/, "");
+    // /jogar (e /reset acima) abrem o login/cadastro real. A raiz "/" mostra a
+    // landing estática (client/public/landing) — vitrine pra quem ainda não tem conta.
+    if (p === "" ) { window.location.replace("/landing/index.html"); return null; }
+    return <Auth onAuthed={() => setAuthed(true)} />;
+  }
   // Painel de admin (anunciantes) — aba separada. O componente valida se é admin.
   if (window.location.pathname.replace(/\/+$/, "") === "/admin") return <Admin />;
   // Ferramentas abre numa aba separada (URL /ferramentas) — dá pra consultar
