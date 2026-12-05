@@ -533,12 +533,16 @@ function fmtDT(iso: string | null): string {
 
 export function CargoMD() {
   const { gov, error, act } = useGov();
-  const [treatySetor, setTreatySetor] = useState(1);
-  const [treatySistema, setTreatySistema] = useState(1);
+  // Campos como texto livre: o clamp agressivo no onChange travava a digitação
+  // (o React reescrevia o valor a cada tecla). Clampamos só na hora de propor.
+  const [treatySetor, setTreatySetor] = useState("1");
+  const [treatySistema, setTreatySistema] = useState("1");
   const [indefinido, setIndefinido] = useState(true);
   const [inicio, setInicio] = useState("");
   const [fim, setFim] = useState("");
-  const treatyGalId = (treatySetor - 1) * 6 + treatySistema;
+  const setorNum = Math.max(1, Math.min(5, Math.floor(Number(treatySetor) || 1)));
+  const sistemaNum = Math.max(1, Math.min(6, Math.floor(Number(treatySistema) || 1)));
+  const treatyGalId = (setorNum - 1) * 6 + sistemaNum;
   if (!gov) return LOADING;
   if (!gov.iAmMD) return <div className="panel"><div className="roid-count">Você não é o Ministro da Diplomacia. (Este menu só aparece pra quem ocupa o cargo.)</div></div>;
 
@@ -563,9 +567,15 @@ export function CargoMD() {
 
       <div style={{ display: "flex", gap: 6, alignItems: "center", margin: "10px 0 6px" }}>
         <span className="roid-count">Galáxia (setor:paralelo)</span>
-        <input type="number" min={1} max={5} value={treatySetor} title="Setor (1-5)" onChange={(e) => setTreatySetor(Math.max(1, Math.min(5, Number(e.target.value))))} style={{ width: 56, margin: 0, padding: "4px 8px" }} />
+        <input type="number" min={1} max={5} value={treatySetor} title="Setor (1-5)"
+          onChange={(e) => setTreatySetor(e.target.value)}
+          onBlur={() => setTreatySetor(String(setorNum))}
+          style={{ width: 56, margin: 0, padding: "4px 8px" }} />
         <span>:</span>
-        <input type="number" min={1} max={6} value={treatySistema} title="Paralelo (1-6)" onChange={(e) => setTreatySistema(Math.max(1, Math.min(6, Number(e.target.value))))} style={{ width: 56, margin: 0, padding: "4px 8px" }} />
+        <input type="number" min={1} max={6} value={treatySistema} title="Paralelo (1-6)"
+          onChange={(e) => setTreatySistema(e.target.value)}
+          onBlur={() => setTreatySistema(String(sistemaNum))}
+          style={{ width: 56, margin: 0, padding: "4px 8px" }} />
       </div>
 
       <div style={{ display: "flex", gap: 14, alignItems: "flex-end", flexWrap: "wrap", margin: "4px 0 8px" }}>
