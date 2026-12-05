@@ -7,8 +7,10 @@ type Theme = "dark" | "light";
 function initialTheme(): Theme {
   const saved = localStorage.getItem("gw-theme");
   if (saved === "light" || saved === "dark") return saved;
-  // Sem escolha salva: segue o sistema (default do jogo é escuro).
-  return window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark";
+  // Sem escolha salva: ESCURO (identidade do Galactic War, igual à landing).
+  // Antes seguia o prefers-color-scheme do SO — quem tinha o sistema claro caía no
+  // tema claro sem ter escolhido, e a /jogar abria clara quebrando a identidade.
+  return "dark";
 }
 
 function apply(theme: Theme) {

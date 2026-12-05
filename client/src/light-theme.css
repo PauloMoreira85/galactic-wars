@@ -1,0 +1,188 @@
+/* =====================================================================
+   GALACTIC WAR — TEMA CLARO (in-game + /jogar)  ·  light-theme.css
+   Escopo: :root[data-theme="light"]  (o toggle já faz setAttribute no <html>)
+   Carregar DEPOIS do CSS principal (ou colar no final dele).
+   Não depende de filter/mix-blend nas imagens; arte (naves, planetas,
+   brasões) ganha "moldura portal" escura => nunca vira quadrado cinza.
+   ===================================================================== */
+
+:root[data-theme="light"]{
+  /* paleta base */
+  --bg:#f3f7fc; --bg2:#dfeaf7;
+  --panel:#ffffff; --panel-solid:#ffffff;
+  --border:rgba(16,64,104,.14);
+  --border-strong:rgba(10,124,166,.45);
+  --text:#12283f;            /* 14.5:1 sobre branco */
+  --text-bright:#0a1a2c;
+  --muted:#4f647a;           /* 5.9:1 sobre branco  */
+  --accent:#0a7ca6;          /* 4.9:1 sobre branco  */
+  --accent-dim:#075f80;
+  --glow:rgba(10,124,166,.28);
+  --metalium:#5b6f84; --carbonum:#0f8a60; --plutonium:#7438c8; --danger:#c62a40;
+  --star-opacity:0;
+  --glow1:rgba(37,168,220,.16); --glow2:rgba(124,92,255,.08);
+  --field-bg:#ffffff; --field-bg2:#f5f9fd;
+  --inset:rgba(16,64,104,.06); --inset-strong:rgba(16,64,104,.10);
+  --shadow-card:0 1px 2px rgba(16,50,90,.06),0 8px 24px -6px rgba(16,50,90,.12);
+  --portal:radial-gradient(circle at 50% 38%,#16335a 0%,#0a1830 62%,#050c1a 100%);
+  color-scheme:light;
+}
+
+/* fundo: céu claro, sem as linhas de scanline escuras */
+:root[data-theme="light"] body{
+  background:
+    radial-gradient(1100px 620px at 85% -10%,var(--glow1),transparent 62%),
+    radial-gradient(900px 560px at 4% 110%,var(--glow2),transparent 62%),
+    linear-gradient(180deg,#e6f0fa,#f4f8fd 55%);
+  background-attachment:fixed;
+}
+:root[data-theme="light"] body:after{display:none}
+
+/* ---------- cartões / painéis ---------- */
+:root[data-theme="light"] .panel,
+:root[data-theme="light"] .howto-step,
+:root[data-theme="light"] .race-show,
+:root[data-theme="light"] .hall-round{
+  background:var(--panel);
+  border:1px solid var(--border);
+  box-shadow:var(--shadow-card);
+  -webkit-backdrop-filter:none; backdrop-filter:none;
+}
+:root[data-theme="light"] .panel:hover{border-color:rgba(10,124,166,.28)}
+:root[data-theme="light"] .panel h2{color:var(--text-bright);text-shadow:none}
+:root[data-theme="light"] .res-card,
+:root[data-theme="light"] .status-box{
+  background:var(--field-bg2);border:1px solid var(--border);box-shadow:none;
+}
+:root[data-theme="light"] .resource-bar{
+  background:rgba(255,255,255,.94);border:1px solid var(--border);
+  box-shadow:0 6px 20px -8px rgba(16,50,90,.25);
+}
+:root[data-theme="light"] .howto-step:hover{box-shadow:0 10px 28px -8px rgba(10,124,166,.35)}
+
+/* ---------- cabeçalho de status (faixa navy = âncora visual) ---------- */
+:root[data-theme="light"] .status-header{
+  background:linear-gradient(135deg,#0c2142,#0a1a34 60%,#0e2a50);
+  border:1px solid rgba(37,211,255,.35);
+  box-shadow:0 10px 28px -10px rgba(10,30,70,.55);
+}
+
+/* ---------- sidebar (navy, legível) ---------- */
+:root[data-theme="light"] .sidebar{
+  --text:#d3e6fb; --text-bright:#ffffff; --muted:#8fb0d2;
+  --accent:#36d6ff; --border:rgba(54,214,255,.2); --border-strong:rgba(54,214,255,.5);
+  background:linear-gradient(180deg,#0b1d3a,#07142a);
+  box-shadow:4px 0 24px -8px rgba(10,30,70,.35);
+}
+:root[data-theme="light"] .sidebar .menu-link{color:#d3e6fb;background:transparent;border:none;border-left:2px solid transparent;border-radius:6px;text-shadow:none}
+:root[data-theme="light"] .sidebar .menu-link:hover:not(:disabled){background:rgba(54,214,255,.1);color:#fff}
+:root[data-theme="light"] .sidebar .menu-link:disabled,
+:root[data-theme="light"] .sidebar .menu-link.disabled{color:#7f9dbf;opacity:1;background:transparent;border-left-color:transparent}
+:root[data-theme="light"] .sidebar .menu-link.active{color:#36d6ff;text-shadow:none;background:linear-gradient(90deg,rgba(54,214,255,.22),transparent);border-left-color:#36d6ff}
+:root[data-theme="light"] .sidebar .menu-sep{background:rgba(54,214,255,.16)}
+:root[data-theme="light"] .sidebar-logo{filter:none;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+:root[data-theme="light"] .sidebar .menu-link.logout{color:#ff8497}
+:root[data-theme="light"] .sidebar .menu-link.alert-msg{color:#ffd23f}
+
+/* ---------- botões, abas, campos ---------- */
+/* :where() => especificidade baixa: botões com classe própria (acordeões, menu, ícones) continuam mandando */
+:where(:root[data-theme="light"]) button{
+  color:var(--accent-dim);text-shadow:none;
+}
+:where(:root[data-theme="light"]) button:hover:not(:disabled){background-color:#d6eff8;border-color:var(--accent)}
+:where(:root[data-theme="light"]) button:disabled{color:#6b8196;opacity:.85;cursor:not-allowed}
+:root[data-theme="light"] .action-tab{background:#fff;color:var(--text);border-color:var(--border)}
+:root[data-theme="light"] .action-tab:hover{color:var(--accent-dim);background:#eaf6fb;border-color:var(--accent)}
+:root[data-theme="light"] .action-tab.active{color:#fff;background:linear-gradient(180deg,#0f93c4,#0a7ca6);border-color:#0a7ca6;text-shadow:none;box-shadow:0 4px 12px -2px rgba(10,124,166,.45)}
+:root[data-theme="light"] .action-tab.alert-def{color:#065f3f;background:#dff6ec;border-color:var(--carbonum);text-shadow:none}
+:root[data-theme="light"] .action-tab.alert-atk{color:#fff;background:#d6283f;border-color:#d6283f;text-shadow:none}
+:root[data-theme="light"] .action-tab.alert-msg{color:#5b4300;background:#ffe9a6;border-color:#e0a800;text-shadow:none}
+:where(:root[data-theme="light"]) input,
+:where(:root[data-theme="light"]) select,
+:where(:root[data-theme="light"]) textarea{
+  background:#fff;color:var(--text);border:1px solid rgba(16,64,104,.22);
+}
+:root[data-theme="light"] input::placeholder,
+:root[data-theme="light"] textarea::placeholder{color:#6b8196}
+:root[data-theme="light"] input:focus,
+:root[data-theme="light"] select:focus,
+:root[data-theme="light"] textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(10,124,166,.18)}
+:root[data-theme="light"] .error{text-shadow:none}
+
+/* ---------- tabelas ---------- */
+:root[data-theme="light"] th{color:var(--accent-dim)}
+:root[data-theme="light"] td{color:var(--text)}
+:root[data-theme="light"] tbody tr:hover td{background:rgba(10,124,166,.05)}
+:root[data-theme="light"] .ship-race-head td{background:#e3f1f8;color:var(--accent-dim);border-top:1px solid var(--border)}
+:root[data-theme="light"] .fleet-grid .fg-meta td{background:#f1f6fb}
+:root[data-theme="light"] .fleet-grid th.fleet-base-col,
+:root[data-theme="light"] .fleet-grid td.fleet-base-col,
+:root[data-theme="light"] .fleet-base-row{background:#e6f6ef}
+:root[data-theme="light"] .resbar-prod,
+:root[data-theme="light"] .res-card .prod{color:var(--carbonum);text-shadow:none}
+
+/* ---------- ARTE: naves, planetas, raça — moldura "portal" escura ---------- */
+:root[data-theme="light"] .ship-thumb,
+:root[data-theme="light"] .race-portrait,
+:root[data-theme="light"] .race-show-char img,
+:root[data-theme="light"] .race-show-char video{
+  background:var(--portal);
+  border:1px solid rgba(10,124,166,.5);
+  box-shadow:0 3px 8px -2px rgba(10,30,70,.35),inset 0 0 0 1px rgba(255,255,255,.06);
+  filter:none; mix-blend-mode:normal;
+}
+:root[data-theme="light"] .race-portrait{
+  border-radius:14px;padding:6px;box-shadow:0 8px 22px -6px rgba(10,30,70,.45);
+}
+:root[data-theme="light"] .skin-card{
+  background:var(--portal);
+  border:1px solid rgba(10,124,166,.4);
+  box-shadow:0 6px 14px -6px rgba(10,30,70,.5);
+}
+:root[data-theme="light"] .skin-card img{background:#000;box-shadow:0 0 14px rgba(54,214,255,.25)}
+:root[data-theme="light"] .skin-card span{color:#e8f4ff}
+:root[data-theme="light"] .skin-card:hover{border-color:var(--carbonum);box-shadow:0 10px 20px -8px rgba(15,138,96,.6)}
+:root[data-theme="light"] .skin-card.selected{border-color:#18c987;box-shadow:0 0 0 2px rgba(24,201,135,.55),0 8px 18px -6px rgba(10,30,70,.5)}
+:root[data-theme="light"] .race-card{background:#fff}
+:root[data-theme="light"] .race-card.selected{background:#e3f4fb;border-color:var(--accent);box-shadow:0 0 0 2px rgba(10,124,166,.35)}
+/* lightbox (naves ampliadas): fundo escuro mantido, só suaviza o glow */
+:root[data-theme="light"] .lightbox{background:rgba(8,20,40,.88)}
+:root[data-theme="light"] .lightbox img{filter:drop-shadow(0 12px 36px rgba(0,0,0,.55));background:none}
+:root[data-theme="light"] .lightbox-cap{color:#fff;text-shadow:none}
+:root[data-theme="light"] .lightbox-close{color:#fff}
+
+/* ---------- radar, anúncios, avisos ---------- */
+:root[data-theme="light"] .ad-card{background:#fff;border:1px solid var(--border);box-shadow:0 4px 14px -6px rgba(16,50,90,.25)}
+:root[data-theme="light"] .ad-card:hover{border-color:var(--accent)}
+:root[data-theme="light"] .ad-card img{border-radius:6px}
+:root[data-theme="light"] .prot-badge{background:#dff6ec}
+
+/* ---------- mapas/galáxia: áreas de "espaço" continuam escuras, com moldura ---------- */
+:root[data-theme="light"] .universe-map,
+:root[data-theme="light"] .galaxy-map,
+:root[data-theme="light"] .u3d,
+:root[data-theme="light"] .g3d{border-radius:12px;box-shadow:0 10px 28px -10px rgba(10,30,70,.5)}
+
+/* ---------- /jogar (login/cadastro) ---------- */
+:root[data-theme="light"] .landing-hero img,
+:root[data-theme="light"] .landing-hero video,
+:root[data-theme="light"] .landing-hero-media{box-shadow:0 14px 36px -12px rgba(10,30,70,.45)}
+/* /jogar: card de login/cadastro */
+:root[data-theme="light"] .auth-wrap{background:#fff;box-shadow:var(--shadow-card)}
+
+/* radar (bolinha ao lado de Defesa/Ataque) */
+:root[data-theme="light"] .radar{
+  background:radial-gradient(circle at 50% 50%,#36d6ff 0 2px,#0f3a58 3px,#07182c 100%);
+  border:1px solid rgba(10,124,166,.6);box-shadow:0 2px 6px rgba(10,30,70,.35),inset 0 0 6px rgba(54,214,255,.35);
+}
+
+:root[data-theme="light"] select{background-color:#fff}
+
+/* barra superior mobile (navy): texto claro */
+:root[data-theme="light"] .mobile-bar{
+  --text:#d3e6fb; --text-bright:#ffffff; --accent:#36d6ff; --border:rgba(54,214,255,.25); --border-strong:rgba(54,214,255,.45);
+  background:linear-gradient(180deg,#0b1d3a,#07142a);box-shadow:0 6px 18px -6px rgba(10,30,70,.5);
+}
+:root[data-theme="light"] .mobile-bar-title{color:#fff;text-shadow:none}
+:root[data-theme="light"] .mobile-bar-menu{background:rgba(54,214,255,.14);color:#36d6ff}
+:root[data-theme="light"] .mobile-bar-logo{filter:none}
