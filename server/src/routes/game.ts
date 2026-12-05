@@ -19,7 +19,7 @@ import { deleteOwnPlanet } from "../game/deleteplanet.js";
 import { randomBytes } from "node:crypto";
 import { createPrivateGalaxy, recreatePrivateGalaxy, invitePrivate, joinPrivate, declinePrivate, privateView } from "../game/privategalaxy.js";
 import { effectiveTec, galaxyPenalty, travelTime } from "../game/travel.js";
-import { vote, banVote, banUnvote, appoint, setTax, setMarketFee, setMarketLocked, donate, contributeToFund, govView, mgFleets, warInfo, economyInfo, setGalaxyName, setGalaxyFlag, proposeTreaty, acceptTreaty, cancelTreaty } from "../game/governance.js";
+import { vote, banVote, banUnvote, appoint, setTax, setMarketFee, setMarketLocked, donate, contributeToFund, govView, mgFleets, warInfo, economyInfo, setGalaxyName, setGalaxyFlag, proposeTreaty, acceptTreaty, cancelTreaty, hasActiveTreaty } from "../game/governance.js";
 import { planetScore } from "../game/score.js";
 import { clampMorale, moraleMult } from "../game/morale.js";
 import { addNews, recentNews } from "../game/news.js";
@@ -593,6 +593,10 @@ gameRouter.post("/spy", async (req: AuthedRequest, res) => {
   const target = await prisma.planet.findUnique({ where: { galaxy_system_slot: { galaxy, system, slot } }, include: { user: { select: { username: true, race: true, lastSeen: true } } } });
   if (!target) return res.status(404).json({ error: "Nenhum planeta nessas coordenadas" });
   if (target.id === me.id) return res.status(400).json({ error: "Você não espiona o próprio planeta" });
+  // Tratado de não-agressão: não pode espionar galáxia com pacto ativo.
+  if (await hasActiveTreaty(galaxyId(me.galaxy, me.system), galaxyId(target.galaxy, target.system))) {
+    return res.status(400).json({ error: "Há um tratado de não-agressão com essa galáxia — não pode espionar." });
+  }
   // Proteção: quem está protegido não espiona, e não se espiona quem está protegido.
   const tkProt = (await prisma.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;
   if (isProtected(me, tkProt)) return res.status(400).json({ error: "Você está sob proteção — não pode espionar enquanto estiver protegido (desative o escudo primeiro)." });

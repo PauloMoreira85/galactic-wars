@@ -10,6 +10,8 @@ import { pushToUser } from "./push.js";
 import { finalize } from "./combat.js";
 import { parseAgents, spySuccessChance } from "./agents.js";
 import { addMorale } from "./morale.js";
+import { galaxyId } from "./geo.js";
+import { hasActiveTreaty } from "./governance.js";
 
 export const SUBORNO_TICKS = 8; // duração do Suborno: CE cortada pela metade por 8 ticks
 
@@ -100,6 +102,10 @@ export async function executeSabotage(saboteurPlanetId: string, target: { galaxy
   if (!tgt) throw new Error("Nenhum planeta nessas coordenadas");
   if (tgt.id === me.id) throw new Error("Você não pode sabotar a si mesmo");
   if (tgt.galaxy === me.galaxy && tgt.system === me.system) throw new Error("Não dá pra sabotar planetas da sua galáxia (aliados)");
+  // Tratado de não-agressão: não pode sabotar galáxia com pacto ativo.
+  if (await hasActiveTreaty(galaxyId(me.galaxy, me.system), galaxyId(tgt.galaxy, tgt.system))) {
+    throw new Error("Há um tratado de não-agressão com essa galáxia — não pode sabotar.");
+  }
 
   // Proteção: quem está sob proteção não sabota, e não se sabota quem está protegido.
   const nowTickSab = (await prisma.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;
