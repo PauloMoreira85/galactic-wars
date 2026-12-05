@@ -118,13 +118,12 @@ export async function executeSabotage(saboteurPlanetId: string, target: { galaxy
   // SEM restrição de alcance: sabotagem pode ser mandada em QUALQUER planeta, independente
   // da pontuação (igual à espionagem). Pedido do FC — forte pode sabotar fraco e vice-versa.
   const tick = (await prisma.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;
-  // SEM cooldown global (pedido do FC): pode usar qualquer sabotagem disponível a qualquer
-  // momento. A única trava é não repetir a MESMA sabotagem no MESMO alvo enquanto a anterior
-  // ainda não concluiu (não dá pra empilhar duas iguais simultâneas no mesmo planeta).
-  const pendente = await prisma.sabotageOrder.findFirst({ where: {
-    saboteurPlanetId, key, targetGalaxy: target.galaxy, targetSystem: target.system, targetSlot: target.slot,
-  } });
-  if (pendente) throw new Error(`Você já tem uma "${def.name}" em andamento contra esse alvo — espere ela concluir.`);
+  // Regra (pedido do Lion): não pode ter DUAS sabotagens do MESMO tipo em andamento
+  // ao mesmo tempo — nem em alvos diferentes. Cada tipo tem "cooldown" = o tempo que
+  // ela leva pra concluir (os `ticks` da sabotagem). Mas pode usar TIPOS diferentes
+  // em paralelo. Assim some o antigo spam de "Roubo de Recursos" em 9 alvos de uma vez.
+  const pendente = await prisma.sabotageOrder.findFirst({ where: { saboteurPlanetId, key } });
+  if (pendente) throw new Error(`Você já tem uma "${def.name}" em andamento — espere ela concluir pra lançar outra do mesmo tipo (use outra sabotagem enquanto isso).`);
 
   // Custo da operação: só PLUTONIUM, caro, pago AGORA (mesmo se a sabotagem falhar).
   if (me.plutonium < def.plut) throw new Error(`Plutonium insuficiente: a operação custa ${def.plut} (você tem ${me.plutonium})`);
@@ -136,19 +135,9 @@ export async function executeSabotage(saboteurPlanetId: string, target: { galaxy
   const myAE = parseAgents(me.agents)["AE"] ?? 0;
   // Fase 1 (bgnweb): chance com especialização racial — bônus ofensivo da raça do
   // sabotador e resistência da raça do alvo, conforme a categoria da sabotagem.
-  const baseSucc = sabotageChance(myAE, me.user.race, tgtCE, tgtRoids, tgt.user.race, def.category);
-  let succ = baseSucc;
-  // Diminishing returns (bgnweb, princípio 4): a MESMA sabotagem repetida no mesmo alvo
-  // em pouco tempo rende cada vez menos — o alvo já está prevenido. Cada sucesso do
-  // mesmo tipo nos últimos DR_WINDOW ticks corta DR_STEP da chance (piso DR_FLOOR).
-  const DR_WINDOW = 20, DR_STEP = 0.25, DR_FLOOR = 0.25;
-  const recent = await prisma.sabotageLog.count({ where: {
-    key, success: true, tick: { gt: tick - DR_WINDOW },
-    targetGalaxy: target.galaxy, targetSystem: target.system, targetSlot: target.slot,
-  } });
-  if (recent > 0) succ = Math.max(succ * DR_FLOOR, succ * (1 - DR_STEP * recent));
-  // O DR foi o que derrubou a chance? (a base era boa, mas caiu por repetição)
-  const drCut = recent > 0 && baseSucc - succ > 0.1;
+  // Sem diminishing returns: como não dá pra empilhar o mesmo tipo (trava acima),
+  // o spam que o DR combatia não existe mais. A chance é a disputa AE × CE direta.
+  const succ = sabotageChance(myAE, me.user.race, tgtCE, tgtRoids, tgt.user.race, def.category);
   const coord = `${target.galaxy}:${target.system}:${target.slot}`;
   const meCoord = `${me.galaxy}:${me.system}:${me.slot}`;
   const meNome = `${me.name} (${meCoord})`;
@@ -159,17 +148,11 @@ export async function executeSabotage(saboteurPlanetId: string, target: { galaxy
     //  • CE>0  → a contra-espionagem REAL do alvo barrou.
     //  • senão → faltou força (AE baixo pros roids do alvo).
     const chancePct = Math.round(succ * 100);
-    const basePct = Math.round(baseSucc * 100);
     let saboteurMsg: string;
     let detail: string;
     if (myAE <= 0) {
       saboteurMsg = `❌ Sua sabotagem (${def.name}) em ${tgt.name} (${coord}) falhou: você não tem Agente de Espionagem (AE). Treine AE na Inteligência.`;
       detail = "sem Agente de Espionagem (AE)";
-    } else if (drCut) {
-      // A chance caiu por REPETIÇÃO (diminishing returns), não por falta de AE nem
-      // por CE do alvo. Deixa isso claro pra não mandar o jogador treinar AE à toa.
-      saboteurMsg = `⏳ Sua sabotagem (${def.name}) em ${tgt.name} (${coord}) falhou: o alvo já está PREVENIDO (você repetiu essa sabotagem nele há pouco). A chance caiu de ${basePct}% pra ${chancePct}% — espere alguns ticks ou varie a sabotagem.`;
-      detail = "alvo prevenido (repetição recente)";
     } else if (tgtCE > 0) {
       saboteurMsg = `🛡️ Sua sabotagem (${def.name}) em ${tgt.name} (${coord}) foi barrada pela contra-espionagem do alvo (chance era ${chancePct}%).`;
       detail = "barrada pela contra-espionagem do alvo";

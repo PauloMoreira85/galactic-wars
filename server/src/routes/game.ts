@@ -1100,9 +1100,11 @@ gameRouter.get("/sabotage", async (req: AuthedRequest, res) => {
       success: l.success, detail: l.detail, tick: l.tick,
     };
   });
-  // SEM cooldown global (pedido do FC): pode usar qualquer sabotagem a qualquer momento.
-  // Mantém os campos por compat com o front antigo, sempre zerados.
-  res.json({ all: SABOTAGES, available, pending, history, tick, cooldownLeft: 0, cooldownUntilTick: 0 });
+  // Tipos de sabotagem OCUPADOS (já têm uma em andamento): não dá pra lançar outra
+  // do mesmo tipo até concluir. O front usa pra desabilitar o botão e mostrar "em
+  // andamento". Pode usar os OUTROS tipos em paralelo.
+  const busyKeys = [...new Set(orders.map((o) => o.key))];
+  res.json({ all: SABOTAGES, available, pending, history, tick, busyKeys, cooldownLeft: 0, cooldownUntilTick: 0 });
 });
 gameRouter.post("/sabotage", async (req: AuthedRequest, res) => {
   const p = z.object({ galaxy: z.number().int().min(1), system: z.number().int().min(1), slot: z.number().int().min(1).max(15), key: z.string() }).safeParse(req.body);

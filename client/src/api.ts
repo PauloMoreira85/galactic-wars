@@ -322,6 +322,7 @@ export const api = {
     available: string[];
     pending: { id: string; key: string; name: string; coords: string; commander: string | null; tec: number }[];
     history: { id: string; key: string; name: string; target: string; coords: string; commander: string | null; success: boolean; detail: string; tick: number }[];
+    busyKeys?: string[]; // tipos com sabotagem em andamento (não dá pra lançar outra do mesmo tipo)
     tick: number; cooldownLeft: number; cooldownUntilTick: number;
   }>("/game/sabotage"),
   sabotageRun: (galaxy: number, system: number, slot: number, key: string) =>

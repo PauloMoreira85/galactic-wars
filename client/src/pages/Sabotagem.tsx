@@ -82,13 +82,20 @@ export function Sabotagem() {
         <tbody>
           {data.all.map((s) => {
             const unlocked = data.available.includes(s.key);
+            const busy = (data.busyKeys ?? []).includes(s.key); // já tem uma desse tipo rodando
             return (
-              <tr key={s.key} style={{ opacity: unlocked ? 1 : 0.45 }}>
+              <tr key={s.key} style={{ opacity: unlocked && !busy ? 1 : 0.45 }}>
                 <td><b>{s.name}</b></td>
                 <td className="roid-count">{s.desc}</td>
                 <td className="roid-count">{s.plut.toLocaleString("pt-BR")} P</td>
                 <td className="roid-count">{s.ticks}t</td>
-                <td>{unlocked ? <button onClick={() => run(s.key)}>executar</button> : <span className="roid-count">🔒 pesquisar</span>}</td>
+                <td>
+                  {!unlocked
+                    ? <span className="roid-count">🔒 pesquisar</span>
+                    : busy
+                      ? <span className="roid-count" title="Só uma de cada tipo por vez — espere a atual concluir.">⏳ em andamento</span>
+                      : <button onClick={() => run(s.key)}>executar</button>}
+                </td>
               </tr>
             );
           })}
