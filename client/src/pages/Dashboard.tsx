@@ -197,6 +197,21 @@ const MENU: MenuItem[][] = [
   ],
 ];
 
+// Ícones custom (sprite neon gerado no Nim) por key de menu. Só as keys listadas
+// têm PNG — itens dinâmicos (cargos, chats de aliança) caem no emoji do label.
+const MENU_ICONS: Record<string, boolean> = {
+  planeta: true, noticias: true, missoes: true, galaxia: true, combates: true,
+  trafego: true, frotas: true, recursos: true, tecnologia: true, naves: true,
+  intel: true, sabotagem: true, forumgalaxia: true, mensagens: true, forum: true,
+  chat: true, chatGalaxia: true, enquetes: true, votacao: true, aliancas: true,
+  ranking: true, associados: true, museu: true, preferencias: true, ferramentas: true,
+};
+// Separa o emoji inicial do texto do label (labels são "🪐 Texto").
+function labelText(label: string) {
+  const i = label.indexOf(" ");
+  return i >= 0 ? label.slice(i + 1) : label;
+}
+
 const TITLES: Record<Section, string> = {
   planeta: "Página Principal",
   missoes: "Missões",
@@ -617,7 +632,10 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
                   title={it.soon ? "Em breve" : ""}
                   onClick={() => go(it)}
                 >
-                  {it.label}{it.key === "mensagens" && unreadMsgs > 0 ? ` ✉️ (${unreadMsgs})` : ""}{it.key === "noticias" && newsUnread > 0 ? ` 🔔 (${newsUnread})` : ""}{chatN > 0 ? ` 💬 (${chatN})` : ""}
+                  {MENU_ICONS[it.key]
+                    ? <><img className="menu-icon" src={`/art/icons/${it.key}.png`} alt="" aria-hidden="true" /><span>{labelText(it.label)}</span></>
+                    : it.label}
+                  {it.key === "mensagens" && unreadMsgs > 0 ? ` ✉️ (${unreadMsgs})` : ""}{it.key === "noticias" && newsUnread > 0 ? ` 🔔 (${newsUnread})` : ""}{chatN > 0 ? ` 💬 (${chatN})` : ""}
                 </button>
                 );
               })}

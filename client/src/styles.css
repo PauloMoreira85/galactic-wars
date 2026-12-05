@@ -396,10 +396,12 @@ body::after {
 /* Menu */
 .menu-sep { border-top: 1px solid var(--border); margin: 7px 6px; box-shadow: 0 1px 0 rgba(37,211,255,0.06); }
 .menu-link {
-  display: block; width: 100%; text-align: left; border: none; background: transparent;
+  display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; border: none; background: transparent;
   color: var(--text); border-radius: 6px; padding: 4px 10px 4px 12px; font-size: 13.5px; line-height: 1.6;
   border-left: 2px solid transparent; transition: all 0.12s;
 }
+.menu-icon { width: 20px; height: 20px; flex: 0 0 20px; object-fit: contain; opacity: 0.92; }
+.menu-link.active .menu-icon { opacity: 1; filter: drop-shadow(0 0 4px var(--glow)); }
 .menu-link:hover:not(:disabled) { color: #fff; background: rgba(37,211,255,0.10); border-left-color: var(--accent-dim); }
 .menu-link.active { color: var(--accent); font-weight: 700; background: linear-gradient(90deg, rgba(37,211,255,0.18), transparent); border-left-color: var(--accent); text-shadow: 0 0 8px var(--glow); }
 .menu-link.soon { color: var(--muted); opacity: 0.5; cursor: not-allowed; }
@@ -608,8 +610,9 @@ td { font-family: var(--mono); }
   /* Dentro do painel, o menu é uma lista vertical normal (não chips).
      Fonte maior no celular pra ficar legível e fácil de tocar. */
   .menu { display: block; }
-  .menu-link { width: 100%; padding: 13px 14px; font-size: 16px; }
+  .menu-link { width: 100%; padding: 13px 14px; font-size: 16px; gap: 11px; }
   .menu-link.soon { display: none; }
+  .menu-icon { width: 24px; height: 24px; flex: 0 0 24px; }
 
   /* Padding de baixo maior: deixa espaço pra barra inferior fixa não cobrir o conteúdo. */
   .content { padding: 12px 10px calc(76px + env(safe-area-inset-bottom, 0px)); max-width: 100%; font-size: 15px; }
