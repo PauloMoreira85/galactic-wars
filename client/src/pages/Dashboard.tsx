@@ -193,9 +193,13 @@ const MENU: MenuItem[][] = [
   ],
   [
     { key: "ferramentas", label: "🧰 Ferramentas" },
+    { key: "whatsapp", label: "💬 Grupo do WhatsApp" },
     { key: "equipe", label: "👔 Equipe Galactic War", soon: true },
   ],
 ];
+
+// Link do grupo de WhatsApp da comunidade (aberto pelo item do menu).
+const WHATSAPP_GROUP_URL = "https://chat.whatsapp.com/Jsk9vvRbLHs41oSG8YWSkT";
 
 // Ícones custom (sprite neon gerado no Nim) por key de menu. Só as keys listadas
 // têm PNG — itens dinâmicos (cargos, chats de aliança) caem no emoji do label.
@@ -380,7 +384,8 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
     setError("");
     const lbl = RES_META.find((r) => r.key === resource)?.label ?? resource;
     const custo = roidTotalCost(resource, count);
-    if (!window.confirm(`Iniciar ${count} roid${count > 1 ? "s" : ""} de ${lbl}?\n\nCusto: ${fmt(custo)} de Metalium.`)) return;
+    // No RUR (tick 5s) as confirmações atrapalham demais — pula. No principal, confirma.
+    if (!IS_RUR && !window.confirm(`Iniciar ${count} roid${count > 1 ? "s" : ""} de ${lbl}?\n\nCusto: ${fmt(custo)} de Metalium.`)) return;
     setBusy(resource);
     try {
       setView(await api.buildRoid(resource, count));
@@ -406,7 +411,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
     const lFrom = RES_META.find((r) => r.key === mktFrom)?.label ?? mktFrom;
     const lTo = RES_META.find((r) => r.key === mktTo)?.label ?? mktTo;
     const recebe = Math.floor(mktAmt * 0.75);
-    if (!window.confirm(`Mercado Negro (taxa 25%):\n\nVocê DÁ ${fmt(mktAmt)} de ${lFrom}\nVocê RECEBE ${fmt(recebe)} de ${lTo}\n\nConfirmar a troca?`)) return;
+    if (!IS_RUR && !window.confirm(`Mercado Negro (taxa 25%):\n\nVocê DÁ ${fmt(mktAmt)} de ${lFrom}\nVocê RECEBE ${fmt(recebe)} de ${lTo}\n\nConfirmar a troca?`)) return;
     setMktBusy(true);
     try { setView(await api.marketTrade(mktFrom, mktTo, mktAmt)); setMktAmt(0); }
     catch (e: any) { setMktErr(e.message ?? "Falha na troca"); }
@@ -421,7 +426,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
     const lFrom = RES_META.find((r) => r.key === fgFrom)?.label ?? fgFrom;
     const lTo = RES_META.find((r) => r.key === fgTo)?.label ?? fgTo;
     const recebe = Math.floor(fgAmt * (1 - view.galaxyFund.marketFee / 100));
-    if (!window.confirm(`Trocar com o FUNDO da galáxia (taxa ${view.galaxyFund.marketFee}%):\n\nVocê DÁ ${fmt(fgAmt)} de ${lFrom}\nVocê RECEBE ${fmt(recebe)} de ${lTo}\n\nConfirmar a troca?`)) return;
+    if (!IS_RUR && !window.confirm(`Trocar com o FUNDO da galáxia (taxa ${view.galaxyFund.marketFee}%):\n\nVocê DÁ ${fmt(fgAmt)} de ${lFrom}\nVocê RECEBE ${fmt(recebe)} de ${lTo}\n\nConfirmar a troca?`)) return;
     setFgBusy(true);
     try { setView(await api.marketFundTrade(fgFrom, fgTo, fgAmt)); setFgAmt(0); }
     catch (e: any) { setFgErr(e.message ?? "Falha na troca"); }
@@ -464,6 +469,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
     if (it.soon) return;
     if (it.key === "ferramentas") { window.open("/ferramentas", "_blank", "noopener"); return; }
     if (it.key === "forum") { window.open("https://forum.galacticwar.com.br", "_blank", "noopener"); return; }
+    if (it.key === "whatsapp") { window.open(WHATSAPP_GROUP_URL, "_blank", "noopener"); setMenuOpen(false); return; }
     // Abrir a Galáxia pelo MENU sempre começa na galáxia do próprio jogador
     // (limpa a coord de um link anterior). Links de coordenada passam por fora daqui.
     if (it.key === "galaxia") setGalaxyGoto("");
@@ -511,7 +517,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
     { key: "planeta", label: "Planeta" },
     { key: "galaxia", label: "Galáxia" },
     { key: "frotas", label: "Frotas" },
-    { key: "combates", label: "Combates" },
+    { key: "tecnologia", label: "Tecnologia" },
   ];
 
   // Todo roid é pago em METALIUM (canon original). planet.nextRoidCost[r] = custo
@@ -697,8 +703,10 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
         {/* Cabeçalho de status no topo, como no print da época */}
         <div className="status-header">
           <div className="sh-commander">
-            {view.commanderAvatar
-              ? <img className="sh-avatar" src={view.commanderAvatar} alt="" style={{ width: 40, height: 40, borderRadius: "50%", objectFit: "cover", border: "1px solid var(--border)" }} />
+            {/* Emblema = a aparência (skin) de planeta escolhida em Associados,
+                recortada em círculo. Fallback pro ícone 🪐 se não houver skin. */}
+            {planet.skin
+              ? <img className="sh-avatar" src={`/art/planets/${planet.skin}.jpg`} alt="" style={{ width: 40, height: 40, borderRadius: "50%", objectFit: "cover", border: "1px solid var(--border)" }} />
               : <span className="sh-planet-icon">🪐</span>}
             <div>
               <div className="sh-name">

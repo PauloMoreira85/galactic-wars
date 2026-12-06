@@ -53,6 +53,8 @@ h2{font-size:clamp(30px,5vw,48px);font-weight:700}
 .btn-ghost:hover{background:rgba(255,255,255,.1);transform:translateY(-2px)}
 .btn-line{color:var(--cyan);background:transparent;border:1px solid rgba(37,211,255,.5)}
 .btn-line:hover{background:rgba(37,211,255,.1)}
+.btn-zap{color:#063d29;background:linear-gradient(135deg,#4ee37a 0%,#25d366 55%,#128c7e 100%);box-shadow:0 8px 22px -8px rgba(37,211,102,.6),inset 0 1px 0 rgba(255,255,255,.4)}
+.btn-zap:hover{transform:translateY(-2px);box-shadow:0 14px 30px -8px rgba(37,211,102,.8),inset 0 1px 0 rgba(255,255,255,.4)}
 .glass{background:var(--glass);border:1px solid var(--glass-b);border-radius:var(--r);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 20px 50px -24px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.06)}
 /* nav */
 .nav{position:sticky;top:0;z-index:20;backdrop-filter:blur(14px);background:rgba(5,8,19,.62);border-bottom:1px solid rgba(120,160,255,.12)}
@@ -65,6 +67,7 @@ h2{font-size:clamp(30px,5vw,48px);font-weight:700}
 .nav nav a:hover{color:var(--text-hi)}
 .nav nav a.btn-cta{color:#1a0d00;letter-spacing:.06em;font-size:15px}
 .nav nav a.btn-line{color:var(--cyan);font-size:15px}
+.nav nav a.btn-zap{color:#063d29;font-size:15px}
 .nav nav a.btn{white-space:nowrap}
 .brand b{white-space:nowrap}
 .pill{font-family:var(--f-head);font-weight:700;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#1a0d00;background:var(--gold);padding:3px 10px;border-radius:99px}
@@ -359,6 +362,7 @@ body.vid-open{overflow:hidden}
     <span class="pill">Beta</span>
     <nav>
       <a href="#rur">RUR</a><a href="#racas">Raças</a><a href="#frota">Frota</a><a href="#jogar">Como jogar</a><a href="#classico">Round clássico</a>
+      <a class="btn btn-zap" href="https://chat.whatsapp.com/Jsk9vvRbLHs41oSG8YWSkT" target="_blank" rel="noopener" title="Entre na comunidade do Galactic War">💬 Comunidade</a>
       <a class="btn btn-line" href="/jogar?tab=entrar">Entrar</a>
       <a class="btn btn-cta" href="https://rur.galacticwar.com.br/jogar?tab=cadastro">Partida rápida</a>
     </nav>
@@ -677,7 +681,7 @@ body.vid-open{overflow:hidden}
       <small>The Universe at War. MMO de estratégia espacial em tempo real — grátis. Atualmente em fase Beta: os rounds de teste podem ser reiniciados.</small>
     </div>
     <div><h4>Jogo</h4><a href="https://galacticwar.com.br/">galacticwar.com.br</a><a href="https://rur.galacticwar.com.br/jogar?tab=cadastro">RUR — Round Ultra-Rápido</a><a href="https://forum.galacticwar.com.br/">Fórum</a></div>
-    <div><h4>Comunidade</h4><a href="#">Grupo de WhatsApp <small style="display:inline;margin:0">(link a definir)</small></a><a href="#">Instagram @galacticwar_br</a><a href="#">Facebook</a></div>
+    <div><h4>Comunidade</h4><a href="https://chat.whatsapp.com/Jsk9vvRbLHs41oSG8YWSkT" target="_blank" rel="noopener">Grupo de WhatsApp</a><a href="#">Instagram @galacticwar_br</a><a href="#">Facebook</a></div>
   </div>
 </footer>
 <div class="vid-modal" id="vid-modal" hidden role="dialog" aria-modal="true" aria-labelledby="vid-title">

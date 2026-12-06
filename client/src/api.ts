@@ -120,6 +120,7 @@ export interface PlanetView {
     id: string;
     name: string;
     coords: string;
+    skin: string; // aparência do planeta escolhida em Associados (/art/planets/<skin>.jpg)
     resources: Record<Resource, number>;
     roids: Record<Resource, number> & { total: number };
     productionPerTick: Record<Resource, number>;
