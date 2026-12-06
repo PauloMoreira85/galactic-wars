@@ -39,3 +39,13 @@ forum.galacticwar.com.br {
 	reverse_proxy forum:80
 	encode gzip
 }
+
+# Campanha — jogo single-player 2D (estático, chamariz pro RUR/round).
+# Servido direto pelo Caddy a partir da pasta campanha/ (montada como volume).
+campanha.galacticwar.com.br {
+	encode gzip
+	root * /srv/campanha
+	file_server
+	# index.html e scripts sempre revalidam (deploy novo chega sozinho no navegador).
+	header Cache-Control "no-cache"
+}

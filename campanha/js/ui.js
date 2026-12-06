@@ -1,0 +1,537 @@
+// ===== Interface =====
+window.G = window.G || {};
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+G.ui = { tab: "comando", viewer: null };
+
+// ---------- helpers de render ----------
+const costHtml = (cost) => G.RES.filter((r) => cost[r] > 0)
+  .map((r) => `<span class="cost ${G.S.res[r] < cost[r] ? "short" : ""}"><i class="res-dot ${r}"></i>${G.fmt(cost[r])}</span>`).join(" ");
+const rewardHtml = (rw) => {
+  const parts = G.RES.filter((r) => rw[r] > 0).map((r) => `<span class="cost"><i class="res-dot ${r}"></i>${G.fmt(rw[r])}</span>`);
+  if (rw.roids) parts.push(`<span class="cost roid">+${rw.roids} roid${rw.roids > 1 ? "s" : ""}</span>`);
+  return parts.join(" ");
+};
+const bar = (p, cls = "") => `<div class="bar ${cls}"><div style="width:${Math.max(0, Math.min(100, p * 100))}%"></div></div>`;
+const odds = (mine, foe) => {
+  const r = mine / Math.max(1, foe);
+  if (r < 0.7) return ["Suicida", "bad"];
+  if (r < 1.0) return ["Muito arriscado", "bad"];
+  if (r < 1.4) return ["Equilibrado", "warn"];
+  if (r < 2.2) return ["Favorável", "good"];
+  return ["Esmagador", "good"];
+};
+
+G.toast = (text, type = "info") => {
+  const box = $("#toasts");
+  if (!box) return;
+  const el = document.createElement("div");
+  el.className = `toast ${type}`;
+  el.textContent = text;
+  box.appendChild(el);
+  setTimeout(() => el.classList.add("out"), 2600);
+  setTimeout(() => el.remove(), 3200);
+};
+
+// ---------- rodapé (comum à tela inicial e ao jogo) ----------
+// Chamariz: puxa o jogador do single-player pro multiplayer (RUR → round clássico),
+// + Como jogar, comunidade e fórum. Estilo do rodapé do Brasileirinho.
+G.footerHtml = () => `
+  <footer class="site-footer">
+    <div class="foot-cols">
+      <div class="foot-brand">
+        <div class="logo tiny"><span>GALACTIC WAR</span></div>
+        <p class="muted">Campanha single-player 2D do universo Galactic War. Grátis, roda no navegador, salva sozinho. Quando quiser enfrentar gente de verdade, o round rápido te espera.</p>
+      </div>
+      <div class="foot-col">
+        <h4>O jogo</h4>
+        <a data-act="howto">Como jogar</a>
+        <a href="${G.LINKS.rur}" target="_blank" rel="noopener">⚡ Jogar o RUR — round rápido</a>
+        <a href="${G.LINKS.round}" target="_blank" rel="noopener">🌍 Round clássico (multiplayer)</a>
+      </div>
+      <div class="foot-col">
+        <h4>Comunidade</h4>
+        <a href="${G.LINKS.whatsapp}" target="_blank" rel="noopener">💬 Grupo do WhatsApp</a>
+        <a href="${G.LINKS.forum}" target="_blank" rel="noopener">Fórum</a>
+        <a href="${G.LINKS.site}" target="_blank" rel="noopener">galacticwar.com.br</a>
+      </div>
+    </div>
+    <div class="foot-base"><span class="muted">Galactic War — fase Beta · campanha single-player</span></div>
+  </footer>`;
+
+// Modal "Como jogar" — regras rápidas do modo + o afunilamento.
+G.openHowTo = () => {
+  G.modal(`
+    <h2>Como jogar</h2>
+    <div class="howto">
+      <p><b>O tempo só anda quando você quer.</b> Clique em <b>Avançar ▶</b> (ou aperte a barra de espaço) pra passar um tick. Dá pra sair e voltar quando quiser — o jogo salva sozinho neste navegador.</p>
+      <ol>
+        <li><b>Roids & recursos:</b> na aba <b>Roids</b>, produza roids pra ganhar Metalium, Carbonum e Plutonium a cada tick. Cada roid novo custa mais que o anterior.</li>
+        <li><b>Pesquisa:</b> libere classes de nave (Caça → Nave-mãe) e melhore mineração, armamento, blindagem, propulsão e estaleiro.</li>
+        <li><b>Estaleiro:</b> construa naves. Elas ficam <b>em casa</b> defendendo seu planeta.</li>
+        <li><b>Missões:</b> envie frotas pra campanha (4 setores, com chefes) ou pros contratos (repetíveis). A frota viaja, luta e volta com o espólio.</li>
+        <li><b>Defesa:</b> o radar avisa 3 ticks antes de um ataque ao seu planeta. Deixe naves em casa pra segurar.</li>
+        <li><b>Patente:</b> cada vitória dá XP e sobe sua patente (Cadete → Lenda Galáctica), aumentando a produção.</li>
+      </ol>
+      <div class="card howto-cta">
+        <b>Cansou de jogar sozinho?</b>
+        <p class="muted">Aqui você treina contra a máquina. O desafio de verdade é contra outros comandantes:</p>
+        <div class="row">
+          <a class="btn primary" href="${G.LINKS.rur}" target="_blank" rel="noopener">⚡ Jogar o RUR</a>
+          <a class="btn" href="${G.LINKS.round}" target="_blank" rel="noopener">🌍 Round clássico</a>
+        </div>
+      </div>
+    </div>
+    <div class="row right"><button class="btn primary" data-act="close">Entendi</button></div>`, "wide");
+};
+
+// ---------- tela inicial ----------
+G.showTitle = () => {
+  G.S = null;
+  $("#app").innerHTML = `
+  <div class="title-screen">
+    <div class="logo"><span>GALACTIC WAR</span><small>Campanha</small></div>
+    <p class="subtitle">Comande seu planeta, monte sua frota e conquiste a galáxia — no seu ritmo. Seu progresso fica salvo neste navegador.</p>
+    <div class="slots">
+      ${[1, 2, 3].map((n) => {
+        const i = G.slotInfo(n);
+        if (!i) return `<div class="slot empty"><h3>Espaço ${n}</h3><p>Vazio</p><button class="btn primary" data-act="new" data-slot="${n}">Nova carreira</button></div>`;
+        const camp = Math.min(i.camp, G.campaignTotal());
+        return `<div class="slot"><h3>${esc(i.name)}</h3>
+          <p>${G.RACES[i.race].name} · ${G.rankName(i.level)} (nv ${i.level})</p>
+          <p>Tick ${i.tick} · Campanha ${camp}/${G.campaignTotal()}</p>
+          <div class="row"><button class="btn primary" data-act="load" data-slot="${n}">Continuar</button>
+          <button class="btn ghost small" data-act="del" data-slot="${n}" title="Apagar">🗑</button></div></div>`;
+      }).join("")}
+    </div>
+    <button class="btn ghost" data-act="import">Importar save</button>
+  </div>
+  ${G.footerHtml()}`;
+};
+
+G.showNewGame = (slot) => {
+  let race = "humanos";
+  const render = () => {
+    $("#app").innerHTML = `
+    <div class="title-screen">
+      <div class="logo small"><span>Nova carreira</span></div>
+      <label class="field">Nome do comandante / planeta
+        <input id="cname" maxlength="24" placeholder="Ex.: Nova Esperança" value="${esc($("#cname")?.value || "")}"></label>
+      <div class="races">
+        ${G.RACE_KEYS.map((k) => {
+          const r = G.RACES[k];
+          return `<div class="race ${k === race ? "sel" : ""}" data-act="race" data-race="${k}" style="--rc:${r.color}">
+            <h3>${r.name}</h3><b>${r.tagline}</b><p>${r.lore}</p>
+            <small>Naves: ${G.CLASSES.map((c) => G.shipName(k, c)).join(" · ")}</small></div>`;
+        }).join("")}
+      </div>
+      <div class="row center"><button class="btn ghost" data-act="title">Voltar</button>
+      <button class="btn primary big" data-act="start">Começar</button></div>
+    </div>`;
+  };
+  render();
+  G.ui.newGame = { slot, setRace: (k) => { race = k; render(); }, get race() { return race; } };
+};
+
+// ---------- jogo ----------
+G.showGame = () => {
+  $("#app").innerHTML = `
+  <header class="top">
+    <div class="who"><b id="t-name"></b><span id="t-rank"></span><div id="t-xp"></div></div>
+    <div class="resbar" id="t-res"></div>
+    <div class="tickbox"><span id="t-tick"></span>
+      <button class="btn primary" data-act="adv" title="Atalho: barra de espaço">Avançar ▶</button>
+      <button class="btn" data-act="adv5" title="Avança até 5 ticks (para se houver batalha)">▶▶ 5</button></div>
+  </header>
+  <div class="main">
+    <nav class="tabs" id="tabs"></nav>
+    <section id="content"></section>
+  </div>
+  ${G.footerHtml()}`;
+  G.render();
+};
+
+G.TABS = [
+  ["comando", "🛰️", "Comando"], ["planeta", "🪐", "Roids"], ["pesquisa", "🔬", "Pesquisa"],
+  ["estaleiro", "🛠️", "Estaleiro"], ["frota", "🚀", "Frota"], ["missoes", "🎯", "Missões"],
+  ["relatorios", "📜", "Relatórios"], ["comandante", "🎖️", "Comandante"],
+];
+
+G.render = () => {
+  if (!G.S || !$("#content")) return;
+  const S = G.S;
+  $("#t-name").textContent = S.name;
+  $("#t-rank").textContent = `${G.RACES[S.race].name} · ${G.rankName(S.level)} nv ${S.level}`;
+  $("#t-xp").innerHTML = bar(S.xp / G.xpNext(S.level), "xp");
+  const prod = G.production();
+  $("#t-res").innerHTML = G.RES.map((r) => `<div class="res"><i class="res-dot ${r}"></i><div><b>${G.fmt(S.res[r])}</b><small>${G.RES_NAME[r]} +${G.fmt(prod[r])}</small></div></div>`).join("");
+  $("#t-tick").textContent = `Tick ${S.tick}`;
+  const unseen = S.reports.filter((r) => !r.seen).length;
+  $("#tabs").innerHTML = G.TABS.map(([k, ic, name]) => `<button class="tab ${G.ui.tab === k ? "on" : ""}" data-act="tab" data-tab="${k}">
+    <span>${ic}</span>${name}${k === "relatorios" && unseen ? `<em>${unseen}</em>` : ""}${k === "comando" && S.raid ? `<em class="warn">!</em>` : ""}</button>`).join("");
+  $("#content").innerHTML = (G.views[G.ui.tab] || G.views.comando)();
+};
+
+G.views = {};
+
+G.views.comando = () => {
+  const S = G.S;
+  const next = G.missionFromCampaign();
+  const cm = G.campaignMission(S.camp);
+  const r = S.research;
+  return `
+  <h2>Central de Comando</h2>
+  ${S.raid ? `<div class="card alert"><b>⚠️ Ataque inimigo em ${S.raid.left} tick(s)!</b>
+    <p>${G.FACTIONS[S.raid.faction].name} vem com poder estimado de ~${G.fmt(G.power(S.raid.ships, G.FACTIONS[S.raid.faction]))}.
+    Sua defesa (naves em casa): ${G.fmt(G.power(S.home, G.raceMods()))}.</p></div>` : ""}
+  <div class="grid2">
+    <div class="card">
+      <h3>Próxima missão da campanha</h3>
+      ${next ? `<p class="muted">${cm.sector.name} · Missão ${cm.mIdx + 1}/${cm.sector.missions.length}${next.boss ? " · <b class='boss'>CHEFE</b>" : ""}</p>
+        <h4>${next.name}</h4><p>${next.text}</p><p>Recompensa: ${rewardHtml(next.reward)}</p>
+        ${G.campaignBusy() ? `<p class="muted">Sua frota já está a caminho desta missão.</p>` : `<button class="btn primary" data-act="mission-camp">Preparar ataque</button>`}`
+        : `<p>👑 Campanha concluída! Continue nos <b>Contratos</b> — a Zona de Guerra Infinita fica mais difícil a cada vitória.</p>`}
+    </div>
+    <div class="card">
+      <h3>Situação</h3>
+      <p>🔬 ${r ? `${r.kind === "tier" ? "Pesquisando " + G.CLASS_NAME[G.CLASSES[r.level - 1]] : G.UPGRADES[r.key].name + " nv " + r.level} — ${r.left} tick(s)` + bar(1 - r.left / r.total) : `<a data-act="tab" data-tab="pesquisa">Nenhuma pesquisa em andamento</a>`}</p>
+      <p>🛠️ ${S.build.length ? `${S.build.reduce((t, b) => t + b.n, 0)} nave(s) na fila do estaleiro` : `<a data-act="tab" data-tab="estaleiro">Estaleiro parado</a>`}</p>
+      <p>🚀 ${S.fleets.length ? S.fleets.map((f) => `${f.mission.name}: ${f.phase === "going" ? "indo" : "voltando"} (${f.left})`).join(" · ") : "Nenhuma frota em missão"}</p>
+      <p>🛡️ Defesa do planeta: ${G.fmt(G.power(S.home, G.raceMods()))} de poder (${G.countShips(S.home)} naves em casa)</p>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Diário de bordo</h3>
+    <ul class="log">${S.log.slice(0, 18).map((l) => `<li class="${l.type}"><span>T${l.tick}</span>${esc(l.text)}</li>`).join("")}</ul>
+  </div>`;
+};
+
+G.views.planeta = () => {
+  const S = G.S, cost = G.roidCost(), prod = G.production();
+  return `
+  <h2>Roids do planeta</h2>
+  <p class="muted">Cada roid produz ${G.fmt(G.prodPerRoid())} do seu recurso por tick. O custo do próximo roid sobe a cada roid que você tem (total: ${G.totalRoids()}). Missões de disputa também rendem roids.</p>
+  <div class="grid3">
+    ${G.RES.map((r) => `<div class="card roidcard">
+      <div class="roid-ic ${r}"></div>
+      <h3>${G.RES_NAME[r]}</h3>
+      <p class="big-num">${S.roids[r]} roids</p>
+      <p>+${G.fmt(prod[r])} por tick</p>
+      <p>Próximo roid: ${costHtml(cost)}</p>
+      <button class="btn primary" data-act="roid" data-res="${r}" ${G.canPay(cost) ? "" : "disabled"}>Produzir roid</button>
+    </div>`).join("")}
+  </div>
+  <div class="card"><h3>Para que serve cada recurso</h3>
+    <p><i class="res-dot metalium"></i><b>Metalium</b> — cascos e estruturas. <i class="res-dot carbonum"></i><b>Carbonum</b> — combustível e blindagem. <i class="res-dot plutonium"></i><b>Plutonium</b> — pesquisa e naves avançadas.</p></div>`;
+};
+
+G.views.pesquisa = () => {
+  const S = G.S, busy = !!S.research;
+  const nextTier = S.tier + 1;
+  return `
+  <h2>Pesquisa</h2>
+  ${busy ? `<div class="card">Em andamento: <b>${S.research.kind === "tier" ? G.CLASS_NAME[G.CLASSES[S.research.level - 1]] : G.UPGRADES[S.research.key].name + " nv " + S.research.level}</b> — ${S.research.left} tick(s) ${bar(1 - S.research.left / S.research.total)}</div>` : `<p class="muted">Uma pesquisa por vez. Escolha com cuidado.</p>`}
+  <div class="card"><h3>Classes de nave</h3>
+    <div class="tiers">${G.CLASSES.map((c, i) => `<div class="tier ${i < S.tier ? "ok" : i === S.tier ? "next" : ""}">
+      <b>${G.shipName(S.race, c)}</b><small>${G.CLASS_NAME[c]}</small></div>`).join("")}</div>
+    ${nextTier <= 6 ? `<p>Próxima: <b>${G.CLASS_NAME[G.CLASSES[nextTier - 1]]}</b> — ${costHtml(G.tierCost(nextTier))} · ${G.tierTicks(nextTier)} ticks
+      <button class="btn primary" data-act="research" data-kind="tier" ${busy || !G.canPay(G.tierCost(nextTier)) ? "disabled" : ""}>Pesquisar</button></p>` : `<p>Todas as classes liberadas!</p>`}
+  </div>
+  <div class="grid2">${Object.entries(G.UPGRADES).map(([k, u]) => {
+    const lvl = S.upg[k], maxed = u.max && lvl >= u.max, cost = G.upgCost(k);
+    return `<div class="card"><h3>${u.name} <span class="lvl">nv ${lvl}${u.max ? "/" + u.max : ""}</span></h3><p class="muted">${u.desc}</p>
+      ${maxed ? "<p>Nível máximo.</p>" : `<p>${costHtml(cost)} · ${u.ticks + Math.floor(lvl / 2)} ticks</p>
+      <button class="btn" data-act="research" data-kind="upg" data-key="${k}" ${busy || !G.canPay(cost) ? "disabled" : ""}>Pesquisar nv ${lvl + 1}</button>`}</div>`;
+  }).join("")}</div>`;
+};
+
+G.views.estaleiro = () => {
+  const S = G.S, mods = G.raceMods();
+  return `
+  <h2>Estaleiro</h2>
+  <p class="muted">Linhas de produção simultâneas: ${G.buildLines()} (melhore com a pesquisa Estaleiro). Cancelar devolve 80% do custo.</p>
+  <div class="card"><table class="ships">
+    <tr><th>Nave</th><th>Ataque</th><th>Casco</th><th>Escudo</th><th>Custo (un.)</th><th>Ticks</th><th></th></tr>
+    ${G.CLASSES.map((c, i) => {
+      const s = G.SHIP[c], locked = i >= S.tier;
+      return `<tr class="${locked ? "locked" : ""}"><td><b>${G.shipName(S.race, c)}</b><small>${G.CLASS_NAME[c]}</small></td>
+        <td>${Math.round(s.atk * mods.atk)}</td><td>${Math.round(s.hull * mods.hull)}</td><td>${s.shield}</td>
+        <td>${costHtml(G.shipCost(c))}</td><td>${s.ticks}</td>
+        <td>${locked ? "🔒 pesquise" : `<div class="buy"><input type="number" min="1" value="1" id="q-${c}"><button class="btn small ghost" data-act="max" data-cls="${c}">máx ${G.maxAffordable(c)}</button><button class="btn small primary" data-act="build" data-cls="${c}">Construir</button></div>`}</td></tr>`;
+    }).join("")}
+  </table></div>
+  <div class="card"><h3>Fila de produção</h3>
+    ${S.build.length ? `<ul class="queue">${S.build.map((b, i) => `<li class="${i < G.buildLines() ? "active" : ""}"><b>${b.n}× ${G.shipName(S.race, b.cls)}</b>
+      <span>${i < G.buildLines() ? `próxima em ${b.left} tick(s)` : "aguardando linha"}</span><button class="btn small ghost" data-act="cancel" data-i="${i}">cancelar</button></li>`).join("")}</ul>` : `<p class="muted">Vazia.</p>`}
+  </div>`;
+};
+
+G.views.frota = () => {
+  const S = G.S, mods = G.raceMods();
+  return `
+  <h2>Frota</h2>
+  <div class="card"><h3>Em casa (defendendo o planeta) — poder ${G.fmt(G.power(S.home, mods))}</h3>
+    <div class="fleet">${G.CLASSES.map((c) => `<div class="fship ${S.home[c] ? "" : "zero"}"><b>${G.fmt(S.home[c])}</b><span>${G.shipName(S.race, c)}</span><small>${G.CLASS_NAME[c]}</small></div>`).join("")}</div>
+  </div>
+  <div class="card"><h3>Em missão</h3>
+    ${S.fleets.length ? S.fleets.map((f) => `<div class="transit"><b>${esc(f.mission.name)}</b> — ${f.phase === "going" ? "indo para o alvo" : "voltando para casa"} · ${f.left} tick(s)
+      ${bar(1 - f.left / f.total)}<small>${G.shipList(f.ships, S.race)}</small></div>`).join("") : `<p class="muted">Nenhuma frota fora.</p>`}
+  </div>`;
+};
+
+G.views.missoes = () => {
+  const S = G.S;
+  let gi = 0;
+  return `
+  <h2>Missões</h2>
+  <div class="card"><h3>Contratos disponíveis <small class="muted">(renovam a cada 8 ticks — jogue quanto quiser)</small></h3>
+    <div class="contracts">${S.contracts.map((c) => {
+      const ep = G.estimatePower(c.faction, c.diff, false);
+      const [o, oc] = odds(G.power(S.home, G.raceMods()), ep);
+      return `<div class="contract" style="--fc:${G.FACTIONS[c.faction].color}">
+        <div class="ct-head"><b>${c.name}</b><span class="diff">Nível ${c.diff}</span></div>
+        <p>${esc(c.text)}</p>
+        <p class="muted">Poder inimigo ~${G.fmt(ep)} · viagem ${G.travelTime(c.travel)} tick(s) · <span class="${oc}">${o}</span></p>
+        <p>${rewardHtml(c.reward)}</p>
+        <button class="btn primary small" data-act="mission-contract" data-id="${c.id}">Enviar frota</button></div>`;
+    }).join("") || `<p class="muted">Nenhum contrato agora. Avance alguns ticks.</p>`}</div>
+  </div>
+  <h3>Campanha</h3>
+  ${G.CAMPAIGN.map((sec) => {
+    const startIdx = gi; gi += sec.missions.length;
+    const unlocked = S.camp >= startIdx;
+    const done = S.camp >= gi;
+    return `<div class="card sector ${unlocked ? "" : "locked"}" style="--fc:${G.FACTIONS[sec.faction].color}">
+      <h3>${done ? "🏆 " : ""}${sec.name} <small>${G.FACTIONS[sec.faction].name}</small></h3>
+      ${unlocked ? `<p class="muted">${sec.intro}</p>
+      <ol class="mlist">${sec.missions.map((m, i) => {
+        const idx = startIdx + i;
+        const st = idx < S.camp ? "done" : idx === S.camp ? "next" : "lock";
+        return `<li class="${st}"><b>${m.name}</b>${m.boss ? ` <span class="boss">CHEFE</span>` : ""} <span class="diff">Nível ${m.diff}</span>
+          ${st === "next" ? (G.campaignBusy() ? `<em>frota a caminho</em>` : `<button class="btn primary small" data-act="mission-camp">Preparar ataque</button>`) : st === "done" ? "✓" : "🔒"}</li>`;
+      }).join("")}</ol>` : `<p class="muted">🔒 Conquiste o setor anterior para liberar.</p>`}
+    </div>`;
+  }).join("")}`;
+};
+
+G.views.relatorios = () => {
+  const S = G.S;
+  return `<h2>Relatórios de batalha</h2>
+  ${S.reports.length ? `<div class="reports">${S.reports.map((r) => `<div class="report ${r.win ? "win" : "loss"} ${r.seen ? "" : "new"}" data-act="report" data-id="${r.id}">
+    <span>T${r.tick}</span><b>${esc(r.title)}</b><small>Perdas: ${r.summary.lost} · Abatidos: ${r.summary.killed}</small></div>`).join("")}</div>` : `<p class="muted">Nenhuma batalha ainda.</p>`}`;
+};
+
+G.views.comandante = () => {
+  const S = G.S, st = S.stats;
+  return `<h2>Comandante</h2>
+  <div class="grid2">
+    <div class="card"><h3>${esc(S.name)}</h3>
+      <p>${G.RACES[S.race].name} — ${G.RACES[S.race].tagline}</p>
+      <p>Patente: <b>${G.rankName(S.level)}</b> (nível ${S.level}) — XP ${S.xp}/${G.xpNext(S.level)}</p>${bar(S.xp / G.xpNext(S.level), "xp")}
+      <p>Campanha: ${Math.min(S.camp, G.campaignTotal())}/${G.campaignTotal()} missões${S.camp >= G.campaignTotal() ? ` · Vitórias na Zona Infinita: ${S.endlessWins}` : ""}</p>
+    </div>
+    <div class="card"><h3>Estatísticas</h3>
+      <p>Vitórias: ${st.wins} · Derrotas: ${st.losses}</p>
+      <p>Naves inimigas abatidas: ${G.fmt(st.killed)} · Naves perdidas: ${G.fmt(st.lost)}</p>
+      <p>Naves construídas: ${G.fmt(st.built)}</p>
+      <p>Ataques ao planeta: ${st.raidsHeld} defendidos · ${st.raidsLost} saqueados</p>
+      <p>Ticks jogados: ${S.tick}</p>
+    </div>
+  </div>
+  <div class="card"><h3>Save</h3>
+    <p class="muted">O jogo salva sozinho a cada ação neste navegador. Para levar a outro aparelho ou guardar um backup, exporte o código.</p>
+    <div class="row"><button class="btn" data-act="export">Exportar save</button><button class="btn ghost" data-act="title">Voltar ao menu</button></div>
+  </div>`;
+};
+
+// ---------- modais ----------
+G.modal = (html, cls = "") => {
+  G.closeModal();
+  const m = document.createElement("div");
+  m.className = "modal-bg";
+  m.innerHTML = `<div class="modal ${cls}">${html}</div>`;
+  m.addEventListener("mousedown", (e) => { if (e.target === m) G.closeModal(); });
+  document.body.appendChild(m);
+  return m;
+};
+G.closeModal = () => {
+  if (G.ui.viewer) { G.ui.viewer.stop(); G.ui.viewer = null; }
+  document.querySelectorAll(".modal-bg").forEach((m) => m.remove());
+  G.render();
+};
+
+G.openSend = (mission) => {
+  const S = G.S, mods = G.raceMods();
+  const ep = G.estimatePower(mission.faction, mission.diff, mission.boss);
+  const f = G.FACTIONS[mission.faction];
+  const traits = [f.disable && "PEM (paralisa suas naves, não destrói)", f.firstStrike && "atiram primeiro", f.stealth && "emboscada no 1º turno", f.assimilate && "assimilam naves", f.swarm && "enxame numeroso"].filter(Boolean);
+  const m = G.modal(`
+    <h2>${esc(mission.name)} ${mission.boss ? `<span class="boss">CHEFE</span>` : ""}</h2>
+    <p>${esc(mission.text)}</p>
+    <p class="muted">Inimigo: <b style="color:${f.color}">${f.name}</b> · Nível ${mission.diff} · poder estimado ~${G.fmt(ep)}${traits.length ? " · " + traits.join(", ") : ""}</p>
+    <p>Recompensa: ${rewardHtml(mission.reward)} · Viagem: ${G.travelTime(mission.travel)} tick(s) (ida e volta)</p>
+    <table class="ships send">${G.CLASSES.filter((c) => S.home[c] > 0).map((c) => `<tr><td><b>${G.shipName(S.race, c)}</b><small>${G.CLASS_NAME[c]}</small></td>
+      <td>disponível ${G.fmt(S.home[c])}</td><td><input type="number" min="0" max="${S.home[c]}" value="${S.home[c]}" data-send="${c}"></td></tr>`).join("") || `<tr><td>Você não tem naves em casa. Construa no Estaleiro.</td></tr>`}</table>
+    <p id="send-odds"></p>
+    <p class="muted small">Naves enviadas deixam o planeta sem essa defesa até voltarem.</p>
+    <div class="row right"><button class="btn ghost" data-act="close">Cancelar</button><button class="btn primary" id="send-go">Enviar frota</button></div>`);
+  const read = () => {
+    const ships = G.emptyShips();
+    m.querySelectorAll("[data-send]").forEach((inp) => { ships[inp.dataset.send] = Math.max(0, Math.min(S.home[inp.dataset.send], Math.floor(+inp.value || 0))); });
+    return ships;
+  };
+  const upd = () => {
+    const p = G.power(read(), mods);
+    const [o, oc] = odds(p, ep);
+    $("#send-odds", m).innerHTML = `Seu poder: <b>${G.fmt(p)}</b> vs ~${G.fmt(ep)} — <b class="${oc}">${o}</b>`;
+  };
+  m.addEventListener("input", upd);
+  upd();
+  $("#send-go", m).onclick = () => {
+    const ships = read();
+    if (!G.countShips(ships)) return G.toast("Escolha pelo menos uma nave.", "warn");
+    if (G.sendFleet(mission, ships)) { G.toast("Frota a caminho!", "good"); G.closeModal(); }
+  };
+};
+
+G.openReport = (id) => {
+  const r = G.S.reports.find((x) => x.id === id);
+  if (!r) return;
+  r.seen = true;
+  G.save();
+  const s = r.summary, b = r.battle;
+  const lootLine = s.loot && G.RES.some((k) => s.loot[k]) || (s.loot && s.loot.roids)
+    ? G.RES.filter((k) => s.loot[k]).map((k) => `<span class="cost ${s.loot[k] < 0 ? "short" : ""}"><i class="res-dot ${k}"></i>${s.loot[k] > 0 ? "+" : ""}${G.fmt(s.loot[k])}</span>`).join(" ") + (s.loot.roids ? ` <span class="cost roid">${s.loot.roids > 0 ? "+" : ""}${s.loot.roids} roid(s)</span>` : "")
+    : "—";
+  const m = G.modal(`
+    <h2 class="${r.win ? "good" : "bad"}">${esc(r.title)}</h2>
+    <canvas id="bcv" width="900" height="420"></canvas>
+    <div class="row viewer-ctl"><button class="btn small" data-v="1">1×</button><button class="btn small" data-v="2">2×</button><button class="btn small" data-v="4">4×</button><button class="btn small ghost" data-v="skip">Pular ⏭</button></div>
+    <div class="grid2 rep">
+      <div><h4 style="color:${b.A.color}">${esc(b.A.label)}</h4><p>Início: ${G.shipList(b.start.A, b.A.race)}</p>
+        <p>Destruídas: ${G.shipList(b.res.A.destroyed, b.A.race)}</p>${G.countShips(b.res.A.disabled) ? `<p>Paralisadas: ${G.shipList(b.res.A.disabled, b.A.race)}</p>` : ""}</div>
+      <div><h4 style="color:${b.B.color}">${esc(b.B.label)}</h4><p>Início: ${G.shipList(b.start.B, b.B.race)}</p>
+        <p>Destruídas: ${G.shipList(b.res.B.destroyed, b.B.race)}</p>${G.countShips(b.res.B.disabled) ? `<p>Paralisadas: ${G.shipList(b.res.B.disabled, b.B.race)}</p>` : ""}</div>
+    </div>
+    <p>Espólio: ${lootLine}${!s.defense && r.win ? ` <small class="muted">(entregue quando a frota voltar)</small>` : ""}</p>
+    ${s.lines.map((l) => `<p>${esc(l)}</p>`).join("")}
+    <div class="row right"><button class="btn primary" data-act="close">Fechar</button></div>`, "wide");
+  G.ui.viewer = new G.Viewer($("#bcv", m), b, null);
+  m.querySelectorAll("[data-v]").forEach((btn) => btn.onclick = () => {
+    const v = btn.dataset.v;
+    if (v === "skip") G.ui.viewer.skip(); else G.ui.viewer.speed = +v;
+  });
+};
+
+G.openExport = () => {
+  G.modal(`<h2>Exportar save</h2><p class="muted">Copie este código e guarde. Para restaurar, use "Importar save" na tela inicial.</p>
+    <textarea readonly class="code">${G.exportSave()}</textarea>
+    <div class="row right"><button class="btn primary" data-act="close">Fechar</button></div>`);
+  $(".code").select();
+};
+G.openImport = () => {
+  const m = G.modal(`<h2>Importar save</h2><textarea class="code" id="imp" placeholder="Cole o código aqui"></textarea>
+    <label class="field">Salvar no espaço <select id="imp-slot"><option>1</option><option>2</option><option>3</option></select></label>
+    <div class="row right"><button class="btn ghost" data-act="close">Cancelar</button><button class="btn primary" id="imp-go">Importar</button></div>`);
+  $("#imp-go", m).onclick = () => {
+    const slot = +$("#imp-slot", m).value;
+    if (G.slotInfo(slot) && !confirm(`O espaço ${slot} já tem uma carreira. Substituir?`)) return;
+    try { G.importSave($("#imp", m).value, slot); G.closeModal(); G.showGame(); }
+    catch (e) { G.toast("Código de save inválido.", "bad"); }
+  };
+};
+
+// ---------- avançar ----------
+G.doAdvance = (n) => {
+  if (!G.S) return;
+  let reports = [];
+  for (let i = 0; i < n; i++) {
+    reports = reports.concat(G.advance());
+    if (reports.length || G.S.raid?.left === 3) break;
+  }
+  G.render();
+  if (reports.length) {
+    const r = reports[0];
+    G.toast(r.title, r.win ? "good" : "bad");
+    G.openReport(r.id);
+  }
+  // Fim da campanha: 1x, mostra o convite pra enfrentar jogadores de verdade (afunilamento).
+  if (G.S.campaignDone && !G.S.campaignCtaShown) {
+    G.S.campaignCtaShown = true; G.save();
+    setTimeout(G.openCampaignDone, reports.length ? 400 : 0);
+  }
+};
+
+// Modal de conclusão da campanha — o grande gancho pro multiplayer.
+G.openCampaignDone = () => {
+  G.modal(`
+    <h2 class="good">👑 Campanha concluída!</h2>
+    <p>Você venceu o Arauto do Vazio e seu nome entrou pra história da galáxia. A <b>Zona de Guerra Infinita</b> está aberta nos Contratos pra quem quiser continuar.</p>
+    <div class="card howto-cta">
+      <b>Mas aqui você lutou contra a máquina.</b>
+      <p class="muted">O verdadeiro Galactic War é contra <b>comandantes de verdade</b> — alianças, espionagem, sabotagem e guerra em tempo real. Comece pelo round rápido:</p>
+      <div class="row">
+        <a class="btn primary big" href="${G.LINKS.rur}" target="_blank" rel="noopener">⚡ Jogar o RUR agora</a>
+        <a class="btn" href="${G.LINKS.round}" target="_blank" rel="noopener">🌍 Round clássico</a>
+      </div>
+    </div>
+    <div class="row right"><button class="btn ghost" data-act="close">Continuar jogando a campanha</button></div>`, "wide");
+};
+
+// ---------- eventos ----------
+document.addEventListener("click", (e) => {
+  const el = e.target.closest("[data-act]");
+  if (!el) return;
+  const a = el.dataset.act;
+  const S = G.S;
+  switch (a) {
+    case "new": G.showNewGame(+el.dataset.slot); break;
+    case "load": if (G.loadSlot(+el.dataset.slot)) G.showGame(); break;
+    case "del":
+      if (confirm("Apagar esta carreira para sempre? Isso não pode ser desfeito.")) { G.deleteSlot(+el.dataset.slot); G.showTitle(); }
+      break;
+    case "import": G.openImport(); break;
+    case "howto": G.openHowTo(); break;
+    case "title": G.closeModal(); G.showTitle(); break;
+    case "race": G.ui.newGame.setRace(el.dataset.race); break;
+    case "start": {
+      const name = ($("#cname").value || "").trim() || "Comandante";
+      G.newGame(name, G.ui.newGame.race, G.ui.newGame.slot);
+      G.ui.tab = "comando";
+      G.showGame();
+      break;
+    }
+    case "tab": G.ui.tab = el.dataset.tab; G.render(); window.scrollTo(0, 0); break;
+    case "adv": G.doAdvance(1); break;
+    case "adv5": G.doAdvance(5); break;
+    case "roid": if (G.buyRoid(el.dataset.res)) G.toast(`+1 roid de ${G.RES_NAME[el.dataset.res]}`, "good"); G.render(); break;
+    case "research": if (G.startResearch(el.dataset.kind, el.dataset.key)) G.toast("Pesquisa iniciada", "good"); G.render(); break;
+    case "max": $("#q-" + el.dataset.cls).value = Math.max(1, G.maxAffordable(el.dataset.cls)); break;
+    case "build": {
+      const n = +$("#q-" + el.dataset.cls).value;
+      if (G.queueShips(el.dataset.cls, n)) { G.toast(`${n}× ${G.shipName(S.race, el.dataset.cls)} na fila`, "good"); G.render(); }
+      else G.toast("Recursos insuficientes.", "bad");
+      break;
+    }
+    case "cancel": G.cancelBuild(+el.dataset.i); G.render(); break;
+    case "mission-camp": { const m = G.missionFromCampaign(); if (m) G.openSend(m); break; }
+    case "mission-contract": {
+      const c = S.contracts.find((x) => x.id === +el.dataset.id);
+      if (c) G.openSend({ kind: "contract", id: c.id, name: c.name, faction: c.faction, diff: c.diff, boss: false, travel: c.travel, reward: c.reward, text: c.text });
+      break;
+    }
+    case "report": G.openReport(+el.dataset.id); break;
+    case "export": G.openExport(); break;
+    case "close": G.closeModal(); break;
+  }
+});
+
+document.addEventListener("keydown", (e) => {
+  if (!G.S || e.code !== "Space") return;
+  if (document.querySelector(".modal-bg") || /INPUT|TEXTAREA|SELECT|BUTTON/.test(document.activeElement?.tagName)) return;
+  e.preventDefault();
+  G.doAdvance(1);
+});
+
+window.addEventListener("DOMContentLoaded", G.showTitle);
