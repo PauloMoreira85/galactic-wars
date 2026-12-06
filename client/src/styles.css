@@ -1034,3 +1034,28 @@ td { font-family: var(--mono); }
 .g3d-card-name { font-weight: 700; font-size: 15px; margin-bottom: 2px; }
 .g3d-card-sub { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
 .g3d-card-stats { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--ink); }
+
+/* ===== InfoHint: botãozinho "?" + balão explicativo (clicável) ===== */
+.info-hint { position: relative; display: inline-flex; vertical-align: middle; }
+.info-hint-btn {
+  all: unset; cursor: pointer; width: 15px; height: 15px; line-height: 15px;
+  margin-left: 5px; border-radius: 50%; text-align: center; font-size: 11px;
+  font-weight: 700; color: var(--muted); background: rgba(255,255,255,.08);
+  border: 1px solid var(--border); box-sizing: border-box;
+}
+.info-hint-btn:hover { color: var(--text); background: rgba(255,255,255,.16); }
+.info-hint-pop {
+  position: absolute; top: calc(100% + 7px); left: 50%; transform: translateX(-50%);
+  z-index: 60; width: 260px; max-width: 78vw; padding: 11px 13px;
+  background: var(--inset-strong, #0e1726); color: var(--text);
+  border: 1px solid var(--accent, #4f7cff); border-radius: 10px;
+  box-shadow: 0 12px 34px -10px rgba(0,0,0,.7);
+  font-size: 12.5px; line-height: 1.5; font-weight: 400; letter-spacing: 0;
+  text-align: left; white-space: normal; text-transform: none;
+}
+.info-hint-pop::before {
+  content: ""; position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%);
+  border: 7px solid transparent; border-bottom-color: var(--accent, #4f7cff);
+}
+.info-hint-title { display: block; margin-bottom: 5px; color: var(--accent, #7aa0ff); font-size: 13px; }
+.info-hint-body b { color: var(--text); }

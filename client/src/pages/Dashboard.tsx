@@ -1,6 +1,7 @@
 import { useEffect, useState, Fragment } from "react";
 import { api, clearToken, IS_RUR, MAIN_URL, RUR_URL, REFRESH_MS, type PlanetView, type Resource, type TechItem, type UnitItem } from "../api";
 import { CoordNavContext, CoordLink } from "../components/CoordLink";
+import { InfoHint } from "../components/InfoHint";
 import { Galaxy } from "./Galaxy";
 import { Missoes } from "./Missoes";
 import { Trafego } from "./Trafego";
@@ -730,7 +731,13 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
             <div className="sh-cell"><span>Tick</span><b>#{game.tickNumber} / {game.roundTicks}{countdown ? ` · ${countdown}` : ""}</b></div>
             {roundStatus && <div className="sh-cell"><span>{roundStatus.label}</span><b>{roundStatus.time}</b></div>}
             <div className="sh-cell"><span>Online</span><b>{view.onlineCount}</b></div>
-            <div className="sh-cell"><span>Moral</span><b style={{ color: planet.morale >= 100 ? "#37e07a" : planet.morale >= 70 ? "var(--text)" : "#ff6b6b" }}>{planet.morale} <span style={{ fontWeight: 400, opacity: 0.7, fontSize: 12 }}>({planet.moralePct}%)</span></b></div>
+            <div className="sh-cell"><span>Moral <InfoHint title="Moral">
+              A <b>moral</b> vai de <b>0 a 100</b> e começa cheia (100). Ela mexe na sua <b>produção de recursos</b>:
+              moral 100 = produção normal; conforme cai, você produz menos (lá embaixo, moral 0, você produz só 70%).<br /><br />
+              Você <b>perde</b> moral com o tempo (−1 a cada 5 ticks) e ao <b>atacar quem é bem mais fraco</b>.
+              Você <b>recupera</b> roidando/atacando quem é forte, pesquisando, criando frota, sabotando.<br /><br />
+              O número <b>entre parênteses ({planet.moralePct}%)</b> é quanto da sua produção a moral está rendendo agora.
+            </InfoHint></span><b style={{ color: planet.morale >= 100 ? "#37e07a" : planet.morale >= 70 ? "var(--text)" : "#ff6b6b" }}>{planet.morale} <span style={{ fontWeight: 400, opacity: 0.7, fontSize: 12 }}>({planet.moralePct}%)</span></b></div>
           </div>
         </div>
 
