@@ -254,40 +254,61 @@ G.views.planeta = () => {
     <p><i class="res-dot metalium"></i><b>Metalium</b> — cascos e estruturas. <i class="res-dot carbonum"></i><b>Carbonum</b> — combustível e blindagem. <i class="res-dot plutonium"></i><b>Plutonium</b> — pesquisa e naves avançadas.</p></div>`;
 };
 
+// Guarda quais categorias estão recolhidas (igual ao Dashboard do round).
+G.ui.techCollapsed = G.ui.techCollapsed || {};
 G.views.pesquisa = () => {
   const S = G.S, busy = !!S.research;
   const curTech = busy ? G.TECH_BY_KEY[S.research.key] : null;
-  const col = (cat) => {
-    const items = G.TECH.filter((t) => t.category === cat.key);
-    return `<div class="card tech-col">
-      <h3>${cat.label}</h3>
-      <ul class="tech-list">${items.map((t) => {
+  // Uma categoria por vez, Pesquisa + Construção JUNTAS, na ordem do canon.
+  // Cabeçalho colapsável com resumo (● em andamento / ● disponível), como no jogo.
+  const cat = (c) => {
+    const items = G.TECH.filter((t) => t.category === c.key);
+    const collapsed = !!G.ui.techCollapsed[c.key];
+    const running = items.some((t) => busy && S.research.key === t.key);
+    const canAct = items.some((t) => G.canResearchTech(t.key) && G.canPay(G.techCost(t.key)));
+    const doneN = items.filter((t) => G.techDone(t.key)).length;
+    return `<div class="panel tech-cat">
+      <button class="tech-cat-head" data-act="techcat" data-cat="${c.key}">
+        <span class="tech-cat-caret">${collapsed ? "▸" : "▾"}</span>
+        <span class="tech-cat-title">${c.label}</span>
+        <span class="tech-cat-sum">
+          ${running ? `<span class="tech-cat-run">● em andamento</span>` : canAct ? `<span class="tech-cat-act">● disponível</span>` : ""}
+          <span class="muted small">${doneN}/${items.length}</span>
+        </span>
+      </button>
+      ${collapsed ? "" : `<div class="tech-cat-body">${items.map((t) => {
         const done = G.techDone(t.key);
         const reqMet = G.techReqsMet(t.key);
         const cost = G.techCost(t.key);
         const can = G.canResearchTech(t.key) && G.canPay(cost);
-        const verb = t.kind === "building" ? "Construir" : "Pesquisar";
+        const isBuild = t.kind === "building";
+        const verb = isBuild ? "Construir" : "Pesquisar";
+        const doing = busy && S.research.key === t.key;
         let action;
-        if (done) action = `<span class="tech-ok">✓ feito</span>`;
+        if (doing) action = `<span class="tech-doing">${isBuild ? "Construindo…" : "Pesquisando…"} ${S.research.left} tick(s)</span>`;
+        else if (done) action = `<span class="tech-ok">✓ feito</span>`;
         else if (!reqMet) {
           const reqName = t.requires.length ? G.TECH_BY_KEY[t.requires[0]].name : "";
           action = `<span class="tech-lock" title="Requer: ${esc(reqName)}">🔒 requer ${esc(reqName)}</span>`;
         } else {
-          action = `<div class="tech-buy"><span class="tech-meta">${costHtml(cost)} · ${t.ticks} ticks</span>
-            <button class="btn small ${t.kind === "building" ? "primary" : ""}" data-act="research" data-key="${t.key}" ${busy || !can ? "disabled" : ""}>${verb}</button></div>`;
+          action = `<button class="btn small ${isBuild ? "primary" : ""}" data-act="research" data-key="${t.key}" ${busy || !can ? "disabled" : ""}>${verb}</button>`;
         }
-        return `<li class="tech-item ${done ? "done" : reqMet ? "avail" : "locked"} ${busy && S.research.key === t.key ? "doing" : ""}">
-          <div class="tech-head"><b>${esc(t.name)}</b> <span class="tech-kind">${t.kind === "building" ? "construção" : "pesquisa"}</span></div>
-          <p class="muted small">${esc(t.desc)}</p>
-          ${action}</li>`;
-      }).join("")}</ul>
+        return `<div class="tech-item ${done ? "done" : reqMet ? "avail" : "locked"} ${doing ? "doing" : ""}">
+          <div class="tech-item-top">
+            <span class="tech-badge ${isBuild ? "build" : "research"}">${isBuild ? "🛠️ Construção" : "🔬 Pesquisa"}</span>
+            <b class="tech-name">${esc(t.name)}</b>
+          </div>
+          <p class="muted small tech-desc">${esc(t.desc)}</p>
+          <div class="tech-foot"><span class="tech-meta">${costHtml(cost)} · ${t.ticks} ticks</span>${action}</div>
+        </div>`;
+      }).join("")}</div>`}
     </div>`;
   };
   return `
   <h2>Pesquisa & Construção</h2>
   ${busy ? `<div class="card">Em andamento: <b>${esc(curTech ? curTech.name : S.research.key)}</b> — ${S.research.left} tick(s) ${bar(1 - S.research.left / S.research.total)}</div>`
-    : `<p class="muted">Árvore de tecnologia canônica do Galactic War. Uma pesquisa ou construção por vez; cada item exige o anterior da sua linha.</p>`}
-  <div class="tech-grid">${G.TECH_CATS.map(col).join("")}</div>`;
+    : `<p class="muted">Árvore de tecnologia do Galactic War. Uma pesquisa ou construção por vez; cada item libera o <b>próximo</b> da sua linha (alternando 🔬 Pesquisa ↔ 🛠️ Construção). Você não pula etapas.</p>`}
+  <div class="tech-tree">${G.TECH_CATS.map(cat).join("")}</div>`;
 };
 
 G.views.estaleiro = () => {
@@ -614,6 +635,12 @@ document.addEventListener("click", (e) => {
       const t = G.TECH_BY_KEY[el.dataset.key];
       if (G.startResearch(el.dataset.key)) G.toast(t && t.kind === "building" ? "Construção iniciada" : "Pesquisa iniciada", "good");
       else G.toast("Não é possível iniciar agora.", "bad");
+      G.render();
+      break;
+    }
+    case "techcat": {
+      const k = el.dataset.cat;
+      G.ui.techCollapsed[k] = !G.ui.techCollapsed[k];
       G.render();
       break;
     }
