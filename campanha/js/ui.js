@@ -207,7 +207,7 @@ G.views.comando = () => {
   const S = G.S;
   const next = G.missionFromCampaign();
   const cm = G.campaignMission(S.camp);
-  const r = S.research;
+  const r = S.research, b = S.building;
   return `
   <h2>Central de Comando</h2>
   ${S.raid ? `<div class="card alert"><b>⚠️ Ataque inimigo em ${S.raid.left} tick(s)!</b>
@@ -223,7 +223,8 @@ G.views.comando = () => {
     </div>
     <div class="card">
       <h3>Situação</h3>
-      <p>🔬 ${r ? `${(G.TECH_BY_KEY[r.key] && G.TECH_BY_KEY[r.key].kind === "building") ? "Construindo" : "Pesquisando"} ${esc(G.TECH_BY_KEY[r.key] ? G.TECH_BY_KEY[r.key].name : r.key)} — ${r.left} tick(s)` + bar(1 - r.left / r.total) : `<a data-act="tab" data-tab="pesquisa">Nenhuma pesquisa em andamento</a>`}</p>
+      <p>🔬 ${r ? `Pesquisando ${esc(G.TECH_BY_KEY[r.key] ? G.TECH_BY_KEY[r.key].name : r.key)} — ${r.left} tick(s)` + bar(1 - r.left / r.total) : `<a data-act="tab" data-tab="pesquisa">Nenhuma pesquisa em andamento</a>`}</p>
+      <p>🏗️ ${b ? `Construindo ${esc(G.TECH_BY_KEY[b.key] ? G.TECH_BY_KEY[b.key].name : b.key)} — ${b.left} tick(s)` + bar(1 - b.left / b.total) : `<a data-act="tab" data-tab="pesquisa">Nenhuma construção em andamento</a>`}</p>
       <p>🛠️ ${S.build.length ? `${S.build.reduce((t, b) => t + b.n, 0)} nave(s) na fila do estaleiro` : `<a data-act="tab" data-tab="estaleiro">Estaleiro parado</a>`}</p>
       <p>🚀 ${S.fleets.length ? S.fleets.map((f) => `${f.mission.name}: ${f.phase === "going" ? "indo" : "voltando"} (${f.left})`).join(" · ") : "Nenhuma frota em missão"}</p>
       <p>🛡️ Defesa do planeta: ${G.fmt(G.power(S.home, G.raceMods()))} de poder (${G.countShips(S.home)} naves em casa)</p>
@@ -257,14 +258,16 @@ G.views.planeta = () => {
 // Guarda quais categorias estão recolhidas (igual ao Dashboard do round).
 G.ui.techCollapsed = G.ui.techCollapsed || {};
 G.views.pesquisa = () => {
-  const S = G.S, busy = !!S.research;
-  const curTech = busy ? G.TECH_BY_KEY[S.research.key] : null;
-  // Uma categoria por vez, Pesquisa + Construção JUNTAS, na ordem do canon.
-  // Cabeçalho colapsável com resumo (● em andamento / ● disponível), como no jogo.
+  const S = G.S;
+  const jobOf = (t) => S[G.techQueueKey(t.key)]; // fila dependente do tipo (research/building)
+  const doingTech = (t) => { const j = jobOf(t); return !!j && j.key === t.key; };
+  // Uma categoria, Pesquisa + Construção JUNTAS, na ordem do canon.
+  // Pesquisa e construção correm em PARALELO (filas separadas), como no jogo original.
+  // Cabeçalho colapsável com resumo (● em andamento / ● disponível).
   const cat = (c) => {
     const items = G.TECH.filter((t) => t.category === c.key);
     const collapsed = !!G.ui.techCollapsed[c.key];
-    const running = items.some((t) => busy && S.research.key === t.key);
+    const running = items.some((t) => doingTech(t));
     const canAct = items.some((t) => G.canResearchTech(t.key) && G.canPay(G.techCost(t.key)));
     const doneN = items.filter((t) => G.techDone(t.key)).length;
     return `<div class="panel tech-cat">
@@ -283,15 +286,18 @@ G.views.pesquisa = () => {
         const can = G.canResearchTech(t.key) && G.canPay(cost);
         const isBuild = t.kind === "building";
         const verb = isBuild ? "Construir" : "Pesquisar";
-        const doing = busy && S.research.key === t.key;
+        const job = jobOf(t);
+        const doing = !!job && job.key === t.key;
         let action;
-        if (doing) action = `<span class="tech-doing">${isBuild ? "Construindo…" : "Pesquisando…"} ${S.research.left} tick(s)</span>`;
+        if (doing) action = `<span class="tech-doing">${isBuild ? "Construindo…" : "Pesquisando…"} ${job.left} tick(s)</span>`;
         else if (done) action = `<span class="tech-ok">✓ feito</span>`;
         else if (!reqMet) {
           const reqName = t.requires.length ? G.TECH_BY_KEY[t.requires[0]].name : "";
           action = `<span class="tech-lock" title="Requer: ${esc(reqName)}">🔒 requer ${esc(reqName)}</span>`;
         } else {
-          action = `<button class="btn small ${isBuild ? "primary" : ""}" data-act="research" data-key="${t.key}" ${busy || !can ? "disabled" : ""}>${verb}</button>`;
+          // Só desabilita se a fila DESTE tipo está ocupada (ou sem recursos),
+          // nunca pela outra fila — pesquisa e construção são independentes.
+          action = `<button class="btn small ${isBuild ? "primary" : ""}" data-act="research" data-key="${t.key}" ${!can ? "disabled" : ""}>${verb}</button>`;
         }
         return `<div class="tech-item ${done ? "done" : reqMet ? "avail" : "locked"} ${doing ? "doing" : ""}">
           <div class="tech-item-top">
@@ -304,10 +310,16 @@ G.views.pesquisa = () => {
       }).join("")}</div>`}
     </div>`;
   };
+  const andamento = (job, label, icon) => {
+    if (!job) return "";
+    const t = G.TECH_BY_KEY[job.key];
+    return `<div class="card">${icon} ${label}: <b>${esc(t ? t.name : job.key)}</b> — ${job.left} tick(s) ${bar(1 - job.left / job.total)}</div>`;
+  };
   return `
   <h2>Pesquisa & Construção</h2>
-  ${busy ? `<div class="card">Em andamento: <b>${esc(curTech ? curTech.name : S.research.key)}</b> — ${S.research.left} tick(s) ${bar(1 - S.research.left / S.research.total)}</div>`
-    : `<p class="muted">Árvore de tecnologia do Galactic War. Uma pesquisa ou construção por vez; cada item libera o <b>próximo</b> da sua linha (alternando 🔬 Pesquisa ↔ 🛠️ Construção). Você não pula etapas.</p>`}
+  ${andamento(S.research, "Pesquisando", "🔬")}
+  ${andamento(S.building, "Construindo", "🛠️")}
+  ${!S.research && !S.building ? `<p class="muted">Árvore de tecnologia do Galactic War. Uma pesquisa e uma construção <b>ao mesmo tempo</b> (filas separadas); cada item libera o <b>próximo</b> da sua linha. Você não pula etapas.</p>` : ""}
   <div class="tech-tree">${G.TECH_CATS.map(cat).join("")}</div>`;
 };
 

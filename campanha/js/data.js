@@ -209,8 +209,12 @@ G.techCost = (key) => {
 };
 G.techTicks = (key) => G.TECH_BY_KEY[key].ticks;
 G.techDone = (key) => G.techLevel(key) >= 1;
-// Pode iniciar? reqs atendidos, ainda não feito, e nada em pesquisa.
-G.canResearchTech = (key) => !!G.TECH_BY_KEY[key] && !G.techDone(key) && G.techReqsMet(key) && !(G.S && G.S.research);
+G.techIsBuilding = (key) => { const t = G.TECH_BY_KEY[key]; return !!t && t.kind === "building"; };
+// Fila usada por este item: construção e pesquisa correm em paralelo (filas separadas).
+G.techQueueKey = (key) => (G.techIsBuilding(key) ? "building" : "research");
+G.techBusy = (key) => !!(G.S && G.S[G.techQueueKey(key)]);
+// Pode iniciar? reqs atendidos, ainda não feito, e a fila DESSE tipo está livre.
+G.canResearchTech = (key) => !!G.TECH_BY_KEY[key] && !G.techDone(key) && G.techReqsMet(key) && !G.techBusy(key);
 
 // ---- efeitos ----
 // Bônus FLAT de produção por recurso (construções de mineração), por tick.

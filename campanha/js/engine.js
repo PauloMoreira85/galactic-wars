@@ -30,7 +30,8 @@ G.newGame = (name, race, slot) => {
     res: { metalium: 12000, carbonum: 8000, plutonium: 3000 },
     roids: { metalium: 4, carbonum: 4, plutonium: 3 },
     tech: { fundicaoCacas: 1 }, // árvore canônica: só a fábrica de caça já vem pronta
-    research: null, // {key, left, total}
+    research: null, // pesquisa em andamento {key, left, total}
+    building: null, // construção em andamento {key, left, total} — fila paralela à pesquisa
     build: [], // [{cls, n, left}]
     home: Object.assign(G.emptyShips(), { caca: 3 }),
     fleets: [], // missões em andamento
@@ -120,7 +121,7 @@ G.startResearch = (key) => {
   const cost = G.techCost(key), ticks = G.techTicks(key);
   if (!G.canPay(cost)) return false;
   G.pay(cost);
-  G.S.research = { key, left: ticks, total: ticks };
+  G.S[G.techQueueKey(key)] = { key, left: ticks, total: ticks };
   G.save();
   return true;
 };
@@ -468,17 +469,19 @@ G.advance = () => {
   const newReports = [];
   // produção
   G.gain(G.production());
-  // pesquisa
-  if (S.research) {
-    S.research.left--;
-    if (S.research.left <= 0) {
-      const t = G.TECH_BY_KEY[S.research.key];
-      S.tech[S.research.key] = 1;
-      const verb = t && t.kind === "building" ? "Construção concluída" : "Pesquisa concluída";
-      G.log(`🔬 ${verb}: ${t ? t.name : S.research.key}.`, "good");
-      S.research = null;
+  // pesquisa e construção (filas separadas, correm em paralelo)
+  ["research", "building"].forEach((q) => {
+    const job = S[q];
+    if (!job) return;
+    job.left--;
+    if (job.left <= 0) {
+      const t = G.TECH_BY_KEY[job.key];
+      S.tech[job.key] = 1;
+      const building = t && t.kind === "building";
+      G.log(`${building ? "🛠️" : "🔬"} ${building ? "Construção concluída" : "Pesquisa concluída"}: ${t ? t.name : job.key}.`, "good");
+      S[q] = null;
     }
-  }
+  });
   // estaleiro
   const lines = G.buildLines();
   for (let i = 0; i < Math.min(lines, S.build.length); i++) {
@@ -552,6 +555,9 @@ G.migrateSave = (S) => {
   delete S.upg; delete S.tier;
   // research antigo trazia kind/level; o novo formato é {key,left,total}.
   if (S.research && (S.research.kind || !G.TECH_BY_KEY[S.research.key])) S.research = null;
+  // Filas separadas: um job de construção que estava na fila 'research' migra pra 'building'.
+  if (S.building === undefined) S.building = null;
+  if (S.research && G.techIsBuilding(S.research.key)) { S.building = S.research; S.research = null; }
 };
 G.slotInfo = (slot) => {
   const raw = localStorage.getItem(G.SAVE_PREFIX + slot);
