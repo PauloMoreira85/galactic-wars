@@ -1,17 +1,786 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Galactic War — Campanha</title>
-  <link rel="stylesheet" href="css/style.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Galactic War — Campanha</title>
+<meta name="description" content="Comande seu planeta, minera recursos, pesquise tecnologia, construa uma frota e vença 20 missões contra o computador. Grátis, no navegador, sem instalar.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Orbitron:wght@600;700;800&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #050813;
+    --cyan: #25d3ff;
+    --violet: #7c5cff;
+    --gold: #ffb020;
+    --magenta: #e5338a;
+    --green: #2bffa6;
+    --orange: #ff7a18;
+    --text: #e8edf7;
+    --muted: #9aa3b8;
+    --card: rgba(12, 16, 36, .72);
+    --line: rgba(37, 211, 255, .16);
+    --grad: linear-gradient(90deg, #ffb020, #ff7a18, #e5338a);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: Inter, system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    overflow-x: hidden;
+  }
+  img, svg { display: block; }
+  a { color: inherit; }
+  .wrap { width: min(1120px, calc(100% - 48px)); margin: 0 auto; }
+
+  /* ——— Hero ——— */
+  .hero {
+    position: relative;
+    min-height: 100vh;
+    min-height: 100svh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 88px 0 72px;
+    overflow: hidden;
+  }
+  .hero-bg {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 70% 55% at 18% 28%, rgba(124, 92, 255, .32), transparent 62%),
+      radial-gradient(ellipse 55% 45% at 86% 18%, rgba(229, 51, 138, .26), transparent 58%),
+      radial-gradient(ellipse 60% 50% at 72% 88%, rgba(37, 211, 255, .16), transparent 60%),
+      radial-gradient(ellipse 40% 30% at 50% 50%, rgba(255, 176, 32, .08), transparent 70%),
+      var(--bg);
+  }
+  .stars, .stars::after, .stars::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image:
+      radial-gradient(1.2px 1.2px at 8% 12%, #fff, transparent),
+      radial-gradient(1px 1px at 18% 42%, rgba(255,255,255,.85), transparent),
+      radial-gradient(1.4px 1.4px at 27% 22%, #fff, transparent),
+      radial-gradient(1px 1px at 36% 68%, rgba(255,255,255,.7), transparent),
+      radial-gradient(1.2px 1.2px at 44% 16%, #fff, transparent),
+      radial-gradient(1px 1px at 53% 78%, rgba(255,255,255,.8), transparent),
+      radial-gradient(1.5px 1.5px at 61% 31%, #fff, transparent),
+      radial-gradient(1px 1px at 69% 58%, rgba(255,255,255,.65), transparent),
+      radial-gradient(1.2px 1.2px at 77% 9%, #fff, transparent),
+      radial-gradient(1px 1px at 84% 47%, rgba(255,255,255,.8), transparent),
+      radial-gradient(1.3px 1.3px at 91% 73%, #fff, transparent),
+      radial-gradient(1px 1px at 13% 86%, rgba(255,255,255,.7), transparent),
+      radial-gradient(1.2px 1.2px at 22% 63%, #fff, transparent),
+      radial-gradient(1px 1px at 48% 91%, rgba(255,255,255,.75), transparent),
+      radial-gradient(1.4px 1.4px at 96% 28%, #fff, transparent);
+    background-size: 100% 100%;
+  }
+  .stars::after { transform: translate(40px, 60px) scale(1.15); opacity: .55; }
+  .stars::before { transform: translate(-30px, 90px) scale(.9); opacity: .4; }
+  .hero-inner { position: relative; z-index: 1; }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 36px;
+  }
+  .brand-mark {
+    width: 36px; height: 36px;
+    border: 1px solid rgba(255,176,32,.5);
+    border-radius: 8px;
+    display: grid; place-items: center;
+    background: rgba(5,8,19,.5);
+    box-shadow: 0 0 18px rgba(255,176,32,.18);
+  }
+  .brand-name {
+    font-family: Orbitron, sans-serif;
+    font-weight: 700;
+    font-size: .78rem;
+    letter-spacing: .22em;
+    text-transform: uppercase;
+    color: #c9d0e0;
+  }
+  .brand-name span {
+    display: block;
+    margin-top: 2px;
+    background: var(--grad);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    letter-spacing: .28em;
+    font-size: .68rem;
+  }
+  .hero h1 {
+    font-family: Orbitron, sans-serif;
+    font-weight: 800;
+    font-size: clamp(2.15rem, 5.6vw, 4.85rem);
+    line-height: 1.08;
+    letter-spacing: -.02em;
+    max-width: 16ch;
+    margin-bottom: 22px;
+  }
+  .hero h1 em {
+    font-style: normal;
+    background: var(--grad);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .hero-sub {
+    font-size: clamp(1.02rem, 1.5vw, 1.2rem);
+    color: var(--muted);
+    max-width: 38rem;
+    margin-bottom: 36px;
+  }
+  .hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-bottom: 22px;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+    font-family: Rajdhani, sans-serif;
+    font-weight: 700;
+    font-size: 1.15rem;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    padding: 16px 28px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    transition: transform .18s ease, box-shadow .18s ease, background .18s ease, border-color .18s ease;
+  }
+  .btn svg { width: 18px; height: 18px; }
+  .btn-primary {
+    background: var(--grad);
+    color: #14080a;
+    box-shadow: 0 8px 32px rgba(229, 51, 138, .35), 0 0 0 1px rgba(255,176,32,.25);
+    padding: 18px 34px;
+    font-size: 1.28rem;
+  }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 14px 40px rgba(229, 51, 138, .5); }
+  .btn-secondary {
+    background: rgba(37, 211, 255, .06);
+    color: var(--cyan);
+    border-color: rgba(37, 211, 255, .45);
+  }
+  .btn-secondary:hover {
+    transform: translateY(-2px);
+    background: rgba(37, 211, 255, .12);
+    border-color: var(--cyan);
+    box-shadow: 0 8px 24px rgba(37, 211, 255, .15);
+  }
+  .hero-note {
+    color: var(--muted);
+    font-size: .92rem;
+    letter-spacing: .02em;
+  }
+
+  /* ——— Stats ——— */
+  .stats {
+    position: relative;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg, rgba(124,92,255,.08), rgba(5,8,19,.4) 40%, rgba(37,211,255,.05));
+  }
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    text-align: center;
+  }
+  .stat {
+    padding: 36px 16px;
+    border-right: 1px solid var(--line);
+  }
+  .stat:last-child { border-right: 0; }
+  .stat-num {
+    font-family: Orbitron, sans-serif;
+    font-weight: 800;
+    font-size: clamp(1.8rem, 3vw, 2.5rem);
+    background: var(--grad);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    line-height: 1.1;
+  }
+  .stat-label {
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: .92rem;
+  }
+
+  /* ——— Sections ——— */
+  section.block { padding: 88px 0; }
+  .kicker {
+    font-family: Rajdhani, sans-serif;
+    font-weight: 700;
+    letter-spacing: .22em;
+    text-transform: uppercase;
+    color: var(--cyan);
+    font-size: .82rem;
+    margin-bottom: 10px;
+  }
+  h2 {
+    font-family: Orbitron, sans-serif;
+    font-weight: 700;
+    font-size: clamp(1.7rem, 3.2vw, 2.55rem);
+    letter-spacing: -.02em;
+    line-height: 1.15;
+    margin-bottom: 14px;
+  }
+  .lead { color: var(--muted); max-width: 40rem; margin-bottom: 44px; }
+
+  /* How */
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 18px;
+    margin-bottom: 36px;
+  }
+  .step {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 24px 22px 26px;
+    position: relative;
+  }
+  .step-icon {
+    width: 44px; height: 44px;
+    border-radius: 10px;
+    display: grid; place-items: center;
+    margin-bottom: 16px;
+    background: rgba(37, 211, 255, .08);
+    border: 1px solid rgba(37, 211, 255, .25);
+    color: var(--cyan);
+  }
+  .step-icon svg { width: 22px; height: 22px; }
+  .step h3 {
+    font-family: Rajdhani, sans-serif;
+    font-weight: 700;
+    font-size: 1.35rem;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    margin-bottom: 8px;
+  }
+  .step p { color: var(--muted); font-size: .95rem; }
+  .step-n {
+    position: absolute;
+    top: 16px; right: 16px;
+    font-family: Orbitron, sans-serif;
+    font-size: .75rem;
+    color: rgba(255,255,255,.22);
+  }
+  .extras {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+  }
+  .extra {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 16px 16px 18px;
+    border-radius: 12px;
+    border: 1px solid rgba(124,92,255,.2);
+    background: rgba(124,92,255,.05);
+  }
+  .extra svg { width: 20px; height: 20px; flex: none; color: var(--violet); margin-top: 2px; }
+  .extra strong { display: block; font-size: .95rem; font-weight: 600; }
+  .extra span { color: var(--muted); font-size: .85rem; }
+
+  /* Races */
+  .races-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 16px;
+    align-items: stretch;
+  }
+  .race {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 24px 20px 26px;
+    border-top: 3px solid var(--accent, var(--cyan));
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+  .race h3 {
+    font-family: Rajdhani, sans-serif;
+    font-weight: 700;
+    font-size: 1.35rem;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    margin: 12px 0 8px;
+  }
+  .race p { color: var(--muted); font-size: .92rem; }
+  .tag {
+    display: inline-block;
+    align-self: flex-start;
+    font-size: .72rem;
+    font-weight: 600;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 999px;
+    color: var(--accent);
+    border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+  }
+
+  /* Campaign timeline */
+  .timeline { position: relative; display: grid; gap: 0; }
+  .sector {
+    display: grid;
+    grid-template-columns: 88px 1fr;
+    gap: 22px;
+    position: relative;
+  }
+  .sector-rail { position: relative; display: flex; flex-direction: column; align-items: center; }
+  .dot {
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: var(--bg);
+    border: 2px solid var(--gold);
+    box-shadow: 0 0 12px rgba(255,176,32,.55);
+    z-index: 1;
+    margin-top: 22px;
+    flex: none;
+  }
+  .sector-rail::after {
+    content: "";
+    width: 2px;
+    flex: 1;
+    background: linear-gradient(180deg, var(--gold), var(--orange), var(--magenta));
+    opacity: .45;
+    margin: 6px 0 0;
+  }
+  .sector:last-child .sector-rail::after { display: none; }
+  .sector-card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 22px 24px 24px;
+    margin-bottom: 16px;
+  }
+  .sector-meta {
+    display: flex; flex-wrap: wrap; gap: 8px 14px;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .sector-id {
+    font-family: Orbitron, sans-serif;
+    font-size: .72rem;
+    letter-spacing: .16em;
+    color: var(--gold);
+  }
+  .sector-card h3 {
+    font-family: Rajdhani, sans-serif;
+    font-weight: 700;
+    font-size: 1.4rem;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+  }
+  .sector-card p { color: var(--muted); }
+  .boss {
+    margin-top: 10px;
+    color: var(--text);
+    font-size: .95rem;
+  }
+  .boss strong { color: var(--magenta); font-weight: 600; }
+
+  /* Funnel */
+  .funnel {
+    padding: 88px 0;
+    position: relative;
+    overflow: hidden;
+  }
+  .funnel-bg {
+    position: absolute; inset: 0; pointer-events: none;
+    background:
+      radial-gradient(ellipse 50% 60% at 10% 50%, rgba(124,92,255,.18), transparent 70%),
+      radial-gradient(ellipse 50% 60% at 90% 60%, rgba(229,51,138,.16), transparent 70%);
+  }
+  .funnel .wrap { position: relative; }
+  .quote {
+    font-family: Rajdhani, sans-serif;
+    font-weight: 600;
+    font-size: clamp(1.15rem, 2.2vw, 1.45rem);
+    color: #d5dcef;
+    max-width: 36rem;
+    margin-bottom: 36px;
+    border-left: 3px solid transparent;
+    border-image: var(--grad) 1;
+    padding-left: 18px;
+    line-height: 1.35;
+  }
+  .actions-cards { display: grid; gap: 14px; }
+  .action-card {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    text-decoration: none;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 26px 28px;
+    transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+  }
+  .action-card:hover {
+    transform: translateX(4px);
+    border-color: rgba(255,176,32,.5);
+    box-shadow: 0 10px 32px rgba(229,51,138,.18);
+  }
+  .action-card .ico {
+    width: 52px; height: 52px; flex: none;
+    border-radius: 12px;
+    display: grid; place-items: center;
+    background: rgba(255,176,32,.08);
+    border: 1px solid rgba(255,176,32,.3);
+    color: var(--gold);
+  }
+  .action-card .ico svg { width: 26px; height: 26px; }
+  .action-card h3 {
+    font-family: Rajdhani, sans-serif;
+    font-weight: 700;
+    font-size: 1.5rem;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+  }
+  .action-card p { color: var(--muted); font-size: .95rem; }
+  .action-card .arrow { margin-left: auto; color: var(--gold); flex: none; }
+  .action-card .arrow svg { width: 28px; height: 28px; }
+
+  /* Footer */
+  footer {
+    border-top: 1px solid var(--line);
+    background: #04060e;
+    padding: 56px 0 28px;
+  }
+  .foot-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 32px;
+    margin-bottom: 40px;
+  }
+  footer h4 {
+    font-family: Rajdhani, sans-serif;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .14em;
+    font-size: .95rem;
+    margin-bottom: 16px;
+    color: #fff;
+  }
+  footer ul { list-style: none; }
+  footer li { margin-bottom: 10px; }
+  footer a {
+    color: var(--muted);
+    text-decoration: none;
+    font-size: .95rem;
+  }
+  footer a:hover { color: var(--cyan); }
+  .foot-bottom {
+    border-top: 1px solid var(--line);
+    padding-top: 20px;
+    color: #6b7388;
+    font-size: .82rem;
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  @media (max-width: 960px) {
+    .steps, .extras, .races-grid { grid-template-columns: repeat(2, 1fr); }
+    .races-grid .race:last-child { grid-column: span 2; }
+  }
+  @media (max-width: 720px) {
+    .wrap { width: min(1120px, calc(100% - 32px)); }
+    .hero { padding: 72px 0 56px; }
+    .hero-actions { flex-direction: column; align-items: stretch; }
+    .btn { justify-content: center; }
+    .hero-note-rest { display: block; margin-top: 2px; }
+    .stats-grid { grid-template-columns: 1fr 1fr; }
+    .stat { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 22px 12px; }
+    .stat:nth-child(2n) { border-right: 0; }
+    .stat:nth-child(n+3) { border-bottom: 0; }
+    .steps, .extras, .races-grid, .foot-grid { grid-template-columns: 1fr; }
+    .races-grid .race:last-child { grid-column: auto; }
+    .sector { grid-template-columns: 28px 1fr; gap: 14px; }
+    section.block, .funnel { padding: 64px 0; }
+    .action-card {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      grid-template-areas: "ico title arrow" "desc desc desc";
+      align-items: center;
+      gap: 6px 12px;
+      padding: 18px 16px;
+    }
+    .action-card > div { display: contents; }
+    .action-card h3 { grid-area: title; font-size: 1.22rem; }
+    .action-card p { grid-area: desc; }
+    .action-card .ico { grid-area: ico; width: 42px; height: 42px; }
+    .action-card .arrow { grid-area: arrow; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .btn, .action-card { transition: none; }
+  }
+</style>
 </head>
 <body>
-  <div id="app"></div>
-  <div id="toasts"></div>
-  <script src="js/data.js"></script>
-  <script src="js/engine.js"></script>
-  <script src="js/viewer.js"></script>
-  <script src="js/ui.js"></script>
+  <header class="hero">
+    <div class="hero-bg" aria-hidden="true"><div class="stars"></div></div>
+    <div class="wrap hero-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffb020" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>
+          </svg>
+        </div>
+        <div class="brand-name">Galactic War<span>Campanha</span></div>
+      </div>
+      <h1>Comande seu planeta.<br><em>Sozinho, no seu ritmo.</em></h1>
+      <p class="hero-sub">Minere, pesquise, construa sua frota e vença 20 missões contra piratas, enxames e a Armada do Vazio. Grátis, no navegador, sem instalar.</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="jogar.html">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72L19 12 8 5.14z"/></svg>
+          Jogar a Campanha
+        </a>
+        <a class="btn btn-secondary" href="https://rur.galacticwar.com.br/jogar?tab=cadastro">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h8l-1 8 11-13h-8l1-7z"/></svg>
+          Quero o multiplayer (RUR)
+        </a>
+      </div>
+      <p class="hero-note">Grátis · no navegador · salva sozinho · <span class="hero-note-rest">jogue, saia e volte quando quiser</span></p>
+    </div>
+  </header>
+
+  <div class="stats">
+    <div class="wrap stats-grid">
+      <div class="stat"><div class="stat-num">5</div><div class="stat-label">Raças jogáveis</div></div>
+      <div class="stat"><div class="stat-num">20</div><div class="stat-label">Missões + 4 chefes</div></div>
+      <div class="stat"><div class="stat-num">6</div><div class="stat-label">Classes de nave</div></div>
+      <div class="stat"><div class="stat-num">Grátis</div><div class="stat-label">No navegador</div></div>
+    </div>
+  </div>
+
+  <section class="block" id="como-jogar">
+    <div class="wrap">
+      <p class="kicker">O loop</p>
+      <h2>Como se joga</h2>
+      <p class="lead">Um jogo 2D de estratégia espacial no navegador. Você comanda um planeta, evolui no seu ritmo e o progresso fica salvo no navegador.</p>
+      <div class="steps">
+        <article class="step">
+          <span class="step-n">01</span>
+          <div class="step-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 20 8.5v7L12 21 4 15.5v-7L12 3z"/><path d="M12 3v18M4 8.5h16M4 15.5h16"/></svg>
+          </div>
+          <h3>Minere</h3>
+          <p>Minere 3 recursos — Metalium, Carbonum e Plutonium — com seus roids (asteroides). O custo do próximo roid sobe a cada roid.</p>
+        </article>
+        <article class="step">
+          <span class="step-n">02</span>
+          <div class="step-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M12 5a7 7 0 0 1 7 7M12 19a7 7 0 0 1-7-7"/><path d="M5.5 8.5 4 7M18.5 15.5 20 17M8.5 5.5 7 4M15.5 18.5 17 20"/></svg>
+          </div>
+          <h3>Pesquise</h3>
+          <p>Pesquise mineração, armamento, blindagem, propulsão, estaleiro e liberar classes de nave — do Caça à Nave-mãe.</p>
+        </article>
+        <article class="step">
+          <span class="step-n">03</span>
+          <div class="step-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16 12 5l8 11"/><path d="M7.5 16 12 10l4.5 6"/><path d="M9 19h6"/><path d="M12 16v3"/></svg>
+          </div>
+          <h3>Construa</h3>
+          <p>Construa a frota no estaleiro, em fila de produção. Seis classes de nave, do Caça à Nave-mãe.</p>
+        </article>
+        <article class="step">
+          <span class="step-n">04</span>
+          <div class="step-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg>
+          </div>
+          <h3>Vença</h3>
+          <p>Batalha 2D animada (1× / 2× / 4× ou pular) e relatório de cada combate. Defenda seu planeta e cumpra as missões.</p>
+        </article>
+      </div>
+      <div class="extras">
+        <div class="extra">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>
+          <div><strong>No seu ritmo</strong><span>O tempo só anda quando você quer: clique em “Avançar” ou use a barra de espaço. Sem pressa, sem perder nada offline.</span></div>
+        </div>
+        <div class="extra">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 5 7v5c0 4.5 3 7.5 7 8.5 4-1 7-4 7-8.5V7l-7-3z"/></svg>
+          <div><strong>Defenda</strong><span>O radar avisa 3 ticks antes de um ataque ao seu planeta — deixe naves em casa.</span></div>
+        </div>
+        <div class="extra">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 11V7a4 4 0 0 1 8 0v4"/><rect x="6" y="11" width="12" height="9" rx="2"/></svg>
+          <div><strong>Progresso salvo</strong><span>3 espaços de save no navegador, com exportar e importar progresso.</span></div>
+        </div>
+        <div class="extra">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 14.5 9h6L16 13.2 18 20l-6-3.8L6 20l2-6.8L3.5 9h6L12 3z"/></svg>
+          <div><strong>11 patentes</strong><span>Ganhe XP e suba de Cadete a Lenda Galáctica. Depois da campanha, modo infinito de contratos.</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="racas" style="padding-top:0">
+    <div class="wrap">
+      <p class="kicker">Escolha seu lado</p>
+      <h2>As 5 raças</h2>
+      <p class="lead">Cada raça tem uma habilidade de combate única. Humanos são o ponto de partida mais equilibrado.</p>
+      <div class="races-grid">
+        <article class="race" style="--accent:#25d3ff">
+          <span class="tag">Equilíbrio</span>
+          <h3>Humanos</h3>
+          <p>Naves resistentes (+30% casco). A mais equilibrada — ideal pra começar.</p>
+        </article>
+        <article class="race" style="--accent:#7c5cff">
+          <span class="tag">Defesa</span>
+          <h3>Daharan</h3>
+          <p>PEM: paralisam o inimigo e atiram primeiro. Os melhores defensores.</p>
+        </article>
+        <article class="race" style="--accent:#e5338a">
+          <span class="tag">Furtivos</span>
+          <h3>Rakshasa</h3>
+          <p>Emboscam no 1º turno (+15% ataque). O inimigo não os vê chegar.</p>
+        </article>
+        <article class="race" style="--accent:#ffb020">
+          <span class="tag">Assimilam</span>
+          <h3>c-Mech</h3>
+          <p>Cada nave inimiga destruída pode virar sua.</p>
+        </article>
+        <article class="race" style="--accent:#2bffa6">
+          <span class="tag">Enxame</span>
+          <h3>Insecta</h3>
+          <p>Naves frágeis mas baratíssimas (−50% custo). Vencem no número.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="campanha" style="padding-top:0">
+    <div class="wrap">
+      <p class="kicker">20 missões · 4 chefes</p>
+      <h2>A campanha</h2>
+      <p class="lead">Quatro setores, cinco missões em cada um, e um chefe no fim da linha. 4 setores × 5 missões = 20 missões + 4 chefes.</p>
+      <div class="timeline">
+        <article class="sector">
+          <div class="sector-rail" aria-hidden="true"><span class="dot"></span></div>
+          <div class="sector-card">
+            <div class="sector-meta"><span class="sector-id">Setor 01</span><span class="tag" style="--accent:#ffb020">5 missões</span></div>
+            <h3>Cinturão de Órion</h3>
+            <p>Contra os Piratas do Cinturão.</p>
+            <p class="boss">Chefe: <strong>Capitão Barba-de-Ferro</strong></p>
+          </div>
+        </article>
+        <article class="sector">
+          <div class="sector-rail" aria-hidden="true"><span class="dot"></span></div>
+          <div class="sector-card">
+            <div class="sector-meta"><span class="sector-id">Setor 02</span><span class="tag" style="--accent:#2bffa6">5 missões</span></div>
+            <h3>Nebulosa Vespa</h3>
+            <p>Contra o Enxame Insecta selvagem.</p>
+            <p class="boss">Chefe: <strong>a Rainha</strong></p>
+          </div>
+        </article>
+        <article class="sector">
+          <div class="sector-rail" aria-hidden="true"><span class="dot"></span></div>
+          <div class="sector-card">
+            <div class="sector-meta"><span class="sector-id">Setor 03</span><span class="tag" style="--accent:#7c5cff">5 missões</span></div>
+            <h3>Fronteira de Ferro</h3>
+            <p>Contra uma IA c-Mech renegada que cresce com suas perdas.</p>
+            <p class="boss">Chefe: <strong>o Núcleo-Mãe</strong></p>
+          </div>
+        </article>
+        <article class="sector">
+          <div class="sector-rail" aria-hidden="true"><span class="dot"></span></div>
+          <div class="sector-card">
+            <div class="sector-meta"><span class="sector-id">Setor 04</span><span class="tag" style="--accent:#e5338a">5 missões</span></div>
+            <h3>O Vazio</h3>
+            <p>Contra a Armada do Vazio, ameaça de fora da galáxia.</p>
+            <p class="boss">Chefe: <strong>o Arauto do Vazio</strong></p>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="funnel" id="multiplayer">
+    <div class="funnel-bg" aria-hidden="true"></div>
+    <div class="wrap">
+      <p class="kicker">O próximo passo</p>
+      <h2>Pronto pra valer? O verdadeiro GW é multiplayer</h2>
+      <p class="quote">Aqui você treina contra a máquina. O verdadeiro Galactic War é contra comandantes de verdade.</p>
+      <div class="actions-cards">
+        <a class="action-card" href="https://rur.galacticwar.com.br/jogar?tab=cadastro">
+          <span class="ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h8l-1 8 11-13h-8l1-7z"/></svg>
+          </span>
+          <div>
+            <h3>RUR — Round Ultra‑Rápido</h3>
+            <p>Partida multiplayer de ~100 min. O caminho mais rápido pra jogar contra gente de verdade.</p>
+          </div>
+          <span class="arrow" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </span>
+        </a>
+        <a class="action-card" href="https://galacticwar.com.br/">
+          <span class="ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>
+          </span>
+          <div>
+            <h3>Round clássico</h3>
+            <p>Multiplayer longo, 100 dias. O Galactic War original, no seu próprio tempo.</p>
+          </div>
+          <span class="arrow" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="wrap">
+      <div class="foot-grid">
+        <div>
+          <h4>O jogo</h4>
+          <ul>
+            <li><a href="jogar.html">Jogar a Campanha</a></li>
+            <li><a href="#como-jogar">Como jogar</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4>Multiplayer</h4>
+          <ul>
+            <li><a href="https://rur.galacticwar.com.br/jogar?tab=cadastro">RUR</a></li>
+            <li><a href="https://galacticwar.com.br/">Round clássico</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4>Comunidade</h4>
+          <ul>
+            <li><a href="https://chat.whatsapp.com/Jsk9vvRbLHs41oSG8YWSkT">WhatsApp</a></li>
+            <li><a href="https://forum.galacticwar.com.br/">Fórum</a></li>
+            <li><a href="https://galacticwar.com.br/">Site principal</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="foot-bottom">
+        <span>Galactic War — Campanha</span>
+        <span>Grátis · no navegador · single-player</span>
+      </div>
+    </div>
+  </footer>
 </body>
 </html>
