@@ -94,8 +94,14 @@ p { margin: 6px 0; }
 .res .res-dot { width: 14px; height: 14px; }
 .res b { display: block; font-size: 16px; }
 .res small { display: block; font-size: 11px; color: var(--muted); }
-.tickbox { display: flex; align-items: center; gap: 8px; }
-.tickbox span { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: 4px; }
+.tickbox { display: flex; align-items: center; gap: 10px; }
+.tickbox span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.tickclock { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; min-width: 150px; }
+.tickclock #t-tick { color: var(--text, #e9ecff); font-weight: 600; }
+.tick-prog { width: 150px; height: 4px; border-radius: 3px; background: rgba(255,255,255,.08); overflow: hidden; }
+.tick-prog i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #5aa9ff, #7b5cff); transition: width .9s linear; }
+.away-list { list-style: none; padding: 0; margin: 12px 0; display: flex; flex-direction: column; gap: 6px; }
+.away-list li { display: flex; align-items: center; gap: 8px; }
 
 .main { display: flex; max-width: 1280px; margin: 0 auto; gap: 18px; padding: 18px; }
 .tabs { display: flex; flex-direction: column; gap: 4px; width: 170px; flex-shrink: 0; position: sticky; top: 80px; align-self: flex-start; }

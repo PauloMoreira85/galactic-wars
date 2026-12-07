@@ -88,6 +88,7 @@ G.openHowTo = () => {
 
 // ---------- tela inicial ----------
 G.showTitle = () => {
+  G.stopClock();
   G.S = null;
   $("#app").innerHTML = `
   <div class="title-screen">
@@ -140,9 +141,9 @@ G.showGame = () => {
   <header class="top">
     <div class="who"><b id="t-name"></b><span id="t-rank"></span><div id="t-xp"></div></div>
     <div class="resbar" id="t-res"></div>
-    <div class="tickbox"><span id="t-tick"></span>
-      <button class="btn primary" data-act="adv" title="Atalho: barra de espaço">Avançar ▶</button>
-      <button class="btn" data-act="adv5" title="Avança até 5 ticks (para se houver batalha)">▶▶ 5</button>
+    <div class="tickbox">
+      <div class="tickclock"><span id="t-tick"></span><span id="t-next" class="muted small"></span>
+        <div class="tick-prog"><i id="t-nextbar"></i></div></div>
       <button class="btn ghost small" data-act="howto" title="Como jogar">?</button></div>
   </header>
   <div class="main">
@@ -150,17 +151,99 @@ G.showGame = () => {
     <section id="content"></section>
   </div>
   ${G.footerHtml()}`;
+  // Catch-up de ausência ANTES de desenhar: se passou tempo com o jogo fechado,
+  // avança tudo e mostra o resumo "Enquanto você estava fora".
+  const away = G.absenceCatchUp();
   G.render();
+  G.startClock();
+  if (away) setTimeout(() => G.openAwayModal(away), 350);
   // Tutorial no 1º acesso de uma carreira nova.
-  if (G.S && !G.S.tutorialDone) setTimeout(G.openTutorial, 300);
+  else if (G.S && !G.S.tutorialDone) setTimeout(G.openTutorial, 300);
 };
 
-// Tutorial guiado — 4 passos. Explica que o tempo só anda no Avançar e o loop básico.
+// ---------- relógio em tempo real ----------
+// mm:ss a partir de milissegundos.
+G.fmtTime = (ms) => {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
+G._clock = null;
+G.stopClock = () => { if (G._clock) { clearInterval(G._clock); G._clock = null; } };
+// Loop de 1 s: baseia-se no timestamp (lastTickAt), nunca em contagem de intervalos
+// (abas em segundo plano são estranguladas). A cada volta: catch-up + contador.
+G.startClock = () => {
+  G.stopClock();
+  const beat = () => {
+    if (!G.S || !document.getElementById("t-next")) { G.stopClock(); return; }
+    const before = G.S.tick;
+    const reports = G.catchUp(false);
+    if (G.S.tick !== before) G.render(); // tick andou: atualiza tick, recursos e a aba (filas, frotas)
+    if (reports.length) {
+      const r = reports[0];
+      G.toast(r.title, r.win ? "good" : "bad");
+      G.openReport(r.id);
+      G.afterAdvanceCta();
+    }
+    G.updateClockUI(); // sempre: contador regressivo + barrinha
+  };
+  G.updateClockUI();
+  G._clock = setInterval(beat, 1000);
+  beat();
+};
+// Atualiza só o texto "próximo em m:ss" e a barrinha de progresso.
+G.updateClockUI = () => {
+  const nextEl = document.getElementById("t-next");
+  if (!G.S || !nextEl) return;
+  const left = G.msToNextTick();
+  nextEl.textContent = `próximo tick em ${G.fmtTime(left)}`;
+  const bar = document.getElementById("t-nextbar");
+  if (bar) bar.style.width = `${100 * (1 - left / G.TICK_MS)}%`;
+};
+
+// Catch-up de ausência ao abrir uma carreira. Retorna um resumo {ms, ticks, res, reports}
+// quando a ausência foi relevante (> 4 ticks), ou null.
+G.absenceCatchUp = () => {
+  const S = G.S;
+  if (!S) return null;
+  const awayMs = Date.now() - S.lastTickAt;
+  const dueTicks = Math.floor(awayMs / G.TICK_MS);
+  if (dueTicks <= 0) return null;
+  const before = { tick: S.tick, res: { ...S.res }, wins: S.stats.wins, losses: S.stats.losses, raidsHeld: S.stats.raidsHeld, raidsLost: S.stats.raidsLost };
+  const reports = G.catchUp(true);
+  const ticked = S.tick - before.tick;
+  if (ticked < 5) return null; // ausência curta: sem modal
+  return {
+    ms: awayMs, ticks: ticked,
+    res: G.RES.reduce((a, r) => (a[r] = S.res[r] - before.res[r], a), {}),
+    wins: S.stats.wins - before.wins, losses: S.stats.losses - before.losses,
+    raidsHeld: S.stats.raidsHeld - before.raidsHeld, raidsLost: S.stats.raidsLost - before.raidsLost,
+    reports,
+  };
+};
+// Modal "Enquanto você estava fora".
+G.openAwayModal = (a) => {
+  const resLines = G.RES.filter((r) => a.res[r] > 0).map((r) => `<li><i class="res-dot ${r}"></i> +${G.fmt(a.res[r])} ${G.RES_NAME[r]}</li>`).join("");
+  const battles = a.wins + a.losses;
+  G.modal(`
+    <div class="away">
+      <h2>Enquanto você estava fora</h2>
+      <p class="muted">Passaram-se ${G.fmtTime(a.ms)} (${a.ticks} ticks). O planeta continuou trabalhando:</p>
+      <ul class="away-list">
+        ${resLines || `<li class="muted">Sem recursos novos.</li>`}
+        ${battles ? `<li>⚔️ ${a.wins} vitória(s) e ${a.losses} derrota(s) em combate</li>` : ""}
+        ${a.raidsHeld ? `<li>🛡️ ${a.raidsHeld} ataque(s) ao planeta defendido(s)</li>` : ""}
+        ${a.raidsLost ? `<li class="bad">⚠️ ${a.raidsLost} saque(s) ao planeta</li>` : ""}
+      </ul>
+      ${a.reports.length ? `<p class="muted small">Os relatórios de batalha estão na aba Relatórios.</p>` : ""}
+      <div class="row right"><button class="btn primary" data-act="close">Continuar</button></div>
+    </div>`);
+};
+
+// Tutorial guiado — 3 passos. O tempo corre sozinho (1 tick a cada 30 s).
 G.TUTORIAL = [
-  { icon: "⏯️", title: "O tempo está parado", text: "No <b>Galactic War Campanha</b>, o tempo só anda quando <b>você</b> quer. Clique em <b>Avançar ▶</b> (ou aperte a <b>barra de espaço</b>) pra passar 1 tick. Nada acontece enquanto você não avança — pense com calma." },
-  { icon: "🪐", title: "1. Produza roids", text: "Na aba <b>Roids</b>, produza roids pra ganhar recursos (Metalium, Carbonum, Plutonium) <b>a cada tick</b>. Mais roids = mais recursos. É a sua base econômica." },
-  { icon: "🔬", title: "2. Pesquise e 3. construa", text: "Em <b>Pesquisa</b>, siga a árvore de tecnologia: construa fábricas para liberar novas naves e reatores de mineração para render mais recursos. No <b>Estaleiro</b>, construa naves — elas ficam em casa defendendo seu planeta." },
-  { icon: "🎯", title: "4. Ataque", text: "Em <b>Missões</b> (ou na Central de Comando), envie sua frota pra campanha. Ela viaja, luta e volta com o espólio. Depois é só repetir: produzir → pesquisar → construir → atacar." },
+  { icon: "🪐", title: "1. Produza roids", text: "O tempo corre sozinho: <b>1 tick a cada 30 segundos</b>, mesmo com o jogo fechado. Na aba <b>Roids</b>, produza roids pra ganhar recursos (Metalium, Carbonum, Plutonium) <b>a cada tick</b>. Mais roids = mais recursos. É a sua base econômica." },
+  { icon: "🔬", title: "2. Pesquise e construa", text: "Em <b>Pesquisa</b>, siga a árvore de tecnologia: construa fábricas para liberar novas naves e reatores de mineração para render mais recursos. Pesquisa e construção rodam <b>ao mesmo tempo</b>. No <b>Estaleiro</b>, construa naves — elas ficam em casa defendendo seu planeta." },
+  { icon: "🎯", title: "3. Ataque", text: "Em <b>Missões</b> (ou na Central de Comando), envie sua frota pra campanha. Ela viaja, luta e volta com o espólio. Depois é só repetir: produzir → pesquisar → construir → atacar." },
 ];
 G.openTutorial = (step = 0) => {
   const t = G.TUTORIAL[step];
@@ -566,7 +649,11 @@ G.doAdvance = (n) => {
     G.toast(r.title, r.win ? "good" : "bad");
     G.openReport(r.id);
   }
-  // [CTA RUR] setor conquistado / nova patente: convite em modal (espera o relatório ser fechado)
+  G.afterAdvanceCta();
+};
+// CTA pós-avanço (setor conquistado / nova patente). Chamado pelo clock e pelo doAdvance.
+G.afterAdvanceCta = () => {
+  if (!G.S) return;
   G.S.sectorCtaPending = false; G.S.sectorCtaShown = true; G.S.campaignCtaShown = true; // fluxo antigo aposentado
   G.queueCta();
 };
@@ -641,8 +728,6 @@ document.addEventListener("click", (e) => {
       break;
     }
     case "tab": G.ui.tab = el.dataset.tab; G.render(); window.scrollTo(0, 0); break;
-    case "adv": G.doAdvance(1); break;
-    case "adv5": G.doAdvance(5); break;
     case "roid": if (G.buyRoid(el.dataset.res)) G.toast(`+1 roid de ${G.RES_NAME[el.dataset.res]}`, "good"); G.render(); break;
     case "research": {
       const t = G.TECH_BY_KEY[el.dataset.key];
@@ -679,11 +764,10 @@ document.addEventListener("click", (e) => {
   }
 });
 
-document.addEventListener("keydown", (e) => {
-  if (!G.S || e.code !== "Space") return;
-  if (document.querySelector(".modal-bg") || /INPUT|TEXTAREA|SELECT|BUTTON/.test(document.activeElement?.tagName)) return;
-  e.preventDefault();
-  G.doAdvance(1);
+// Tick é automático (tempo real): sem atalho de teclado para avançar.
+// Ao voltar para a aba, aplica o catch-up imediatamente.
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && G.S && document.getElementById("t-next")) G.startClock();
 });
 
 window.addEventListener("DOMContentLoaded", G.showTitle);

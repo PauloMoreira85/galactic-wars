@@ -3,7 +3,11 @@ window.G = window.G || {};
 
 G.S = null; // estado atual
 G.SAVE_PREFIX = "gwsolo_slot_";
-G.SAVE_VERSION = 1;
+G.SAVE_VERSION = 2;
+
+// ---------- tick em tempo real ----------
+G.TICK_MS = 30000;          // 30 s por tick (constante p/ calibrar)
+G.OFFLINE_CAP_TICKS = 960;  // teto do catch-up offline = 8 h
 
 // ---------- utilidades ----------
 G.rand = (a, b) => a + Math.random() * (b - a);
@@ -26,7 +30,7 @@ G.gain = (res) => G.RES.forEach((r) => (G.S.res[r] += res[r] || 0));
 G.newGame = (name, race, slot) => {
   G.S = {
     v: G.SAVE_VERSION, slot, name, race,
-    tick: 0, createdAt: Date.now(),
+    tick: 0, createdAt: Date.now(), lastTickAt: Date.now(),
     res: { metalium: 12000, carbonum: 8000, plutonium: 3000 },
     roids: { metalium: 4, carbonum: 4, plutonium: 3 },
     tech: { fundicaoCacas: 1 }, // árvore canônica: só a fábrica de caça já vem pronta
@@ -558,6 +562,39 @@ G.migrateSave = (S) => {
   // Filas separadas: um job de construção que estava na fila 'research' migra pra 'building'.
   if (S.building === undefined) S.building = null;
   if (S.research && G.techIsBuilding(S.research.key)) { S.building = S.research; S.research = null; }
+  // v1 → v2: tick em tempo real. Reescala os tempos (ticks/4) e ancora o relógio.
+  if (!S.v || S.v < 2) {
+    const rescale = (job) => { if (job) { job.total = Math.max(1, Math.round(job.total / 4)); job.left = Math.max(1, Math.round(job.left / 4)); } };
+    rescale(S.research); rescale(S.building);
+    (S.build || []).forEach((b) => { if (b.left) b.left = Math.max(1, Math.round(b.left / 4)); });
+    S.lastTickAt = Date.now(); // sem ticks retroativos para saves antigos
+    S.v = 2;
+  }
+  if (!S.lastTickAt) S.lastTickAt = Date.now();
+};
+
+// ---------- catch-up pelo relógio ----------
+// Avança os ticks devidos desde lastTickAt. Retorna os relatórios gerados.
+G.catchUp = (silent) => {
+  const S = G.S;
+  if (!S) return [];
+  const now = Date.now();
+  let due = Math.floor((now - S.lastTickAt) / G.TICK_MS);
+  if (due <= 0) return [];
+  const capped = Math.min(due, G.OFFLINE_CAP_TICKS);
+  const reports = [];
+  S.offline = !!silent && due > 4; // modo ausência (relatórios resumidos)
+  for (let i = 0; i < capped; i++) reports.push(...G.advance());
+  S.offline = false;
+  S.lastTickAt += due * G.TICK_MS; // descarta o excedente além do teto
+  G.save();
+  return reports;
+};
+// Milissegundos até o próximo tick (para o contador regressivo).
+G.msToNextTick = () => {
+  if (!G.S) return G.TICK_MS;
+  const elapsed = (Date.now() - G.S.lastTickAt) % G.TICK_MS;
+  return G.TICK_MS - elapsed;
 };
 G.slotInfo = (slot) => {
   const raw = localStorage.getItem(G.SAVE_PREFIX + slot);
