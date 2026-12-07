@@ -504,11 +504,13 @@ G.views.estaleiro = () => {
   <h2>Estaleiro</h2>
   <p class="muted">Libere cada classe construindo a fábrica correspondente na aba Pesquisa. Cancelar devolve 80% do custo.</p>
   <div class="card"><table class="ships">
-    <tr><th>Nave</th><th>Ataque</th><th>Casco</th><th>Escudo</th><th>Custo (un.)</th><th>Ticks</th><th></th></tr>
+    <tr><th></th><th>Nave</th><th>Ataque</th><th>Casco</th><th>Escudo</th><th>Custo (un.)</th><th>Ticks</th><th></th></tr>
     ${G.CLASSES.map((c, i) => {
       const s = G.SHIP[c], locked = !G.canBuildShip(c);
       const fab = G.TECH_BY_KEY[G.SHIP_FACTORY[c]];
-      return `<tr class="${locked ? "locked" : ""}"><td><b>${G.shipName(S.race, c)}</b><small>${G.CLASS_NAME[c]}</small></td>
+      const art = G.shipCatalogArt ? G.shipCatalogArt(S.race, c) : null;
+      const thumb = `<div class="ship-thumb t-${c}${locked ? " locked" : ""}">${art ? `<img src="${esc(art)}" alt="${esc(G.shipName(S.race, c))}" loading="lazy">` : `<span class="thumb-ph">${["▸","◂","◆","✦","✪","⬢"][i] || "◆"}</span>`}</div>`;
+      return `<tr class="${locked ? "locked" : ""}"><td class="shipart">${thumb}</td><td><b>${G.shipName(S.race, c)}</b><small>${G.CLASS_NAME[c]}</small></td>
         <td>${Math.round(s.atk * mods.atk)}</td><td>${Math.round(s.hull * mods.hull)}</td><td>${s.shield}</td>
         <td>${costHtml(G.shipCost(c))}</td><td>${s.ticks}</td>
         <td>${locked ? `🔒 ${esc(fab.name)}` : `<div class="buy"><input type="number" min="1" value="1" id="q-${c}"><button class="btn small ghost" data-act="max" data-cls="${c}">máx ${G.maxAffordable(c)}</button><button class="btn small primary" data-act="build" data-cls="${c}">Construir</button></div>`}</td></tr>`;

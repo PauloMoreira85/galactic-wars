@@ -229,6 +229,26 @@ G.Viewer = class {
     const ctx = this.ctx, s = this.dims(c).s, i = G.CLASSES.indexOf(c), col = this.C[side];
     const prof = G.Viewer.PROFILES[i];
     const bob = Math.sin(this.t * 2 + x * 0.05 + y * 0.03) * 1.2;
+    // Arte do Grok (quando existir): sprite vista de cima, nariz em +x. Tamanho
+    // proporcional a `s` (cap de dimensões por classe). Fallback = vetor abaixo.
+    const img = G.shipSprite ? G.shipSprite(this.b[side].race, c) : null;
+    if (img) {
+      ctx.save();
+      ctx.translate(x, y + bob);
+      ctx.scale(dir, 1);
+      // chama do motor (atrás do sprite)
+      const fl0 = 0.7 + 0.3 * Math.sin(this.t * 40 + x + y);
+      ctx.fillStyle = "rgba(255,170,70,.9)";
+      const fy0 = i >= 3 ? [-0.3, 0.3] : [0];
+      for (const yy of fy0) { ctx.beginPath(); ctx.moveTo(-s, yy * s - 2); ctx.lineTo(-s - (4 + i * 1.6) * fl0, yy * s); ctx.lineTo(-s, yy * s + 2); ctx.closePath(); ctx.fill(); }
+      // largura ~2s; altura mantém a proporção da imagem; glow da cor do lado
+      const w = s * 2, iw = img.naturalWidth || 1, ih = img.naturalHeight || 1;
+      const h = w * (ih / iw);
+      ctx.shadowColor = col; ctx.shadowBlur = 7;
+      try { ctx.drawImage(img, -w / 2, -h / 2, w, h); } catch (e) {}
+      ctx.restore();
+      return;
+    }
     ctx.save();
     ctx.translate(x, y + bob);
     ctx.scale(dir, 1); // nariz sempre na frente (+x), o lado inimigo é espelhado
