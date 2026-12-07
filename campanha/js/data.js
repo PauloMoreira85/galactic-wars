@@ -95,21 +95,134 @@ G.FACTIONS = {
   vazio:    { name: "Armada do Vazio", hull: 1.2, disable: false, firstStrike: true, stealth: false, assimilate: false, atk: 1.1, color: "#ff3d8b" },
 };
 
-// Pesquisas / melhorias por nível
-G.UPGRADES = {
-  mineracao: { name: "Mineração", desc: "+8% de produção dos roids por nível", base: { metalium: 2000, carbonum: 1500, plutonium: 600 }, mult: 1.7, ticks: 2 },
-  armamento: { name: "Armamento", desc: "+6% de ataque das naves por nível", base: { metalium: 2500, carbonum: 1000, plutonium: 1200 }, mult: 1.75, ticks: 3 },
-  blindagem: { name: "Blindagem", desc: "+6% de casco das naves por nível", base: { metalium: 3000, carbonum: 2000, plutonium: 800 }, mult: 1.75, ticks: 3 },
-  propulsao: { name: "Propulsão", desc: "-1 tick de viagem a cada 2 níveis (mín. 1)", base: { metalium: 1500, carbonum: 2500, plutonium: 1000 }, mult: 2.0, ticks: 3, max: 6 },
-  hangares:  { name: "Estaleiro", desc: "+1 linha de produção simultânea por nível", base: { metalium: 4000, carbonum: 3000, plutonium: 1500 }, mult: 2.2, ticks: 4, max: 5 },
+// ===== Árvore de tecnologia CANÔNICA (portada do round multiplayer) =====
+// 52 techs em 5 categorias. Cadeia ESTRITAMENTE SEQUENCIAL: cada item exige o
+// item imediatamente anterior da mesma categoria (o 1º é livre). Cada item é
+// único (max 1). Custo M = C = `cost`, plutonium 0. `ticks` = tempo de pesquisa.
+// Mineração e Naves começam construindo; Deslocamento/Inteligência/Sabotagem,
+// pesquisando. Fonte: server/src/game/tech.ts.
+G.SHIP_FACTORY = {
+  caca: "fundicaoCacas", corveta: "producaoCorvetas", fragata: "montagemFragatas",
+  destroyer: "fabricaDestroyers", cruzador: "industriaCruzadores", navemae: "estaleirosOrbitais",
 };
 
-// Pesquisa de classes de nave (tier). Caça já vem liberado.
-G.tierCost = (tier) => {
-  const f = Math.pow(3, tier - 2);
-  return { metalium: Math.round(3000 * f), carbonum: Math.round(2000 * f), plutonium: Math.round(1500 * f) };
+// Rótulos PT das categorias, na ordem de exibição.
+G.TECH_CATS = [
+  { key: "mineracao", label: "Mineração" },
+  { key: "tec", label: "Deslocamento" },
+  { key: "espionagem", label: "Inteligência" },
+  { key: "sabotagem", label: "Sabotagem" },
+  { key: "naves", label: "Naves" },
+];
+
+// Monta uma cadeia sequencial a partir de itens {key,name,kind,desc,cost,ticks}.
+G._track = (category, items) => items.map((it, i) => ({
+  key: it.key, name: it.name, category, kind: it.kind, desc: it.desc,
+  cost: it.cost, ticks: it.ticks,
+  requires: i > 0 ? [items[i - 1].key] : [],
+}));
+
+G.TECH = [
+  ...G._track("mineracao", [
+    { key: "centroMineracao", name: "Fundição de Metalium", kind: "building", desc: "Extração e fundição de Metalium (+3.000 por tick).", cost: 2500, ticks: 12 },
+    { key: "extracaoCristal", name: "Desenvolvimento de Carbonum", kind: "research", desc: "Estudo para extração de Carbonum da natureza.", cost: 7500, ticks: 12 },
+    { key: "minaCristal", name: "Extração de Carbonum", kind: "building", desc: "Estruturas de extração de Carbonum (+3.000 por tick).", cost: 12500, ticks: 12 },
+    { key: "fusaoEonio", name: "Estudo da Tecnologia Nuclear Taakh", kind: "research", desc: "Fissão nuclear Taakh, liberando resíduos de Plutônium.", cost: 20000, ticks: 24 },
+    { key: "labEonio", name: "Reator de geração rápida", kind: "building", desc: "Produção de Plutônium por fissões nucleares (+3.000 por tick).", cost: 30000, ticks: 24 },
+    { key: "recursosProfundidade", name: "Ruptura nuclear de baixo custo", kind: "research", desc: "Transmutação de metais comuns em Metalium.", cost: 45000, ticks: 36 },
+    { key: "minaProfundaMetal", name: "Mini aceleradores de transmutação", kind: "building", desc: "Produção de Metalium em laboratórios (+25.000 por tick).", cost: 80000, ticks: 36 },
+    { key: "armasPlasma", name: "Extrativismo de alto rendimento", kind: "research", desc: "Extração de grandes volumes de Carbonum.", cost: 135000, ticks: 48 },
+    { key: "minaProfundaCristal", name: "Extração avançada", kind: "building", desc: "Extração de grandes quantidades de Carbonum (+25.000 por tick).", cost: 135000, ticks: 48 },
+    { key: "materiaisReforcados", name: "Reatores auto-sustentáveis", kind: "research", desc: "Reatores alimentados por Plutônium com alto índice de resíduos.", cost: 150000, ticks: 60 },
+    { key: "labReforcado", name: "Reator residual de Plutônium", kind: "building", desc: "Reatores auto-sustentáveis de Plutônium (+25.000 por tick).", cost: 250000, ticks: 60 },
+  ]),
+  ...G._track("tec", [
+    { key: "mecanicaQuantica", name: "Propulsores de alta velocidade", kind: "research", desc: "Melhoria no sistema de propulsão padrão.", cost: 2500, ticks: 12 },
+    { key: "geradorSubvacuo", name: "Viagem de alta velocidade", kind: "building", desc: "Propulsores mais poderosos (−1 tick de viagem).", cost: 10000, ticks: 12 },
+    { key: "geracaoPortais", name: "Queima de anti-plutônium", kind: "research", desc: "Amplia a capacidade dos propulsores neutralizando plutônium.", cost: 15000, ticks: 12 },
+    { key: "reguladorPortais", name: "Propulsores de Anti-matéria", kind: "building", desc: "Queima matéria/anti-matéria (−2 ticks de viagem, total).", cost: 30000, ticks: 24 },
+    { key: "dobrasEspaciais", name: "Hiper computadores", kind: "research", desc: "Calcula rotas para Saltos espaciais seguros.", cost: 50000, ticks: 36 },
+    { key: "estabilizadorVortex", name: "Saltos espaciais", kind: "building", desc: "Dobras espaciais (efeito no multiplayer).", cost: 75000, ticks: 48 },
+    { key: "hiperespaco", name: "Estudo de buracos de minhoca", kind: "research", desc: "Controle de buracos de minhoca artificiais.", cost: 150000, ticks: 60 },
+    { key: "reatorHiperespaco", name: "Travessia de buracos", kind: "building", desc: "Buracos de minhoca em frotas (efeito no multiplayer).", cost: 250000, ticks: 60 },
+  ]),
+  ...G._track("espionagem", [
+    { key: "pesqEscolaEspionagem", name: "Escola de Espionagem", kind: "research", desc: "Treinamento básico de agentes.", cost: 2500, ticks: 12 },
+    { key: "centralInteligencia", name: "Central de Inteligência", kind: "building", desc: "Treina Coordenadores de Operações e Contra-Espionagem. Habilita espionagem (efeito no multiplayer).", cost: 10000, ticks: 12 },
+    { key: "pesqTreinamentoPadrao", name: "Treinamento padrão", kind: "research", desc: "Treina agentes para infiltração em planetas inimigos.", cost: 15000, ticks: 24 },
+    { key: "servicoSecreto", name: "Formação do Serviço Secreto", kind: "building", desc: "Agentes Padrão: raça, pontuação, recursos, roids e naves (efeito no multiplayer).", cost: 20000, ticks: 36 },
+    { key: "pesqEspecialistas", name: "Treinamento de especialistas", kind: "research", desc: "Escola de agentes especializados em capacidade militar.", cost: 35000, ticks: 48 },
+    { key: "agentesMilitares", name: "Agentes Militares", kind: "building", desc: "Revelam quais e quantas naves o alvo tem (efeito no multiplayer).", cost: 50000, ticks: 60 },
+    { key: "pesqCaptacao", name: "Investimento em Captação", kind: "research", desc: "Interceptação de frequências de notícias militares.", cost: 75000, ticks: 72 },
+    { key: "transmissao", name: "Equipe de Transmissão", kind: "building", desc: "Notícias do alvo e tráfego de frotas (efeito no multiplayer).", cost: 100000, ticks: 72 },
+    { key: "pesqInfiltracao", name: "Táticas de Infiltração", kind: "research", desc: "Engenharia social para infiltrar agentes em cargos de confiança.", cost: 150000, ticks: 96 },
+    { key: "agentesDuplos", name: "Agentes Duplos", kind: "building", desc: "Revelam todas as frotas do alvo (efeito no multiplayer).", cost: 250000, ticks: 96 },
+  ]),
+  ...G._track("sabotagem", [
+    { key: "pesqTaticasSabotagem", name: "Táticas de Sabotagem", kind: "research", desc: "Táticas básicas para sabotagens em planetas inimigos.", cost: 2500, ticks: 12 },
+    { key: "sabSistemasMineracao", name: "Sistemas de Mineração", kind: "building", desc: "Explosão de Mina: reduz a produção do alvo (efeito no multiplayer).", cost: 7500, ticks: 12 },
+    { key: "pesqEstudoProducao", name: "Estudo de produção", kind: "research", desc: "Métodos para interferir na produção de naves.", cost: 10000, ticks: 12 },
+    { key: "sabEquipeProducao", name: "Equipe de Produção", kind: "building", desc: "Blackout Industrial: atrasa a produção do alvo (efeito no multiplayer).", cost: 15000, ticks: 12 },
+    { key: "pesqPistasFalsas", name: "Táticas de pistas falsas", kind: "research", desc: "Métodos para atrapalhar espionagem e contra-espionagem.", cost: 20000, ticks: 12 },
+    { key: "sabInfiltracao", name: "Infiltração na Inteligência", kind: "building", desc: "Roubo de Recursos (efeito no multiplayer).", cost: 30000, ticks: 24 },
+    { key: "pesqNovasMineracao", name: "Novas táticas de mineração", kind: "research", desc: "Métodos mais eficazes para prejudicar a mineração.", cost: 40000, ticks: 24 },
+    { key: "sabEquipeMineracao", name: "Equipe de Mineração", kind: "building", desc: "Vazamento Radioativo (efeito no multiplayer).", cost: 60000, ticks: 24 },
+    { key: "pesqNovasProducao", name: "Novas táticas de Produção", kind: "research", desc: "Métodos mais eficazes para prejudicar a produção.", cost: 100000, ticks: 24 },
+    { key: "sabProducaoAvancada", name: "Equipe Avançada de Produção", kind: "building", desc: "Vírus Industrial e Forjar Ordem (efeito no multiplayer).", cost: 125000, ticks: 36 },
+    { key: "pesqRouboTec", name: "Roubo tecnológico", kind: "research", desc: "Infiltra um cientista nos laboratórios do alvo.", cost: 150000, ticks: 36 },
+    { key: "sabAssimiladora", name: "Equipe Assimiladora", kind: "building", desc: "Roubo de Tecnologia (efeito no multiplayer).", cost: 250000, ticks: 48 },
+    { key: "pesqGuerraPsicologica", name: "Guerra Psicológica", kind: "research", desc: "Técnicas para minar a moral de uma população inimiga.", cost: 180000, ticks: 48 },
+    { key: "sabRedeBoatos", name: "Rede de Boatos", kind: "building", desc: "Boatos: derruba a moral do alvo (efeito no multiplayer).", cost: 300000, ticks: 48 },
+    { key: "pesqAgitacao", name: "Agitação Social", kind: "research", desc: "Métodos para fomentar conflitos internos no alvo.", cost: 240000, ticks: 48 },
+    { key: "sabIntrigas", name: "Célula de Intrigas", kind: "building", desc: "Intrigas Internas (efeito no multiplayer).", cost: 380000, ticks: 60 },
+    { key: "pesqRedeSuborno", name: "Rede de Suborno", kind: "research", desc: "Contatos para comprar a lealdade de agentes inimigos.", cost: 320000, ticks: 60 },
+    { key: "sabSuborno", name: "Equipe de Suborno", kind: "building", desc: "Suborno de Agentes (efeito no multiplayer).", cost: 480000, ticks: 60 },
+    { key: "pesqBloqueioOrbital", name: "Bloqueio Orbital", kind: "research", desc: "Táticas para cercar e isolar um planeta inimigo.", cost: 420000, ticks: 72 },
+    { key: "sabIsolamento", name: "Equipe de Bloqueio", kind: "building", desc: "Isolamento Militar (efeito no multiplayer).", cost: 600000, ticks: 72 },
+  ]),
+  ...G._track("naves", [
+    { key: "fundicaoCacas", name: "Indústrias de Naves", kind: "building", desc: "Cria indústrias que constroem naves. Permite produzir Caças.", cost: 2500, ticks: 12 },
+    { key: "pesqMultiplosPropulsores", name: "Sistema de Múltiplos Propulsores", kind: "research", desc: "Permite que naves maiores naveguem pelo espaço.", cost: 7500, ticks: 12 },
+    { key: "producaoCorvetas", name: "Fabricação de Corvetas", kind: "building", desc: "Permite produzir Corvetas.", cost: 10000, ticks: 24 },
+    { key: "pesqFuselagem", name: "Ampliação de Fuselagem", kind: "research", desc: "Novas ligas: naves maiores e mais resistentes.", cost: 15000, ticks: 24 },
+    { key: "montagemFragatas", name: "Fabricação de Fragatas", kind: "building", desc: "Permite produzir Fragatas.", cost: 25000, ticks: 36 },
+    { key: "pesqMultiploArmas", name: "Sistema múltiplo de armas", kind: "research", desc: "Alocação e controle de várias armas em uma única nave.", cost: 45000, ticks: 36 },
+    { key: "fabricaDestroyers", name: "Fabricação de Destroyers", kind: "building", desc: "Permite produzir Destroyers.", cost: 80000, ticks: 36 },
+    { key: "pesqAltoImpacto", name: "Armas de alto impacto", kind: "research", desc: "Armas de alto impacto para naves maiores.", cost: 135000, ticks: 48 },
+    { key: "industriaCruzadores", name: "Fabricação de Cruzadores", kind: "building", desc: "Permite produzir Cruzadores.", cost: 135000, ticks: 48 },
+    { key: "pesqCidadesEspaciais", name: "Cidades espaciais", kind: "research", desc: "Naves gigantescas com numerosos sistemas de defesa.", cost: 150000, ticks: 60 },
+    { key: "estaleirosOrbitais", name: "Fabricação de Naves Mãe", kind: "building", desc: "Permite produzir Naves-Mãe.", cost: 250000, ticks: 60 },
+  ]),
+];
+
+G.TECH_BY_KEY = Object.fromEntries(G.TECH.map((t) => [t.key, t]));
+
+// ---- helpers de tech ----
+G.techLevel = (key) => (G.S && G.S.tech && G.S.tech[key]) ? G.S.tech[key] : 0;
+G.techReqsMet = (key) => {
+  const t = G.TECH_BY_KEY[key];
+  return !!t && t.requires.every((r) => G.techLevel(r) >= 1);
 };
-G.tierTicks = (tier) => tier * 2;
+G.techCost = (key) => {
+  const c = G.TECH_BY_KEY[key].cost;
+  return { metalium: c, carbonum: c, plutonium: 0 };
+};
+G.techTicks = (key) => G.TECH_BY_KEY[key].ticks;
+G.techDone = (key) => G.techLevel(key) >= 1;
+// Pode iniciar? reqs atendidos, ainda não feito, e nada em pesquisa.
+G.canResearchTech = (key) => !!G.TECH_BY_KEY[key] && !G.techDone(key) && G.techReqsMet(key) && !(G.S && G.S.research);
+
+// ---- efeitos ----
+// Bônus FLAT de produção por recurso (construções de mineração), por tick.
+G.miningBonus = () => ({
+  metalium: (G.techDone("centroMineracao") ? 3000 : 0) + (G.techDone("minaProfundaMetal") ? 25000 : 0),
+  carbonum: (G.techDone("minaCristal") ? 3000 : 0) + (G.techDone("minaProfundaCristal") ? 25000 : 0),
+  plutonium: (G.techDone("labEonio") ? 3000 : 0) + (G.techDone("labReforcado") ? 25000 : 0),
+});
+// Redução do tempo de viagem (ticks): 1 por construção de deslocamento (máx −2).
+G.travelReduction = () => ["geradorSubvacuo", "reguladorPortais"].filter((k) => G.techDone(k)).length;
+// Nave liberada no estaleiro quando a fábrica correspondente está construída.
+G.canBuildShip = (cls) => G.techDone(G.SHIP_FACTORY[cls]);
 
 G.RANKS = ["Cadete", "Alferes", "Tenente", "Capitão", "Major", "Comandante", "Coronel", "Comodoro", "Almirante", "Grão-Almirante", "Lenda Galáctica"];
 

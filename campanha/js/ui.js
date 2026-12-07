@@ -68,7 +68,7 @@ G.openHowTo = () => {
       <p><b>O tempo só anda quando você quer.</b> Clique em <b>Avançar ▶</b> (ou aperte a barra de espaço) pra passar um tick. Dá pra sair e voltar quando quiser — o jogo salva sozinho neste navegador.</p>
       <ol>
         <li><b>Roids & recursos:</b> na aba <b>Roids</b>, produza roids pra ganhar Metalium, Carbonum e Plutonium a cada tick. Cada roid novo custa mais que o anterior.</li>
-        <li><b>Pesquisa:</b> libere classes de nave (Caça → Nave-mãe) e melhore mineração, armamento, blindagem, propulsão e estaleiro.</li>
+        <li><b>Pesquisa & Construção:</b> siga a árvore de tecnologia (Mineração, Deslocamento, Inteligência, Sabotagem, Naves). Construa as fábricas para liberar cada classe de nave e os reatores de mineração para produzir mais recursos. Cada item exige o anterior da sua linha.</li>
         <li><b>Estaleiro:</b> construa naves. Elas ficam <b>em casa</b> defendendo seu planeta.</li>
         <li><b>Missões:</b> envie frotas pra campanha (4 setores, com chefes) ou pros contratos (repetíveis). A frota viaja, luta e volta com o espólio.</li>
         <li><b>Defesa:</b> o radar avisa 3 ticks antes de um ataque ao seu planeta. Deixe naves em casa pra segurar.</li>
@@ -159,7 +159,7 @@ G.showGame = () => {
 G.TUTORIAL = [
   { icon: "⏯️", title: "O tempo está parado", text: "No <b>Galactic War Campanha</b>, o tempo só anda quando <b>você</b> quer. Clique em <b>Avançar ▶</b> (ou aperte a <b>barra de espaço</b>) pra passar 1 tick. Nada acontece enquanto você não avança — pense com calma." },
   { icon: "🪐", title: "1. Produza roids", text: "Na aba <b>Roids</b>, produza roids pra ganhar recursos (Metalium, Carbonum, Plutonium) <b>a cada tick</b>. Mais roids = mais recursos. É a sua base econômica." },
-  { icon: "🔬", title: "2. Pesquise e 3. construa", text: "Em <b>Pesquisa</b>, libere classes de nave e melhorias. No <b>Estaleiro</b>, construa naves — elas ficam em casa defendendo seu planeta." },
+  { icon: "🔬", title: "2. Pesquise e 3. construa", text: "Em <b>Pesquisa</b>, siga a árvore de tecnologia: construa fábricas para liberar novas naves e reatores de mineração para render mais recursos. No <b>Estaleiro</b>, construa naves — elas ficam em casa defendendo seu planeta." },
   { icon: "🎯", title: "4. Ataque", text: "Em <b>Missões</b> (ou na Central de Comando), envie sua frota pra campanha. Ela viaja, luta e volta com o espólio. Depois é só repetir: produzir → pesquisar → construir → atacar." },
 ];
 G.openTutorial = (step = 0) => {
@@ -223,7 +223,7 @@ G.views.comando = () => {
     </div>
     <div class="card">
       <h3>Situação</h3>
-      <p>🔬 ${r ? `${r.kind === "tier" ? "Pesquisando " + G.CLASS_NAME[G.CLASSES[r.level - 1]] : G.UPGRADES[r.key].name + " nv " + r.level} — ${r.left} tick(s)` + bar(1 - r.left / r.total) : `<a data-act="tab" data-tab="pesquisa">Nenhuma pesquisa em andamento</a>`}</p>
+      <p>🔬 ${r ? `${(G.TECH_BY_KEY[r.key] && G.TECH_BY_KEY[r.key].kind === "building") ? "Construindo" : "Pesquisando"} ${esc(G.TECH_BY_KEY[r.key] ? G.TECH_BY_KEY[r.key].name : r.key)} — ${r.left} tick(s)` + bar(1 - r.left / r.total) : `<a data-act="tab" data-tab="pesquisa">Nenhuma pesquisa em andamento</a>`}</p>
       <p>🛠️ ${S.build.length ? `${S.build.reduce((t, b) => t + b.n, 0)} nave(s) na fila do estaleiro` : `<a data-act="tab" data-tab="estaleiro">Estaleiro parado</a>`}</p>
       <p>🚀 ${S.fleets.length ? S.fleets.map((f) => `${f.mission.name}: ${f.phase === "going" ? "indo" : "voltando"} (${f.left})`).join(" · ") : "Nenhuma frota em missão"}</p>
       <p>🛡️ Defesa do planeta: ${G.fmt(G.power(S.home, G.raceMods()))} de poder (${G.countShips(S.home)} naves em casa)</p>
@@ -256,37 +256,54 @@ G.views.planeta = () => {
 
 G.views.pesquisa = () => {
   const S = G.S, busy = !!S.research;
-  const nextTier = S.tier + 1;
+  const curTech = busy ? G.TECH_BY_KEY[S.research.key] : null;
+  const col = (cat) => {
+    const items = G.TECH.filter((t) => t.category === cat.key);
+    return `<div class="card tech-col">
+      <h3>${cat.label}</h3>
+      <ul class="tech-list">${items.map((t) => {
+        const done = G.techDone(t.key);
+        const reqMet = G.techReqsMet(t.key);
+        const cost = G.techCost(t.key);
+        const can = G.canResearchTech(t.key) && G.canPay(cost);
+        const verb = t.kind === "building" ? "Construir" : "Pesquisar";
+        let action;
+        if (done) action = `<span class="tech-ok">✓ feito</span>`;
+        else if (!reqMet) {
+          const reqName = t.requires.length ? G.TECH_BY_KEY[t.requires[0]].name : "";
+          action = `<span class="tech-lock" title="Requer: ${esc(reqName)}">🔒 requer ${esc(reqName)}</span>`;
+        } else {
+          action = `<div class="tech-buy"><span class="tech-meta">${costHtml(cost)} · ${t.ticks} ticks</span>
+            <button class="btn small ${t.kind === "building" ? "primary" : ""}" data-act="research" data-key="${t.key}" ${busy || !can ? "disabled" : ""}>${verb}</button></div>`;
+        }
+        return `<li class="tech-item ${done ? "done" : reqMet ? "avail" : "locked"} ${busy && S.research.key === t.key ? "doing" : ""}">
+          <div class="tech-head"><b>${esc(t.name)}</b> <span class="tech-kind">${t.kind === "building" ? "construção" : "pesquisa"}</span></div>
+          <p class="muted small">${esc(t.desc)}</p>
+          ${action}</li>`;
+      }).join("")}</ul>
+    </div>`;
+  };
   return `
-  <h2>Pesquisa</h2>
-  ${busy ? `<div class="card">Em andamento: <b>${S.research.kind === "tier" ? G.CLASS_NAME[G.CLASSES[S.research.level - 1]] : G.UPGRADES[S.research.key].name + " nv " + S.research.level}</b> — ${S.research.left} tick(s) ${bar(1 - S.research.left / S.research.total)}</div>` : `<p class="muted">Uma pesquisa por vez. Escolha com cuidado.</p>`}
-  <div class="card"><h3>Classes de nave</h3>
-    <div class="tiers">${G.CLASSES.map((c, i) => `<div class="tier ${i < S.tier ? "ok" : i === S.tier ? "next" : ""}">
-      <b>${G.shipName(S.race, c)}</b><small>${G.CLASS_NAME[c]}</small></div>`).join("")}</div>
-    ${nextTier <= 6 ? `<p>Próxima: <b>${G.CLASS_NAME[G.CLASSES[nextTier - 1]]}</b> — ${costHtml(G.tierCost(nextTier))} · ${G.tierTicks(nextTier)} ticks
-      <button class="btn primary" data-act="research" data-kind="tier" ${busy || !G.canPay(G.tierCost(nextTier)) ? "disabled" : ""}>Pesquisar</button></p>` : `<p>Todas as classes liberadas!</p>`}
-  </div>
-  <div class="grid2">${Object.entries(G.UPGRADES).map(([k, u]) => {
-    const lvl = S.upg[k], maxed = u.max && lvl >= u.max, cost = G.upgCost(k);
-    return `<div class="card"><h3>${u.name} <span class="lvl">nv ${lvl}${u.max ? "/" + u.max : ""}</span></h3><p class="muted">${u.desc}</p>
-      ${maxed ? "<p>Nível máximo.</p>" : `<p>${costHtml(cost)} · ${u.ticks + Math.floor(lvl / 2)} ticks</p>
-      <button class="btn" data-act="research" data-kind="upg" data-key="${k}" ${busy || !G.canPay(cost) ? "disabled" : ""}>Pesquisar nv ${lvl + 1}</button>`}</div>`;
-  }).join("")}</div>`;
+  <h2>Pesquisa & Construção</h2>
+  ${busy ? `<div class="card">Em andamento: <b>${esc(curTech ? curTech.name : S.research.key)}</b> — ${S.research.left} tick(s) ${bar(1 - S.research.left / S.research.total)}</div>`
+    : `<p class="muted">Árvore de tecnologia canônica do Galactic War. Uma pesquisa ou construção por vez; cada item exige o anterior da sua linha.</p>`}
+  <div class="tech-grid">${G.TECH_CATS.map(col).join("")}</div>`;
 };
 
 G.views.estaleiro = () => {
   const S = G.S, mods = G.raceMods();
   return `
   <h2>Estaleiro</h2>
-  <p class="muted">Linhas de produção simultâneas: ${G.buildLines()} (melhore com a pesquisa Estaleiro). Cancelar devolve 80% do custo.</p>
+  <p class="muted">Libere cada classe construindo a fábrica correspondente na aba Pesquisa. Cancelar devolve 80% do custo.</p>
   <div class="card"><table class="ships">
     <tr><th>Nave</th><th>Ataque</th><th>Casco</th><th>Escudo</th><th>Custo (un.)</th><th>Ticks</th><th></th></tr>
     ${G.CLASSES.map((c, i) => {
-      const s = G.SHIP[c], locked = i >= S.tier;
+      const s = G.SHIP[c], locked = !G.canBuildShip(c);
+      const fab = G.TECH_BY_KEY[G.SHIP_FACTORY[c]];
       return `<tr class="${locked ? "locked" : ""}"><td><b>${G.shipName(S.race, c)}</b><small>${G.CLASS_NAME[c]}</small></td>
         <td>${Math.round(s.atk * mods.atk)}</td><td>${Math.round(s.hull * mods.hull)}</td><td>${s.shield}</td>
         <td>${costHtml(G.shipCost(c))}</td><td>${s.ticks}</td>
-        <td>${locked ? "🔒 pesquise" : `<div class="buy"><input type="number" min="1" value="1" id="q-${c}"><button class="btn small ghost" data-act="max" data-cls="${c}">máx ${G.maxAffordable(c)}</button><button class="btn small primary" data-act="build" data-cls="${c}">Construir</button></div>`}</td></tr>`;
+        <td>${locked ? `🔒 ${esc(fab.name)}` : `<div class="buy"><input type="number" min="1" value="1" id="q-${c}"><button class="btn small ghost" data-act="max" data-cls="${c}">máx ${G.maxAffordable(c)}</button><button class="btn small primary" data-act="build" data-cls="${c}">Construir</button></div>`}</td></tr>`;
     }).join("")}
   </table></div>
   <div class="card"><h3>Fila de produção</h3>
@@ -593,7 +610,13 @@ document.addEventListener("click", (e) => {
     case "adv": G.doAdvance(1); break;
     case "adv5": G.doAdvance(5); break;
     case "roid": if (G.buyRoid(el.dataset.res)) G.toast(`+1 roid de ${G.RES_NAME[el.dataset.res]}`, "good"); G.render(); break;
-    case "research": if (G.startResearch(el.dataset.kind, el.dataset.key)) G.toast("Pesquisa iniciada", "good"); G.render(); break;
+    case "research": {
+      const t = G.TECH_BY_KEY[el.dataset.key];
+      if (G.startResearch(el.dataset.key)) G.toast(t && t.kind === "building" ? "Construção iniciada" : "Pesquisa iniciada", "good");
+      else G.toast("Não é possível iniciar agora.", "bad");
+      G.render();
+      break;
+    }
     case "max": $("#q-" + el.dataset.cls).value = Math.max(1, G.maxAffordable(el.dataset.cls)); break;
     case "build": {
       const n = +$("#q-" + el.dataset.cls).value;

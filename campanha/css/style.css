@@ -128,6 +128,24 @@ p { margin: 6px 0; }
 .tier.next { opacity: 1; border-color: var(--warn); border-style: dashed; }
 .lvl { font-size: 12px; color: var(--muted); font-weight: 400; }
 
+/* Árvore de tecnologia (Pesquisa) */
+.tech-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; align-items: start; }
+.tech-col { padding: 12px; }
+.tech-col h3 { margin-bottom: 8px; }
+.tech-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.tech-item { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.tech-item.locked { opacity: .5; }
+.tech-item.done { border-color: var(--good); background: rgba(80,200,120,.07); }
+.tech-item.avail { border-color: var(--warn); }
+.tech-item.doing { border-style: dashed; border-color: var(--warn); }
+.tech-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.tech-kind { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; }
+.tech-item p.small { margin: 3px 0 6px; }
+.tech-buy { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+.tech-meta { font-size: 12px; color: var(--muted); }
+.tech-ok { color: var(--good); font-weight: 700; font-size: 13px; }
+.tech-lock { color: var(--muted); font-size: 12px; }
+
 table.ships { width: 100%; border-collapse: collapse; }
 table.ships th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 500; padding: 6px; }
 table.ships td { padding: 8px 6px; border-top: 1px solid #1a2045; vertical-align: middle; }

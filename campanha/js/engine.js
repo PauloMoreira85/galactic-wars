@@ -29,9 +29,8 @@ G.newGame = (name, race, slot) => {
     tick: 0, createdAt: Date.now(),
     res: { metalium: 12000, carbonum: 8000, plutonium: 3000 },
     roids: { metalium: 4, carbonum: 4, plutonium: 3 },
-    tier: 1,
-    upg: { mineracao: 0, armamento: 0, blindagem: 0, propulsao: 0, hangares: 0 },
-    research: null, // {kind:'tier'|'upg', key, level, left, total}
+    tech: { fundicaoCacas: 1 }, // árvore canônica: só a fábrica de caça já vem pronta
+    research: null, // {key, left, total}
     build: [], // [{cls, n, left}]
     home: Object.assign(G.emptyShips(), { caca: 3 }),
     fleets: [], // missões em andamento
@@ -50,22 +49,25 @@ G.newGame = (name, race, slot) => {
 G.raceMods = () => {
   const r = G.RACES[G.S.race];
   return {
-    atk: (r.atk || 1) * (1 + 0.06 * G.S.upg.armamento),
-    hull: r.hull * (1 + 0.06 * G.S.upg.blindagem),
+    atk: (r.atk || 1),
+    hull: r.hull,
     firstStrike: r.firstStrike, disable: r.disable, stealth: r.stealth, assimilate: r.assimilate,
   };
 };
-G.prodPerRoid = () => 120 * (1 + 0.08 * G.S.upg.mineracao) * (1 + 0.02 * (G.S.level - 1));
-G.production = () => Object.fromEntries(G.RES.map((r) => [r, G.S.roids[r] * G.prodPerRoid()]));
+G.prodPerRoid = () => 120 * (1 + 0.02 * (G.S.level - 1));
+// Produção dos roids + bônus FLAT das construções de mineração (árvore canônica).
+G.production = () => {
+  const bonus = G.miningBonus();
+  return Object.fromEntries(G.RES.map((r) => [r, G.S.roids[r] * G.prodPerRoid() + (bonus[r] || 0)]));
+};
 G.totalRoids = () => G.RES.reduce((t, r) => t + G.S.roids[r], 0);
 G.roidCost = () => {
   const base = Math.round(700 * Math.pow(1.085, G.totalRoids()));
   return { metalium: base, carbonum: Math.round(base * 0.6), plutonium: 0 };
 };
 G.shipCost = (cls) => G.costMul(G.SHIP[cls].cost, G.RACES[G.S.race].cost);
-G.upgCost = (key) => G.costMul(G.UPGRADES[key].base, Math.pow(G.UPGRADES[key].mult, G.S.upg[key]));
-G.buildLines = () => 1 + G.S.upg.hangares;
-G.travelTime = (base) => Math.max(1, base - Math.floor(G.S.upg.propulsao / 2));
+G.buildLines = () => 1; // sem upgrade de estaleiro na árvore canônica
+G.travelTime = (base) => Math.max(1, base - G.travelReduction());
 G.xpNext = (lvl) => Math.round(120 * Math.pow(lvl, 1.6));
 G.rankName = (lvl) => G.RANKS[Math.min(lvl - 1, G.RANKS.length - 1)];
 
@@ -112,28 +114,18 @@ G.buyRoid = (r) => {
   G.save();
   return true;
 };
-G.startResearch = (kind, key) => {
-  if (G.S.research) return false;
-  let cost, ticks, level;
-  if (kind === "tier") {
-    level = G.S.tier + 1;
-    if (level > 6) return false;
-    cost = G.tierCost(level); ticks = G.tierTicks(level);
-  } else {
-    const u = G.UPGRADES[key];
-    level = G.S.upg[key] + 1;
-    if (u.max && level > u.max) return false;
-    cost = G.upgCost(key); ticks = u.ticks + Math.floor(G.S.upg[key] / 2);
-  }
+G.startResearch = (key) => {
+  if (!G.canResearchTech(key)) return false;
+  const cost = G.techCost(key), ticks = G.techTicks(key);
   if (!G.canPay(cost)) return false;
   G.pay(cost);
-  G.S.research = { kind, key, level, left: ticks, total: ticks };
+  G.S.research = { key, left: ticks, total: ticks };
   G.save();
   return true;
 };
 G.queueShips = (cls, n) => {
   n = Math.floor(n);
-  if (n < 1 || G.CLASSES.indexOf(cls) + 1 > G.S.tier) return false;
+  if (n < 1 || !G.canBuildShip(cls)) return false;
   const cost = G.costMul(G.shipCost(cls), n);
   if (!G.canPay(cost)) return false;
   G.pay(cost);
@@ -479,9 +471,10 @@ G.advance = () => {
   if (S.research) {
     S.research.left--;
     if (S.research.left <= 0) {
-      const r = S.research;
-      if (r.kind === "tier") { S.tier = r.level; G.log(`🔬 Pesquisa concluída: ${G.CLASS_NAME[G.CLASSES[r.level - 1]]} liberado!`, "good"); }
-      else { S.upg[r.key] = r.level; G.log(`🔬 ${G.UPGRADES[r.key].name} nível ${r.level} concluído.`, "good"); }
+      const t = G.TECH_BY_KEY[S.research.key];
+      S.tech[S.research.key] = 1;
+      const verb = t && t.kind === "building" ? "Construção concluída" : "Pesquisa concluída";
+      G.log(`🔬 ${verb}: ${t ? t.name : S.research.key}.`, "good");
       S.research = null;
     }
   }
@@ -542,7 +535,22 @@ G.loadSlot = (slot) => {
   if (!raw) return false;
   G.S = JSON.parse(raw);
   G.S.slot = slot;
+  G.migrateSave(G.S);
   return true;
+};
+
+// Migração leve: saves antigos usavam S.upg/S.tier. Converte para S.tech (árvore
+// canônica). Garante fundicaoCacas e libera as fábricas de nave até o antigo tier.
+G.migrateSave = (S) => {
+  if (!S.tech) {
+    S.tech = { fundicaoCacas: 1 };
+    const tier = S.tier || 1;
+    // Classe i (1-based) liberada se tier >= i → marca a fábrica correspondente feita.
+    G.CLASSES.forEach((cls, i) => { if (tier >= i + 1) S.tech[G.SHIP_FACTORY[cls]] = 1; });
+  }
+  delete S.upg; delete S.tier;
+  // research antigo trazia kind/level; o novo formato é {key,left,total}.
+  if (S.research && (S.research.kind || !G.TECH_BY_KEY[S.research.key])) S.research = null;
 };
 G.slotInfo = (slot) => {
   const raw = localStorage.getItem(G.SAVE_PREFIX + slot);
@@ -558,6 +566,7 @@ G.importSave = (txt, slot) => {
   const s = JSON.parse(decodeURIComponent(escape(atob(txt.trim()))));
   if (!s || !s.race || !s.res) throw new Error("save inválido");
   s.slot = slot;
+  G.migrateSave(s);
   G.S = s;
   G.save();
 };
