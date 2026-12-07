@@ -374,7 +374,11 @@ G.resolveMission = (fl) => {
     if (m.kind === "camp") {
       S.camp = Math.max(S.camp, m.idx + 1);
       const cm = G.campaignMission(m.idx);
-      if (m.boss) lines.push(`🏆 Setor "${cm.sector.name}" conquistado!`);
+      if (m.boss) {
+        lines.push(`🏆 Setor "${cm.sector.name}" conquistado!`);
+        // 1º setor (Órion) conquistado: agenda o convite ao RUR (afunilamento intermediário).
+        if (cm.sIdx === 0 && !S.sectorCtaShown) S.sectorCtaPending = true;
+      }
       if (S.camp >= G.campaignTotal() && !S.campaignDone) {
         S.campaignDone = true; // dispara o modal de afunilamento (1x) após o relatório
         lines.push("👑 Campanha concluída! A Zona de Guerra Infinita está aberta nos Contratos.");

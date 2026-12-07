@@ -7,9 +7,9 @@ G.ui = { tab: "comando", viewer: null };
 
 // ---------- helpers de render ----------
 const costHtml = (cost) => G.RES.filter((r) => cost[r] > 0)
-  .map((r) => `<span class="cost ${G.S.res[r] < cost[r] ? "short" : ""}"><i class="res-dot ${r}"></i>${G.fmt(cost[r])}</span>`).join(" ");
+  .map((r) => `<span class="cost ${G.S.res[r] < cost[r] ? "short" : ""}" title="${G.RES_NAME[r]}"><i class="res-dot ${r}"></i>${G.fmt(cost[r])}</span>`).join(" ");
 const rewardHtml = (rw) => {
-  const parts = G.RES.filter((r) => rw[r] > 0).map((r) => `<span class="cost"><i class="res-dot ${r}"></i>${G.fmt(rw[r])}</span>`);
+  const parts = G.RES.filter((r) => rw[r] > 0).map((r) => `<span class="cost" title="${G.RES_NAME[r]}"><i class="res-dot ${r}"></i>${G.fmt(rw[r])}</span>`);
   if (rw.roids) parts.push(`<span class="cost roid">+${rw.roids} roid${rw.roids > 1 ? "s" : ""}</span>`);
   return parts.join(" ");
 };
@@ -142,7 +142,8 @@ G.showGame = () => {
     <div class="resbar" id="t-res"></div>
     <div class="tickbox"><span id="t-tick"></span>
       <button class="btn primary" data-act="adv" title="Atalho: barra de espaço">Avançar ▶</button>
-      <button class="btn" data-act="adv5" title="Avança até 5 ticks (para se houver batalha)">▶▶ 5</button></div>
+      <button class="btn" data-act="adv5" title="Avança até 5 ticks (para se houver batalha)">▶▶ 5</button>
+      <button class="btn ghost small" data-act="howto" title="Como jogar">?</button></div>
   </header>
   <div class="main">
     <nav class="tabs" id="tabs"></nav>
@@ -150,6 +151,33 @@ G.showGame = () => {
   </div>
   ${G.footerHtml()}`;
   G.render();
+  // Tutorial no 1º acesso de uma carreira nova.
+  if (G.S && !G.S.tutorialDone) setTimeout(G.openTutorial, 300);
+};
+
+// Tutorial guiado — 4 passos. Explica que o tempo só anda no Avançar e o loop básico.
+G.TUTORIAL = [
+  { icon: "⏯️", title: "O tempo está parado", text: "No <b>Galactic War Campanha</b>, o tempo só anda quando <b>você</b> quer. Clique em <b>Avançar ▶</b> (ou aperte a <b>barra de espaço</b>) pra passar 1 tick. Nada acontece enquanto você não avança — pense com calma." },
+  { icon: "🪐", title: "1. Produza roids", text: "Na aba <b>Roids</b>, produza roids pra ganhar recursos (Metalium, Carbonum, Plutonium) <b>a cada tick</b>. Mais roids = mais recursos. É a sua base econômica." },
+  { icon: "🔬", title: "2. Pesquise e 3. construa", text: "Em <b>Pesquisa</b>, libere classes de nave e melhorias. No <b>Estaleiro</b>, construa naves — elas ficam em casa defendendo seu planeta." },
+  { icon: "🎯", title: "4. Ataque", text: "Em <b>Missões</b> (ou na Central de Comando), envie sua frota pra campanha. Ela viaja, luta e volta com o espólio. Depois é só repetir: produzir → pesquisar → construir → atacar." },
+];
+G.openTutorial = (step = 0) => {
+  const t = G.TUTORIAL[step];
+  if (!t) { G.S.tutorialDone = true; G.save(); G.closeModal(); return; }
+  const last = step === G.TUTORIAL.length - 1;
+  G.modal(`
+    <div class="tut">
+      <div class="tut-ic">${t.icon}</div>
+      <div class="tut-step">Passo ${step + 1} de ${G.TUTORIAL.length}</div>
+      <h2>${t.title}</h2>
+      <p>${t.text}</p>
+      <div class="tut-dots">${G.TUTORIAL.map((_, i) => `<i class="${i === step ? "on" : ""}"></i>`).join("")}</div>
+      <div class="row right">
+        <button class="btn ghost" data-act="tut-skip">Pular tutorial</button>
+        <button class="btn primary" data-act="tut-next" data-step="${step}">${last ? "Começar a jogar ▶" : "Próximo →"}</button>
+      </div>
+    </div>`);
 };
 
 G.TABS = [
@@ -374,6 +402,7 @@ G.openSend = (mission) => {
     <table class="ships send">${G.CLASSES.filter((c) => S.home[c] > 0).map((c) => `<tr><td><b>${G.shipName(S.race, c)}</b><small>${G.CLASS_NAME[c]}</small></td>
       <td>disponível ${G.fmt(S.home[c])}</td><td><input type="number" min="0" max="${S.home[c]}" value="${S.home[c]}" data-send="${c}"></td></tr>`).join("") || `<tr><td>Você não tem naves em casa. Construa no Estaleiro.</td></tr>`}</table>
     <p id="send-odds"></p>
+    <p class="muted small">Chance de vitória: <b class="bad">Suicida</b> / <b class="bad">Muito arriscado</b> → evite · <b class="warn">Equilibrado</b> → 50/50 · <b class="good">Favorável</b> / <b class="good">Esmagador</b> → vitória provável. Mais naves = mais poder.</p>
     <p class="muted small">Naves enviadas deixam o planeta sem essa defesa até voltarem.</p>
     <div class="row right"><button class="btn ghost" data-act="close">Cancelar</button><button class="btn primary" id="send-go">Enviar frota</button></div>`);
   const read = () => {
@@ -461,6 +490,27 @@ G.doAdvance = (n) => {
     G.S.campaignCtaShown = true; G.save();
     setTimeout(G.openCampaignDone, reports.length ? 400 : 0);
   }
+  // Afunilamento intermediário: ao conquistar o 1º setor (fim da campanha de Órion),
+  // enquanto o jogador está empolgado, 1x oferece o RUR. (sectorsDone marcado no engine)
+  else if (G.S.sectorCtaPending && !G.S.sectorCtaShown) {
+    G.S.sectorCtaShown = true; G.S.sectorCtaPending = false; G.save();
+    setTimeout(G.openSectorCta, reports.length ? 500 : 0);
+  }
+};
+
+// Modal de convite ao RUR ao fechar o 1º setor — o cara acabou de vencer um chefe.
+G.openSectorCta = () => {
+  G.modal(`
+    <h2 class="good">🏆 Setor conquistado!</h2>
+    <p>Você está pegando o jeito. A campanha continua — mas já dá pra sentir o gostinho de comandar uma frota.</p>
+    <div class="card howto-cta">
+      <b>Sabia que dá pra jogar contra gente de verdade?</b>
+      <p class="muted">O <b>RUR</b> é um round rápido (~100 min) do Galactic War multiplayer: comandantes reais, alianças, espionagem. Grátis, no navegador.</p>
+      <div class="row">
+        <a class="btn primary big" href="${G.LINKS.rur}" target="_blank" rel="noopener">⚡ Experimentar o RUR</a>
+      </div>
+    </div>
+    <div class="row right"><button class="btn ghost" data-act="close">Continuar a campanha</button></div>`, "wide");
 };
 
 // Modal de conclusão da campanha — o grande gancho pro multiplayer.
@@ -523,6 +573,8 @@ document.addEventListener("click", (e) => {
     }
     case "report": G.openReport(+el.dataset.id); break;
     case "export": G.openExport(); break;
+    case "tut-next": G.closeModal(); G.openTutorial(+el.dataset.step + 1); break;
+    case "tut-skip": G.S.tutorialDone = true; G.save(); G.closeModal(); break;
     case "close": G.closeModal(); break;
   }
 });
