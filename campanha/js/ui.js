@@ -450,9 +450,10 @@ G.openSend = (mission) => {
     <h2>${esc(mission.name)} ${mission.boss ? `<span class="boss">CHEFE</span>` : ""}</h2>
     <p>${esc(mission.text)}</p>
     <p class="muted">Inimigo: <b style="color:${f.color}">${f.name}</b> · Nível ${mission.diff} · poder estimado ~${G.fmt(ep)}${traits.length ? " · " + traits.join(", ") : ""}</p>
-    <p>Recompensa: ${rewardHtml(mission.reward)} · Viagem: ${G.travelTime(mission.travel)} tick(s) (ida e volta)</p>
-    <table class="ships send">${G.CLASSES.filter((c) => S.home[c] > 0).map((c) => `<tr><td><b>${G.shipName(S.race, c)}</b><small>${G.CLASS_NAME[c]}</small></td>
-      <td>disponível ${G.fmt(S.home[c])}</td><td><input type="number" min="0" max="${S.home[c]}" value="${S.home[c]}" data-send="${c}"></td></tr>`).join("") || `<tr><td>Você não tem naves em casa. Construa no Estaleiro.</td></tr>`}</table>
+    <p>Recompensa: ${rewardHtml(mission.reward)} · Viagem: ${G.travelTime(mission.travel)} tick(s) para ir + ${G.travelTime(mission.travel)} para voltar (${2 * G.travelTime(mission.travel)} no total)</p>
+    ${S.raid ? `<p class="muted small" style="color:var(--warn,#f0b84a)">⚠️ Ataque ao seu planeta em ${S.raid.left} tick(s). Deixe naves em casa para defender.</p>` : ""}
+    <table class="ships send">${G.CLASSES.filter((c) => S.home[c] > 0).map((c) => { const pre = Math.max(1, Math.ceil(S.home[c] * 0.7)); return `<tr><td><b>${G.shipName(S.race, c)}</b><small>${G.CLASS_NAME[c]}</small></td>
+      <td>disponível ${G.fmt(S.home[c])}</td><td><input type="number" min="0" max="${S.home[c]}" value="${pre}" data-send="${c}"></td></tr>`; }).join("") || `<tr><td>Você não tem naves em casa. Construa no Estaleiro.</td></tr>`}</table>
     <p id="send-odds"></p>
     <p class="muted small">Chance de vitória: <b class="bad">Suicida</b> / <b class="bad">Muito arriscado</b> → evite · <b class="warn">Equilibrado</b> → 50/50 · <b class="good">Favorável</b> / <b class="good">Esmagador</b> → vitória provável. Mais naves = mais poder.</p>
     <p class="muted small">Naves enviadas deixam o planeta sem essa defesa até voltarem.</p>

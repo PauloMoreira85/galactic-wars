@@ -33,7 +33,7 @@ G.newGame = (name, race, slot) => {
     research: null, // pesquisa em andamento {key, left, total}
     building: null, // construção em andamento {key, left, total} — fila paralela à pesquisa
     build: [], // [{cls, n, left}]
-    home: Object.assign(G.emptyShips(), { caca: 3 }),
+    home: Object.assign(G.emptyShips(), { caca: 6 }), // 1ª missão precisa ser vencível com a frota inicial
     fleets: [], // missões em andamento
     camp: 0, // índice global da próxima missão de campanha
     contracts: [], contractsAt: 0, endlessWins: 0,
