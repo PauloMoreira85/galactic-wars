@@ -88,8 +88,9 @@ G.addXp = (n) => {
     G.S.xp -= G.xpNext(G.S.level);
     const oldRank = G.rankName(G.S.level);
     G.S.level++;
-    // [CTA RUR] mudou de patente? agenda o convite (consumido pela interface)
-    if (G.rankName(G.S.level) !== oldRank) G.ctaState().q.push({ k: "patente", rank: G.rankName(G.S.level) });
+    // [CTA RUR] subiu de patente ALTA? (Comandante em diante, nível ≥ 6) agenda o convite.
+    // Patentes baixas só dão toast/log — evita spam de modal no começo.
+    if (G.rankName(G.S.level) !== oldRank && G.S.level >= 6) G.ctaState().q.push({ k: "patente", rank: G.rankName(G.S.level) });
     G.log(`⭐ Promoção! Agora você é ${G.rankName(G.S.level)} (nível ${G.S.level}). +2% de produção.`, "good");
     G.toast(`Promovido a ${G.rankName(G.S.level)}!`, "good");
   }

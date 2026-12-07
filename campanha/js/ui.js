@@ -47,12 +47,12 @@ G.footerHtml = () => `
       <div class="foot-col">
         <h4>O jogo</h4>
         <a data-act="howto">Como jogar</a>
-        <a href="${G.LINKS.rur}" target="_blank" rel="noopener">⚡ Jogar o RUR — round rápido</a>
-        <a href="${G.LINKS.round}" target="_blank" rel="noopener">🌍 Round clássico (multiplayer)</a>
+        <a href="${G.LINKS.rur}" target="_blank" rel="noopener">Jogar o RUR — round rápido</a>
+        <a href="${G.LINKS.round}" target="_blank" rel="noopener">Round clássico (multiplayer)</a>
       </div>
       <div class="foot-col">
         <h4>Comunidade</h4>
-        <a href="${G.LINKS.whatsapp}" target="_blank" rel="noopener">💬 Grupo do WhatsApp</a>
+        <a href="${G.LINKS.whatsapp}" target="_blank" rel="noopener">Grupo do WhatsApp</a>
         <a href="${G.LINKS.forum}" target="_blank" rel="noopener">Fórum</a>
         <a href="${G.LINKS.site}" target="_blank" rel="noopener">galacticwar.com.br</a>
       </div>
@@ -78,8 +78,8 @@ G.openHowTo = () => {
         <b>Cansou de jogar sozinho?</b>
         <p class="muted">Aqui você treina contra a máquina. O desafio de verdade é contra outros comandantes:</p>
         <div class="row">
-          <a class="btn primary" href="${G.LINKS.rur}" target="_blank" rel="noopener">⚡ Jogar o RUR</a>
-          <a class="btn" href="${G.LINKS.round}" target="_blank" rel="noopener">🌍 Round clássico</a>
+          <a class="btn primary" href="${G.LINKS.rur}" target="_blank" rel="noopener">Jogar o RUR</a>
+          <a class="btn" href="${G.LINKS.round}" target="_blank" rel="noopener">Round clássico</a>
         </div>
       </div>
     </div>
