@@ -11,6 +11,17 @@ G.LINKS = {
   whatsapp: "https://chat.whatsapp.com/Jsk9vvRbLHs41oSG8YWSkT",
 };
 
+// Acrescenta UTMs a uma URL (funciona com ou sem query string já existente).
+G.utm = (url, campaign) => {
+  try {
+    const u = new URL(url);
+    u.searchParams.set("utm_source", "campanha");
+    u.searchParams.set("utm_medium", "cta");
+    u.searchParams.set("utm_campaign", campaign);
+    return u.toString();
+  } catch (e) { return url; }
+};
+
 G.RES = ["metalium", "carbonum", "plutonium"];
 G.RES_NAME = { metalium: "Metalium", carbonum: "Carbonum", plutonium: "Plutonium" };
 G.RES_SHORT = { metalium: "M", carbonum: "C", plutonium: "P" };

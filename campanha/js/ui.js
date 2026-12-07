@@ -375,7 +375,7 @@ G.views.comandante = () => {
 
 // ---------- modais ----------
 G.modal = (html, cls = "") => {
-  G.closeModal();
+  G.closeModal(true);
   const m = document.createElement("div");
   m.className = "modal-bg";
   m.innerHTML = `<div class="modal ${cls}">${html}</div>`;
@@ -383,10 +383,12 @@ G.modal = (html, cls = "") => {
   document.body.appendChild(m);
   return m;
 };
-G.closeModal = () => {
+G.closeModal = (replacing) => {
   if (G.ui.viewer) { G.ui.viewer.stop(); G.ui.viewer = null; }
   document.querySelectorAll(".modal-bg").forEach((m) => m.remove());
   G.render();
+  // [CTA RUR] se há um convite esperando (setor/patente), mostra assim que o jogador fecha o relatório
+  if (replacing !== true && G.S) setTimeout(G.showPendingCta, 250);
 };
 
 G.openSend = (mission) => {
@@ -427,32 +429,58 @@ G.openSend = (mission) => {
 G.openReport = (id) => {
   const r = G.S.reports.find((x) => x.id === id);
   if (!r) return;
+  const firstView = !r.seen;
   r.seen = true;
   G.save();
   const s = r.summary, b = r.battle;
   const lootLine = s.loot && G.RES.some((k) => s.loot[k]) || (s.loot && s.loot.roids)
     ? G.RES.filter((k) => s.loot[k]).map((k) => `<span class="cost ${s.loot[k] < 0 ? "short" : ""}"><i class="res-dot ${k}"></i>${s.loot[k] > 0 ? "+" : ""}${G.fmt(s.loot[k])}</span>`).join(" ") + (s.loot.roids ? ` <span class="cost roid">${s.loot.roids > 0 ? "+" : ""}${s.loot.roids} roid(s)</span>` : "")
     : "—";
+  // [CTA RUR] linha pós-vitória (só na 1ª vez que o relatório é aberto; o throttle é decidido no motor)
+  const ctaLine = r.win && !s.defense && s.cta && firstView ? `
+    <div class="cta-line">
+      <span class="cta-ic">${G.ICON_RUR}</span>
+      <span class="cta-txt">Seu planeta já domina a máquina. Que tal medir forças com comandantes de verdade?</span>
+      <a class="btn small primary" href="${esc(G.utm(G.LINKS.rur, "pos-vitoria"))}" target="_blank" rel="noopener">Jogar o RUR (multiplayer ~100 min)</a>
+    </div>` : "";
+  // O título e o resultado só aparecem quando a batalha termina (onEnd).
   const m = G.modal(`
-    <h2 class="${r.win ? "good" : "bad"}">${esc(r.title)}</h2>
+    <h2 id="rep-title" class="pending">Batalha em andamento…</h2>
     <canvas id="bcv" width="900" height="420"></canvas>
-    <div class="row viewer-ctl"><button class="btn small" data-v="replay">↻ Rever</button><button class="btn small" data-v="1">1×</button><button class="btn small" data-v="2">2×</button><button class="btn small" data-v="4">4×</button><button class="btn small ghost" data-v="skip">Pular ⏭</button></div>
-    <div class="grid2 rep">
-      <div><h4 style="color:${b.A.color}">${esc(b.A.label)}</h4><p>Início: ${G.shipList(b.start.A, b.A.race)}</p>
-        <p>Destruídas: ${G.shipList(b.res.A.destroyed, b.A.race)}</p>${G.countShips(b.res.A.disabled) ? `<p>Paralisadas: ${G.shipList(b.res.A.disabled, b.A.race)}</p>` : ""}</div>
-      <div><h4 style="color:${b.B.color}">${esc(b.B.label)}</h4><p>Início: ${G.shipList(b.start.B, b.B.race)}</p>
-        <p>Destruídas: ${G.shipList(b.res.B.destroyed, b.B.race)}</p>${G.countShips(b.res.B.disabled) ? `<p>Paralisadas: ${G.shipList(b.res.B.disabled, b.B.race)}</p>` : ""}</div>
+    <div class="row viewer-ctl"><button class="btn small on" data-v="1">1×</button><button class="btn small" data-v="2">2×</button><button class="btn small" data-v="4">4×</button><button class="btn small ghost" data-v="skip">Pular ⏭</button><button class="btn small ghost" data-v="replay" disabled>Rever</button></div>
+    <div id="rep-result" class="rep-result hidden">
+      <div class="grid2 rep">
+        <div><h4 style="color:${b.A.color}">${esc(b.A.label)}</h4><p>Início: ${G.shipList(b.start.A, b.A.race)}</p>
+          <p>Destruídas: ${G.shipList(b.res.A.destroyed, b.A.race)}</p>${G.countShips(b.res.A.disabled) ? `<p>Paralisadas: ${G.shipList(b.res.A.disabled, b.A.race)}</p>` : ""}</div>
+        <div><h4 style="color:${b.B.color}">${esc(b.B.label)}</h4><p>Início: ${G.shipList(b.start.B, b.B.race)}</p>
+          <p>Destruídas: ${G.shipList(b.res.B.destroyed, b.B.race)}</p>${G.countShips(b.res.B.disabled) ? `<p>Paralisadas: ${G.shipList(b.res.B.disabled, b.B.race)}</p>` : ""}</div>
+      </div>
+      <p>Espólio: ${lootLine}${!s.defense && r.win ? ` <small class="muted">(entregue quando a frota voltar)</small>` : ""}</p>
+      ${s.lines.map((l) => `<p>${esc(l)}</p>`).join("")}
+      ${ctaLine}
     </div>
-    <p>Espólio: ${lootLine}${!s.defense && r.win ? ` <small class="muted">(entregue quando a frota voltar)</small>` : ""}</p>
-    ${s.lines.map((l) => `<p>${esc(l)}</p>`).join("")}
     <div class="row right"><button class="btn primary" data-act="close">Fechar</button></div>`, "wide");
-  G.ui.viewer = new G.Viewer($("#bcv", m), b, null);
-  m.querySelectorAll("[data-v]").forEach((btn) => btn.onclick = () => {
-    const v = btn.dataset.v;
-    if (v === "skip") G.ui.viewer.skip();
-    else if (v === "replay") G.ui.viewer.replay();
-    else G.ui.viewer.speed = +v;
-  });
+  const reveal = () => {
+    const t = $("#rep-title", m), box = $("#rep-result", m);
+    if (!t || !box) return;
+    t.textContent = r.title; t.className = r.win ? "good" : "bad";
+    box.classList.remove("hidden");
+    const rb = m.querySelector('[data-v="replay"]'); if (rb) rb.disabled = false;
+  };
+  try {
+    // em defesa de planeta o jogador é o lado "B" do combate
+    const v = new G.Viewer($("#bcv", m), b, reveal, { player: s.defense ? "B" : "A" });
+    G.ui.viewer = v;
+    m.querySelectorAll("[data-v]").forEach((btn) => btn.onclick = () => {
+      const k = btn.dataset.v;
+      if (k === "skip") v.skip();
+      else if (k === "replay") { v.restart(); }
+      else {
+        v.speed = +k;
+        m.querySelectorAll("[data-v]").forEach((x) => x.classList.toggle("on", x === btn));
+      }
+    });
+  } catch (e) { console.error(e); reveal(); } // se o canvas falhar, nunca esconde o resultado
 };
 
 G.openExport = () => {
@@ -487,48 +515,55 @@ G.doAdvance = (n) => {
     G.toast(r.title, r.win ? "good" : "bad");
     G.openReport(r.id);
   }
-  // Fim da campanha: 1x, mostra o convite pra enfrentar jogadores de verdade (afunilamento).
-  if (G.S.campaignDone && !G.S.campaignCtaShown) {
-    G.S.campaignCtaShown = true; G.save();
-    setTimeout(G.openCampaignDone, reports.length ? 400 : 0);
-  }
-  // Afunilamento intermediário: ao conquistar o 1º setor (fim da campanha de Órion),
-  // enquanto o jogador está empolgado, 1x oferece o RUR. (sectorsDone marcado no engine)
-  else if (G.S.sectorCtaPending && !G.S.sectorCtaShown) {
-    G.S.sectorCtaShown = true; G.S.sectorCtaPending = false; G.save();
-    setTimeout(G.openSectorCta, reports.length ? 500 : 0);
-  }
+  // [CTA RUR] setor conquistado / nova patente: convite em modal (espera o relatório ser fechado)
+  G.S.sectorCtaPending = false; G.S.sectorCtaShown = true; G.S.campaignCtaShown = true; // fluxo antigo aposentado
+  G.queueCta();
 };
 
-// Modal de convite ao RUR ao fechar o 1º setor — o cara acabou de vencer um chefe.
-G.openSectorCta = () => {
-  G.modal(`
-    <h2 class="good">🏆 Setor conquistado!</h2>
-    <p>Você está pegando o jeito. A campanha continua — mas já dá pra sentir o gostinho de comandar uma frota.</p>
-    <div class="card howto-cta">
-      <b>Sabia que dá pra jogar contra gente de verdade?</b>
-      <p class="muted">O <b>RUR</b> é um round rápido (~100 min) do Galactic War multiplayer: comandantes reais, alianças, espionagem. Grátis, no navegador.</p>
-      <div class="row">
-        <a class="btn primary big" href="${G.LINKS.rur}" target="_blank" rel="noopener">⚡ Experimentar o RUR</a>
-      </div>
-    </div>
-    <div class="row right"><button class="btn ghost" data-act="close">Continuar a campanha</button></div>`, "wide");
+const CTA_SVG = (inner) => `<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+// ícone: foguete/flecha em direção a outros jogadores
+G.ICON_RUR = CTA_SVG('<path d="M12 2c3 2.4 4.6 5.6 4.6 9.2 0 2-.4 3.8-1.2 5.3H8.6c-.8-1.5-1.2-3.3-1.2-5.3C7.4 7.6 9 4.4 12 2z"/><circle cx="12" cy="9.5" r="1.6"/><path d="M8.6 16.5 5.5 19.5l.8-4.2M15.4 16.5l3.1 3-.8-4.2M12 18.5V22"/>');
+
+// Decide se há convite grande pra mostrar agora (ou depois que o modal aberto for fechado).
+G.queueCta = () => {
+  const c = G.ctaState();
+  if (!c.q.length) return;
+  // no máximo 1 modal por vez: setor tem prioridade sobre patente; os demais pendentes são descartados
+  const item = c.q.find((x) => x.k === "setor") || c.q[0];
+  c.q = [];
+  G.save();
+  G.ui.pendingCta = item;
+  if (!document.querySelector(".modal-bg")) setTimeout(G.showPendingCta, 450);
+};
+G.showPendingCta = () => {
+  const it = G.ui.pendingCta;
+  if (!it || document.querySelector(".modal-bg")) return;
+  G.ui.pendingCta = null;
+  G.openRurCta(it);
 };
 
-// Modal de conclusão da campanha — o grande gancho pro multiplayer.
-G.openCampaignDone = () => {
+// Modal grande de convite ao RUR. it = {k:"setor", sector, last} | {k:"patente", rank}
+G.openRurCta = (it) => {
+  const setor = it.k === "setor";
+  const kicker = setor ? "Setor conquistado" : "Nova patente";
+  const title = setor ? `Setor "${esc(it.sector)}" sob seu controle` : `Promoção: você agora é ${esc(it.rank)}`;
+  const extra = setor && it.last ? `<p class="muted">Você zerou a campanha. A Zona de Guerra Infinita continua aberta nos Contratos.</p>` : "";
   G.modal(`
-    <h2 class="good">👑 Campanha concluída!</h2>
-    <p>Você venceu o Arauto do Vazio e seu nome entrou pra história da galáxia. A <b>Zona de Guerra Infinita</b> está aberta nos Contratos pra quem quiser continuar.</p>
-    <div class="card howto-cta">
-      <b>Mas aqui você lutou contra a máquina.</b>
-      <p class="muted">O verdadeiro Galactic War é contra <b>comandantes de verdade</b> — alianças, espionagem, sabotagem e guerra em tempo real. Comece pelo round rápido:</p>
-      <div class="row">
-        <a class="btn primary big" href="${G.LINKS.rur}" target="_blank" rel="noopener">⚡ Jogar o RUR agora</a>
-        <a class="btn" href="${G.LINKS.round}" target="_blank" rel="noopener">🌍 Round clássico</a>
+    <div class="cta-modal">
+      <div class="cta-big-ic">${G.ICON_RUR}</div>
+      <div class="cta-kicker">${kicker}</div>
+      <h2>${title}</h2>
+      <p class="cta-lead">Aqui você treina contra a máquina. O verdadeiro Galactic War é contra comandantes de verdade.</p>
+      <p class="muted">O <b>RUR</b> é o round rápido do multiplayer (~100 min): alianças, espionagem e guerra em tempo real, grátis no navegador. Seu planeta merece rivais à altura.</p>
+      ${extra}
+      <div class="row center">
+        <a class="btn primary big" href="${esc(G.utm(G.LINKS.rur, setor ? "setor" : "patente"))}" target="_blank" rel="noopener">Jogar o RUR (multiplayer ~100 min)</a>
       </div>
-    </div>
-    <div class="row right"><button class="btn ghost" data-act="close">Continuar jogando a campanha</button></div>`, "wide");
+      <div class="row center">
+        <a class="btn" href="${esc(G.utm(G.LINKS.round, setor ? "setor" : "patente"))}" target="_blank" rel="noopener">Round clássico</a>
+        <button class="btn ghost" data-act="close">Continuar a campanha</button>
+      </div>
+    </div>`);
 };
 
 // ---------- eventos ----------

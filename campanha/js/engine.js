@@ -84,12 +84,24 @@ G.addXp = (n) => {
   G.S.xp += Math.round(n);
   while (G.S.xp >= G.xpNext(G.S.level)) {
     G.S.xp -= G.xpNext(G.S.level);
+    const oldRank = G.rankName(G.S.level);
     G.S.level++;
+    // [CTA RUR] mudou de patente? agenda o convite (consumido pela interface)
+    if (G.rankName(G.S.level) !== oldRank) G.ctaState().q.push({ k: "patente", rank: G.rankName(G.S.level) });
     G.log(`⭐ Promoção! Agora você é ${G.rankName(G.S.level)} (nível ${G.S.level}). +2% de produção.`, "good");
     G.toast(`Promovido a ${G.rankName(G.S.level)}!`, "good");
   }
 };
 G.toast = G.toast || (() => {});
+
+// [CTA RUR] estado do funil dentro do jogo (vai junto no save).
+// wins = vitórias em missões; last = nº da última vitória em que o CTA apareceu; q = modais pendentes.
+G.ctaState = () => {
+  const S = G.S;
+  if (!S.cta) S.cta = { wins: 0, last: 0, q: [] };
+  if (!S.cta.q) S.cta.q = [];
+  return S.cta;
+};
 
 // ---------- ações do jogador ----------
 G.buyRoid = (r) => {
@@ -376,11 +388,10 @@ G.resolveMission = (fl) => {
       const cm = G.campaignMission(m.idx);
       if (m.boss) {
         lines.push(`🏆 Setor "${cm.sector.name}" conquistado!`);
-        // 1º setor (Órion) conquistado: agenda o convite ao RUR (afunilamento intermediário).
-        if (cm.sIdx === 0 && !S.sectorCtaShown) S.sectorCtaPending = true;
+        G.ctaState().q.push({ k: "setor", sector: cm.sector.name, last: m.idx + 1 >= G.campaignTotal() });
       }
       if (S.camp >= G.campaignTotal() && !S.campaignDone) {
-        S.campaignDone = true; // dispara o modal de afunilamento (1x) após o relatório
+        S.campaignDone = true;
         lines.push("👑 Campanha concluída! A Zona de Guerra Infinita está aberta nos Contratos.");
       }
       G.refreshContracts(true);
@@ -393,6 +404,14 @@ G.resolveMission = (fl) => {
   const rep = G.addReport(title, b, win, {
     lost, killed, loot, lines, enemy, mine: fl.ships, back: after,
   });
+  // [CTA RUR] linha pós-vitória: no máximo 1 a cada 3 vitórias (e nunca em vitórias seguidas).
+  // Se um modal grande (setor/patente) já vai aparecer, ele conta como o CTA da vez.
+  if (win) {
+    const c = G.ctaState();
+    c.wins++;
+    if (c.q.length) c.last = c.wins;
+    else if (c.wins - c.last >= 3) { c.last = c.wins; rep.summary.cta = true; }
+  }
   fl.ships = after;
   fl.loot = loot;
   fl.phase = "returning";
