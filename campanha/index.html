@@ -1,787 +1,730 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="pt-BR">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Galactic War — Campanha</title>
-<meta name="description" content="Comande seu planeta, minera recursos, pesquise tecnologia, construa uma frota e vença 20 missões contra o computador. Grátis, no navegador, sem instalar.">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Galactic War: Campanha | Comande seu planeta. Sozinho, no seu ritmo.</title>
+<meta name="description" content="Minere, pesquise, construa sua frota e vença 20 missões contra piratas, enxames e a Armada do Vazio. Grátis, no navegador, sem instalar.">
+<meta name="theme-color" content="#050813">
+<link rel="canonical" href="https://campanha.galacticwar.com.br/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Galactic War: Campanha">
+<meta property="og:description" content="Comande seu planeta. Sozinho, no seu ritmo. 5 raças, 20 missões, 4 chefes. Grátis, no navegador.">
+<meta property="og:url" content="https://campanha.galacticwar.com.br/">
+<meta property="og:image" content="https://campanha.galacticwar.com.br/assets/img/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Orbitron:wght@600;700;800&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Orbitron:wght@500;700;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="preload" as="image" href="assets/img/ship-amon-ra.webp" type="image/webp">
 <style>
-  :root {
-    --bg: #050813;
-    --cyan: #25d3ff;
-    --violet: #7c5cff;
-    --gold: #ffb020;
-    --magenta: #e5338a;
-    --green: #2bffa6;
-    --orange: #ff7a18;
-    --text: #e8edf7;
-    --muted: #9aa3b8;
-    --card: rgba(12, 16, 36, .72);
-    --line: rgba(37, 211, 255, .16);
-    --grad: linear-gradient(90deg, #ffb020, #ff7a18, #e5338a);
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html { scroll-behavior: smooth; }
-  body {
-    font-family: Inter, system-ui, sans-serif;
-    background: var(--bg);
-    color: var(--text);
-    line-height: 1.6;
-    overflow-x: hidden;
-  }
-  img, svg { display: block; }
-  a { color: inherit; }
-  .wrap { width: min(1120px, calc(100% - 48px)); margin: 0 auto; }
+:root{
+  --bg:#050813; --bg2:#080d20; --ink:#eaf0ff; --mut:#9aa8cc; --dim:#6f7ea6;
+  --cy:#25d3ff; --vi:#7c5cff; --go:#ffb020; --mg:#e5338a; --gr:#2bffa6;
+  --line:rgba(150,175,255,.16); --glass:rgba(12,18,42,.62);
+  --grad:linear-gradient(100deg,#ffb020 0%,#ff7a18 48%,#e5338a 100%);
+  --disp:'Orbitron','Rajdhani',system-ui,sans-serif; --head:'Rajdhani','Inter',system-ui,sans-serif; --body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --r:18px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:80px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.55;overflow-x:hidden}
+img,video,canvas,svg{display:block;max-width:100%}
+a{color:inherit;text-decoration:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.wrap{width:min(1180px,100% - 40px);margin-inline:auto}
+.ico{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 
-  /* ——— Hero ——— */
-  .hero {
-    position: relative;
-    min-height: 100vh;
-    min-height: 100svh;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    padding: 88px 0 72px;
-    overflow: hidden;
-  }
-  .hero-bg {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background:
-      radial-gradient(ellipse 70% 55% at 18% 28%, rgba(124, 92, 255, .32), transparent 62%),
-      radial-gradient(ellipse 55% 45% at 86% 18%, rgba(229, 51, 138, .26), transparent 58%),
-      radial-gradient(ellipse 60% 50% at 72% 88%, rgba(37, 211, 255, .16), transparent 60%),
-      radial-gradient(ellipse 40% 30% at 50% 50%, rgba(255, 176, 32, .08), transparent 70%),
-      var(--bg);
-  }
-  .stars, .stars::after, .stars::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background-image:
-      radial-gradient(1.2px 1.2px at 8% 12%, #fff, transparent),
-      radial-gradient(1px 1px at 18% 42%, rgba(255,255,255,.85), transparent),
-      radial-gradient(1.4px 1.4px at 27% 22%, #fff, transparent),
-      radial-gradient(1px 1px at 36% 68%, rgba(255,255,255,.7), transparent),
-      radial-gradient(1.2px 1.2px at 44% 16%, #fff, transparent),
-      radial-gradient(1px 1px at 53% 78%, rgba(255,255,255,.8), transparent),
-      radial-gradient(1.5px 1.5px at 61% 31%, #fff, transparent),
-      radial-gradient(1px 1px at 69% 58%, rgba(255,255,255,.65), transparent),
-      radial-gradient(1.2px 1.2px at 77% 9%, #fff, transparent),
-      radial-gradient(1px 1px at 84% 47%, rgba(255,255,255,.8), transparent),
-      radial-gradient(1.3px 1.3px at 91% 73%, #fff, transparent),
-      radial-gradient(1px 1px at 13% 86%, rgba(255,255,255,.7), transparent),
-      radial-gradient(1.2px 1.2px at 22% 63%, #fff, transparent),
-      radial-gradient(1px 1px at 48% 91%, rgba(255,255,255,.75), transparent),
-      radial-gradient(1.4px 1.4px at 96% 28%, #fff, transparent);
-    background-size: 100% 100%;
-  }
-  .stars::after { transform: translate(40px, 60px) scale(1.15); opacity: .55; }
-  .stars::before { transform: translate(-30px, 90px) scale(.9); opacity: .4; }
-  .hero-inner { position: relative; z-index: 1; }
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 36px;
-  }
-  .brand-mark {
-    width: 36px; height: 36px;
-    border: 1px solid rgba(255,176,32,.5);
-    border-radius: 8px;
-    display: grid; place-items: center;
-    background: rgba(5,8,19,.5);
-    box-shadow: 0 0 18px rgba(255,176,32,.18);
-  }
-  .brand-name {
-    font-family: Orbitron, sans-serif;
-    font-weight: 700;
-    font-size: .78rem;
-    letter-spacing: .22em;
-    text-transform: uppercase;
-    color: #c9d0e0;
-  }
-  .brand-name span {
-    display: block;
-    margin-top: 2px;
-    background: var(--grad);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    letter-spacing: .28em;
-    font-size: .68rem;
-  }
-  .hero h1 {
-    font-family: Orbitron, sans-serif;
-    font-weight: 800;
-    font-size: clamp(2.15rem, 5.6vw, 4.85rem);
-    line-height: 1.08;
-    letter-spacing: -.02em;
-    max-width: 16ch;
-    margin-bottom: 22px;
-  }
-  .hero h1 em {
-    font-style: normal;
-    background: var(--grad);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-  .hero-sub {
-    font-size: clamp(1.02rem, 1.5vw, 1.2rem);
-    color: var(--muted);
-    max-width: 38rem;
-    margin-bottom: 36px;
-  }
-  .hero-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 14px;
-    margin-bottom: 22px;
-  }
-  .btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    text-decoration: none;
-    font-family: Rajdhani, sans-serif;
-    font-weight: 700;
-    font-size: 1.15rem;
-    letter-spacing: .04em;
-    text-transform: uppercase;
-    padding: 16px 28px;
-    border-radius: 10px;
-    border: 1px solid transparent;
-    transition: transform .18s ease, box-shadow .18s ease, background .18s ease, border-color .18s ease;
-  }
-  .btn svg { width: 18px; height: 18px; }
-  .btn-primary {
-    background: var(--grad);
-    color: #14080a;
-    box-shadow: 0 8px 32px rgba(229, 51, 138, .35), 0 0 0 1px rgba(255,176,32,.25);
-    padding: 18px 34px;
-    font-size: 1.28rem;
-  }
-  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 14px 40px rgba(229, 51, 138, .5); }
-  .btn-secondary {
-    background: rgba(37, 211, 255, .06);
-    color: var(--cyan);
-    border-color: rgba(37, 211, 255, .45);
-  }
-  .btn-secondary:hover {
-    transform: translateY(-2px);
-    background: rgba(37, 211, 255, .12);
-    border-color: var(--cyan);
-    box-shadow: 0 8px 24px rgba(37, 211, 255, .15);
-  }
-  .hero-note {
-    color: var(--muted);
-    font-size: .92rem;
-    letter-spacing: .02em;
-  }
+/* ---------- fundo vivo ---------- */
+#stars{position:fixed;inset:0;width:100%;height:100%;z-index:-2;pointer-events:none}
+.nebula{position:fixed;inset:-10%;z-index:-3;pointer-events:none;
+  background:
+   radial-gradient(48% 42% at 82% 8%,rgba(124,92,255,.30),transparent 70%),
+   radial-gradient(40% 36% at 6% 30%,rgba(37,211,255,.16),transparent 70%),
+   radial-gradient(46% 40% at 70% 78%,rgba(229,51,138,.17),transparent 70%),
+   radial-gradient(36% 30% at 18% 92%,rgba(255,176,32,.10),transparent 70%),var(--bg);
+  animation:neb 48s ease-in-out infinite alternate}
+@keyframes neb{to{transform:translate3d(-2%,1.5%,0) scale(1.06)}}
 
-  /* ——— Stats ——— */
-  .stats {
-    position: relative;
-    border-top: 1px solid var(--line);
-    border-bottom: 1px solid var(--line);
-    background: linear-gradient(180deg, rgba(124,92,255,.08), rgba(5,8,19,.4) 40%, rgba(37,211,255,.05));
-  }
-  .stats-grid {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    text-align: center;
-  }
-  .stat {
-    padding: 36px 16px;
-    border-right: 1px solid var(--line);
-  }
-  .stat:last-child { border-right: 0; }
-  .stat-num {
-    font-family: Orbitron, sans-serif;
-    font-weight: 800;
-    font-size: clamp(1.8rem, 3vw, 2.5rem);
-    background: var(--grad);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    line-height: 1.1;
-  }
-  .stat-label {
-    margin-top: 8px;
-    color: var(--muted);
-    font-size: .92rem;
-  }
+/* ---------- navegação ---------- */
+.nav{position:fixed;top:0;left:0;right:0;z-index:50;transition:background .3s,border-color .3s,backdrop-filter .3s;border-bottom:1px solid transparent}
+.nav.solid{background:rgba(5,8,19,.78);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-color:var(--line)}
+.nav-in{display:flex;align-items:center;gap:28px;height:68px}
+.logo{display:flex;align-items:center;gap:12px;font-family:var(--disp);font-weight:800;letter-spacing:.14em;font-size:15px;text-transform:uppercase}
+.logo svg{width:34px;height:34px}
+.logo small{display:block;font:600 10px/1 var(--head);letter-spacing:.34em;color:var(--cy);margin-top:5px}
+.nav-links{display:flex;gap:26px;margin-left:auto;font:600 15px var(--head);letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
+.nav-links a{position:relative;padding:6px 0;transition:color .2s}
+.nav-links a:hover{color:#fff}
+.nav-links a::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--cy);transform:scaleX(0);transform-origin:left;transition:transform .25s}
+.nav-links a:hover::after{transform:scaleX(1)}
 
-  /* ——— Sections ——— */
-  section.block { padding: 88px 0; }
-  .kicker {
-    font-family: Rajdhani, sans-serif;
-    font-weight: 700;
-    letter-spacing: .22em;
-    text-transform: uppercase;
-    color: var(--cyan);
-    font-size: .82rem;
-    margin-bottom: 10px;
-  }
-  h2 {
-    font-family: Orbitron, sans-serif;
-    font-weight: 700;
-    font-size: clamp(1.7rem, 3.2vw, 2.55rem);
-    letter-spacing: -.02em;
-    line-height: 1.15;
-    margin-bottom: 14px;
-  }
-  .lead { color: var(--muted); max-width: 40rem; margin-bottom: 44px; }
+/* ---------- botões ---------- */
+.btn{--h:58px;position:relative;display:inline-flex;align-items:center;justify-content:center;gap:12px;height:var(--h);padding:0 26px;border-radius:14px;border:0;cursor:pointer;
+  font:700 16.5px/1 var(--head);letter-spacing:.08em;text-transform:uppercase;color:#fff;transition:transform .2s,box-shadow .25s,background .25s;isolation:isolate;overflow:hidden;white-space:nowrap}
+.btn .ico{font-size:22px}
+.btn-main{background:var(--grad);color:#1a0c00;box-shadow:0 0 0 1px rgba(255,200,120,.5) inset,0 10px 40px -8px rgba(255,122,24,.65),0 0 60px -6px rgba(229,51,138,.45)}
+.btn-main::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.55) 50%,transparent 70%);transform:translateX(-120%);animation:shine 3.6s ease-in-out infinite}
+@keyframes shine{0%,55%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
+.btn-main:hover{transform:translateY(-3px) scale(1.02);box-shadow:0 0 0 1px rgba(255,220,160,.8) inset,0 16px 54px -6px rgba(255,122,24,.8),0 0 80px -4px rgba(229,51,138,.6)}
+.btn-ghost{background:rgba(37,211,255,.07);box-shadow:0 0 0 1.5px rgba(37,211,255,.55) inset,0 0 28px -8px rgba(37,211,255,.5);color:#d9f6ff}
+.btn-ghost:hover{background:rgba(37,211,255,.16);transform:translateY(-3px);box-shadow:0 0 0 1.5px var(--cy) inset,0 0 38px -4px rgba(37,211,255,.8)}
+.btn-sm{--h:42px;padding:0 20px;font-size:14px;border-radius:11px}
+.btn-wa{background:linear-gradient(135deg,#1fc65b,#0f9d58);box-shadow:0 10px 30px -10px rgba(31,198,91,.7)}
+.btn-wa:hover{transform:translateY(-3px);box-shadow:0 14px 40px -8px rgba(31,198,91,.9)}
+.btn-fo{background:rgba(124,92,255,.14);box-shadow:0 0 0 1.5px rgba(124,92,255,.7) inset;color:#e5ddff}
+.btn-fo:hover{background:rgba(124,92,255,.3);transform:translateY(-3px)}
 
-  /* How */
-  .steps {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 18px;
-    margin-bottom: 36px;
-  }
-  .step {
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    padding: 24px 22px 26px;
-    position: relative;
-  }
-  .step-icon {
-    width: 44px; height: 44px;
-    border-radius: 10px;
-    display: grid; place-items: center;
-    margin-bottom: 16px;
-    background: rgba(37, 211, 255, .08);
-    border: 1px solid rgba(37, 211, 255, .25);
-    color: var(--cyan);
-  }
-  .step-icon svg { width: 22px; height: 22px; }
-  .step h3 {
-    font-family: Rajdhani, sans-serif;
-    font-weight: 700;
-    font-size: 1.35rem;
-    text-transform: uppercase;
-    letter-spacing: .04em;
-    margin-bottom: 8px;
-  }
-  .step p { color: var(--muted); font-size: .95rem; }
-  .step-n {
-    position: absolute;
-    top: 16px; right: 16px;
-    font-family: Orbitron, sans-serif;
-    font-size: .75rem;
-    color: rgba(255,255,255,.22);
-  }
-  .extras {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 14px;
-  }
-  .extra {
-    display: flex;
-    gap: 12px;
-    align-items: flex-start;
-    padding: 16px 16px 18px;
-    border-radius: 12px;
-    border: 1px solid rgba(124,92,255,.2);
-    background: rgba(124,92,255,.05);
-  }
-  .extra svg { width: 20px; height: 20px; flex: none; color: var(--violet); margin-top: 2px; }
-  .extra strong { display: block; font-size: .95rem; font-weight: 600; }
-  .extra span { color: var(--muted); font-size: .85rem; }
+/* ---------- hero ---------- */
+.hero{position:relative;min-height:100svh;display:flex;align-items:center;padding:110px 0 70px}
+.hero-grid{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:24px;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:10px;padding:8px 16px;border-radius:99px;background:rgba(43,255,166,.08);border:1px solid rgba(43,255,166,.35);color:#b9ffe3;font:600 14px var(--head);letter-spacing:.14em;text-transform:uppercase}
+.pill i{width:8px;height:8px;border-radius:50%;background:var(--gr);box-shadow:0 0 0 0 rgba(43,255,166,.7);animation:ping 2s infinite}
+@keyframes ping{70%{box-shadow:0 0 0 10px rgba(43,255,166,0)}100%{box-shadow:0 0 0 0 rgba(43,255,166,0)}}
+h1{font-family:var(--disp);font-weight:900;line-height:1.02;letter-spacing:-.01em;margin:22px 0 20px;font-size:clamp(2.35rem,5.4vw,4.9rem);text-wrap:balance}
+h1 .l1{display:block;color:#fff;text-shadow:0 0 40px rgba(124,92,255,.5)}
+h1 .l2{display:block;font-size:.56em;letter-spacing:.01em;margin-top:.35em;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 22px rgba(255,122,24,.35))}
+.sub{font-size:clamp(1.02rem,1.5vw,1.2rem);color:#c5d0ee;max-width:560px;margin:0 0 30px}
+.cta-row{display:flex;flex-wrap:wrap;gap:16px}
+.note{margin:22px 0 0;color:var(--mut);font:600 14px var(--head);letter-spacing:.12em;text-transform:uppercase}
+.note b{color:var(--gr);font-weight:700}
 
-  /* Races */
-  .races-grid {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 16px;
-    align-items: stretch;
-  }
-  .race {
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    padding: 24px 20px 26px;
-    border-top: 3px solid var(--accent, var(--cyan));
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-  }
-  .race h3 {
-    font-family: Rajdhani, sans-serif;
-    font-weight: 700;
-    font-size: 1.35rem;
-    text-transform: uppercase;
-    letter-spacing: .05em;
-    margin: 12px 0 8px;
-  }
-  .race p { color: var(--muted); font-size: .92rem; }
-  .tag {
-    display: inline-block;
-    align-self: flex-start;
-    font-size: .72rem;
-    font-weight: 600;
-    letter-spacing: .06em;
-    text-transform: uppercase;
-    padding: 3px 8px;
-    border-radius: 999px;
-    color: var(--accent);
-    border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
-    background: color-mix(in srgb, var(--accent) 12%, transparent);
-  }
+/* palco 3D */
+.stage{position:relative}
+.sv{position:relative;aspect-ratio:1/.8}
+.stage-glow{position:absolute;inset:6% 4%;border-radius:50%;background:radial-gradient(closest-side,rgba(37,211,255,.28),rgba(124,92,255,.22) 55%,transparent 75%);filter:blur(18px);animation:breathe 7s ease-in-out infinite}
+@keyframes breathe{50%{transform:scale(1.08);opacity:.8}}
+.ring{position:absolute;inset:8%;border-radius:50%;border:1px dashed rgba(37,211,255,.35);animation:spin 70s linear infinite}
+.ring.r2{inset:19%;border:1px solid rgba(124,92,255,.35);animation-duration:46s;animation-direction:reverse}
+.ring::after{content:"";position:absolute;top:-4px;left:50%;width:8px;height:8px;border-radius:50%;background:var(--cy);box-shadow:0 0 14px 2px var(--cy)}
+.ring.r2::after{background:var(--mg);box-shadow:0 0 14px 2px var(--mg)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.stage canvas,.stage .poster{position:absolute;inset:0;width:100%;height:100%}
+.stage .poster{object-fit:contain;padding:8%;transition:opacity .6s;animation:float 6s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-10px)}}
+.stage canvas{opacity:0;transition:opacity .6s;touch-action:pan-y}
+.stage.ready canvas{opacity:1}
+.stage.ready .poster{opacity:0}
+.hud{position:relative;display:flex;flex-direction:column;align-items:center;gap:14px;margin-top:-6px}
+.hud-name{font:700 13px var(--disp);letter-spacing:.3em;text-transform:uppercase;color:var(--cy);text-shadow:0 0 14px rgba(37,211,255,.7);text-align:center}
+.hud-name span{display:block;margin-top:6px;font:500 15px var(--head);letter-spacing:.06em;text-transform:none;color:var(--mut);text-shadow:none}
+.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;pointer-events:auto}
+.chip{cursor:pointer;border:1px solid var(--line);background:rgba(10,16,38,.7);color:var(--mut);padding:8px 14px;border-radius:99px;font:700 13px var(--head);letter-spacing:.1em;text-transform:uppercase;transition:.2s}
+.chip:hover{color:#fff;border-color:var(--c)}
+.chip[aria-pressed=true]{color:#fff;border-color:var(--c);background:color-mix(in srgb,var(--c) 22%,transparent);box-shadow:0 0 18px -4px var(--c)}
+.corner{position:absolute;width:26px;height:26px;border:2px solid rgba(37,211,255,.55)}
+.corner.tl{top:0;left:0;border-right:0;border-bottom:0}.corner.tr{top:0;right:0;border-left:0;border-bottom:0}
 
-  /* Campaign timeline */
-  .timeline { position: relative; display: grid; gap: 0; }
-  .sector {
-    display: grid;
-    grid-template-columns: 88px 1fr;
-    gap: 22px;
-    position: relative;
-  }
-  .sector-rail { position: relative; display: flex; flex-direction: column; align-items: center; }
-  .dot {
-    width: 18px; height: 18px;
-    border-radius: 50%;
-    background: var(--bg);
-    border: 2px solid var(--gold);
-    box-shadow: 0 0 12px rgba(255,176,32,.55);
-    z-index: 1;
-    margin-top: 22px;
-    flex: none;
-  }
-  .sector-rail::after {
-    content: "";
-    width: 2px;
-    flex: 1;
-    background: linear-gradient(180deg, var(--gold), var(--orange), var(--magenta));
-    opacity: .45;
-    margin: 6px 0 0;
-  }
-  .sector:last-child .sector-rail::after { display: none; }
-  .sector-card {
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    padding: 22px 24px 24px;
-    margin-bottom: 16px;
-  }
-  .sector-meta {
-    display: flex; flex-wrap: wrap; gap: 8px 14px;
-    align-items: center;
-    margin-bottom: 8px;
-  }
-  .sector-id {
-    font-family: Orbitron, sans-serif;
-    font-size: .72rem;
-    letter-spacing: .16em;
-    color: var(--gold);
-  }
-  .sector-card h3 {
-    font-family: Rajdhani, sans-serif;
-    font-weight: 700;
-    font-size: 1.4rem;
-    text-transform: uppercase;
-    letter-spacing: .04em;
-  }
-  .sector-card p { color: var(--muted); }
-  .boss {
-    margin-top: 10px;
-    color: var(--text);
-    font-size: .95rem;
-  }
-  .boss strong { color: var(--magenta); font-weight: 600; }
+/* ---------- seções ---------- */
+section{position:relative}
+.block{padding:110px 0}
+.kicker{font:700 14px var(--head);letter-spacing:.34em;text-transform:uppercase;color:var(--cy);margin:0 0 12px;display:flex;align-items:center;gap:14px}
+.kicker::before{content:"";width:34px;height:2px;background:linear-gradient(90deg,var(--cy),transparent)}
+h2{font-family:var(--disp);font-weight:800;font-size:clamp(1.7rem,3.6vw,2.9rem);line-height:1.1;margin:0 0 16px;text-wrap:balance}
+h2 em{font-style:normal;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{color:#b8c4e6;max-width:680px;margin:0 0 46px;font-size:1.08rem}
+.center{text-align:center}.center .kicker{justify-content:center}.center .kicker::after{content:"";width:34px;height:2px;background:linear-gradient(270deg,var(--cy),transparent)}.center .lead{margin-inline:auto}
 
-  /* Funnel */
-  .funnel {
-    padding: 88px 0;
-    position: relative;
-    overflow: hidden;
-  }
-  .funnel-bg {
-    position: absolute; inset: 0; pointer-events: none;
-    background:
-      radial-gradient(ellipse 50% 60% at 10% 50%, rgba(124,92,255,.18), transparent 70%),
-      radial-gradient(ellipse 50% 60% at 90% 60%, rgba(229,51,138,.16), transparent 70%);
-  }
-  .funnel .wrap { position: relative; }
-  .quote {
-    font-family: Rajdhani, sans-serif;
-    font-weight: 600;
-    font-size: clamp(1.15rem, 2.2vw, 1.45rem);
-    color: #d5dcef;
-    max-width: 36rem;
-    margin-bottom: 36px;
-    border-left: 3px solid transparent;
-    border-image: var(--grad) 1;
-    padding-left: 18px;
-    line-height: 1.35;
-  }
-  .actions-cards { display: grid; gap: 14px; }
-  .action-card {
-    display: flex;
-    align-items: center;
-    gap: 20px;
-    text-decoration: none;
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    padding: 26px 28px;
-    transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
-  }
-  .action-card:hover {
-    transform: translateX(4px);
-    border-color: rgba(255,176,32,.5);
-    box-shadow: 0 10px 32px rgba(229,51,138,.18);
-  }
-  .action-card .ico {
-    width: 52px; height: 52px; flex: none;
-    border-radius: 12px;
-    display: grid; place-items: center;
-    background: rgba(255,176,32,.08);
-    border: 1px solid rgba(255,176,32,.3);
-    color: var(--gold);
-  }
-  .action-card .ico svg { width: 26px; height: 26px; }
-  .action-card h3 {
-    font-family: Rajdhani, sans-serif;
-    font-weight: 700;
-    font-size: 1.5rem;
-    text-transform: uppercase;
-    letter-spacing: .04em;
-  }
-  .action-card p { color: var(--muted); font-size: .95rem; }
-  .action-card .arrow { margin-left: auto; color: var(--gold); flex: none; }
-  .action-card .arrow svg { width: 28px; height: 28px; }
+/* faixa de números */
+.stats{padding:0 0 20px;margin-top:-30px}
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:0;border:1px solid var(--line);border-radius:22px;background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);overflow:hidden}
+.stat{padding:30px 24px;text-align:center;position:relative}
+.stat+.stat::before{content:"";position:absolute;left:0;top:22%;bottom:22%;width:1px;background:var(--line)}
+.stat b{display:block;font:900 clamp(2.2rem,4.4vw,3.6rem)/1 var(--disp);background:linear-gradient(180deg,#fff,#9fdcff 60%,var(--cy));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 18px rgba(37,211,255,.35))}
+.stat span{display:block;margin-top:10px;font:600 14px var(--head);letter-spacing:.16em;text-transform:uppercase;color:var(--mut)}
 
-  /* Footer */
-  footer {
-    border-top: 1px solid var(--line);
-    background: #04060e;
-    padding: 56px 0 28px;
-  }
-  .foot-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 32px;
-    margin-bottom: 40px;
-  }
-  footer h4 {
-    font-family: Rajdhani, sans-serif;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: .14em;
-    font-size: .95rem;
-    margin-bottom: 16px;
-    color: #fff;
-  }
-  footer ul { list-style: none; }
-  footer li { margin-bottom: 10px; }
-  footer a {
-    color: var(--muted);
-    text-decoration: none;
-    font-size: .95rem;
-  }
-  footer a:hover { color: var(--cyan); }
-  .foot-bottom {
-    border-top: 1px solid var(--line);
-    padding-top: 20px;
-    color: #6b7388;
-    font-size: .82rem;
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
-  }
+/* como se joga */
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;position:relative}
+.step{position:relative;padding:30px 26px 28px;border-radius:var(--r);background:linear-gradient(180deg,rgba(18,26,58,.75),rgba(10,15,36,.75));border:1px solid var(--line);overflow:hidden;transition:transform .3s,border-color .3s,box-shadow .3s}
+.step::before{content:"";position:absolute;inset:0;background:radial-gradient(60% 50% at 0% 0%,var(--c),transparent 70%);opacity:.18;transition:opacity .3s}
+.step:hover{transform:translateY(-6px);border-color:var(--c);box-shadow:0 18px 50px -20px var(--c)}
+.step:hover::before{opacity:.32}
+.step .n{position:absolute;right:18px;top:8px;font:900 64px/1 var(--disp);color:rgba(255,255,255,.05)}
+.step .i{width:56px;height:56px;display:grid;place-items:center;border-radius:15px;margin-bottom:20px;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);border:1px solid color-mix(in srgb,var(--c) 45%,transparent);box-shadow:0 0 26px -6px var(--c);font-size:28px}
+.step h3{font:700 24px var(--head);letter-spacing:.08em;text-transform:uppercase;margin:0 0 8px;position:relative}
+.step p{margin:0;color:#b4c0e2;font-size:15px;position:relative}
 
-  @media (max-width: 960px) {
-    .steps, .extras, .races-grid { grid-template-columns: repeat(2, 1fr); }
-    .races-grid .race:last-child { grid-column: span 2; }
-  }
-  @media (max-width: 720px) {
-    .wrap { width: min(1120px, calc(100% - 32px)); }
-    .hero { padding: 72px 0 56px; }
-    .hero-actions { flex-direction: column; align-items: stretch; }
-    .btn { justify-content: center; }
-    .hero-note-rest { display: block; margin-top: 2px; }
-    .stats-grid { grid-template-columns: 1fr 1fr; }
-    .stat { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 22px 12px; }
-    .stat:nth-child(2n) { border-right: 0; }
-    .stat:nth-child(n+3) { border-bottom: 0; }
-    .steps, .extras, .races-grid, .foot-grid { grid-template-columns: 1fr; }
-    .races-grid .race:last-child { grid-column: auto; }
-    .sector { grid-template-columns: 28px 1fr; gap: 14px; }
-    section.block, .funnel { padding: 64px 0; }
-    .action-card {
-      display: grid;
-      grid-template-columns: auto 1fr auto;
-      grid-template-areas: "ico title arrow" "desc desc desc";
-      align-items: center;
-      gap: 6px 12px;
-      padding: 18px 16px;
-    }
-    .action-card > div { display: contents; }
-    .action-card h3 { grid-area: title; font-size: 1.22rem; }
-    .action-card p { grid-area: desc; }
-    .action-card .ico { grid-area: ico; width: 42px; height: 42px; }
-    .action-card .arrow { grid-area: arrow; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    html { scroll-behavior: auto; }
-    .btn, .action-card { transition: none; }
-  }
+/* trailer + extras */
+.feat{display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:64px;align-items:center;margin-top:90px}
+.phone{position:relative;border-radius:30px;padding:10px;background:linear-gradient(160deg,rgba(124,92,255,.7),rgba(37,211,255,.5) 50%,rgba(229,51,138,.6));box-shadow:0 30px 90px -20px rgba(124,92,255,.7),0 0 70px -10px rgba(37,211,255,.45);margin-inline:auto;width:100%;max-width:340px}
+.phone-in{position:relative;aspect-ratio:9/16;border-radius:22px;overflow:hidden;background:#02040c}
+.phone video,.phone .vposter{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .6s}
+.phone video{opacity:0}.phone.on video{opacity:1}
+.phone-tag{position:absolute;left:14px;top:14px;display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:99px;background:rgba(5,8,19,.65);backdrop-filter:blur(6px);font:700 12px var(--head);letter-spacing:.16em;text-transform:uppercase;z-index:2}
+.phone-tag i{width:8px;height:8px;border-radius:50%;background:var(--mg);animation:ping2 1.6s infinite}
+@keyframes ping2{50%{opacity:.25}}
+.pp{position:absolute;right:12px;bottom:12px;z-index:2;width:42px;height:42px;display:grid;place-items:center;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(5,8,19,.6);color:#fff;cursor:pointer;font-size:18px}
+.pp:hover{background:rgba(37,211,255,.35)}
+.extras{display:grid;gap:14px}
+.extra{display:flex;gap:18px;padding:20px 22px;border-radius:16px;background:var(--glass);border:1px solid var(--line);transition:.25s}
+.extra:hover{border-color:rgba(37,211,255,.5);transform:translateX(6px)}
+.extra .i{width:46px;height:46px;border-radius:12px;display:grid;place-items:center;font-size:24px;color:var(--cy);background:rgba(37,211,255,.1);border:1px solid rgba(37,211,255,.3);flex:none}
+.extra strong{display:block;font:700 19px var(--head);letter-spacing:.08em;text-transform:uppercase;margin-bottom:2px}
+.extra span{color:#aebbe0;font-size:15px}
+
+/* capturas */
+.shots{position:relative}
+.frame{border-radius:16px;overflow:hidden;background:#0a0f26;border:1px solid rgba(150,175,255,.3);box-shadow:0 40px 100px -30px rgba(37,211,255,.35),0 0 0 6px rgba(255,255,255,.02)}
+.frame-bar{display:flex;align-items:center;gap:7px;padding:11px 14px;background:#0d1330;border-bottom:1px solid var(--line)}
+.frame-bar i{width:11px;height:11px;border-radius:50%;background:#ff5f57}.frame-bar i:nth-child(2){background:#febc2e}.frame-bar i:nth-child(3){background:#28c840}
+.frame-bar span{margin-left:12px;flex:1;max-width:340px;padding:4px 14px;border-radius:99px;background:rgba(255,255,255,.06);color:var(--mut);font:500 12px var(--body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.track::-webkit-scrollbar{display:none}
+.slide{flex:0 0 100%;scroll-snap-align:center;position:relative;aspect-ratio:16/10;background:#050813}
+.slide img{width:100%;height:100%;object-fit:cover}
+.slide figcaption{position:absolute;left:0;right:0;bottom:0;padding:50px 24px 18px;background:linear-gradient(0deg,rgba(5,8,19,.94),transparent);font:700 20px var(--head);letter-spacing:.1em;text-transform:uppercase}
+.slide figcaption small{display:block;font:500 14px var(--body);letter-spacing:0;text-transform:none;color:#b4c0e2;margin-top:2px}
+.shot-ctl{display:flex;align-items:center;justify-content:center;gap:18px;margin-top:26px}
+.arrow{width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:var(--glass);color:#fff;cursor:pointer;display:grid;place-items:center;font-size:22px;transition:.2s}
+.arrow:hover{border-color:var(--cy);box-shadow:0 0 22px -4px var(--cy)}
+.dots{display:flex;gap:10px}.dots button{width:34px;height:5px;border-radius:3px;border:0;background:rgba(255,255,255,.2);cursor:pointer;padding:0;transition:.3s}.dots button[aria-current=true]{background:var(--cy);box-shadow:0 0 12px var(--cy);width:52px}
+.shot-note{text-align:center;color:var(--dim);font-size:13px;margin-top:14px}
+
+/* raças */
+.races{display:grid;grid-template-columns:repeat(5,1fr);gap:16px;margin-top:84px}
+.race{position:relative;padding:0 0 26px;border-radius:var(--r);border:1px solid color-mix(in srgb,var(--c) 30%,transparent);background:linear-gradient(180deg,color-mix(in srgb,var(--c) 14%,transparent),rgba(8,13,32,.85) 55%);transition:transform .35s,box-shadow .35s,border-color .35s}
+.race::before{content:"";position:absolute;left:50%;top:40px;width:180px;height:180px;margin-left:-90px;border-radius:50%;background:radial-gradient(closest-side,var(--c),transparent);opacity:.32;filter:blur(14px);transition:.35s}
+.race-art{position:relative;height:190px;margin:-58px 0 8px;pointer-events:none}
+.race img{position:absolute;left:50%;top:0;width:112%;max-width:none;height:100%;object-fit:contain;translate:-50% 0;filter:drop-shadow(0 22px 22px rgba(0,0,0,.6));transition:scale .5s,rotate .5s;animation:float 7s ease-in-out infinite}
+.race:nth-child(2n) img{animation-delay:-2s}.race:nth-child(3n) img{animation-delay:-4s}
+.race:hover{transform:translateY(-8px);border-color:var(--c);box-shadow:0 26px 60px -24px var(--c)}
+.race:hover img{scale:1.07;rotate:-2deg}
+.race:hover::before{opacity:.6}
+.race .tag,.race h3,.race p{margin-left:20px;margin-right:20px}
+.tag{display:inline-block;padding:3px 11px;border-radius:99px;font:700 12px var(--head);letter-spacing:.16em;text-transform:uppercase;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);border:1px solid color-mix(in srgb,var(--c) 40%,transparent)}
+.race h3{font:800 22px var(--disp);letter-spacing:.04em;margin:12px 0 8px;position:relative}
+.race p{margin:0;color:#b4c0e2;font-size:14.5px;position:relative}
+.art-note{text-align:center;color:var(--dim);font-size:13px;margin-top:26px}
+
+/* campanha */
+.timeline{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;position:relative;margin-top:30px}
+.timeline::before{content:"";position:absolute;left:12%;right:12%;top:174px;height:2px;background:linear-gradient(90deg,var(--go),var(--gr),var(--vi),var(--mg));box-shadow:0 0 18px rgba(124,92,255,.7);opacity:.7}
+.sector{position:relative;text-align:center;padding:0 6px}
+.planet{position:relative;width:168px;height:168px;margin:0 auto 18px}
+.planet img{width:100%;height:100%;object-fit:contain;mix-blend-mode:screen;animation:float 8s ease-in-out infinite;filter:drop-shadow(0 0 26px var(--c))}
+.sector:nth-child(2) .planet img{animation-delay:-2s}.sector:nth-child(3) .planet img{animation-delay:-4s}.sector:nth-child(4) .planet img{animation-delay:-6s}
+.planet::after{content:"";position:absolute;left:50%;bottom:-13px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--c);box-shadow:0 0 0 5px rgba(5,8,19,.9),0 0 20px 3px var(--c)}
+.sec-card{margin-top:34px;padding:22px 20px 22px;border-radius:var(--r);background:var(--glass);border:1px solid var(--line);text-align:left;transition:.3s;height:calc(100% - 202px)}
+.sector:hover .sec-card{border-color:var(--c);box-shadow:0 20px 50px -24px var(--c);transform:translateY(-4px)}
+.sec-id{font:700 13px var(--head);letter-spacing:.24em;text-transform:uppercase;color:var(--c)}
+.sec-card h3{font:800 20px var(--disp);margin:6px 0 8px;line-height:1.2}
+.sec-card p{margin:0 0 12px;color:#b4c0e2;font-size:14.5px}
+.boss{display:flex;align-items:center;gap:10px;padding-top:12px;border-top:1px solid var(--line);font:600 15px var(--head);letter-spacing:.04em;color:#e8eeff}
+.boss .ico{font-size:20px;color:var(--mg)}.boss span{color:var(--mut);font-weight:500;margin-right:2px}
+.camp-foot{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:40px}
+.camp-foot span{padding:9px 18px;border-radius:99px;border:1px solid var(--line);background:var(--glass);font:600 14px var(--head);letter-spacing:.1em;text-transform:uppercase;color:#cdd8f6}
+.camp-foot b{color:var(--go)}
+
+/* funil */
+.funnel{padding:40px 0 120px}
+.funnel-panel{position:relative;border-radius:30px;padding:70px 56px;text-align:center;overflow:hidden;background:
+  radial-gradient(60% 80% at 15% 0%,rgba(37,211,255,.22),transparent 65%),radial-gradient(60% 80% at 90% 100%,rgba(229,51,138,.26),transparent 65%),linear-gradient(180deg,#0b1130,#070b1f);
+  border:1px solid rgba(150,175,255,.28);box-shadow:0 50px 120px -40px rgba(124,92,255,.65)}
+.funnel-panel::before{content:"";position:absolute;inset:0;background:conic-gradient(from 0deg at 50% 120%,transparent 0 30%,rgba(124,92,255,.25) 40%,transparent 50% 100%);animation:spin 26s linear infinite;opacity:.6}
+.funnel-panel>*{position:relative}
+.quote{font:600 clamp(1.15rem,2.2vw,1.6rem)/1.35 var(--head);letter-spacing:.02em;color:#dfe8ff;max-width:720px;margin:0 auto 44px}
+.quote b{color:var(--gr)}
+.act-cards{display:grid;grid-template-columns:1.25fr 1fr;gap:20px;text-align:left}
+.act{position:relative;display:flex;flex-direction:column;gap:12px;padding:30px 30px 26px;border-radius:22px;border:1px solid var(--line);background:rgba(8,12,32,.78);transition:.3s;overflow:hidden}
+.act:hover{transform:translateY(-6px)}
+.act.rur{border-color:rgba(255,176,32,.6);background:linear-gradient(160deg,rgba(255,176,32,.16),rgba(229,51,138,.10) 60%,rgba(8,12,32,.85));box-shadow:0 0 60px -14px rgba(255,122,24,.55)}
+.act.rur:hover{box-shadow:0 0 90px -10px rgba(255,122,24,.8)}
+.act.cl{border-color:rgba(37,211,255,.35)}.act.cl:hover{border-color:var(--cy);box-shadow:0 20px 60px -24px var(--cy)}
+.badge{position:absolute;right:18px;top:18px;padding:5px 12px;border-radius:99px;background:var(--grad);color:#1a0c00;font:800 12px var(--head);letter-spacing:.16em;text-transform:uppercase}
+.act .i{width:54px;height:54px;border-radius:15px;display:grid;place-items:center;font-size:28px}
+.rur .i{background:rgba(255,176,32,.16);color:var(--go);border:1px solid rgba(255,176,32,.5)}.cl .i{background:rgba(37,211,255,.12);color:var(--cy);border:1px solid rgba(37,211,255,.4)}
+.act h3{font:800 24px var(--disp);margin:0;line-height:1.15}
+.act p{margin:0;color:#b9c5e8;font-size:15.5px}
+.act .go{margin-top:auto;padding-top:10px;display:inline-flex;align-items:center;gap:10px;font:700 16px var(--head);letter-spacing:.12em;text-transform:uppercase}
+.rur .go{color:var(--go)}.cl .go{color:var(--cy)}
+.act .go .ico{transition:transform .25s}.act:hover .go .ico{transform:translateX(6px)}
+.community{margin-top:50px;display:flex;flex-wrap:wrap;gap:14px;justify-content:center;align-items:center}
+.community p{width:100%;margin:0 0 4px;font:600 15px var(--head);letter-spacing:.2em;text-transform:uppercase;color:var(--mut)}
+
+/* rodapé */
+footer{border-top:1px solid var(--line);background:rgba(4,6,15,.82);padding:60px 0 100px}
+.foot-grid{display:grid;grid-template-columns:1.2fr 1fr 1fr 1fr;gap:34px}
+footer h4{font:700 14px var(--head);letter-spacing:.24em;text-transform:uppercase;color:var(--cy);margin:0 0 16px}
+footer ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+footer li a{color:#b4c0e2;transition:.2s}footer li a:hover{color:#fff;padding-left:4px}
+.foot-brand p{color:var(--dim);font-size:14px;max-width:300px;margin:14px 0 0}
+.foot-bottom{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;margin-top:44px;padding-top:22px;border-top:1px solid var(--line);color:var(--dim);font-size:13px}
+
+/* barra fixa mobile */
+.dock{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:60;display:none;transform:translateY(160%);transition:transform .35s}
+.dock.show{transform:none}
+.dock .btn{width:100%}
+
+/* revelar ao rolar */
+.js .rv{opacity:0;transform:translateY(34px);transition:opacity .8s cubic-bezier(.2,.7,.2,1),transform .8s cubic-bezier(.2,.7,.2,1);transition-delay:var(--d,0s)}
+.js .rv.in{opacity:1;transform:none}
+
+
+/* ---------- vídeo das raças ---------- */
+.rvw{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:28px;align-items:stretch;margin-top:10px}
+.rv-player{position:relative;border-radius:22px;overflow:hidden;background:#02040c;border:1px solid rgba(150,175,255,.3);box-shadow:0 40px 110px -30px var(--c),0 0 0 6px rgba(255,255,255,.02);aspect-ratio:16/9;transition:box-shadow .5s}
+.rv-player video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .35s;background:#02040c}
+.rv-badge{position:absolute;left:16px;top:16px;z-index:2;display:flex;align-items:center;gap:10px;padding:7px 14px;border-radius:99px;background:rgba(5,8,19,.7);backdrop-filter:blur(6px);font:800 13px var(--disp);letter-spacing:.18em;text-transform:uppercase;color:#fff;pointer-events:none}
+.rv-badge i{width:9px;height:9px;border-radius:50%;background:var(--c);box-shadow:0 0 12px 2px var(--c)}
+.rv-list{display:flex;flex-direction:column;gap:10px}
+.rv-tab{position:relative;display:flex;align-items:center;gap:14px;text-align:left;width:100%;padding:10px 16px 10px 10px;border-radius:16px;border:1px solid var(--line);background:var(--glass);color:var(--ink);cursor:pointer;transition:border-color .25s,background .25s,transform .25s;overflow:hidden}
+.rv-tab:hover{border-color:color-mix(in srgb,var(--c) 60%,transparent);transform:translateX(4px)}
+.rv-tab[aria-selected=true]{border-color:var(--c);background:linear-gradient(90deg,color-mix(in srgb,var(--c) 20%,transparent),rgba(10,16,38,.6));box-shadow:0 0 30px -8px var(--c)}
+.rv-tab img{width:88px;height:50px;object-fit:cover;border-radius:10px;flex:none;opacity:.75;transition:opacity .25s}
+.rv-tab[aria-selected=true] img,.rv-tab:hover img{opacity:1}
+.rv-tab b{display:block;font:800 18px var(--disp);letter-spacing:.06em}
+.rv-tab small{display:block;color:#aebbe0;font-size:13.5px;margin-top:2px}
+.rv-tab .pb{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.06)}
+.rv-tab .pb i{display:block;height:100%;width:0;background:var(--c);box-shadow:0 0 10px var(--c)}
+@media (max-width:900px){
+  .rvw{grid-template-columns:1fr;gap:16px}
+  .rv-list{flex-direction:row;overflow-x:auto;scroll-snap-type:x mandatory;gap:10px;margin:0 -16px;padding:4px 16px 10px;scrollbar-width:none}
+  .rv-list::-webkit-scrollbar{display:none}
+  .rv-tab{flex:0 0 220px;scroll-snap-align:start}
+}
+@media (max-width:640px){ .rv-tab{flex-basis:190px}.rv-tab img{width:64px;height:38px}.rv-tab b{font-size:16px} }
+
+/* ---------- responsivo ---------- */
+@media (max-width:1100px){
+  .races{grid-template-columns:repeat(3,1fr);row-gap:80px}
+  .foot-grid{grid-template-columns:1fr 1fr}
+  .timeline{grid-template-columns:repeat(2,1fr);row-gap:50px}.timeline::before{display:none}
+  .sec-card{height:auto}
+}
+@media (max-width:900px){
+  .hero{padding-top:96px;min-height:auto}
+  .hero-grid{grid-template-columns:1fr;gap:10px}
+  .stage{order:2;max-width:560px;margin-inline:auto;width:100%}
+  .steps{grid-template-columns:1fr 1fr}
+  .feat{grid-template-columns:1fr;gap:40px;margin-top:70px}
+  .act-cards{grid-template-columns:1fr}
+  .nav-links{display:none}.nav .btn-sm{margin-left:auto}
+    .block{padding:80px 0}
+}
+@media (max-width:640px){
+  .wrap{width:calc(100% - 32px)}
+  .btn{--h:56px;width:100%;padding:0 18px;font-size:16px}
+  .cta-row{flex-direction:column;gap:12px}
+  .stats-grid{grid-template-columns:1fr 1fr}.stat{padding:22px 14px}
+  .stat:nth-child(3)::before{display:none}.stat:nth-child(n+3){border-top:1px solid var(--line)}
+  .steps{grid-template-columns:1fr}
+  .races{grid-template-columns:none;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:14px;padding:70px 16px 8px;margin:0 -16px;scrollbar-width:none}
+  .races::-webkit-scrollbar{display:none}
+  .race{flex:0 0 78%;scroll-snap-align:center}
+  .timeline{grid-template-columns:1fr}
+  .funnel-panel{padding:44px 20px;border-radius:24px}
+  .foot-grid{grid-template-columns:1fr}
+  .dock{display:block}
+  .slide figcaption{font-size:15px;padding:30px 14px 12px}.slide figcaption small{display:none}
+  .nav-in{height:60px}.nav .btn-sm{display:none}
+  .chip{padding:7px 11px;font-size:12px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+  .js .rv{opacity:1;transform:none}
+}
 </style>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='7' fill='%237b5cff'/%3E%3Cellipse cx='16' cy='16' rx='13' ry='4.5' fill='none' stroke='%235aa9ff' stroke-width='2' transform='rotate(-20 16 16)'/%3E%3C/svg%3E">
 </head>
 <body>
-  <header class="hero">
-    <div class="hero-bg" aria-hidden="true"><div class="stars"></div></div>
-    <div class="wrap hero-inner">
-      <div class="brand">
-        <div class="brand-mark" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffb020" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>
-          </svg>
-        </div>
-        <div class="brand-name">Galactic War<span>Campanha</span></div>
-      </div>
-      <h1>Comande seu planeta.<br><em>Sozinho, no seu ritmo.</em></h1>
-      <p class="hero-sub">Minere, pesquise, construa sua frota e vença 20 missões contra piratas, enxames e a Armada do Vazio. Grátis, no navegador, sem instalar.</p>
-      <div class="hero-actions">
-        <a class="btn btn-primary" href="jogar.html">
-          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72L19 12 8 5.14z"/></svg>
-          Jogar a Campanha
-        </a>
-        <a class="btn btn-secondary" href="https://rur.galacticwar.com.br/jogar?tab=cadastro">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h8l-1 8 11-13h-8l1-7z"/></svg>
-          Quero o multiplayer (RUR)
-        </a>
-      </div>
-      <p class="hero-note">Grátis · no navegador · salva sozinho · <span class="hero-note-rest">jogue, saia e volte quando quiser</span></p>
-    </div>
-  </header>
+<!-- ícones -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+ <defs>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></symbol>
+  <symbol id="i-gem" viewBox="0 0 24 24"><path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20M9 3l3 6 3-6M12 9v12"/></symbol>
+  <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/><path d="M7.5 15h9"/></symbol>
+  <symbol id="i-rocket" viewBox="0 0 24 24"><path d="M12 2c3 2 5 5 5 9l-2 4H9l-2-4c0-4 2-7 5-9z"/><circle cx="12" cy="9" r="1.7"/><path d="M9 15l-3 4 4-1M15 15l3 4-4-1M12 17v4"/></symbol>
+  <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3M12 14v4M8 21h8M9 18h6"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-radar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6-6"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3h12l3 3v15H5z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/></symbol>
+  <symbol id="i-medal" viewBox="0 0 24 24"><circle cx="12" cy="9" r="5"/><path d="M9 13l-2 8 5-3 5 3-2-8"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-wa" viewBox="0 0 24 24"><path d="M3 21l1.6-5A8.5 8.5 0 1 1 8 19.4z"/><path d="M9 8.5c0 3.2 3.3 6.5 6.5 6.5l1.2-1.4-2.2-1.1-.9.9c-1-.4-2.1-1.5-2.5-2.5l.9-.9-1.1-2.2z"/></symbol>
+  <symbol id="i-forum" viewBox="0 0 24 24"><path d="M4 4h12v9H9l-4 3v-3H4z"/><path d="M18 9h2v9l-3-2h-6v-2"/></symbol>
+  <symbol id="i-skull" viewBox="0 0 24 24"><path d="M12 3a8 8 0 0 0-8 8c0 3 1.5 4.5 3 5.5V20h10v-3.5c1.5-1 3-2.5 3-5.5a8 8 0 0 0-8-8z"/><circle cx="9" cy="11" r="1.6"/><circle cx="15" cy="11" r="1.6"/><path d="M10 20v-2M14 20v-2"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></symbol>
+ </defs>
+</svg>
 
-  <div class="stats">
-    <div class="wrap stats-grid">
-      <div class="stat"><div class="stat-num">5</div><div class="stat-label">Raças jogáveis</div></div>
-      <div class="stat"><div class="stat-num">20</div><div class="stat-label">Missões + 4 chefes</div></div>
-      <div class="stat"><div class="stat-num">6</div><div class="stat-label">Classes de nave</div></div>
-      <div class="stat"><div class="stat-num">Grátis</div><div class="stat-label">No navegador</div></div>
+<div class="nebula" aria-hidden="true"></div>
+<canvas id="stars" aria-hidden="true"></canvas>
+
+<header class="nav" id="nav">
+  <div class="wrap nav-in">
+    <a class="logo" href="#topo" aria-label="Galactic War: Campanha">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#25d3ff"/><stop offset="1" stop-color="#7c5cff"/></linearGradient></defs><circle cx="20" cy="20" r="9" fill="url(#lg)"/><ellipse cx="20" cy="20" rx="17" ry="6" fill="none" stroke="#ffb020" stroke-width="2.2" transform="rotate(-22 20 20)"/></svg>
+      <span>Galactic War<small>Campanha</small></span>
+    </a>
+    <nav class="nav-links" aria-label="Seções">
+      <a href="#como-jogar">Como se joga</a><a href="#video-racas">Vídeo das raças</a><a href="#campanha">Campanha</a><a href="#multiplayer">Multiplayer</a>
+    </nav>
+    <a class="btn btn-main btn-sm" href="jogar.html"><svg class="ico"><use href="#i-play"/></svg>Jogar agora</a>
+  </div>
+</header>
+
+<main id="topo">
+<!-- 1. HERO -->
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <span class="pill rv"><i></i>Grátis · no navegador · sem instalar</span>
+      <h1 class="rv" style="--d:.08s"><span class="l1">Comande seu <br class="br-m">planeta.</span><span class="l2">Sozinho, no seu ritmo.</span></h1>
+      <p class="sub rv" style="--d:.16s">Minere, pesquise, construa sua frota e vença 20 missões contra piratas, enxames e a Armada do Vazio. Grátis, no navegador, sem instalar.</p>
+      <div class="cta-row rv" style="--d:.24s">
+        <a class="btn btn-main" id="cta-play" href="jogar.html"><svg class="ico"><use href="#i-play"/></svg>Jogar a Campanha</a>
+        <a class="btn btn-ghost" id="cta-rur" href="https://rur.galacticwar.com.br/jogar?tab=cadastro"><svg class="ico"><use href="#i-bolt"/></svg>Quero o multiplayer (RUR)</a>
+      </div>
+      <p class="note rv" style="--d:.32s"><b>Grátis</b> · no navegador · salva sozinho · jogue, saia e volte quando quiser</p>
+    </div>
+
+    <div class="stage rv" id="stage" style="--d:.2s" aria-label="Nave 3D da raça selecionada">
+      <div class="sv">
+      <div class="stage-glow" aria-hidden="true"></div>
+      <div class="ring" aria-hidden="true"></div><div class="ring r2" aria-hidden="true"></div>
+      <span class="corner tl" aria-hidden="true"></span><span class="corner tr" aria-hidden="true"></span>
+      <img class="poster" id="poster" src="assets/img/ship-amon-ra.webp" alt="Nave da raça Daharan" width="720" height="350" fetchpriority="high">
+      <canvas id="ship-cv" role="img" aria-label="Nave em 3D girando"></canvas>
+      </div>
+      <div class="hud">
+        <div class="hud-name" id="hud-name">Daharan<span id="hud-tag">PEM: paralisam o inimigo e atiram primeiro.</span></div>
+        <div class="chips" id="chips" role="group" aria-label="Escolher raça">
+          <button class="chip" type="button" data-k="humanos"  style="--c:#25d3ff" aria-pressed="false">Humanos</button>
+          <button class="chip" type="button" data-k="daharan"  style="--c:#7c5cff" aria-pressed="true">Daharan</button>
+          <button class="chip" type="button" data-k="rakshasa" style="--c:#e5338a" aria-pressed="false">Rakshasa</button>
+          <button class="chip" type="button" data-k="cmech"    style="--c:#ffb020" aria-pressed="false">c-Mech</button>
+          <button class="chip" type="button" data-k="insecta"  style="--c:#2bffa6" aria-pressed="false">Insecta</button>
+        </div>
+      </div>
     </div>
   </div>
+</section>
 
-  <section class="block" id="como-jogar">
-    <div class="wrap">
-      <p class="kicker">O loop</p>
-      <h2>Como se joga</h2>
-      <p class="lead">Um jogo 2D de estratégia espacial no navegador. Você comanda um planeta, evolui no seu ritmo e o progresso fica salvo no navegador.</p>
-      <div class="steps">
-        <article class="step">
-          <span class="step-n">01</span>
-          <div class="step-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 20 8.5v7L12 21 4 15.5v-7L12 3z"/><path d="M12 3v18M4 8.5h16M4 15.5h16"/></svg>
+<!-- 2. NÚMEROS -->
+<div class="stats">
+  <div class="wrap stats-grid rv">
+    <div class="stat"><b data-n="5">5</b><span>Raças jogáveis</span></div>
+    <div class="stat"><b data-n="20">20</b><span>Missões + 4 chefes</span></div>
+    <div class="stat"><b data-n="6">6</b><span>Classes de nave</span></div>
+    <div class="stat"><b>Grátis</b><span>No navegador</span></div>
+  </div>
+</div>
+
+<!-- 3. COMO SE JOGA -->
+<section class="block" id="como-jogar">
+  <div class="wrap">
+    <p class="kicker rv">O loop</p>
+    <h2 class="rv">Como se <em>joga</em></h2>
+    <p class="lead rv">Um jogo 2D de estratégia espacial no navegador. Você comanda um planeta, evolui no seu ritmo e o progresso fica salvo no navegador.</p>
+    <div class="steps">
+      <article class="step rv" style="--c:#25d3ff"><span class="n">01</span><div class="i"><svg class="ico"><use href="#i-gem"/></svg></div><h3>Minere</h3><p>Minere 3 recursos (Metalium, Carbonum e Plutonium) com seus roids, os asteroides. O custo do próximo roid sobe a cada roid.</p></article>
+      <article class="step rv" style="--c:#7c5cff;--d:.08s"><span class="n">02</span><div class="i"><svg class="ico"><use href="#i-flask"/></svg></div><h3>Pesquise</h3><p>Mineração, armamento, blindagem, propulsão e estaleiro, além de liberar classes de nave, do Caça à Nave-mãe.</p></article>
+      <article class="step rv" style="--c:#ffb020;--d:.16s"><span class="n">03</span><div class="i"><svg class="ico"><use href="#i-rocket"/></svg></div><h3>Construa</h3><p>Monte a frota no estaleiro, em fila de produção. Seis classes de nave, do Caça à Nave-mãe.</p></article>
+      <article class="step rv" style="--c:#e5338a;--d:.24s"><span class="n">04</span><div class="i"><svg class="ico"><use href="#i-trophy"/></svg></div><h3>Vença</h3><p>Batalha 2D animada (1×, 2×, 4× ou pular) e relatório de cada combate. Defenda seu planeta e cumpra as missões.</p></article>
+    </div>
+
+    <div class="feat">
+      <div class="rv">
+        <div class="phone" id="phone">
+          <div class="phone-in">
+            <img class="vposter" src="assets/img/trailer-poster.webp" alt="Nave decolando de um planeta rumo ao espaço" width="540" height="960" loading="lazy">
+            <video id="trailer" muted loop playsinline preload="none" poster="assets/img/trailer-poster.webp" aria-label="Trailer conceitual: uma nave decola e sobe para o espaço">
+              <source src="assets/video/trailer.mp4" type="video/mp4">
+            </video>
+            <span class="phone-tag"><i></i>Trailer</span>
+            <button class="pp" id="pp" type="button" aria-label="Pausar vídeo"><svg class="ico" id="pp-i"><use href="#i-pause"/></svg></button>
           </div>
-          <h3>Minere</h3>
-          <p>Minere 3 recursos — Metalium, Carbonum e Plutonium — com seus roids (asteroides). O custo do próximo roid sobe a cada roid.</p>
-        </article>
-        <article class="step">
-          <span class="step-n">02</span>
-          <div class="step-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M12 5a7 7 0 0 1 7 7M12 19a7 7 0 0 1-7-7"/><path d="M5.5 8.5 4 7M18.5 15.5 20 17M8.5 5.5 7 4M15.5 18.5 17 20"/></svg>
-          </div>
-          <h3>Pesquise</h3>
-          <p>Pesquise mineração, armamento, blindagem, propulsão, estaleiro e liberar classes de nave — do Caça à Nave-mãe.</p>
-        </article>
-        <article class="step">
-          <span class="step-n">03</span>
-          <div class="step-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16 12 5l8 11"/><path d="M7.5 16 12 10l4.5 6"/><path d="M9 19h6"/><path d="M12 16v3"/></svg>
-          </div>
-          <h3>Construa</h3>
-          <p>Construa a frota no estaleiro, em fila de produção. Seis classes de nave, do Caça à Nave-mãe.</p>
-        </article>
-        <article class="step">
-          <span class="step-n">04</span>
-          <div class="step-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg>
-          </div>
-          <h3>Vença</h3>
-          <p>Batalha 2D animada (1× / 2× / 4× ou pular) e relatório de cada combate. Defenda seu planeta e cumpra as missões.</p>
-        </article>
+        </div>
       </div>
-      <div class="extras">
-        <div class="extra">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>
-          <div><strong>No seu ritmo</strong><span>O tempo só anda quando você quer: clique em “Avançar” ou use a barra de espaço. Sem pressa, sem perder nada offline.</span></div>
-        </div>
-        <div class="extra">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 5 7v5c0 4.5 3 7.5 7 8.5 4-1 7-4 7-8.5V7l-7-3z"/></svg>
-          <div><strong>Defenda</strong><span>O radar avisa 3 ticks antes de um ataque ao seu planeta — deixe naves em casa.</span></div>
-        </div>
-        <div class="extra">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 11V7a4 4 0 0 1 8 0v4"/><rect x="6" y="11" width="12" height="9" rx="2"/></svg>
-          <div><strong>Progresso salvo</strong><span>3 espaços de save no navegador, com exportar e importar progresso.</span></div>
-        </div>
-        <div class="extra">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 14.5 9h6L16 13.2 18 20l-6-3.8L6 20l2-6.8L3.5 9h6L12 3z"/></svg>
-          <div><strong>11 patentes</strong><span>Ganhe XP e suba de Cadete a Lenda Galáctica. Depois da campanha, modo infinito de contratos.</span></div>
+      <div>
+        <p class="kicker rv">Sua frota, seu ritmo</p>
+        <h2 class="rv">Pense como <em>comandante</em></h2>
+        <div class="extras">
+          <div class="extra rv"><div class="i"><svg class="ico"><use href="#i-clock"/></svg></div><div><strong>O tempo corre sozinho</strong><span>Cada tick leva 30 segundos. Saiu da aba? Até 8 horas de progresso te esperam quando você voltar.</span></div></div>
+          <div class="extra rv" style="--d:.08s"><div class="i"><svg class="ico"><use href="#i-radar"/></svg></div><div><strong>Defenda</strong><span>O radar avisa 3 ticks antes de um ataque ao seu planeta. Deixe naves em casa.</span></div></div>
+          <div class="extra rv" style="--d:.16s"><div class="i"><svg class="ico"><use href="#i-save"/></svg></div><div><strong>Progresso salvo</strong><span>3 espaços de save no navegador, com exportar e importar progresso.</span></div></div>
+          <div class="extra rv" style="--d:.24s"><div class="i"><svg class="ico"><use href="#i-medal"/></svg></div><div><strong>11 patentes</strong><span>Ganhe XP e suba de Cadete a Lenda Galáctica. Depois da campanha, modo infinito de contratos.</span></div></div>
         </div>
       </div>
     </div>
-  </section>
+  </div>
+</section>
 
-  <section class="block" id="racas" style="padding-top:0">
-    <div class="wrap">
-      <p class="kicker">Escolha seu lado</p>
-      <h2>As 5 raças</h2>
-      <p class="lead">Cada raça tem uma habilidade de combate única. Humanos são o ponto de partida mais equilibrado.</p>
-      <div class="races-grid">
-        <article class="race" style="--accent:#25d3ff">
-          <span class="tag">Equilíbrio</span>
-          <h3>Humanos</h3>
-          <p>Naves resistentes (+30% casco). A mais equilibrada — ideal pra começar.</p>
-        </article>
-        <article class="race" style="--accent:#7c5cff">
-          <span class="tag">Defesa</span>
-          <h3>Daharan</h3>
-          <p>PEM: paralisam o inimigo e atiram primeiro. Os melhores defensores.</p>
-        </article>
-        <article class="race" style="--accent:#e5338a">
-          <span class="tag">Furtivos</span>
-          <h3>Rakshasa</h3>
-          <p>Emboscam no 1º turno (+15% ataque). O inimigo não os vê chegar.</p>
-        </article>
-        <article class="race" style="--accent:#ffb020">
-          <span class="tag">Assimilam</span>
-          <h3>c-Mech</h3>
-          <p>Cada nave inimiga destruída pode virar sua.</p>
-        </article>
-        <article class="race" style="--accent:#2bffa6">
-          <span class="tag">Enxame</span>
-          <h3>Insecta</h3>
-          <p>Naves frágeis mas baratíssimas (−50% custo). Vencem no número.</p>
-        </article>
+<!-- capturas -->
+<section class="block shots" id="capturas" style="padding-top:0">
+  <div class="wrap">
+    <div class="center"><p class="kicker rv">Direto do jogo</p><h2 class="rv">Veja a campanha <em>por dentro</em></h2><p class="lead rv">Capturas reais, tiradas do jogo rodando no navegador.</p></div>
+    <div class="frame rv">
+      <div class="frame-bar"><i></i><i></i><i></i><span>campanha.galacticwar.com.br</span></div>
+      <div class="track" id="track" tabindex="0" aria-label="Capturas do jogo">
+        <figure class="slide" style="margin:0"><img src="assets/img/shot-batalha.webp" alt="Batalha 2D animada entre a frota do jogador e piratas" width="1400" height="875" loading="lazy"><figcaption>Batalha animada<small>Lasers, explosões e barra de casco. Assista em 1×, 2×, 4× ou pule.</small></figcaption></figure>
+        <figure class="slide" style="margin:0"><img src="assets/img/shot-raca.webp" alt="Tela de escolha de raça" width="1400" height="854" loading="lazy"><figcaption>Escolha sua raça<small>Cada uma com uma habilidade de combate única.</small></figcaption></figure>
+        <figure class="slide" style="margin:0"><img src="assets/img/shot-pesquisa.webp" alt="Árvore de pesquisa e construção" width="1400" height="903" loading="lazy"><figcaption>Pesquisa e construção<small>Uma pesquisa e uma construção ao mesmo tempo, cada item libera o próximo.</small></figcaption></figure>
+        <figure class="slide" style="margin:0"><img src="assets/img/shot-estaleiro.webp" alt="Estaleiro com as seis classes de nave" width="1400" height="903" loading="lazy"><figcaption>Estaleiro<small>Seis classes, do Caça à Nave-mãe, em fila de produção.</small></figcaption></figure>
       </div>
     </div>
-  </section>
+    <div class="shot-ctl rv">
+      <button class="arrow" id="prev" type="button" aria-label="Captura anterior"><svg class="ico"><use href="#i-left"/></svg></button>
+      <div class="dots" id="dots"></div>
+      <button class="arrow" id="next" type="button" aria-label="Próxima captura"><svg class="ico"><use href="#i-right"/></svg></button>
+    </div>
+  </div>
+</section>
 
-  <section class="block" id="campanha" style="padding-top:0">
-    <div class="wrap">
-      <p class="kicker">20 missões · 4 chefes</p>
-      <h2>A campanha</h2>
-      <p class="lead">Quatro setores, cinco missões em cada um, e um chefe no fim da linha. 4 setores × 5 missões = 20 missões + 4 chefes.</p>
-      <div class="timeline">
-        <article class="sector">
-          <div class="sector-rail" aria-hidden="true"><span class="dot"></span></div>
-          <div class="sector-card">
-            <div class="sector-meta"><span class="sector-id">Setor 01</span><span class="tag" style="--accent:#ffb020">5 missões</span></div>
-            <h3>Cinturão de Órion</h3>
-            <p>Contra os Piratas do Cinturão.</p>
-            <p class="boss">Chefe: <strong>Capitão Barba-de-Ferro</strong></p>
-          </div>
-        </article>
-        <article class="sector">
-          <div class="sector-rail" aria-hidden="true"><span class="dot"></span></div>
-          <div class="sector-card">
-            <div class="sector-meta"><span class="sector-id">Setor 02</span><span class="tag" style="--accent:#2bffa6">5 missões</span></div>
-            <h3>Nebulosa Vespa</h3>
-            <p>Contra o Enxame Insecta selvagem.</p>
-            <p class="boss">Chefe: <strong>a Rainha</strong></p>
-          </div>
-        </article>
-        <article class="sector">
-          <div class="sector-rail" aria-hidden="true"><span class="dot"></span></div>
-          <div class="sector-card">
-            <div class="sector-meta"><span class="sector-id">Setor 03</span><span class="tag" style="--accent:#7c5cff">5 missões</span></div>
-            <h3>Fronteira de Ferro</h3>
-            <p>Contra uma IA c-Mech renegada que cresce com suas perdas.</p>
-            <p class="boss">Chefe: <strong>o Núcleo-Mãe</strong></p>
-          </div>
-        </article>
-        <article class="sector">
-          <div class="sector-rail" aria-hidden="true"><span class="dot"></span></div>
-          <div class="sector-card">
-            <div class="sector-meta"><span class="sector-id">Setor 04</span><span class="tag" style="--accent:#e5338a">5 missões</span></div>
-            <h3>O Vazio</h3>
-            <p>Contra a Armada do Vazio, ameaça de fora da galáxia.</p>
-            <p class="boss">Chefe: <strong>o Arauto do Vazio</strong></p>
-          </div>
-        </article>
+
+<!-- VÍDEO DAS RAÇAS -->
+<section class="block" id="video-racas" style="padding-top:0">
+  <div class="wrap">
+    <div class="center"><p class="kicker rv">Vídeo das raças</p><h2 class="rv">Conheça as <em>raças</em> em ação</h2><p class="lead rv">Um vídeo pra cada raça. Escolha a sua e veja como ela luta.</p></div>
+    <div class="rvw rv" id="rvw" style="--c:#25d3ff">
+      <div class="rv-player">
+        <video id="race-video" controls muted playsinline preload="none" poster="assets/img/raca-humanos-poster.webp" aria-label="Vídeo da raça Humanos"></video>
+        <span class="rv-badge" aria-hidden="true"><i></i><span id="rv-badge-name">Humanos</span></span>
+      </div>
+      <div class="rv-list" role="tablist" aria-label="Escolher raça do vídeo">
+        <button class="rv-tab" role="tab" type="button" data-r="humanos"  style="--c:#25d3ff" aria-selected="true"><img src="assets/img/raca-humanos-poster.webp" alt="" width="88" height="50" loading="lazy"><span><b>Humanos</b><small>Naves resistentes (+30% casco)</small></span><span class="pb"><i></i></span></button>
+        <button class="rv-tab" role="tab" type="button" data-r="daharan"  style="--c:#7c5cff" aria-selected="false"><img src="assets/img/raca-daharan-poster.webp" alt="" width="88" height="50" loading="lazy"><span><b>Daharan</b><small>PEM: paralisam e atiram primeiro</small></span><span class="pb"><i></i></span></button>
+        <button class="rv-tab" role="tab" type="button" data-r="rakshasa" style="--c:#e5338a" aria-selected="false"><img src="assets/img/raca-rakshasa-poster.webp" alt="" width="88" height="50" loading="lazy"><span><b>Rakshasa</b><small>Furtivos: emboscam no 1º turno</small></span><span class="pb"><i></i></span></button>
+        <button class="rv-tab" role="tab" type="button" data-r="mech"     style="--c:#ffb020" aria-selected="false"><img src="assets/img/raca-mech-poster.webp" alt="" width="88" height="50" loading="lazy"><span><b>c-Mech</b><small>Assimilam naves inimigas</small></span><span class="pb"><i></i></span></button>
+        <button class="rv-tab" role="tab" type="button" data-r="insecta"  style="--c:#2bffa6" aria-selected="false"><img src="assets/img/raca-insecta-poster.webp" alt="" width="88" height="50" loading="lazy"><span><b>Insecta</b><small>O enxame vence no número</small></span><span class="pb"><i></i></span></button>
       </div>
     </div>
-  </section>
+  </div>
+</section>
 
-  <section class="funnel" id="multiplayer">
-    <div class="funnel-bg" aria-hidden="true"></div>
-    <div class="wrap">
-      <p class="kicker">O próximo passo</p>
-      <h2>Pronto pra valer? O verdadeiro GW é multiplayer</h2>
-      <p class="quote">Aqui você treina contra a máquina. O verdadeiro Galactic War é contra comandantes de verdade.</p>
-      <div class="actions-cards">
-        <a class="action-card" href="https://rur.galacticwar.com.br/jogar?tab=cadastro">
-          <span class="ico" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h8l-1 8 11-13h-8l1-7z"/></svg>
-          </span>
-          <div>
-            <h3>RUR — Round Ultra‑Rápido</h3>
-            <p>Partida multiplayer de ~100 min. O caminho mais rápido pra jogar contra gente de verdade.</p>
-          </div>
-          <span class="arrow" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-          </span>
+<!-- 4. RAÇAS -->
+<section class="block" id="racas" style="padding-top:0">
+  <div class="wrap">
+    <div class="center"><p class="kicker rv">Escolha seu lado</p><h2 class="rv">As 5 <em>raças</em></h2><p class="lead rv">Cada raça tem uma habilidade de combate única. Humanos são o ponto de partida mais equilibrado.</p></div>
+    <div class="races">
+      <article class="race rv" style="--c:#25d3ff"><div class="race-art"><img src="assets/img/ship-artemis.webp" alt="Nave Humana" width="720" height="371" loading="lazy"></div><span class="tag">Equilíbrio</span><h3>Humanos</h3><p>Naves resistentes (+30% casco). A mais equilibrada, ideal pra começar.</p></article>
+      <article class="race rv" style="--c:#7c5cff;--d:.07s"><div class="race-art"><img src="assets/img/ship-amon-ra.webp" alt="Nave Daharan" width="720" height="350" loading="lazy"></div><span class="tag">Defesa</span><h3>Daharan</h3><p>PEM: paralisam o inimigo e atiram primeiro. Os melhores defensores.</p></article>
+      <article class="race rv" style="--c:#e5338a;--d:.14s"><div class="race-art"><img src="assets/img/ship-thor.webp" alt="Nave Rakshasa" width="720" height="259" loading="lazy"></div><span class="tag">Furtivos</span><h3>Rakshasa</h3><p>Emboscam no 1º turno (+15% ataque). O inimigo não os vê chegar.</p></article>
+      <article class="race rv" style="--c:#ffb020;--d:.21s"><div class="race-art"><img src="assets/img/ship-cerridwen.webp" alt="Nave c-Mech" width="720" height="317" loading="lazy"></div><span class="tag">Assimilam</span><h3>c-Mech</h3><p>Cada nave inimiga destruída pode virar sua.</p></article>
+      <article class="race rv" style="--c:#2bffa6;--d:.28s"><div class="race-art"><img src="assets/img/ship-rainha.webp" alt="Nave Insecta" width="670" height="402" loading="lazy"></div><span class="tag">Enxame</span><h3>Insecta</h3><p>Naves frágeis mas baratíssimas (-50% custo). Vencem no número.</p></article>
+    </div>
+    <p class="art-note rv">Arte 3D das naves. Dentro do jogo, as batalhas são em 2D animado.</p>
+  </div>
+</section>
+
+<!-- 5. CAMPANHA -->
+<section class="block" id="campanha" style="padding-top:0">
+  <div class="wrap">
+    <div class="center"><p class="kicker rv">20 missões · 4 chefes</p><h2 class="rv">A <em>campanha</em></h2><p class="lead rv">Quatro setores, cinco missões em cada um, e um chefe no fim da linha. 4 setores × 5 missões = 20 missões + 4 chefes.</p></div>
+    <div class="timeline">
+      <article class="sector rv" style="--c:#ffb020"><div class="planet"><img src="assets/img/planet-moon.webp" alt="" width="256" height="256" loading="lazy"></div><div class="sec-card"><span class="sec-id">Setor 01 · 5 missões</span><h3>Cinturão de Órion</h3><p>Contra os Piratas do Cinturão.</p><div class="boss"><svg class="ico"><use href="#i-skull"/></svg><span>Chefe:</span> Capitão Barba-de-Ferro</div></div></article>
+      <article class="sector rv" style="--c:#2bffa6;--d:.08s"><div class="planet"><img src="assets/img/planet-green.webp" alt="" width="256" height="256" loading="lazy"></div><div class="sec-card"><span class="sec-id">Setor 02 · 5 missões</span><h3>Nebulosa Vespa</h3><p>Contra o Enxame Insecta selvagem.</p><div class="boss"><svg class="ico"><use href="#i-skull"/></svg><span>Chefe:</span> a Rainha</div></div></article>
+      <article class="sector rv" style="--c:#7c5cff;--d:.16s"><div class="planet"><img src="assets/img/planet-city.webp" alt="" width="256" height="256" loading="lazy"></div><div class="sec-card"><span class="sec-id">Setor 03 · 5 missões</span><h3>Fronteira de Ferro</h3><p>Contra uma IA c-Mech renegada que cresce com suas perdas.</p><div class="boss"><svg class="ico"><use href="#i-skull"/></svg><span>Chefe:</span> o Núcleo-Mãe</div></div></article>
+      <article class="sector rv" style="--c:#e5338a;--d:.24s"><div class="planet"><img src="assets/img/planet-void.webp" alt="" width="256" height="256" loading="lazy"></div><div class="sec-card"><span class="sec-id">Setor 04 · 5 missões</span><h3>O Vazio</h3><p>Contra a Armada do Vazio, ameaça de fora da galáxia.</p><div class="boss"><svg class="ico"><use href="#i-skull"/></svg><span>Chefe:</span> o Arauto do Vazio</div></div></article>
+    </div>
+    <div class="camp-foot rv"><span><b>3</b> recursos</span><span><b>11</b> patentes</span><span>Modo infinito de contratos</span></div>
+  </div>
+</section>
+
+<!-- 6. FUNIL -->
+<section class="funnel" id="multiplayer">
+  <div class="wrap">
+    <div class="funnel-panel rv">
+      <p class="kicker" style="justify-content:center">O próximo passo</p>
+      <h2>Pronto pra valer? O verdadeiro GW é <em>multiplayer</em></h2>
+      <p class="quote">Aqui você treina contra a máquina. <b>O verdadeiro Galactic War é contra comandantes de verdade.</b></p>
+      <div class="act-cards">
+        <a class="act rur" id="act-rur" href="https://rur.galacticwar.com.br/jogar?tab=cadastro">
+          <span class="badge">Comece por aqui</span>
+          <div class="i"><svg class="ico"><use href="#i-bolt"/></svg></div>
+          <h3>RUR: Round Ultra-Rápido</h3>
+          <p>Partida multiplayer de ~100 min. O caminho mais rápido pra jogar contra gente de verdade.</p>
+          <span class="go">Criar conta no RUR <svg class="ico"><use href="#i-arrow"/></svg></span>
         </a>
-        <a class="action-card" href="https://galacticwar.com.br/">
-          <span class="ico" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>
-          </span>
-          <div>
-            <h3>Round clássico</h3>
-            <p>Multiplayer longo, 100 dias. O Galactic War original, no seu próprio tempo.</p>
-          </div>
-          <span class="arrow" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-          </span>
+        <a class="act cl" id="act-cl" href="https://galacticwar.com.br/">
+          <div class="i"><svg class="ico"><use href="#i-globe"/></svg></div>
+          <h3>Round clássico</h3>
+          <p>Multiplayer longo, 100 dias. O Galactic War original, no seu próprio tempo.</p>
+          <span class="go">Conhecer o round <svg class="ico"><use href="#i-arrow"/></svg></span>
         </a>
       </div>
+      <div class="community" id="comunidade">
+        <p>Fale com a comunidade</p>
+        <a class="btn btn-wa btn-sm" id="c-wa" href="https://chat.whatsapp.com/Jsk9vvRbLHs41oSG8YWSkT"><svg class="ico"><use href="#i-wa"/></svg>Grupo no WhatsApp</a>
+        <a class="btn btn-fo btn-sm" id="c-fo" href="https://forum.galacticwar.com.br/"><svg class="ico"><use href="#i-forum"/></svg>Fórum</a>
+      </div>
     </div>
-  </section>
+  </div>
+</section>
+</main>
 
-  <footer>
-    <div class="wrap">
-      <div class="foot-grid">
-        <div>
-          <h4>O jogo</h4>
-          <ul>
-            <li><a href="jogar.html">Jogar a Campanha</a></li>
-            <li><a href="#como-jogar">Como jogar</a></li>
-          </ul>
-        </div>
-        <div>
-          <h4>Multiplayer</h4>
-          <ul>
-            <li><a href="https://rur.galacticwar.com.br/jogar?tab=cadastro">RUR</a></li>
-            <li><a href="https://galacticwar.com.br/">Round clássico</a></li>
-          </ul>
-        </div>
-        <div>
-          <h4>Comunidade</h4>
-          <ul>
-            <li><a href="https://chat.whatsapp.com/Jsk9vvRbLHs41oSG8YWSkT">WhatsApp</a></li>
-            <li><a href="https://forum.galacticwar.com.br/">Fórum</a></li>
-            <li><a href="https://galacticwar.com.br/">Site principal</a></li>
-          </ul>
-        </div>
+<!-- 7. RODAPÉ -->
+<footer>
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <a class="logo" href="#topo"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="9" fill="url(#lg)"/><ellipse cx="20" cy="20" rx="17" ry="6" fill="none" stroke="#ffb020" stroke-width="2.2" transform="rotate(-22 20 20)"/></svg><span>Galactic War<small>Campanha</small></span></a>
+        <p>Aqui você treina contra a máquina. O verdadeiro Galactic War é contra comandantes de verdade.</p>
       </div>
-      <div class="foot-bottom">
-        <span>Galactic War — Campanha</span>
-        <span>Grátis · no navegador · single-player</span>
-      </div>
+      <div><h4>O jogo</h4><ul><li><a href="jogar.html">Jogar a Campanha</a></li><li><a href="#como-jogar">Como jogar</a></li></ul></div>
+      <div><h4>Multiplayer</h4><ul><li><a href="https://rur.galacticwar.com.br/jogar?tab=cadastro">RUR</a></li><li><a href="https://galacticwar.com.br/">Round clássico</a></li></ul></div>
+      <div><h4>Comunidade</h4><ul><li><a href="https://chat.whatsapp.com/Jsk9vvRbLHs41oSG8YWSkT">WhatsApp</a></li><li><a href="https://forum.galacticwar.com.br/">Fórum</a></li><li><a href="https://galacticwar.com.br/">Site principal</a></li></ul></div>
     </div>
-  </footer>
+    <div class="foot-bottom"><span>Galactic War: Campanha</span><span>Grátis · no navegador · single-player</span></div>
+  </div>
+</footer>
+
+<div class="dock" id="dock"><a class="btn btn-main" href="jogar.html"><svg class="ico"><use href="#i-play"/></svg>Jogar agora</a></div>
+
+<script>
+document.documentElement.classList.add('js');
+(function(){
+'use strict';
+var RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+var $ = function(s,r){return (r||document).querySelector(s)}, $$ = function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
+
+/* ---- nav + dock ---- */
+var nav=$('#nav'), dock=$('#dock');
+function onScroll(){ var y=scrollY; nav.classList.toggle('solid', y>20); dock.classList.toggle('show', y>innerHeight*.7); }
+addEventListener('scroll', onScroll, {passive:true}); onScroll();
+
+/* ---- campo de estrelas ---- */
+var cv=$('#stars'), cx=cv.getContext('2d'), W,H,dpr,stars=[],shoot=null,raf,vis=true;
+function mk(){ var n=Math.min(230, Math.round(W*H/8500)); stars=[]; for(var i=0;i<n;i++){ var z=Math.random(); stars.push({x:Math.random()*W,y:Math.random()*H,z:z,r:.35+z*1.25,p:Math.random()*6.28,s:.4+Math.random()*1.4,c:Math.random()<.14?'255,214,140':Math.random()<.3?'160,225,255':'235,240,255'}); } }
+function size(){ dpr=Math.min(devicePixelRatio||1,2); W=innerWidth; H=innerHeight; cv.width=W*dpr; cv.height=H*dpr; cx.setTransform(dpr,0,0,dpr,0,0); mk(); }
+function draw(t){
+  cx.clearRect(0,0,W,H); var sy=scrollY;
+  for(var i=0;i<stars.length;i++){ var s=stars[i]; var y=((s.y - sy*s.z*.22 - t*.004*s.z)%H+H)%H; var a=.35+.65*(.5+.5*Math.sin(t*.001*s.s+s.p)); if(RM)a=.7;
+    cx.fillStyle='rgba('+s.c+','+(a*(.35+s.z*.65)).toFixed(3)+')'; cx.beginPath(); cx.arc(s.x,y,s.r,0,6.283); cx.fill(); }
+  if(!RM){ if(!shoot && Math.random()<.004){ shoot={x:Math.random()*W*.8+W*.2,y:Math.random()*H*.4,l:0}; }
+    if(shoot){ shoot.l+=14; var g=cx.createLinearGradient(shoot.x,shoot.y,shoot.x+shoot.l*.8,shoot.y-shoot.l*.45); g.addColorStop(0,'rgba(255,255,255,0)'); g.addColorStop(1,'rgba(255,255,255,.9)'); cx.strokeStyle=g; cx.lineWidth=1.6; cx.beginPath(); cx.moveTo(shoot.x,shoot.y); cx.lineTo(shoot.x+shoot.l*.8,shoot.y-shoot.l*.45); cx.stroke(); shoot.x-=10; shoot.y+=5.5; if(shoot.l>260||shoot.x<-50)shoot=null; } }
+}
+function loop(t){ if(vis) draw(t); raf=requestAnimationFrame(loop); }
+size(); addEventListener('resize', size);
+if(RM){ draw(0); addEventListener('scroll', function(){draw(0)}, {passive:true}); } else raf=requestAnimationFrame(loop);
+document.addEventListener('visibilitychange', function(){ vis=!document.hidden; });
+
+/* ---- revelar ao rolar ---- */
+var io = 'IntersectionObserver' in window ? new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } }); },{threshold:.12, rootMargin:'0px 0px -6% 0px'}) : null;
+$$('.rv').forEach(function(el){ if(io) io.observe(el); else el.classList.add('in'); });
+setTimeout(function(){ $$('.rv').forEach(function(el){ if(el.getBoundingClientRect().top < innerHeight*.95) el.classList.add('in'); }); }, 60);
+
+/* ---- contadores ---- */
+$$('[data-n]').forEach(function(el){ var to=+el.dataset.n; if(RM||!io){el.textContent=to;return;} el.textContent='0';
+  var co=new IntersectionObserver(function(es){ if(!es[0].isIntersecting) return; co.disconnect(); var t0=performance.now(); (function step(t){ var p=Math.min(1,(t-t0)/1100); el.textContent=Math.round(to*(1-Math.pow(1-p,3))); if(p<1) requestAnimationFrame(step); })(t0); },{threshold:.6}); co.observe(el); });
+
+/* ---- trailer ---- */
+var vd=$('#trailer'), ph=$('#phone'), pp=$('#pp'), ppi=$('#pp-i'), userPaused=false, fading=false;
+function setIcon(p){ ppi.firstElementChild.setAttribute('href', p?'#i-pause':'#i-play'); pp.setAttribute('aria-label', p?'Pausar vídeo':'Reproduzir vídeo'); }
+if(vd){
+  vd.loop=false; // o loop é feito com fade para não "pular" no corte final
+  vd.addEventListener('playing', function(){ ph.classList.add('on'); setIcon(true); });
+  vd.addEventListener('ended', function(){ ph.classList.remove('on'); setTimeout(function(){ vd.currentTime=0; if(!userPaused && vis) vd.play().catch(function(){}); }, 700); });
+  var vo=new IntersectionObserver(function(es){ var on=es[0].isIntersecting; if(on && !userPaused && !RM){ vd.play().catch(function(){}); } else if(!on){ vd.pause(); } },{threshold:.35});
+  vo.observe(ph);
+  pp.addEventListener('click', function(){ if(vd.paused){ userPaused=false; vd.play().catch(function(){}); setIcon(true);} else { userPaused=true; vd.pause(); setIcon(false);} });
+  if(RM) setIcon(false);
+}
+
+
+/* ---- vídeo das raças ---- */
+(function(){
+var v=$('#race-video'); if(!v) return;
+var wrap=$('#rvw'), tabs=$$('.rv-tab'), order=tabs.map(function(t){return t.dataset.r;});
+var names={humanos:'Humanos',daharan:'Daharan',rakshasa:'Rakshasa',mech:'c-Mech',insecta:'Insecta'};
+var cols={humanos:'#25d3ff',daharan:'#7c5cff',rakshasa:'#e5338a',mech:'#ffb020',insecta:'#2bffa6'};
+var cur='humanos', inView=false, userPaused=false, loaded=false, switched=false;
+function load(r){
+  v.style.opacity=0;
+  v.poster='assets/img/raca-'+r+'-poster.webp';
+  v.src='assets/video/raca-'+r+'.mp4';
+  v.setAttribute('aria-label','Vídeo da raça '+names[r]);
+  v.load(); loaded=true;
+}
+function select(r, byUser){
+  cur=r; switched=true;
+  tabs.forEach(function(t){ t.setAttribute('aria-selected', t.dataset.r===r?'true':'false'); t.querySelector('.pb i').style.width='0'; });
+  wrap.style.setProperty('--c', cols[r]); $('#rv-badge-name').textContent=names[r];
+  userPaused = byUser ? false : userPaused;
+  load(r);
+  if(inView && !RM && !userPaused) v.play().catch(function(){});
+}
+tabs.forEach(function(t){ t.addEventListener('click', function(){ select(t.dataset.r, true); }); });
+v.addEventListener('loadeddata', function(){ v.style.opacity=1; });
+v.addEventListener('pause', function(){ if(!v.ended && inView) userPaused=true; });
+v.addEventListener('play', function(){ userPaused=false; });
+v.addEventListener('timeupdate', function(){ var t=tabs.filter(function(x){return x.dataset.r===cur;})[0]; if(t && v.duration) t.querySelector('.pb i').style.width=(100*v.currentTime/v.duration)+'%'; });
+v.addEventListener('ended', function(){ var n=order[(order.indexOf(cur)+1)%order.length]; select(n, false); });
+var io2=new IntersectionObserver(function(es){
+  inView=es[0].isIntersecting;
+  if(inView){ if(!loaded) load(cur); if(!RM && !userPaused) v.play().catch(function(){}); }
+  else v.pause();
+},{threshold:.45});
+io2.observe(wrap);
+v.style.transition='opacity .35s';
+window.__raceVideo={get cur(){return cur;}};
+})();
+
+/* ---- carrossel de capturas ---- */
+var tr=$('#track'), slides=$$('.slide',tr), dots=$('#dots'), cur=0;
+slides.forEach(function(s,i){ var b=document.createElement('button'); b.type='button'; b.setAttribute('aria-label','Captura '+(i+1)); b.addEventListener('click',function(){go(i)}); dots.appendChild(b); });
+function go(i){ cur=(i+slides.length)%slides.length; tr.scrollTo({left:cur*tr.clientWidth, behavior:RM?'auto':'smooth'}); mark(); }
+function mark(){ $$('button',dots).forEach(function(b,i){ b.setAttribute('aria-current', i===cur?'true':'false'); }); }
+tr.addEventListener('scroll', function(){ var i=Math.round(tr.scrollLeft/tr.clientWidth); if(i!==cur){cur=i;mark();} }, {passive:true});
+$('#prev').addEventListener('click',function(){go(cur-1)}); $('#next').addEventListener('click',function(){go(cur+1)});
+tr.addEventListener('keydown', function(e){ if(e.key==='ArrowRight'){go(cur+1);e.preventDefault();} if(e.key==='ArrowLeft'){go(cur-1);e.preventDefault();} });
+mark();
+
+/* ---- nave 3D (carrega só depois, com poster como reserva) ---- */
+var SH={
+ humanos:{name:'Humanos',tag:'Naves resistentes (+30% casco).',glb:'artemis',img:'ship-artemis',cfg:{glowColor:0x25d3ff,glowSize:.11,engineAt:[[0,.02,-.47],[-.1,0,-.47],[.1,0,-.47]]}},
+ daharan:{name:'Daharan',tag:'PEM: paralisam o inimigo e atiram primeiro.',glb:'amon-ra',img:'ship-amon-ra',cfg:{glowColor:0x2ae0ff,glowSize:.1,engineAt:[[-.09,.03,-.5],[.09,.03,-.5],[-.09,-.05,-.5],[.09,-.05,-.5]]}},
+ rakshasa:{name:'Rakshasa',tag:'Emboscam no 1º turno (+15% ataque).',glb:'thor',img:'ship-thor',cfg:{glowColor:0x6ab8ff,glowSize:.09,engineAt:[[0,0,-.47],[-.08,0,-.47],[.08,0,-.47]]}},
+ cmech:{name:'c-Mech',tag:'Cada nave inimiga destruída pode virar sua.',glb:'cerridwen',img:'ship-cerridwen',cfg:{glowColor:0x34f06a,glowSize:.09,engineAt:[[0,.02,-.47],[-.1,0,-.47],[.1,0,-.47]]}},
+ insecta:{name:'Insecta',tag:'Naves frágeis, baratíssimas. Vencem no número.',glb:'rainha',img:'ship-rainha',cfg:{glowColor:0xffc060,glowSize:.09,engineAt:[[0,0,-.47]]}}
+};
+var stage=$('#stage'), scv=$('#ship-cv'), poster=$('#poster'), chips=$$('#chips .chip'), cur3='daharan', st=null, busy=false, userPick=false, heroVis=true, auto=null;
+function setHud(k){ $('#hud-name').firstChild.nodeValue=SH[k].name; $('#hud-tag').textContent=SH[k].tag; chips.forEach(function(c){ c.setAttribute('aria-pressed', c.dataset.k===k?'true':'false'); }); }
+function webgl(){ try{ var c=document.createElement('canvas'); return !!(window.WebGLRenderingContext && (c.getContext('webgl2')||c.getContext('webgl'))); }catch(e){ return false; } }
+function swap(k, first){
+  if(busy) return; busy=true; cur3=k; setHud(k);
+  if(!st){ poster.src='assets/img/'+SH[k].img+'.webp'; poster.alt='Nave da raça '+SH[k].name; busy=false; return; }
+  scv.style.opacity=0;
+  var cfg=Object.assign({rotY:0},SH[k].cfg);
+  setTimeout(function(){
+    st.load('assets/models/'+SH[k].glb+'.glb', cfg).then(function(){ if(RM){ st.state.yaw=.9; } else { st.intro(1.7,-2.6); } scv.style.opacity=1; st.render(0); busy=false; })
+      .catch(function(){ busy=false; stage.classList.remove('ready'); poster.src='assets/img/'+SH[k].img+'.webp'; });
+  }, first?0:180);
+}
+chips.forEach(function(c){
+  c.addEventListener('click', function(){ userPick=true; clearTimeout(auto); swap(c.dataset.k); });
+  c.addEventListener('pointerenter', function(){ fetch('assets/models/'+SH[c.dataset.k].glb+'.glb').catch(function(){}); }, {once:true});
+});
+function laterAuto(){ clearTimeout(auto); auto=setTimeout(function(){ if(!userPick && heroVis && !document.hidden){ var ks=Object.keys(SH); swap(ks[(ks.indexOf(cur3)+1)%ks.length]); } if(!userPick) laterAuto(); }, 9000); }
+function boot3d(){
+  if(!webgl()) return;
+  var s=document.createElement('script'); s.src='assets/js/ship3d.js'; s.async=true;
+  s.onload=function(){
+    try{
+      st=GW3D.createStage(scv,{static:RM, maxDpr:innerWidth<700?1.5:1.75, dist:2.4, elev:.3});
+      var cfg=Object.assign({rotY:0},SH[cur3].cfg);
+      st.load('assets/models/'+SH[cur3].glb+'.glb', cfg).then(function(){
+        st.state.yaw = RM ? .9 : Math.PI/2; if(!RM) st.intro(1.9,-2.8); st.render(0); stage.classList.add('ready'); scv.style.opacity=1; window.__shipReady=true;
+        if(!RM){ st.start(); }
+        if(!RM && !(navigator.connection && navigator.connection.saveData)) laterAuto();
+      });
+      addEventListener('resize', function(){ st.resize(); st.frame(); st.render(0); });
+      if(!RM && matchMedia('(pointer:fine)').matches){ stage.addEventListener('pointermove', function(e){ var r=stage.getBoundingClientRect(); st.state.tiltX=((e.clientY-r.top)/r.height-.5)*2; st.state.tiltY=((e.clientX-r.left)/r.width-.5)*2; }); }
+      var so=new IntersectionObserver(function(es){ heroVis=es[0].isIntersecting; if(!RM){ heroVis? st.start(): st.stop(); } },{threshold:.25}); so.observe(stage);
+    }catch(err){ /* mantém o poster */ }
+  };
+  document.head.appendChild(s);
+}
+function later(f){ if('requestIdleCallback' in window) requestIdleCallback(f,{timeout:1500}); else setTimeout(f,400); }
+if(document.readyState==='complete') later(boot3d); else addEventListener('load', function(){ later(boot3d); });
+setHud(cur3);
+})();
+</script>
 </body>
 </html>
