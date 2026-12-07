@@ -436,7 +436,7 @@ G.openReport = (id) => {
   const m = G.modal(`
     <h2 class="${r.win ? "good" : "bad"}">${esc(r.title)}</h2>
     <canvas id="bcv" width="900" height="420"></canvas>
-    <div class="row viewer-ctl"><button class="btn small" data-v="1">1×</button><button class="btn small" data-v="2">2×</button><button class="btn small" data-v="4">4×</button><button class="btn small ghost" data-v="skip">Pular ⏭</button></div>
+    <div class="row viewer-ctl"><button class="btn small" data-v="replay">↻ Rever</button><button class="btn small" data-v="1">1×</button><button class="btn small" data-v="2">2×</button><button class="btn small" data-v="4">4×</button><button class="btn small ghost" data-v="skip">Pular ⏭</button></div>
     <div class="grid2 rep">
       <div><h4 style="color:${b.A.color}">${esc(b.A.label)}</h4><p>Início: ${G.shipList(b.start.A, b.A.race)}</p>
         <p>Destruídas: ${G.shipList(b.res.A.destroyed, b.A.race)}</p>${G.countShips(b.res.A.disabled) ? `<p>Paralisadas: ${G.shipList(b.res.A.disabled, b.A.race)}</p>` : ""}</div>
@@ -449,7 +449,9 @@ G.openReport = (id) => {
   G.ui.viewer = new G.Viewer($("#bcv", m), b, null);
   m.querySelectorAll("[data-v]").forEach((btn) => btn.onclick = () => {
     const v = btn.dataset.v;
-    if (v === "skip") G.ui.viewer.skip(); else G.ui.viewer.speed = +v;
+    if (v === "skip") G.ui.viewer.skip();
+    else if (v === "replay") G.ui.viewer.replay();
+    else G.ui.viewer.speed = +v;
   });
 };
 

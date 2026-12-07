@@ -33,7 +33,7 @@ G.newGame = (name, race, slot) => {
     upg: { mineracao: 0, armamento: 0, blindagem: 0, propulsao: 0, hangares: 0 },
     research: null, // {kind:'tier'|'upg', key, level, left, total}
     build: [], // [{cls, n, left}]
-    home: Object.assign(G.emptyShips(), { caca: 6 }),
+    home: Object.assign(G.emptyShips(), { caca: 3 }),
     fleets: [], // missões em andamento
     camp: 0, // índice global da próxima missão de campanha
     contracts: [], contractsAt: 0, endlessWins: 0,
@@ -164,13 +164,13 @@ G.currentFaction = () => {
   return G.S.camp >= G.campaignTotal() ? G.pick(Object.keys(G.FACTIONS)) : cm.sector.faction;
 };
 
-G.estimatePower = (faction, diff, boss) => 25 * Math.pow(1.28, diff - 1) * (boss ? 1.35 : 1) * (G.FACTIONS[faction].swarm ? 1.1 : 1);
+G.estimatePower = (faction, diff, boss) => 38 * Math.pow(1.3, diff - 1) * (boss ? 1.4 : 1) * (G.FACTIONS[faction].swarm ? 1.1 : 1);
 
 // gera frota inimiga a partir de um orçamento de poder
 G.enemyFleet = (faction, diff, boss) => {
   const f = G.FACTIONS[faction];
   const mods = { atk: f.atk || 1, hull: f.hull };
-  let budget = 25 * Math.pow(1.28, diff - 1) * (boss ? 1.35 : 1) * (f.swarm ? 1.1 : 1);
+  let budget = 38 * Math.pow(1.3, diff - 1) * (boss ? 1.4 : 1) * (f.swarm ? 1.1 : 1);
   const maxTier = Math.min(6, 1 + Math.floor(diff / 4));
   const minTier = Math.max(1, maxTier - 2);
   const ships = G.emptyShips();

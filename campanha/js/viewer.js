@@ -28,6 +28,17 @@ G.Viewer = class {
     this.bolts = [];
     this.finish();
   }
+  // Recomeça a animação do zero (botão "Rever").
+  replay() {
+    this.counts = { A: { ...this.b.start.A }, B: { ...this.b.start.B } };
+    this.particles = [];
+    this.bolts = [];
+    this.round = -1;
+    this.t = 0;
+    this.done = false;
+    this.last = performance.now();
+    if (!this.running) { this.running = true; requestAnimationFrame(this.loop); }
+  }
   finish() {
     if (this.done) return;
     this.done = true;
