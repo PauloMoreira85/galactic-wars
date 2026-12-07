@@ -535,15 +535,26 @@ G.maybeRaid = () => {
     return rep;
   }
   if (S.tick < 15) return null;
+  // Escudo de novato: nenhum ataque nos 2 primeiros dias da conta.
+  if (G.novatoShield()) return null;
+  // Ausência (catch-up offline): no máximo 1 ataque resolvido durante toda a ausência.
+  if (S.offline && (S._offlineRaids || 0) >= 1) return null;
   if (Math.random() < 0.045) {
     const faction = G.currentFaction();
     const diff = Math.max(1, G.currentDiff() - G.randInt(1, 3));
-    S.raid = { faction, diff, ships: G.enemyFleet(faction, diff), left: 3 };
-    G.log(`⚠️ Radar: frota de ${G.FACTIONS[faction].name} vindo atacar seu planeta! Chega em 3 ticks.`, "warn");
-    G.toast("Ataque inimigo a caminho!", "warn");
+    // Offline o ataque chega "agora" (left:1): resolve dentro da própria ausência, não fica pendente.
+    S.raid = { faction, diff, ships: G.enemyFleet(faction, diff), left: S.offline ? 1 : 3 };
+    if (S.offline) S._offlineRaids = (S._offlineRaids || 0) + 1;
+    if (!S.offline) {
+      G.log(`⚠️ Radar: frota de ${G.FACTIONS[faction].name} vindo atacar seu planeta! Chega em 3 ticks.`, "warn");
+      G.toast("Ataque inimigo a caminho!", "warn");
+    }
   }
   return null;
 };
+// Escudo de novato: conta tem menos de 2 dias de vida real.
+G.NOVATO_MS = 2 * 24 * 60 * 60 * 1000;
+G.novatoShield = () => !!(G.S && G.S.createdAt && (Date.now() - G.S.createdAt) < G.NOVATO_MS);
 
 // ---------- avanço de tick ----------
 G.advance = () => {
@@ -676,6 +687,7 @@ G.catchUp = (silent) => {
   const capped = Math.min(due, G.OFFLINE_CAP_TICKS);
   const reports = [];
   S.offline = !!silent && due > 4; // modo ausência (relatórios resumidos)
+  S._offlineRaids = 0; // no máximo 1 ataque por ausência
   for (let i = 0; i < capped; i++) reports.push(...G.advance());
   S.offline = false;
   S.lastTickAt += due * G.TICK_MS; // descarta o excedente além do teto

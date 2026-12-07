@@ -151,6 +151,7 @@ G.showGame = () => {
     <section id="content"></section>
   </div>
   ${G.footerHtml()}`;
+  G.heartbeatClaim(); // esta aba assume a posse do save
   // Catch-up de ausência ANTES de desenhar: se passou tempo com o jogo fechado,
   // avança tudo e mostra o resumo "Enquanto você estava fora".
   const away = G.absenceCatchUp();
@@ -169,12 +170,30 @@ G.fmtTime = (ms) => {
 };
 G._clock = null;
 G.stopClock = () => { if (G._clock) { clearInterval(G._clock); G._clock = null; } };
+
+// Aviso "jogo aberto em outra aba" (banner no topo do conteúdo).
+G.showTwoTabsNotice = () => {
+  if (document.getElementById("twotabs")) { G.updateClockUI(); return; }
+  const c = document.getElementById("content");
+  if (!c) return;
+  const d = document.createElement("div");
+  d.id = "twotabs";
+  d.className = "card twotabs";
+  d.innerHTML = `<b>⏸️ O jogo já está aberto em outra aba.</b>
+    <p class="muted">Pra evitar avançar o tempo duas vezes, esta aba ficou pausada. Feche a outra ou <button class="btn small" data-act="takeover">assumir aqui</button>.</p>`;
+  c.prepend(d);
+};
+G.hideTwoTabsNotice = () => { const d = document.getElementById("twotabs"); if (d) d.remove(); };
 // Loop de 1 s: baseia-se no timestamp (lastTickAt), nunca em contagem de intervalos
 // (abas em segundo plano são estranguladas). A cada volta: catch-up + contador.
 G.startClock = () => {
   G.stopClock();
+  G.startHeartbeat();
   const beat = () => {
     if (!G.S || !document.getElementById("t-next")) { G.stopClock(); return; }
+    // 2ª aba no mesmo navegador: não roda tick (senão o save avança em dobro).
+    if (!G.isOwner()) { G.showTwoTabsNotice(); return; }
+    G.hideTwoTabsNotice();
     const before = G.S.tick;
     const reports = G.catchUp(false);
     if (G.S.tick !== before) G.render(); // tick andou: atualiza tick, recursos e a aba (filas, frotas)
@@ -927,14 +946,53 @@ document.addEventListener("click", (e) => {
     case "export": G.openExport(); break;
     case "tut-next": G.closeModal(); G.openTutorial(+el.dataset.step + 1); break;
     case "tut-skip": G.S.tutorialDone = true; G.save(); G.closeModal(); break;
+    case "takeover": G.heartbeatClaim(); G.hideTwoTabsNotice(); G.startClock(); break;
     case "close": G.closeModal(); break;
   }
 });
 
 // Tick é automático (tempo real): sem atalho de teclado para avançar.
-// Ao voltar para a aba, aplica o catch-up imediatamente.
+// Ao voltar para uma aba que ficou esquecida aberta, trata como ausência: faz o
+// catch-up SILENCIOSO e mostra o modal "Enquanto você estava fora" (em vez de abrir
+// direto o relatório e empilhar toasts). Ausência curta: só retoma o relógio.
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && G.S && document.getElementById("t-next")) G.startClock();
+  if (document.hidden || !G.S || !document.getElementById("t-next")) return;
+  G.stopClock();
+  G.heartbeatClaim(); // reivindica a posse ao voltar
+  const away = G.absenceCatchUp();
+  G.render();
+  G.startClock();
+  if (away) setTimeout(() => G.openAwayModal(away), 200);
 });
 
+// ---------- posse do save (evita tick em dobro com 2 abas abertas) ----------
+// Heartbeat em localStorage: a aba dona escreve seu id + timestamp a cada 2 s. Uma
+// 2ª aba vê a posse fresca de outra e para o próprio relógio (mostra aviso).
+G.OWNER_KEY = "gwsolo_owner";
+G.OWNER_TTL = 5000; // posse "fresca" por 5 s
+G.tabId = G.tabId || (Date.now().toString(36) + Math.random().toString(36).slice(2, 7));
+G.ownerFresh = () => {
+  try {
+    const raw = localStorage.getItem(G.OWNER_KEY);
+    if (!raw) return null;
+    const o = JSON.parse(raw);
+    if (Date.now() - o.t > G.OWNER_TTL) return null; // posse velha = aba morta
+    return o;
+  } catch { return null; }
+};
+G.isOwner = () => { const o = G.ownerFresh(); return !o || o.id === G.tabId; };
+G.heartbeatClaim = () => {
+  try { localStorage.setItem(G.OWNER_KEY, JSON.stringify({ id: G.tabId, t: Date.now() })); } catch {}
+};
+G._hb = null;
+G.startHeartbeat = () => {
+  if (G._hb) return;
+  G.heartbeatClaim();
+  G._hb = setInterval(() => { if (G.isOwner()) G.heartbeatClaim(); }, 2000);
+};
+
 window.addEventListener("DOMContentLoaded", G.showTitle);
+// Libera a posse ao fechar a aba, pra outra assumir sem esperar o TTL.
+window.addEventListener("beforeunload", () => {
+  try { const o = G.ownerFresh(); if (o && o.id === G.tabId) localStorage.removeItem(G.OWNER_KEY); } catch {}
+});

@@ -118,10 +118,14 @@ G.TECH_CATS = [
   { key: "naves", label: "Naves" },
 ];
 
-// Monta uma cadeia sequencial a partir de itens {key,name,kind,desc,cost,ticks}.
+// Tick em tempo real (30 s/tick): os tempos da árvore foram pensados em "ticks de
+// turno" antigos. Reescala /4 na origem para que o JOGO NOVO já tenha tempos curtos
+// (Fundição 12→3 ticks = ~1,5 min). Saves antigos: o rescale ficou fora da migração;
+// só os jobs em andamento do v1 continuam a ser reescalados (migrateSave).
+G.TICK_SCALE = 4;
 G._track = (category, items) => items.map((it, i) => ({
   key: it.key, name: it.name, category, kind: it.kind, desc: it.desc,
-  cost: it.cost, ticks: it.ticks,
+  cost: it.cost, ticks: Math.max(1, Math.round(it.ticks / G.TICK_SCALE)),
   requires: i > 0 ? [items[i - 1].key] : [],
 }));
 
