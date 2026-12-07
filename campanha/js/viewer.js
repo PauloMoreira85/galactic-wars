@@ -19,6 +19,7 @@ G.Viewer = class {
     this.rnd = this.makeRng(this.seed);
     this.stars = Array.from({ length: 150 }, () => ({ x: this.rnd(), y: this.rnd(), z: this.rnd() }));
     this.C = { [this.player]: "#25d3ff", [this.player === "A" ? "B" : "A"]: "#e5338a" };
+    try { G.ShipArt.preload(battle.A.race); G.ShipArt.preload(battle.B.race); } catch (e) { /* sem arte → silhuetas */ }
     this.build();
     this.reset();
     this.loop = this.loop.bind(this);
@@ -84,7 +85,7 @@ G.Viewer = class {
       let prevS = 0;
       classes.forEach((c, ci) => {
         const d = this.dims(c);
-        if (ci > 0) x -= dir * Math.max(prevS + d.s + 16, 54);
+        if (ci > 0) x -= dir * Math.max(prevS + d.s + 10, 52);
         else x -= dir * d.s * 0.4;
         const total = Math.min(d.cap, b.start[side][c]);
         const gap = Math.min(d.s * 2.2 + 8, 262 / Math.max(total, 1));
@@ -97,8 +98,9 @@ G.Viewer = class {
     }
   }
   dims(c) {
+    // s = meio-comprimento da nave (px no canvas de 900). Proporcional à classe: caça pequeno → nave-mãe enorme.
     const i = G.CLASSES.indexOf(c);
-    return { s: [9, 12, 15, 19, 24, 32][i], cap: [8, 7, 6, 5, 4, 3][i] };
+    return { s: G.Viewer.SIZE[i] / 2, cap: [8, 6, 5, 4, 3, 2][i] };
   }
 
   reset() {
@@ -160,7 +162,7 @@ G.Viewer = class {
       const t = this.iconPos(foe, tc, vt[Math.floor(this.rnd() * vt.length)]);
       const f = this.form[ev.side][fc];
       this.bolts.push({
-        x0: a.x + f.dir * f.s, y0: a.y, x1: t.x + (this.rnd() - 0.5) * 8, y1: t.y + (this.rnd() - 0.5) * 8,
+        x0: a.x + f.dir * G.ShipArt.nose(this.b[ev.side].race, fc, f.s), y0: a.y, x1: t.x + (this.rnd() - 0.5) * 8, y1: t.y + (this.rnd() - 0.5) * 8,
         t0: this.t, dur: 0.26 + this.rnd() * 0.14, color: this.C[ev.side], big: G.CLASSES.indexOf(fc) >= 3, hit: false,
       });
       return;
@@ -225,30 +227,32 @@ G.Viewer = class {
     const m = (v, base) => Math.round(base + (v - base) * k);
     return `rgb(${m(r, 10)},${m(g, 14)},${m(b, 32)})`;
   }
+  // Nave real (sprite 2D vista de cima). Se a imagem não carregou, cai na silhueta antiga.
   drawShip(x, y, c, side, dir) {
+    const spr = G.ShipArt.sprite(this.b[side].race, c, this.C[side]);
+    if (!spr) return this.drawSilhouette(x, y, c, side, dir);
+    const ctx = this.ctx, i = G.CLASSES.indexOf(c), col = this.C[side];
+    const D = G.Viewer.SIZE[i], k = D / spr.long; // escala: lado maior da nave = D px
+    const w = spr.cv.width * k, h = spr.cv.height * k, len = spr.w * k;
+    const bob = Math.sin(this.t * 2 + x * 0.05 + y * 0.03) * 1.2;
+    ctx.save();
+    ctx.translate(x, y + bob);
+    if (dir < 0) ctx.rotate(Math.PI); // sprite tem o nariz em +x; o lado inimigo gira 180° → sempre de frente pro alvo
+    // motor na cor do time (atrás da nave)
+    const fl = 0.7 + 0.3 * Math.sin(this.t * 40 + x + y), tail = -len / 2;
+    ctx.globalCompositeOperation = "lighter";
+    const eg = ctx.createRadialGradient(tail, 0, 0, tail, 0, 6 + i * 2.4);
+    eg.addColorStop(0, "rgba(255,255,255,.85)"); eg.addColorStop(0.35, col); eg.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = eg; ctx.globalAlpha = 0.55 + 0.35 * fl;
+    ctx.beginPath(); ctx.ellipse(tail - (3 + i) * fl, 0, (6 + i * 2.4) * (0.8 + 0.4 * fl), 3 + i * 1.6, 0, 0, 7); ctx.fill();
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+    ctx.drawImage(spr.cv, -w / 2, -h / 2, w, h);
+    ctx.restore();
+  }
+  drawSilhouette(x, y, c, side, dir) {
     const ctx = this.ctx, s = this.dims(c).s, i = G.CLASSES.indexOf(c), col = this.C[side];
     const prof = G.Viewer.PROFILES[i];
     const bob = Math.sin(this.t * 2 + x * 0.05 + y * 0.03) * 1.2;
-    // Arte do Grok (quando existir): sprite vista de cima, nariz em +x. Tamanho
-    // proporcional a `s` (cap de dimensões por classe). Fallback = vetor abaixo.
-    const img = G.shipSprite ? G.shipSprite(this.b[side].race, c) : null;
-    if (img) {
-      ctx.save();
-      ctx.translate(x, y + bob);
-      ctx.scale(dir, 1);
-      // chama do motor (atrás do sprite)
-      const fl0 = 0.7 + 0.3 * Math.sin(this.t * 40 + x + y);
-      ctx.fillStyle = "rgba(255,170,70,.9)";
-      const fy0 = i >= 3 ? [-0.3, 0.3] : [0];
-      for (const yy of fy0) { ctx.beginPath(); ctx.moveTo(-s, yy * s - 2); ctx.lineTo(-s - (4 + i * 1.6) * fl0, yy * s); ctx.lineTo(-s, yy * s + 2); ctx.closePath(); ctx.fill(); }
-      // largura ~2s; altura mantém a proporção da imagem; glow da cor do lado
-      const w = s * 2, iw = img.naturalWidth || 1, ih = img.naturalHeight || 1;
-      const h = w * (ih / iw);
-      ctx.shadowColor = col; ctx.shadowBlur = 7;
-      try { ctx.drawImage(img, -w / 2, -h / 2, w, h); } catch (e) {}
-      ctx.restore();
-      return;
-    }
     ctx.save();
     ctx.translate(x, y + bob);
     ctx.scale(dir, 1); // nariz sempre na frente (+x), o lado inimigo é espelhado
@@ -274,6 +278,15 @@ G.Viewer = class {
     ctx.fillStyle = "rgba(255,255,255,.8)";
     ctx.beginPath(); ctx.arc(s * 0.35, 0, Math.max(1.2, s * 0.08), 0, 7); ctx.fill();
     ctx.restore();
+  }
+  badge(x, y, n, col) { // selo "×N" da coluna: a frota grande continua legível
+    const ctx = this.ctx, t = `×${G.fmt(n)}`;
+    ctx.font = "bold 11px system-ui, sans-serif"; ctx.textAlign = "center";
+    const w = ctx.measureText(t).width + 10;
+    ctx.fillStyle = "rgba(5,6,15,.78)"; ctx.strokeStyle = col; ctx.lineWidth = 1;
+    ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x - w / 2, y - 8, w, 16, 8); else ctx.rect(x - w / 2, y - 8, w, 16);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#eef2ff"; ctx.fillText(t, x, y + 4);
   }
   hp(side) {
     const w = (c) => G.SHIP[c].hull + G.SHIP[c].shield;
@@ -318,6 +331,7 @@ G.Viewer = class {
         const f = this.form[side][c], k = this.shown(side, c), vis = this.visibleIcons(side, c);
         for (const i of vis) { const p = this.iconPos(side, c, i); this.drawShip(p.x, p.y, c, side, dir); }
         const cn = this.counts[side][c] || 0;
+        if (cn > 0 && vis.length) this.badge(f.x, f.y0 - f.s - 14, cn, this.C[side]);
         ctx.textAlign = "center"; ctx.font = "11px system-ui, sans-serif"; ctx.fillStyle = cn > 0 ? "#dfe5ff" : "#55597a";
         ctx.fillText(G.shipName(b[side].race, c), f.x, H - 30);
         ctx.font = "bold 12px system-ui, sans-serif"; ctx.fillText(`×${G.fmt(cn)}`, f.x, H - 14);
@@ -358,6 +372,9 @@ G.Viewer = class {
   }
 };
 
+// lado maior de cada classe em px (canvas de 900): caça → nave-mãe
+G.Viewer.SIZE = [22, 28, 36, 46, 60, 84];
+
 // silhuetas por classe (meio-perfil, nariz em +x): caça → nave-mãe
 G.Viewer.PROFILES = [
     [[-0.8, -0.55], [-0.4, -0.12]],
@@ -367,3 +384,44 @@ G.Viewer.PROFILES = [
     [[0.75, -0.24], [0.25, -0.32], [0.05, -0.78], [-0.45, -0.8], [-0.6, -0.4], [-1, -0.42]],
     [[0.8, -0.32], [0.35, -0.5], [0.15, -1], [-0.35, -1], [-0.5, -0.6], [-1, -0.55]],
 ];
+
+// ===== Arte das naves =====
+// Naves reais do Galactic War. [id, largura, altura] do sprite em assets/naves/top/<id>.webp
+// (vista de cima, fundo transparente, NARIZ APONTANDO PRA DIREITA). A foto do estaleiro fica em assets/naves/foto/<id>.webp.
+// Piratas e Vazio não têm nave própria no jogo original: usam naves "roubadas"/sombrias com tom ajustado.
+G.SHIP_ART = {
+  humanos: { caca: ["artemis", 256, 249], corveta: ["perseu", 209, 256], fragata: ["demeter", 221, 256], destroyer: ["tanatos", 256, 141], cruzador: ["hermes", 256, 199], navemae: ["hercules", 231, 256] },
+  rakshasa: { caca: ["thor", 256, 234], corveta: ["attila", 253, 256], fragata: ["freya", 210, 256], destroyer: ["loki", 256, 143], cruzador: ["tyr", 227, 256], navemae: ["odin", 256, 175] },
+  daharan: { caca: ["osiris", 198, 256], corveta: ["horus", 225, 256], fragata: ["bastet", 256, 246], destroyer: ["nut", 235, 256], cruzador: ["sekmet", 231, 256], navemae: ["neftis", 256, 245] },
+  insecta: { caca: ["formiga", 256, 177], corveta: ["mosca", 212, 256], fragata: ["mosquito", 209, 256], destroyer: ["aranha", 239, 256], cruzador: ["escorpiao", 256, 171], navemae: ["cupim", 256, 248] },
+  mech: { caca: ["caillech", 256, 232], corveta: ["gwynn", 256, 228], fragata: ["lugh", 256, 217], destroyer: ["fea", 211, 256], cruzador: ["scathach", 249, 256], navemae: ["danu", 234, 256] },
+  piratas: { caca: ["cerridwen", 252, 256], corveta: ["isis", 256, 196], fragata: ["zeus", 256, 185], destroyer: ["cernunnos", 256, 159], cruzador: ["anubis", 256, 157], navemae: ["amon-ra", 256, 146] },
+  vazio: { caca: ["heimdall", 185, 256], corveta: ["abelha", 227, 256], fragata: ["vespa", 256, 242], destroyer: ["morrigan", 253, 256], cruzador: ["baldur", 227, 256], navemae: ["rainha", 256, 137] },
+};
+G.ShipArt = {
+  base: "assets/naves/",
+  img: {}, baked: {},
+  info(race, c) { const r = G.SHIP_ART[race] || G.SHIP_ART.piratas; return r && r[c]; },
+  fotoUrl(race, c) { const a = this.info(race, c); return a ? `${this.base}foto/${a[0]}.webp` : ""; },
+  load(id) {
+    let im = this.img[id];
+    if (!im) { im = this.img[id] = new Image(); im.decoding = "async"; im.onerror = () => { im.failed = true; }; im.src = `${this.base}top/${id}.webp`; }
+    return im;
+  },
+  preload(race) { for (const c of G.CLASSES) { const a = this.info(race, c); if (a) this.load(a[0]); } },
+  // sprite pronto com contorno brilhante na cor do time (pré-desenhado 1× por nave+cor)
+  sprite(race, c, col) {
+    const a = this.info(race, c); if (!a) return null;
+    const key = a[0] + col; if (this.baked[key]) return this.baked[key];
+    const im = this.load(a[0]);
+    if (im.failed || !im.complete || !im.naturalWidth) return null;
+    const S = 128 / Math.max(a[1], a[2]), w = Math.round(a[1] * S), h = Math.round(a[2] * S), pad = 8;
+    const cv = document.createElement("canvas"); cv.width = w + pad * 2; cv.height = h + pad * 2;
+    const x = cv.getContext("2d");
+    x.shadowColor = col; x.shadowBlur = 7; x.drawImage(im, pad, pad, w, h); x.drawImage(im, pad, pad, w, h);
+    x.shadowBlur = 0; x.drawImage(im, pad, pad, w, h);
+    return (this.baked[key] = { cv, w, h, long: Math.max(w, h) });
+  },
+  // distância do centro até o nariz (de onde sai o laser)
+  nose(race, c, s) { const a = this.info(race, c); return a ? s * (a[1] / Math.max(a[1], a[2])) : s; },
+};

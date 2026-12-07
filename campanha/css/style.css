@@ -237,10 +237,10 @@ textarea.code { width: 100%; height: 140px; background: var(--bg); color: var(--
   .tick-prog { width: 110px; }
   /* Tabelas largas (estaleiro) rolam dentro do próprio card, não na página inteira */
   .card { overflow-x: auto; }
-  /* esconde Escudo(5) e Ticks(7); a 1ª coluna agora é a miniatura da nave */
-  table.ships th:nth-child(5), table.ships td:nth-child(5), table.ships th:nth-child(7), table.ships td:nth-child(7) { display: none; }
-  .ships td.shipart { width: 46px; }
-  .ship-thumb { width: 42px; height: 32px; }
+  /* esconde Escudo(4) e Ticks(6); a 1ª coluna (Nave) tem a foto dentro */
+  table.ships th:nth-child(4), table.ships td:nth-child(4), table.ships th:nth-child(6), table.ships td:nth-child(6) { display: none; }
+  table.ships td.ship-cell { gap: 6px; }
+  table.ships .ship-foto { width: 64px; height: 48px; }
   .contracts { grid-template-columns: 1fr; }
 }
 
@@ -333,12 +333,8 @@ a.btn { text-decoration: none; }
 .tech-item.mission-hl { outline: 2px solid var(--good); outline-offset: 2px; animation: misspulse 1.2s ease-in-out 3; }
 @keyframes misspulse { 0%,100% { outline-color: var(--good); } 50% { outline-color: transparent; } }
 
-/* ===== Miniatura da nave na lista do Estaleiro ===== */
-.ships td.shipart { width: 60px; padding: 4px 6px; }
-.ship-thumb { width: 54px; height: 40px; display: flex; align-items: center; justify-content: center;
-  background: radial-gradient(circle at 50% 40%, rgba(90,169,255,.14), rgba(16,20,42,.6));
-  border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-.ship-thumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
-.ship-thumb.locked { filter: grayscale(1) brightness(.6); }
-.ship-thumb .thumb-ph { color: var(--muted); font-size: 18px; opacity: .6; }
-.away-list li { align-items: center; }
+/* ===== Foto oficial da nave (lista do Estaleiro + cards da Frota) ===== */
+table.ships td.ship-cell { display: flex; align-items: center; gap: 10px; }
+.ship-foto { width: 96px; height: 72px; object-fit: cover; border-radius: 6px; border: 1px solid #1a2045; background: #050813; flex: none; }
+table.ships tr.locked .ship-foto { filter: grayscale(.6) brightness(.85); }
+.fship .ship-foto { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; margin: 0 0 6px; }
