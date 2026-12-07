@@ -338,3 +338,32 @@ table.ships td.ship-cell { display: flex; align-items: center; gap: 10px; }
 .ship-foto { width: 96px; height: 72px; object-fit: cover; border-radius: 6px; border: 1px solid #1a2045; background: #050813; flex: none; }
 table.ships tr.locked .ship-foto { filter: grayscale(.6) brightness(.85); }
 .fship .ship-foto { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; margin: 0 0 6px; }
+
+/* ===== Aba Missões: sub-abas de trilha ===== */
+.mtracks { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 14px; }
+.mtrack { background: rgba(255,255,255,.04); border: 1px solid var(--line); color: var(--muted);
+  font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 999px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.mtrack:hover { background: rgba(255,255,255,.08); color: var(--text); }
+.mtrack.on { background: var(--accent, #2b6cff); border-color: transparent; color: #fff; }
+.mtrack em { font-style: normal; background: var(--good); color: #04120a; border-radius: 999px; padding: 0 6px; font-size: 11px; font-weight: 700; }
+.mtrack-body > .mlist { list-style: none; margin: 8px 0 0; padding: 0; }
+.mtrack-body .mlist li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.mtrack-body .mlist li:first-child { border-top: 0; }
+.mtrack-body .mlist li.next { background: rgba(79,209,139,.06); }
+.mtrack-body .mi-txt { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.mtrack-body .mi-txt b { font-size: 14px; }
+.mtrack-body .mi-txt small { font-size: 12px; }
+.mtrack-body .mi-rw { color: var(--muted); }
+.mtrack-body .mi-act { flex-shrink: 0; }
+.mtrack-body .mlist li.done .mi-txt b { color: var(--muted); font-weight: 400; }
+.card.extras { margin-top: 16px; }
+.card.extras .mtracks { margin-top: 0; }
+
+/* chips extras de recompensa */
+.cost.ship, .cost.xp, .cost.badge { color: var(--muted); }
+.cost.badge { color: #e8c15a; }
+
+/* emblemas no perfil do Comandante */
+.badges { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.badge-chip { background: rgba(232,193,90,.12); border: 1px solid rgba(232,193,90,.4); color: #e8c15a;
+  border-radius: 999px; padding: 4px 12px; font-size: 13px; }

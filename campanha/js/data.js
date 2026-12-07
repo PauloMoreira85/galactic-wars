@@ -9,6 +9,7 @@ G.LINKS = {
   site: "https://galacticwar.com.br/",
   forum: "https://forum.galacticwar.com.br/",
   whatsapp: "https://chat.whatsapp.com/Jsk9vvRbLHs41oSG8YWSkT",
+  instagram: "https://instagram.com/galacticwar_br",
 };
 
 // Acrescenta UTMs a uma URL (funciona com ou sem query string já existente).

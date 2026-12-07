@@ -9,8 +9,14 @@ G.ui = { tab: "comando", viewer: null };
 const costHtml = (cost) => G.RES.filter((r) => cost[r] > 0)
   .map((r) => `<span class="cost ${G.S.res[r] < cost[r] ? "short" : ""}" title="${G.RES_NAME[r]}"><i class="res-dot ${r}"></i>${G.fmt(cost[r])}</span>`).join(" ");
 const rewardHtml = (rw) => {
+  if (!rw) return "";
   const parts = G.RES.filter((r) => rw[r] > 0).map((r) => `<span class="cost" title="${G.RES_NAME[r]}"><i class="res-dot ${r}"></i>${G.fmt(rw[r])}</span>`);
   if (rw.roids) parts.push(`<span class="cost roid">+${rw.roids} roid${rw.roids > 1 ? "s" : ""}</span>`);
+  if (rw.ships) (G.CLASSES || Object.keys(rw.ships)).forEach((c) => {
+    if (rw.ships[c] > 0) parts.push(`<span class="cost ship">+${rw.ships[c]} ${esc((G.CLASS_NAME && G.CLASS_NAME[c]) || c)}</span>`);
+  });
+  if (rw.xp) parts.push(`<span class="cost xp">+${rw.xp} XP</span>`);
+  if (rw.badge) parts.push(`<span class="cost badge">🏅 ${esc(rw.badge)}</span>`);
   return parts.join(" ");
 };
 const bar = (p, cls = "") => `<div class="bar ${cls}"><div style="width:${Math.max(0, Math.min(100, p * 100))}%"></div></div>`;
@@ -304,8 +310,13 @@ G.tabsNow = () => {
 };
 G.TABS = G.tabsNow(); // compat; render usa tabsNow()
 
-// Quantas missões estão prontas pra coletar (badge na aba).
-G.missionsReadyCount = () => G.visibleMissions().filter((mi) => G.missionReady(mi.id)).length;
+// Quantas missões estão prontas pra coletar (badge na aba) — inclui diárias/semanais.
+G.missionsReadyCount = () => {
+  let n = G.visibleMissions().filter((mi) => !mi.period && G.missionReady(mi.id)).length;
+  if (G.dailyMissionsToday) n += G.dailyMissionsToday().filter((mi) => G.periodMissionDone(mi) && !G.periodMissionClaimed(mi)).length;
+  if (G.weeklyMissions) n += G.weeklyMissions().filter((mi) => G.periodMissionDone(mi) && !G.periodMissionClaimed(mi)).length;
+  return n;
+};
 
 // Troca de aba: marca a flag "visitou aba X" (algumas missões dependem disso),
 // garante a categoria de tech aberta ao destacar, re-checa missões e rola ao topo.
@@ -556,47 +567,118 @@ G.alvosHtml = () => {
   </div>`;
 };
 
-// Aba Missões: capítulo atual + já concluídos. "Coletar recompensa" quando pronta.
+// ---------- helpers de missão (reaproveitados pela aba Missões) ----------
+// Botão à direita de uma missão normal (corrente ou trilha solo).
+G.missRight = (mi) => {
+  const m = G.mState();
+  if (m.claimed[mi.id]) return `<span class="tech-ok">✓ coletada</span>`;
+  if (G.missionReady(mi.id)) return `<button class="btn primary small" data-act="claim" data-id="${mi.id}">🎁 Coletar</button>`;
+  if (mi.type === "honra") {
+    const flag = "honra_" + (mi.link === "whatsapp" ? "whatsapp" : mi.link === "rur" ? "rur_conta" : mi.link === "round" ? "round_conta" : mi.link);
+    return `<button class="btn small" data-act="honra" data-flag="${flag}">Já fiz</button>`;
+  }
+  if (mi.type === "link") return `<a class="btn small primary" data-act="misslink" data-link="${mi.link}" href="${esc(G.utm(G.LINKS[mi.link] || "#", "missao-" + mi.id))}" target="_blank" rel="noopener">Abrir</a>`;
+  if (mi.type === "batalha") return G.campaignBusy() ? `<em>frota a caminho</em>` : `<button class="btn small" data-act="goto" data-tab="missoes-camp">na Campanha ↓</button>`;
+  return `<button class="btn small" data-act="goto" data-tab="${(mi.guide && mi.guide.tab) || "comando"}"${mi.guide && mi.guide.tech ? ` data-tech="${mi.guide.tech}"` : ""}>ir fazer</button>`;
+};
+G.missLi = (mi, right) => {
+  const m = G.mState();
+  const claimed = !!m.claimed[mi.id];
+  const ready = G.missionReady(mi.id);
+  return `<li class="${claimed ? "done" : ready ? "next" : ""}">
+    <div class="mi-txt"><b>${esc(mi.title)}</b><small class="muted">${esc(mi.text || "")}</small>${G.rewardEmpty(mi.reward) ? "" : `<small class="mi-rw">${rewardHtml(mi.reward)}</small>`}</div>
+    <div class="mi-act">${right != null ? right : G.missRight(mi)}</div></li>`;
+};
+
+// Trilhas visíveis (só as que têm missão visível agora).
+G.visibleTracks = () => {
+  const counts = {};
+  for (const mi of G.visibleMissions()) if (!mi.period && mi.track !== "conquista") counts[mi.track] = (counts[mi.track] || 0) + 1;
+  return (G.TRACKS || []).filter((t) => t.key === "principal" ? true : (t.key === "diaria" || t.key === "semanal" || t.key === "conquista") ? true : counts[t.key]);
+};
+// Quantas missões prontas pra coletar numa trilha (pro badge da sub-aba).
+G.trackReady = (key) => {
+  if (key === "diaria") return G.dailyMissionsToday().filter((mi) => G.periodMissionDone(mi) && !G.periodMissionClaimed(mi)).length;
+  if (key === "semanal") return G.weeklyMissions().filter((mi) => G.periodMissionDone(mi) && !G.periodMissionClaimed(mi)).length;
+  const list = key === "principal" ? G.storyMissions() : G.trackMissions(key);
+  return list.filter((mi) => G.missionReady(mi.id)).length;
+};
+// Tempo até a renovação do período (string curta).
+G.periodRenewIn = (period) => {
+  const now = new Date(); let end;
+  if (period === "daily") { end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1); }
+  else { const dow = (now.getDay() + 6) % 7; end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (7 - dow)); }
+  const ms = end - now, h = Math.floor(ms / 3600000), mn = Math.floor((ms % 3600000) / 60000);
+  return h >= 1 ? `${h}h${String(mn).padStart(2, "0")}` : `${mn}min`;
+};
+
+// Card de capítulo (corrente principal).
+G.chapterCard = (cap, open) => {
+  const m = G.mState();
+  const ch = G.CHAPTERS.find((c) => c.id === cap);
+  const items = G.chapterMissions(cap);
+  const claimedN = items.filter((x) => m.claimed[x.id]).length;
+  const cleared = claimedN === items.length && items.length > 0;
+  const readyN = items.filter((x) => G.missionReady(x.id)).length;
+  return `<div class="card chapter ${cleared ? "cleared" : ""}">
+    <button class="chapter-head" data-act="chaptertoggle" data-cap="${cap}">
+      <span class="chapter-caret">${open ? "▾" : "▸"}</span>
+      <b>${cleared ? "🏆 " : ""}Capítulo ${cap} — ${esc(ch ? ch.name : "")}</b>
+      <span class="chapter-sum">${readyN ? `<span class="good">● ${readyN} pra coletar</span>` : ""}<span class="muted small">${claimedN}/${items.length}</span></span>
+    </button>
+    ${open ? `<ol class="mlist">${items.map((mi) => G.missLi(mi)).join("")}</ol>` : ""}
+  </div>`;
+};
+
+// Aba Missões: sub-abas (Campanha + trilhas + Diárias/Semanais + Conquistas).
 G.views.missoes = () => {
-  const S = G.S, m = G.mState();
-  const curCap = m.chapter;
-  // mostra o capítulo atual aberto e os anteriores recolhidos (resumo).
-  const chapterCard = (cap, open) => {
-    const ch = G.CHAPTERS.find((c) => c.id === cap);
-    const items = G.chapterMissions(cap);
-    const claimedN = items.filter((x) => m.claimed[x.id]).length;
-    const cleared = claimedN === items.length;
-    const readyN = items.filter((x) => G.missionReady(x.id)).length;
-    return `<div class="card chapter ${cleared ? "cleared" : ""}">
-      <button class="chapter-head" data-act="chaptertoggle" data-cap="${cap}">
-        <span class="chapter-caret">${open ? "▾" : "▸"}</span>
-        <b>${cleared ? "🏆 " : ""}Capítulo ${cap} — ${esc(ch ? ch.name : "")}</b>
-        <span class="chapter-sum">${readyN ? `<span class="good">● ${readyN} pra coletar</span>` : ""}<span class="muted small">${claimedN}/${items.length}</span></span>
-      </button>
-      ${open ? `<ol class="mlist">${items.map((mi) => {
-        const claimed = !!m.claimed[mi.id];
-        const ready = G.missionReady(mi.id);
-        let right;
-        if (claimed) right = `<span class="tech-ok">✓ coletada</span>`;
-        else if (ready) right = `<button class="btn primary small" data-act="claim" data-id="${mi.id}">🎁 Coletar</button>`;
-        else if (mi.type === "link") right = `<a class="btn small primary" data-act="misslink" data-link="${mi.link}" href="${esc(G.utm(G.LINKS[mi.link], "missao-" + mi.id))}" target="_blank" rel="noopener">Abrir</a>`;
-        else if (mi.type === "batalha") right = G.campaignBusy() ? `<em>frota a caminho</em>` : `<button class="btn small" data-act="goto" data-tab="missoes-camp">na Campanha ↓</button>`;
-        else right = `<button class="btn small" data-act="goto" data-tab="${(mi.guide && mi.guide.tab) || "comando"}"${mi.guide && mi.guide.tech ? ` data-tech="${mi.guide.tech}"` : ""}>ir fazer</button>`;
-        return `<li class="${claimed ? "done" : ready ? "next" : ""}">
+  const m = G.mState();
+  const tracks = G.visibleTracks();
+  const cur = G.ui.missTrack && tracks.some((t) => t.key === G.ui.missTrack) ? G.ui.missTrack : "principal";
+  // barra de sub-abas
+  const tabsBar = `<div class="mtracks">${tracks.map((t) => {
+    const ready = G.trackReady(t.key);
+    return `<button class="mtrack ${cur === t.key ? "on" : ""}" data-act="misstrack" data-track="${t.key}">${esc(t.name)}${ready ? `<em class="good">${ready}</em>` : ""}</button>`;
+  }).join("")}</div>`;
+
+  let body = "";
+  if (cur === "principal") {
+    const curCap = m.chapter;
+    const caps = G.CHAPTER_IDS.filter((cap) => cap <= curCap);
+    const open = G.ui.chapterOpen || {};
+    body = `<p class="muted">Cumpra os objetivos do capítulo em ordem. Quando a missão fica pronta, aparece <b>Coletar</b>. Ao fechar todos os capítulos, esta aba vira <b>Guerra</b>.</p>
+      ${caps.map((cap) => G.chapterCard(cap, cap in open ? open[cap] : cap === curCap)).join("")}
+      <h3 id="missoes-camp">Campanha (batalhas)</h3>
+      ${G.campaignListHtml()}
+      ${G.alvosHtml()}`;
+  } else if (cur === "conquista") {
+    const list = G.trackMissions("conquista").concat(G.visibleMissions().filter((mi) => mi.track === "conquista"));
+    const uniq = [...new Map(list.map((mi) => [mi.id, mi])).values()];
+    const badges = (G.S.badges || []);
+    body = `<p class="muted">Emblemas permanentes do seu Comandante. ${badges.length} conquistado${badges.length === 1 ? "" : "s"}.</p>
+      <ol class="mlist">${uniq.map((mi) => {
+        const got = badges.includes(mi.reward && mi.reward.badge) || !!m.claimed[mi.id];
+        const right = got ? `<span class="tech-ok">🏅 conquistado</span>` : (G.missionReady(mi.id) ? `<button class="btn primary small" data-act="claim" data-id="${mi.id}">🎁 Coletar</button>` : `<span class="muted small">bloqueado</span>`);
+        return G.missLi(mi, right);
+      }).join("")}</ol>`;
+  } else if (cur === "diaria" || cur === "semanal") {
+    const list = cur === "diaria" ? G.dailyMissionsToday() : G.weeklyMissions();
+    body = `<p class="muted">${cur === "diaria" ? "3 missões por dia." : "Missões da semana."} Renovam em <b>${G.periodRenewIn(cur === "diaria" ? "daily" : "weekly")}</b>.</p>
+      <ol class="mlist">${list.map((mi) => {
+        const done = G.periodMissionDone(mi), claimed = G.periodMissionClaimed(mi);
+        const right = claimed ? `<span class="tech-ok">✓ coletada</span>` : (done ? `<button class="btn primary small" data-act="claimperiod" data-id="${mi.id}">🎁 Coletar</button>` : `<button class="btn small" data-act="goto" data-tab="${(mi.guide && mi.guide.tab) || "comando"}">ir fazer</button>`);
+        return `<li class="${claimed ? "done" : done ? "next" : ""}">
           <div class="mi-txt"><b>${esc(mi.title)}</b><small class="muted">${esc(mi.text || "")}</small>${G.rewardEmpty(mi.reward) ? "" : `<small class="mi-rw">${rewardHtml(mi.reward)}</small>`}</div>
           <div class="mi-act">${right}</div></li>`;
-      }).join("")}</ol>` : ""}
-    </div>`;
-  };
-  const caps = G.CHAPTER_IDS.filter((cap) => cap <= curCap);
-  const open = G.ui.chapterOpen || {};
-  return `
-  <h2>Missões</h2>
-  <p class="muted">Cumpra os objetivos do capítulo em ordem. Quando a missão fica pronta, aparece <b>Coletar</b>. Ao fechar todos os capítulos, esta aba vira <b>Guerra</b>.</p>
-  ${caps.map((cap) => chapterCard(cap, cap in open ? open[cap] : cap === curCap)).join("")}
-  <h3 id="missoes-camp">Campanha (batalhas)</h3>
-  ${G.campaignListHtml()}
-  ${G.alvosHtml()}`;
+      }).join("")}</ol>`;
+  } else {
+    const t = (G.TRACKS || []).find((x) => x.key === cur);
+    const list = G.trackMissions(cur);
+    body = `<p class="muted">${esc(t ? t.desc : "")}</p>
+      <ol class="mlist">${list.map((mi) => G.missLi(mi)).join("")}</ol>`;
+  }
+
+  return `<h2>Missões</h2>${tabsBar}<div class="mtrack-body">${body}</div>`;
 };
 
 // Lista dos setores da campanha (usada em Missões).
@@ -632,7 +714,42 @@ G.views.guerra = () => {
     <div class="row"><a class="btn small primary" data-act="misslink" data-link="rur" href="${esc(G.utm(G.LINKS.rur, "guerra"))}" target="_blank" rel="noopener">Jogar o RUR</a>
       <a class="btn small" data-act="misslink" data-link="round" href="${esc(G.utm(G.LINKS.round, "guerra"))}" target="_blank" rel="noopener">Round clássico</a></div>
   </div>
-  ${G.alvosHtml()}`;
+  ${G.alvosHtml()}
+  ${G.guerraExtrasHtml()}`;
+};
+
+// Extras na aba Guerra: trilhas paralelas, diárias/semanais e conquistas que
+// seguem valendo depois que a corrente acaba.
+G.guerraExtrasHtml = () => {
+  const tracks = (G.visibleTracks ? G.visibleTracks() : []).filter((t) => t.key !== "principal");
+  if (!tracks.length) return "";
+  const cur = G.ui.missTrack && tracks.some((t) => t.key === G.ui.missTrack) ? G.ui.missTrack : tracks[0].key;
+  const bar = `<div class="mtracks">${tracks.map((t) => {
+    const ready = G.trackReady(t.key);
+    return `<button class="mtrack ${cur === t.key ? "on" : ""}" data-act="misstrack" data-track="${t.key}">${esc(t.name)}${ready ? `<em class="good">${ready}</em>` : ""}</button>`;
+  }).join("")}</div>`;
+  let body = "";
+  if (cur === "diaria" || cur === "semanal") {
+    const list = cur === "diaria" ? G.dailyMissionsToday() : G.weeklyMissions();
+    body = `<p class="muted">Renovam em <b>${G.periodRenewIn(cur === "diaria" ? "daily" : "weekly")}</b>.</p>
+      <ol class="mlist">${list.map((mi) => {
+        const done = G.periodMissionDone(mi), claimed = G.periodMissionClaimed(mi);
+        const right = claimed ? `<span class="tech-ok">✓ coletada</span>` : (done ? `<button class="btn primary small" data-act="claimperiod" data-id="${mi.id}">🎁 Coletar</button>` : `<button class="btn small" data-act="goto" data-tab="${(mi.guide && mi.guide.tab) || "comando"}">ir fazer</button>`);
+        return `<li class="${claimed ? "done" : done ? "next" : ""}"><div class="mi-txt"><b>${esc(mi.title)}</b><small class="muted">${esc(mi.text || "")}</small>${G.rewardEmpty(mi.reward) ? "" : `<small class="mi-rw">${rewardHtml(mi.reward)}</small>`}</div><div class="mi-act">${right}</div></li>`;
+      }).join("")}</ol>`;
+  } else if (cur === "conquista") {
+    const uniq = [...new Map(G.visibleMissions().filter((mi) => mi.track === "conquista").map((mi) => [mi.id, mi])).values()];
+    const badges = (G.S.badges || []), m = G.mState();
+    body = `<ol class="mlist">${uniq.map((mi) => {
+      const got = badges.includes(mi.reward && mi.reward.badge) || !!m.claimed[mi.id];
+      const right = got ? `<span class="tech-ok">🏅 conquistado</span>` : (G.missionReady(mi.id) ? `<button class="btn primary small" data-act="claim" data-id="${mi.id}">🎁 Coletar</button>` : `<span class="muted small">bloqueado</span>`);
+      return G.missLi(mi, right);
+    }).join("")}</ol>`;
+  } else {
+    const t = (G.TRACKS || []).find((x) => x.key === cur);
+    body = `<p class="muted">${esc(t ? t.desc : "")}</p><ol class="mlist">${G.trackMissions(cur).map((mi) => G.missLi(mi)).join("")}</ol>`;
+  }
+  return `<div class="card extras"><h3>Extras</h3>${bar}<div class="mtrack-body">${body}</div></div>`;
 };
 
 G.views.relatorios = () => {
@@ -659,6 +776,8 @@ G.views.comandante = () => {
       <p>Ticks jogados: ${S.tick}</p>
     </div>
   </div>
+  ${(S.badges && S.badges.length) ? `<div class="card"><h3>Emblemas <small class="muted">${S.badges.length}</small></h3>
+    <div class="badges">${S.badges.map((b) => `<span class="badge-chip">🏅 ${esc(b)}</span>`).join("")}</div></div>` : ""}
   <div class="card"><h3>Save</h3>
     <p class="muted">O jogo salva sozinho a cada ação neste navegador. Para levar a outro aparelho ou guardar um backup, exporte o código.</p>
     <div class="row"><button class="btn" data-act="export">Exportar save</button><button class="btn ghost" data-act="title">Voltar ao menu</button></div>
@@ -917,6 +1036,21 @@ document.addEventListener("click", (e) => {
       const cap = +el.dataset.cap;
       G.ui.chapterOpen = G.ui.chapterOpen || {};
       G.ui.chapterOpen[cap] = !G.ui.chapterOpen[cap];
+      G.render();
+      break;
+    }
+    case "misstrack": G.ui.missTrack = el.dataset.track; G.render(); break;
+    case "claimperiod": {
+      if (G.claimPeriodMission && G.claimPeriodMission(el.dataset.id)) {
+        const mi = G.MISSION_BY_ID[el.dataset.id];
+        G.toast(`🎁 ${mi ? mi.title : "Missão"} — recompensa coletada!`, "good");
+        G.render();
+      }
+      break;
+    }
+    case "honra": {
+      if (G.setFlag) G.setFlag(el.dataset.flag);
+      G.toast("Confirmado. Recompensa liberada!", "good");
       G.render();
       break;
     }
