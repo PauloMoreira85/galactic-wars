@@ -73,12 +73,15 @@ G.SHIP = {
   cruzador:  { atk: 150, hull: 320, shield: 110, cost: { metalium: 32000,  carbonum: 18000, plutonium: 6000 },  ticks: 6 },
   navemae:   { atk: 400, hull: 900, shield: 320, cost: { metalium: 100000, carbonum: 60000, plutonium: 24000 }, ticks: 10 },
 };
+// Nomes CANÔNICOS por classe (docs/tabela_naves_canon_av.csv): 1 nave por classe
+// de cada raça, na ordem de poder. Humanos = mitologia grega; Rakshasa = nórdica
+// (Thor é CAÇA, Loki é DESTROYER, Odin é NAVE-MÃE); Daharan = egípcia; mech = celta.
 G.SHIP_NAMES = {
-  humanos:  { caca: "Hermes", corveta: "Apolo", fragata: "Ares", destroyer: "Tânatos", cruzador: "Vulcano", navemae: "Hades" },
-  rakshasa: { caca: "Loki", corveta: "Heimdall", fragata: "Njord", destroyer: "Frigg", cruzador: "Thor", navemae: "Odin" },
-  daharan:  { caca: "Bastet", corveta: "Tóth", fragata: "Hórus", destroyer: "Set", cruzador: "Anúbis", navemae: "Rá" },
-  insecta:  { caca: "Formiga", corveta: "Vespa", fragata: "Gafanhoto", destroyer: "Louva-Deus", cruzador: "Escorpião", navemae: "Rainha" },
-  mech:     { caca: "Autômato", corveta: "Sentinela", fragata: "Forja", destroyer: "Titã", cruzador: "Colosso", navemae: "Núcleo-Mãe" },
+  humanos:  { caca: "Artemis", corveta: "Perseu", fragata: "Deméter", destroyer: "Tânatos", cruzador: "Hermes", navemae: "Hércules" },
+  rakshasa: { caca: "Thor", corveta: "Átila", fragata: "Freya", destroyer: "Loki", cruzador: "Tyr", navemae: "Odin" },
+  daharan:  { caca: "Osíris", corveta: "Hórus", fragata: "Bastet", destroyer: "Nut", cruzador: "Sekmet", navemae: "Néftis" },
+  insecta:  { caca: "Formiga", corveta: "Mosca", fragata: "Mosquito", destroyer: "Aranha", cruzador: "Escorpião", navemae: "Cupim" },
+  mech:     { caca: "Caillech", corveta: "Gwynn", fragata: "Lugh", destroyer: "Fea", cruzador: "Scathach", navemae: "Danu" },
   piratas:  { caca: "Saqueador", corveta: "Corsário", fragata: "Bucaneiro", destroyer: "Flibusteiro", cruzador: "Galeão", navemae: "Leviatã" },
   vazio:    { caca: "Sombra", corveta: "Eco", fragata: "Espectro", destroyer: "Abismo", cruzador: "Eclipse", navemae: "Arauto do Vazio" },
 };
