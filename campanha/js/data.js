@@ -212,6 +212,13 @@ G.techCost = (key) => {
 };
 G.techTicks = (key) => G.TECH_BY_KEY[key].ticks;
 G.techDone = (key) => G.techLevel(key) >= 1;
+// Iniciado = em andamento (na fila certa) ou já concluído. Usado pelas missões "Inicie X".
+G.techStarted = (key) => {
+  if (G.techDone(key)) return true;
+  const S = G.S; if (!S) return false;
+  const job = S[G.techQueueKey(key)];
+  return !!job && job.key === key;
+};
 G.techIsBuilding = (key) => { const t = G.TECH_BY_KEY[key]; return !!t && t.kind === "building"; };
 // Fila usada por este item: construção e pesquisa correm em paralelo (filas separadas).
 G.techQueueKey = (key) => (G.techIsBuilding(key) ? "building" : "research");
@@ -290,3 +297,142 @@ G.CONTRACT_TYPES = [
   { key: "base", name: "Assalto a Base", text: "Uma base avançada de {f}. Alto risco, alta recompensa.", res: 1.8, roids: 1, harder: 1.4 },
   { key: "resgate", name: "Resgate", text: "Cientistas presos por {f}. Traga-os de volta (rende Plutonium).", res: 1.0, roids: 0, plut: true },
 ];
+
+// ===== Sistema de missões (objetivos em capítulos) =====
+// A aba Missões mostra um capítulo por vez. Quando a missão fica pronta, aparece
+// "Coletar recompensa". Quando TODAS acabam, a aba vira "Guerra" (só ataque/defesa).
+// As 20 batalhas da campanha entram como missões do tipo "batalha" (check: camp >= N).
+// `online: true` = precisa de backend; fica escondida até a Fase 2/3 existir.
+
+G.CHAPTERS = [
+  { id: 1,  name: "Primeiros passos", reward: { metalium: 10000, carbonum: 6000, plutonium: 2000 } },
+  { id: 2,  name: "Economia",          reward: { metalium: 40000, carbonum: 30000, plutonium: 10000 } },
+  { id: 3,  name: "Estaleiro e frota", reward: { metalium: 30000, ships: { fragata: 3 } } },
+  { id: 4,  name: "Cinturão e Nebulosa", reward: { metalium: 50000, carbonum: 30000, plutonium: 20000 } },
+  { id: 5,  name: "Deslocamento",      reward: { plutonium: 30000, roids: 3 } },
+  { id: 6,  name: "Inteligência e Sabotagem", reward: { metalium: 50000, carbonum: 50000 } },
+  { id: 7,  name: "Comunidade e funil", reward: { metalium: 50000, roids: 5 } },
+  { id: 9,  name: "Fronteira e Vazio", reward: { metalium: 60000, ships: { cruzador: 1 } } },
+  { id: 10, name: "Lenda",             reward: { metalium: 100000, plutonium: 50000 } },
+];
+
+// Helpers de verificação (recebem S = G.S).
+G._totalShips = (cls) => {
+  const S = G.S; let n = (S.home[cls] || 0);
+  for (const f of S.fleets) n += (f.ships[cls] || 0);
+  for (const b of S.build) if (b.cls === cls) n += b.n;
+  return n;
+};
+G._fleetPower = () => {
+  const mods = G.raceMods(); let p = G.power(G.S.home, mods);
+  for (const f of G.S.fleets) p += G.power(f.ships, mods);
+  return p;
+};
+G._prodTotal = () => { const p = G.production(); return G.RES.reduce((t, r) => t + p[r], 0); };
+G._queueTypes = () => new Set(G.S.build.map((b) => b.cls)).size;
+G._f = (k) => !!(G.S.flags && G.S.flags[k]); // flag de evento
+
+G.MISSIONS = [
+  // --- Capítulo 1: Primeiros passos ---
+  { id: "m001", cap: 1, title: "Seu planeta", text: "Abra a aba Roids e conheça seu planeta.", guide: { tab: "planeta" }, check: () => G._f("visitTab_planeta"), reward: { metalium: 1000 } },
+  { id: "m002", cap: 1, title: "Mais minério", text: "Produza roids até ter 5 de Metalium.", guide: { tab: "planeta" }, check: (S) => S.roids.metalium >= 5, reward: { metalium: 1500, carbonum: 1000 } },
+  { id: "m003", cap: 1, title: "Primeira obra", text: "Inicie a Fundição de Metalium na aba Pesquisa.", guide: { tab: "pesquisa", tech: "centroMineracao" }, check: () => G.techStarted("centroMineracao"), reward: { carbonum: 2000 } },
+  { id: "m004", cap: 1, title: "Primeiro estudo", text: "Inicie a pesquisa Propulsores de alta velocidade. Pesquisa e obra rodam ao mesmo tempo.", guide: { tab: "pesquisa", tech: "mecanicaQuantica" }, check: () => G.techStarted("mecanicaQuantica"), reward: { metalium: 1500, carbonum: 1500 } },
+  { id: "m005", cap: 1, title: "Estaleiro ligado", text: "Coloque 3 Caças na fila do Estaleiro.", guide: { tab: "estaleiro" }, check: () => G._totalShips("caca") >= 9, reward: { ships: { caca: 2 } } },
+  { id: "m006", cap: 1, title: "Batalha: Patrulha de Rotina", type: "batalha", text: "Vença a primeira missão do Cinturão.", guide: { tab: "missoes" }, check: (S) => S.camp >= 1, reward: { metalium: 3000, carbonum: 2000 } },
+  { id: "m007", cap: 1, title: "Leia o relatório", text: "Abra um relatório de batalha.", guide: { tab: "relatorios" }, check: () => G._f("readReport"), reward: { xp: 50 } },
+  { id: "m008", cap: 1, title: "A obra ficou pronta", text: "Conclua a Fundição de Metalium (+3.000 Metalium/tick).", guide: { tab: "pesquisa", tech: "centroMineracao" }, check: () => G.techDone("centroMineracao"), reward: { carbonum: 2000 } },
+  { id: "m009", cap: 1, title: "Linha de Carbonum", text: "Inicie o Desenvolvimento de Carbonum.", guide: { tab: "pesquisa", tech: "extracaoCristal" }, check: () => G.techStarted("extracaoCristal"), reward: { metalium: 2500 } },
+  { id: "m010", cap: 1, title: "Batalha: Comboio Roubado", type: "batalha", text: "Recupere o cargueiro de Carbonum.", guide: { tab: "missoes" }, check: (S) => S.camp >= 2, reward: { carbonum: 6000 } },
+  { id: "m011", cap: 1, title: "Defenda o planeta", text: "Segure um ataque ao seu planeta. Deixe naves em casa.", check: (S) => S.stats.raidsHeld >= 1, reward: { ships: { caca: 3 }, metalium: 3000 } },
+  { id: "m012", cap: 1, title: "15 roids", text: "Tenha 15 roids no total.", guide: { tab: "planeta" }, check: () => G.totalRoids() >= 15, reward: { metalium: 5000, carbonum: 3000 } },
+
+  // --- Capítulo 2: Economia ---
+  { id: "m013", cap: 2, title: "Extração de Carbonum", text: "Conclua a Extração de Carbonum.", guide: { tab: "pesquisa", tech: "minaCristal" }, check: () => G.techDone("minaCristal"), reward: { metalium: 6000 } },
+  { id: "m014", cap: 2, title: "Tecnologia Taakh", text: "Inicie o Estudo da Tecnologia Nuclear Taakh.", guide: { tab: "pesquisa", tech: "fusaoEonio" }, check: () => G.techStarted("fusaoEonio"), reward: { metalium: 8000, carbonum: 8000 } },
+  { id: "m015", cap: 2, title: "Reator de geração rápida", text: "Conclua o Reator de geração rápida (libera Plutônium).", guide: { tab: "pesquisa", tech: "labEonio" }, check: () => G.techDone("labEonio"), reward: { metalium: 10000, carbonum: 10000 } },
+  { id: "m016", cap: 2, title: "Cofre cheio", text: "Tenha 30.000 Metalium ao mesmo tempo.", check: (S) => S.res.metalium >= 30000, reward: { roids: 2 } },
+  { id: "m017", cap: 2, title: "Produção de 10 mil", text: "Chegue a 10.000 de produção total por tick.", guide: { tab: "planeta" }, check: () => G._prodTotal() >= 10000, reward: { plutonium: 8000 } },
+  { id: "m018", cap: 2, title: "20 roids", text: "Tenha 20 roids no total.", guide: { tab: "planeta" }, check: () => G.totalRoids() >= 20, reward: { metalium: 12000 } },
+  { id: "m019", cap: 2, title: "Ruptura nuclear", text: "Conclua a Ruptura nuclear de baixo custo.", guide: { tab: "pesquisa", tech: "recursosProfundidade" }, check: () => G.techDone("recursosProfundidade"), reward: { carbonum: 15000 } },
+  { id: "m020", cap: 2, title: "Mini aceleradores", text: "Conclua os Mini aceleradores de transmutação (+25.000 Metalium/tick).", guide: { tab: "pesquisa", tech: "minaProfundaMetal" }, check: () => G.techDone("minaProfundaMetal"), reward: { carbonum: 20000, plutonium: 10000 } },
+  { id: "m021", cap: 2, title: "25 roids", text: "Tenha 25 roids no total.", guide: { tab: "planeta" }, check: () => G.totalRoids() >= 25, reward: { roids: 3 } },
+  { id: "m022", cap: 2, title: "Produção de 40 mil", text: "Chegue a 40.000 de produção total por tick.", check: () => G._prodTotal() >= 40000, reward: { metalium: 30000, carbonum: 20000 } },
+
+  // --- Capítulo 3: Estaleiro e frota ---
+  { id: "m023", cap: 3, title: "Múltiplos Propulsores", text: "Pesquise o Sistema de Múltiplos Propulsores.", guide: { tab: "pesquisa", tech: "pesqMultiplosPropulsores" }, check: () => G.techDone("pesqMultiplosPropulsores"), reward: { metalium: 5000, carbonum: 5000 } },
+  { id: "m024", cap: 3, title: "Fábrica de Corvetas", text: "Construa a Fabricação de Corvetas.", guide: { tab: "pesquisa", tech: "producaoCorvetas" }, check: () => G.techDone("producaoCorvetas"), reward: { ships: { corveta: 2 } } },
+  { id: "m025", cap: 3, title: "Esquadrão", text: "Tenha 10 Corvetas (casa + frotas + fila).", guide: { tab: "estaleiro" }, check: () => G._totalShips("corveta") >= 10, reward: { metalium: 10000 } },
+  { id: "m026", cap: 3, title: "Ampliação de Fuselagem", text: "Pesquise a Ampliação de Fuselagem.", guide: { tab: "pesquisa", tech: "pesqFuselagem" }, check: () => G.techDone("pesqFuselagem"), reward: { carbonum: 10000 } },
+  { id: "m027", cap: 3, title: "Fábrica de Fragatas", text: "Construa a Fabricação de Fragatas.", guide: { tab: "pesquisa", tech: "montagemFragatas" }, check: () => G.techDone("montagemFragatas"), reward: { ships: { fragata: 2 } } },
+  { id: "m028", cap: 3, title: "Frota de 500", text: "Chegue a 500 de poder de frota total.", check: () => G._fleetPower() >= 500, reward: { metalium: 15000, carbonum: 10000 } },
+  { id: "m029", cap: 3, title: "Sistema múltiplo de armas", text: "Pesquise o Sistema múltiplo de armas.", guide: { tab: "pesquisa", tech: "pesqMultiploArmas" }, check: () => G.techDone("pesqMultiploArmas"), reward: { carbonum: 20000 } },
+  { id: "m030", cap: 3, title: "Fábrica de Destroyers", text: "Construa a Fabricação de Destroyers.", guide: { tab: "pesquisa", tech: "fabricaDestroyers" }, check: () => G.techDone("fabricaDestroyers"), reward: { ships: { destroyer: 1 } } },
+  { id: "m031", cap: 3, title: "Linha pesada", text: "Tenha 5 Destroyers.", guide: { tab: "estaleiro" }, check: () => G._totalShips("destroyer") >= 5, reward: { metalium: 25000, plutonium: 10000 } },
+  { id: "m032", cap: 3, title: "Fila organizada", text: "Tenha 3 tipos de nave na fila do estaleiro ao mesmo tempo.", guide: { tab: "estaleiro" }, check: () => G._queueTypes() >= 3, reward: { metalium: 10000, carbonum: 10000 } },
+
+  // --- Capítulo 4: Batalha — Cinturão de Órion e Nebulosa Vespa ---
+  { id: "m033", cap: 4, title: "Batalha: O Esconderijo", type: "batalha", text: "Ataque a base pirata no asteroide.", guide: { tab: "missoes" }, check: (S) => S.camp >= 3, reward: {} },
+  { id: "m034", cap: 4, title: "Batalha: Contra-ataque", type: "batalha", text: "Intercepte a frota pirata.", guide: { tab: "missoes" }, check: (S) => S.camp >= 4, reward: {} },
+  { id: "m035", cap: 4, title: "Chefe: Capitão Barba-de-Ferro", type: "batalha", text: "Derrube o líder pirata.", guide: { tab: "missoes" }, check: (S) => S.camp >= 5, reward: {} },
+  { id: "m036", cap: 4, title: "Caçador de contratos", text: "Vença 3 contratos (Alvos).", check: (S) => (S.stats.contractWins || 0) >= 3, reward: { metalium: 10000, carbonum: 10000 } },
+  { id: "m037", cap: 4, title: "Sem baixas", text: "Vença uma batalha sem perder nenhuma nave.", check: () => G._f("flawlessWin"), reward: { plutonium: 15000 } },
+  { id: "m038", cap: 4, title: "Batalha: Batedores", type: "batalha", text: "Expulse os batedores do enxame.", guide: { tab: "missoes" }, check: (S) => S.camp >= 6, reward: {} },
+  { id: "m039", cap: 4, title: "Batalha: Ninho Menor", type: "batalha", text: "Destrua o ninho Insecta.", guide: { tab: "missoes" }, check: (S) => S.camp >= 7, reward: {} },
+  { id: "m040", cap: 4, title: "Muralha", text: "Segure 5 ataques ao planeta no total.", check: (S) => S.stats.raidsHeld >= 5, reward: { ships: { corveta: 5 } } },
+  { id: "m041", cap: 4, title: "Batalha: Chuva de Vespas", type: "batalha", text: "Segure a onda de Vespas.", guide: { tab: "missoes" }, check: (S) => S.camp >= 8, reward: {} },
+  { id: "m042", cap: 4, title: "Batalha: Colmeia Mineral", type: "batalha", text: "Tome o campo de roids do enxame.", guide: { tab: "missoes" }, check: (S) => S.camp >= 9, reward: {} },
+  { id: "m043", cap: 4, title: "200 abates", text: "Abata 200 naves inimigas no total.", check: (S) => S.stats.killed >= 200, reward: { metalium: 30000 } },
+  { id: "m044", cap: 4, title: "Chefe: A Rainha", type: "batalha", text: "Elimine a Rainha do enxame.", guide: { tab: "missoes" }, check: (S) => S.camp >= 10, reward: {} },
+
+  // --- Capítulo 5: Deslocamento ---
+  { id: "m045", cap: 5, title: "Viagem de alta velocidade", text: "Construa a Viagem de alta velocidade (−1 tick de viagem).", guide: { tab: "pesquisa", tech: "geradorSubvacuo" }, check: () => G.techDone("geradorSubvacuo"), reward: { carbonum: 10000 } },
+  { id: "m046", cap: 5, title: "Queima de anti-plutônium", text: "Pesquise a Queima de anti-plutônium.", guide: { tab: "pesquisa", tech: "geracaoPortais" }, check: () => G.techDone("geracaoPortais"), reward: { metalium: 15000 } },
+  { id: "m047", cap: 5, title: "Propulsores de Anti-matéria", text: "Construa os Propulsores de Anti-matéria (−2 ticks de viagem).", guide: { tab: "pesquisa", tech: "reguladorPortais" }, check: () => G.techDone("reguladorPortais"), reward: { carbonum: 20000 } },
+  { id: "m048", cap: 5, title: "Duas frentes", text: "Tenha 2 frotas fora ao mesmo tempo.", check: (S) => S.fleets.length >= 2, reward: { metalium: 20000 } },
+  { id: "m049", cap: 5, title: "Hiper computadores", text: "Pesquise os Hiper computadores.", guide: { tab: "pesquisa", tech: "dobrasEspaciais" }, check: () => G.techDone("dobrasEspaciais"), reward: { plutonium: 25000 } },
+  { id: "m050", cap: 5, title: "Saltos espaciais", text: "Construa os Saltos espaciais.", guide: { tab: "pesquisa", tech: "estabilizadorVortex" }, check: () => G.techDone("estabilizadorVortex"), reward: { metalium: 40000, carbonum: 40000 } },
+
+  // --- Capítulo 6: Inteligência e Sabotagem ---
+  { id: "m051", cap: 6, title: "Escola de Espionagem", text: "Pesquise a Escola de Espionagem.", guide: { tab: "pesquisa", tech: "pesqEscolaEspionagem" }, check: () => G.techDone("pesqEscolaEspionagem"), reward: { metalium: 5000, carbonum: 5000 } },
+  { id: "m052", cap: 6, title: "Central de Inteligência", text: "Construa a Central de Inteligência.", guide: { tab: "pesquisa", tech: "centralInteligencia" }, check: () => G.techDone("centralInteligencia"), reward: { carbonum: 10000 } },
+  { id: "m053", cap: 6, title: "Treinamento padrão", text: "Pesquise o Treinamento padrão de agentes.", guide: { tab: "pesquisa", tech: "pesqTreinamentoPadrao" }, check: () => G.techDone("pesqTreinamentoPadrao"), reward: { plutonium: 10000 } },
+  { id: "m054", cap: 6, title: "Serviço Secreto", text: "Construa a Formação do Serviço Secreto.", guide: { tab: "pesquisa", tech: "servicoSecreto" }, check: () => G.techDone("servicoSecreto"), reward: { metalium: 20000 } },
+  { id: "m055", cap: 6, title: "Táticas de Sabotagem", text: "Pesquise as Táticas de Sabotagem.", guide: { tab: "pesquisa", tech: "pesqTaticasSabotagem" }, check: () => G.techDone("pesqTaticasSabotagem"), reward: { metalium: 5000, carbonum: 5000 } },
+  { id: "m056", cap: 6, title: "Sistemas de Mineração", text: "Construa os Sistemas de Mineração (sabotagem).", guide: { tab: "pesquisa", tech: "sabSistemasMineracao" }, check: () => G.techDone("sabSistemasMineracao"), reward: { carbonum: 10000 } },
+  { id: "m057", cap: 6, title: "Estudo de produção", text: "Pesquise o Estudo de produção (sabotagem).", guide: { tab: "pesquisa", tech: "pesqEstudoProducao" }, check: () => G.techDone("pesqEstudoProducao"), reward: { plutonium: 20000 } },
+  { id: "m058", cap: 6, title: "Equipe de Produção", text: "Construa a Equipe de Produção (sabotagem).", guide: { tab: "pesquisa", tech: "sabEquipeProducao" }, check: () => G.techDone("sabEquipeProducao"), reward: { metalium: 25000 } },
+  { id: "m059", cap: 6, title: "Agentes Militares", text: "Construa os Agentes Militares (inteligência).", guide: { tab: "pesquisa", tech: "agentesMilitares" }, check: () => G.techDone("agentesMilitares"), reward: { carbonum: 30000 } },
+  { id: "m060", cap: 6, title: "Infiltração na Inteligência", text: "Construa a Infiltração na Inteligência (sabotagem).", guide: { tab: "pesquisa", tech: "sabInfiltracao" }, check: () => G.techDone("sabInfiltracao"), reward: { metalium: 30000, carbonum: 30000 } },
+
+  // --- Capítulo 7: Comunidade e funil (só as de clique entram na Fase 1) ---
+  { id: "m061", cap: 7, title: "Entre no grupo do WhatsApp", type: "link", link: "whatsapp", text: "Entre no grupo do WhatsApp — é lá que a galera marca as partidas.", check: () => G._f("clicked_whatsapp"), reward: { metalium: 20000, carbonum: 20000, plutonium: 10000 } },
+  { id: "m062", cap: 7, title: "Passe no fórum", type: "link", link: "forum", text: "Dê uma passada no fórum da comunidade.", check: () => G._f("clicked_forum"), reward: { metalium: 10000 } },
+  { id: "m063", cap: 7, title: "Experimente o RUR", type: "link", link: "rur", text: "Jogue uma partida do RUR, o round rápido do multiplayer.", check: () => G._f("clicked_rur"), reward: { ships: { fragata: 5 } } },
+  { id: "m067", cap: 7, title: "Conta no round clássico", type: "link", link: "round", text: "Crie sua conta no round clássico do Galactic War.", check: () => G._f("clicked_round"), reward: { ships: { destroyer: 3 } } },
+
+  // --- Capítulo 9: Fronteira de Ferro e O Vazio ---
+  { id: "m079", cap: 9, title: "Armas de alto impacto", text: "Pesquise as Armas de alto impacto.", guide: { tab: "pesquisa", tech: "pesqAltoImpacto" }, check: () => G.techDone("pesqAltoImpacto"), reward: { carbonum: 30000 } },
+  { id: "m080", cap: 9, title: "Fábrica de Cruzadores", text: "Construa a Fabricação de Cruzadores.", guide: { tab: "pesquisa", tech: "industriaCruzadores" }, check: () => G.techDone("industriaCruzadores"), reward: { ships: { cruzador: 1 } } },
+  { id: "m081a", cap: 9, title: "Batalha: Sinal Estranho", type: "batalha", text: "Rastreie a sonda Mech.", guide: { tab: "missoes" }, check: (S) => S.camp >= 11, reward: {} },
+  { id: "m081b", cap: 9, title: "Batalha: Fábrica Abandonada", type: "batalha", text: "Desligue a fábrica Mech.", guide: { tab: "missoes" }, check: (S) => S.camp >= 12, reward: {} },
+  { id: "m081c", cap: 9, title: "Batalha: Os Assimilados", type: "batalha", text: "Rompa a passagem guardada pelos Assimilados.", guide: { tab: "missoes" }, check: (S) => S.camp >= 13, reward: {} },
+  { id: "m081d", cap: 9, title: "Batalha: Linha de Montagem", type: "batalha", text: "Destrua a linha de montagem Mech.", guide: { tab: "missoes" }, check: (S) => S.camp >= 14, reward: {} },
+  { id: "m082", cap: 9, title: "Chefe: O Núcleo", type: "batalha", text: "Desligue o Núcleo-Mãe renegado.", guide: { tab: "missoes" }, check: (S) => S.camp >= 15, reward: {} },
+  { id: "m083", cap: 9, title: "Cidades espaciais + Naves-Mãe", text: "Construa a Fabricação de Naves Mãe.", guide: { tab: "pesquisa", tech: "estaleirosOrbitais" }, check: () => G.techDone("estaleirosOrbitais"), reward: { ships: { navemae: 1 } } },
+  { id: "m084a", cap: 9, title: "Batalha: Silêncio no Rádio", type: "batalha", text: "Investigue as colônias caladas.", guide: { tab: "missoes" }, check: (S) => S.camp >= 16, reward: {} },
+  { id: "m084b", cap: 9, title: "Batalha: Sombras", type: "batalha", text: "Enfrente as naves do Vazio.", guide: { tab: "missoes" }, check: (S) => S.camp >= 17, reward: {} },
+  { id: "m084c", cap: 9, title: "Batalha: O Portal", type: "batalha", text: "Proteja os engenheiros no portal.", guide: { tab: "missoes" }, check: (S) => S.camp >= 18, reward: {} },
+  { id: "m084d", cap: 9, title: "Batalha: Eclipse", type: "batalha", text: "Enfrente a frota principal do Vazio.", guide: { tab: "missoes" }, check: (S) => S.camp >= 19, reward: {} },
+  { id: "m085", cap: 9, title: "Chefe: Arauto do Vazio", type: "batalha", text: "Derrote o Arauto do Vazio.", guide: { tab: "missoes" }, check: (S) => S.camp >= 20, reward: {} },
+
+  // --- Capítulo 10: Lenda ---
+  { id: "m086", cap: 10, title: "Mineração completa", text: "Conclua o Reator residual de Plutônium (fim da linha de Mineração).", guide: { tab: "pesquisa", tech: "labReforcado" }, check: () => G.techDone("labReforcado"), reward: { plutonium: 100000 } },
+  { id: "m087", cap: 10, title: "Lenda Galáctica", text: "Chegue ao nível 11.", check: (S) => S.level >= 11, reward: {} },
+];
+
+// online:true é escondida enquanto não há backend. Cap 8 (aliança) é todo online → fica fora por ora.
+G.visibleMissions = () => G.MISSIONS.filter((m) => !m.online);
+G.MISSION_BY_ID = Object.fromEntries(G.MISSIONS.map((m) => [m.id, m]));
+G.chapterMissions = (cap) => G.visibleMissions().filter((m) => m.cap === cap);
+G.CHAPTER_IDS = [...new Set(G.visibleMissions().map((m) => m.cap))].sort((a, b) => a - b);

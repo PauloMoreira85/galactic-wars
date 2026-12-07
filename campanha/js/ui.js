@@ -184,12 +184,23 @@ G.startClock = () => {
       G.openReport(r.id);
       G.afterAdvanceCta();
     }
+    G.flushMissionToasts(); // avisa missões que ficaram prontas no(s) tick(s)
     G.updateClockUI(); // sempre: contador regressivo + barrinha
   };
   G.updateClockUI();
   G._clock = setInterval(beat, 1000);
   beat();
 };
+// Toast de missões que ficaram prontas durante os ticks (acumuladas em S._missionsReady).
+G.flushMissionToasts = () => {
+  const S = G.S; if (!S || !S._missionsReady || !S._missionsReady.length) return;
+  const ids = [...new Set(S._missionsReady)];
+  S._missionsReady = [];
+  const n = ids.filter((id) => G.missionReady(id)).length;
+  if (n === 1) { const mi = G.MISSION_BY_ID[ids[0]]; G.toast(`🎯 Missão pronta: ${mi ? mi.title : ""} — colete!`, "good"); }
+  else if (n > 1) G.toast(`🎯 ${n} missões prontas pra coletar!`, "good");
+};
+
 // Atualiza só o texto "próximo em m:ss" e a barrinha de progresso.
 G.updateClockUI = () => {
   const nextEl = document.getElementById("t-next");
@@ -263,11 +274,44 @@ G.openTutorial = (step = 0) => {
     </div>`);
 };
 
-G.TABS = [
-  ["comando", "🛰️", "Comando"], ["planeta", "🪐", "Roids"], ["pesquisa", "🔬", "Pesquisa"],
-  ["estaleiro", "🛠️", "Estaleiro"], ["frota", "🚀", "Frota"], ["missoes", "🎯", "Missões"],
-  ["relatorios", "📜", "Relatórios"], ["comandante", "🎖️", "Comandante"],
-];
+// A 6ª aba é "Missões" até zerar tudo; depois vira "Guerra" (só ataque/defesa).
+G.tabsNow = () => {
+  const warTab = G.allMissionsDone() ? ["guerra", "⚔️", "Guerra"] : ["missoes", "🎯", "Missões"];
+  return [
+    ["comando", "🛰️", "Comando"], ["planeta", "🪐", "Roids"], ["pesquisa", "🔬", "Pesquisa"],
+    ["estaleiro", "🛠️", "Estaleiro"], ["frota", "🚀", "Frota"], warTab,
+    ["relatorios", "📜", "Relatórios"], ["comandante", "🎖️", "Comandante"],
+  ];
+};
+G.TABS = G.tabsNow(); // compat; render usa tabsNow()
+
+// Quantas missões estão prontas pra coletar (badge na aba).
+G.missionsReadyCount = () => G.visibleMissions().filter((mi) => G.missionReady(mi.id)).length;
+
+// Troca de aba: marca a flag "visitou aba X" (algumas missões dependem disso),
+// garante a categoria de tech aberta ao destacar, re-checa missões e rola ao topo.
+G.goTab = (tab) => {
+  if (!G.S.flags) G.S.flags = {};
+  G.S.flags["visitTab_" + tab] = true;
+  G.ui.tab = tab;
+  if (tab === "pesquisa" && G.ui.highlightTech) {
+    const t = G.TECH_BY_KEY[G.ui.highlightTech];
+    if (t) { G.ui.techCollapsed = G.ui.techCollapsed || {}; G.ui.techCollapsed[t.category] = false; }
+  }
+  G.checkMissions(); G.save();
+  G.render();
+  window.scrollTo(0, 0);
+  // destaca o cartão da tecnologia pedida pela missão
+  if (tab === "pesquisa" && G.ui.highlightTech) {
+    const key = G.ui.highlightTech;
+    setTimeout(() => {
+      const el = document.querySelector(`[data-key="${key}"]`);
+      const card = el && el.closest(".tech-item");
+      if (card) { card.classList.add("mission-hl"); card.scrollIntoView({ behavior: "smooth", block: "center" }); }
+    }, 60);
+    G.ui.highlightTech = null;
+  }
+};
 
 G.render = () => {
   if (!G.S || !$("#content")) return;
@@ -279,12 +323,40 @@ G.render = () => {
   $("#t-res").innerHTML = G.RES.map((r) => `<div class="res"><i class="res-dot ${r}"></i><div><b>${G.fmt(S.res[r])}</b><small>${G.RES_NAME[r]} +${G.fmt(prod[r])}</small></div></div>`).join("");
   $("#t-tick").textContent = `Tick ${S.tick}`;
   const unseen = S.reports.filter((r) => !r.seen).length;
-  $("#tabs").innerHTML = G.TABS.map(([k, ic, name]) => `<button class="tab ${G.ui.tab === k ? "on" : ""}" data-act="tab" data-tab="${k}">
-    <span>${ic}</span>${name}${k === "relatorios" && unseen ? `<em>${unseen}</em>` : ""}${k === "comando" && S.raid ? `<em class="warn">!</em>` : ""}</button>`).join("");
+  const ready = G.missionsReadyCount();
+  // Se a aba ativa era "missoes" e virou "guerra" (ou vice-versa), ajusta.
+  const keys = G.tabsNow().map((t) => t[0]);
+  if (!keys.includes(G.ui.tab)) G.ui.tab = G.ui.tab === "missoes" ? "guerra" : G.ui.tab === "guerra" ? "missoes" : "comando";
+  $("#tabs").innerHTML = G.tabsNow().map(([k, ic, name]) => `<button class="tab ${G.ui.tab === k ? "on" : ""}" data-act="tab" data-tab="${k}">
+    <span>${ic}</span>${name}${k === "relatorios" && unseen ? `<em>${unseen}</em>` : ""}${k === "missoes" && ready ? `<em class="good">${ready}</em>` : ""}${k === "comando" && S.raid ? `<em class="warn">!</em>` : ""}</button>`).join("");
   $("#content").innerHTML = (G.views[G.ui.tab] || G.views.comando)();
 };
 
 G.views = {};
+
+// Card "Próximo passo": uma ação só, a 1ª missão não concluída do capítulo atual.
+G.nextStepHtml = () => {
+  const mi = G.nextStepMission();
+  if (!mi) return `<div class="card nextstep done"><div class="ns-kick">Campanha concluída</div>
+    <h3>Você zerou todas as missões 👑</h3>
+    <p class="muted">Agora é só guerra: ataque e defesa na aba <b>Guerra</b>.</p></div>`;
+  const ready = G.missionReady(mi.id);
+  const m = G.mState();
+  const cap = G.CHAPTERS.find((c) => c.id === mi.cap);
+  const caps = G.chapterMissions(mi.cap);
+  const doneN = caps.filter((x) => m.claimed[x.id]).length;
+  let btn;
+  if (ready) btn = `<button class="btn primary big" data-act="claim" data-id="${mi.id}">🎁 Coletar recompensa</button>`;
+  else if (mi.type === "link") btn = `<a class="btn primary big" data-act="misslink" data-link="${mi.link}" href="${esc(G.utm(G.LINKS[mi.link], "missao-" + mi.id))}" target="_blank" rel="noopener">Abrir ${mi.link === "whatsapp" ? "WhatsApp" : mi.link === "rur" ? "o RUR" : mi.link === "round" ? "o round clássico" : "o fórum"}</a>`;
+  else if (mi.type === "batalha") btn = G.campaignBusy() ? `<span class="muted">Frota a caminho…</span>` : `<button class="btn primary big" data-act="goto" data-tab="missoes">Ir pras Missões</button>`;
+  else btn = `<button class="btn primary big" data-act="goto" data-tab="${(mi.guide && mi.guide.tab) || "missoes"}"${mi.guide && mi.guide.tech ? ` data-tech="${mi.guide.tech}"` : ""}>Ir fazer</button>`;
+  return `<div class="card nextstep ${ready ? "ready" : ""}">
+    <div class="ns-kick">${esc(cap ? cap.name : "Capítulo " + mi.cap)} · ${doneN}/${caps.length}</div>
+    <h3>Próximo passo: ${esc(mi.title)}</h3>
+    <p>${esc(mi.text || "")}</p>
+    <div class="ns-row">${btn}<span class="ns-reward">${G.rewardEmpty(mi.reward) ? "" : "Recompensa: " + rewardHtml(mi.reward)}</span></div>
+  </div>`;
+};
 
 G.views.comando = () => {
   const S = G.S;
@@ -293,6 +365,7 @@ G.views.comando = () => {
   const r = S.research, b = S.building;
   return `
   <h2>Central de Comando</h2>
+  ${G.nextStepHtml()}
   ${S.raid ? `<div class="card alert"><b>⚠️ Ataque inimigo em ${S.raid.left} tick(s)!</b>
     <p>${G.FACTIONS[S.raid.faction].name} vem com poder estimado de ~${G.fmt(G.power(S.raid.ships, G.FACTIONS[S.raid.faction]))}.
     Sua defesa (naves em casa): ${G.fmt(G.power(S.home, G.raceMods()))}.</p></div>` : ""}
@@ -441,12 +514,10 @@ G.views.frota = () => {
   </div>`;
 };
 
-G.views.missoes = () => {
+// Card de "Alvos" (ex-contratos): reaproveitado nas abas Missões e Guerra.
+G.alvosHtml = () => {
   const S = G.S;
-  let gi = 0;
-  return `
-  <h2>Missões</h2>
-  <div class="card"><h3>Contratos disponíveis <small class="muted">(renovam a cada 8 ticks — jogue quanto quiser)</small></h3>
+  return `<div class="card"><h3>Alvos disponíveis <small class="muted">(renovam a cada 8 ticks — jogue quanto quiser)</small></h3>
     <div class="contracts">${S.contracts.map((c) => {
       const ep = G.estimatePower(c.faction, c.diff, false);
       const [o, oc] = odds(G.power(S.home, G.raceMods()), ep);
@@ -456,24 +527,87 @@ G.views.missoes = () => {
         <p class="muted">Poder inimigo ~${G.fmt(ep)} · viagem ${G.travelTime(c.travel)} tick(s) · <span class="${oc}">${o}</span></p>
         <p>${rewardHtml(c.reward)}</p>
         <button class="btn primary small" data-act="mission-contract" data-id="${c.id}">Enviar frota</button></div>`;
-    }).join("") || `<p class="muted">Nenhum contrato agora. Avance alguns ticks.</p>`}</div>
-  </div>
-  <h3>Campanha</h3>
-  ${G.CAMPAIGN.map((sec) => {
+    }).join("") || `<p class="muted">Nenhum alvo agora. Aguarde alguns ticks.</p>`}</div>
+  </div>`;
+};
+
+// Aba Missões: capítulo atual + já concluídos. "Coletar recompensa" quando pronta.
+G.views.missoes = () => {
+  const S = G.S, m = G.mState();
+  const curCap = m.chapter;
+  // mostra o capítulo atual aberto e os anteriores recolhidos (resumo).
+  const chapterCard = (cap, open) => {
+    const ch = G.CHAPTERS.find((c) => c.id === cap);
+    const items = G.chapterMissions(cap);
+    const claimedN = items.filter((x) => m.claimed[x.id]).length;
+    const cleared = claimedN === items.length;
+    const readyN = items.filter((x) => G.missionReady(x.id)).length;
+    return `<div class="card chapter ${cleared ? "cleared" : ""}">
+      <button class="chapter-head" data-act="chaptertoggle" data-cap="${cap}">
+        <span class="chapter-caret">${open ? "▾" : "▸"}</span>
+        <b>${cleared ? "🏆 " : ""}Capítulo ${cap} — ${esc(ch ? ch.name : "")}</b>
+        <span class="chapter-sum">${readyN ? `<span class="good">● ${readyN} pra coletar</span>` : ""}<span class="muted small">${claimedN}/${items.length}</span></span>
+      </button>
+      ${open ? `<ol class="mlist">${items.map((mi) => {
+        const claimed = !!m.claimed[mi.id];
+        const ready = G.missionReady(mi.id);
+        let right;
+        if (claimed) right = `<span class="tech-ok">✓ coletada</span>`;
+        else if (ready) right = `<button class="btn primary small" data-act="claim" data-id="${mi.id}">🎁 Coletar</button>`;
+        else if (mi.type === "link") right = `<a class="btn small primary" data-act="misslink" data-link="${mi.link}" href="${esc(G.utm(G.LINKS[mi.link], "missao-" + mi.id))}" target="_blank" rel="noopener">Abrir</a>`;
+        else if (mi.type === "batalha") right = G.campaignBusy() ? `<em>frota a caminho</em>` : `<button class="btn small" data-act="goto" data-tab="missoes-camp">na Campanha ↓</button>`;
+        else right = `<button class="btn small" data-act="goto" data-tab="${(mi.guide && mi.guide.tab) || "comando"}"${mi.guide && mi.guide.tech ? ` data-tech="${mi.guide.tech}"` : ""}>ir fazer</button>`;
+        return `<li class="${claimed ? "done" : ready ? "next" : ""}">
+          <div class="mi-txt"><b>${esc(mi.title)}</b><small class="muted">${esc(mi.text || "")}</small>${G.rewardEmpty(mi.reward) ? "" : `<small class="mi-rw">${rewardHtml(mi.reward)}</small>`}</div>
+          <div class="mi-act">${right}</div></li>`;
+      }).join("")}</ol>` : ""}
+    </div>`;
+  };
+  const caps = G.CHAPTER_IDS.filter((cap) => cap <= curCap);
+  const open = G.ui.chapterOpen || {};
+  return `
+  <h2>Missões</h2>
+  <p class="muted">Cumpra os objetivos do capítulo em ordem. Quando a missão fica pronta, aparece <b>Coletar</b>. Ao fechar todos os capítulos, esta aba vira <b>Guerra</b>.</p>
+  ${caps.map((cap) => chapterCard(cap, cap in open ? open[cap] : cap === curCap)).join("")}
+  <h3 id="missoes-camp">Campanha (batalhas)</h3>
+  ${G.campaignListHtml()}
+  ${G.alvosHtml()}`;
+};
+
+// Lista dos setores da campanha (usada em Missões).
+G.campaignListHtml = () => {
+  const S = G.S; let gi = 0;
+  return G.CAMPAIGN.map((sec) => {
     const startIdx = gi; gi += sec.missions.length;
     const unlocked = S.camp >= startIdx;
     const done = S.camp >= gi;
     return `<div class="card sector ${unlocked ? "" : "locked"}" style="--fc:${G.FACTIONS[sec.faction].color}">
       <h3>${done ? "🏆 " : ""}${sec.name} <small>${G.FACTIONS[sec.faction].name}</small></h3>
       ${unlocked ? `<p class="muted">${sec.intro}</p>
-      <ol class="mlist">${sec.missions.map((m, i) => {
+      <ol class="mlist">${sec.missions.map((mm, i) => {
         const idx = startIdx + i;
         const st = idx < S.camp ? "done" : idx === S.camp ? "next" : "lock";
-        return `<li class="${st}"><b>${m.name}</b>${m.boss ? ` <span class="boss">CHEFE</span>` : ""} <span class="diff">Nível ${m.diff}</span>
+        return `<li class="${st}"><b>${mm.name}</b>${mm.boss ? ` <span class="boss">CHEFE</span>` : ""} <span class="diff">Nível ${mm.diff}</span>
           ${st === "next" ? (G.campaignBusy() ? `<em>frota a caminho</em>` : `<button class="btn primary small" data-act="mission-camp">Preparar ataque</button>`) : st === "done" ? "✓" : "🔒"}</li>`;
       }).join("")}</ol>` : `<p class="muted">🔒 Conquiste o setor anterior para liberar.</p>`}
     </div>`;
-  }).join("")}`;
+  }).join("");
+};
+
+// Aba Guerra: entra quando acabam as missões. Só ataque (Alvos) e defesa.
+G.views.guerra = () => {
+  const S = G.S;
+  return `
+  <h2>Guerra</h2>
+  <p class="muted">Você zerou a Campanha. Agora é o loop de guerra: ataque os Alvos e defenda seu planeta. A dificuldade e a recompensa sobem com suas vitórias.</p>
+  <div class="card">
+    <h3>Zona de Guerra Infinita</h3>
+    <p>Vitórias: <b>${S.endlessWins}</b> · Abates totais: <b>${G.fmt(S.stats.killed)}</b> · Defesas: <b>${S.stats.raidsHeld}</b></p>
+    <p class="muted small">No <b>round clássico</b> e no <b>RUR</b>, essa guerra é contra comandantes de verdade.</p>
+    <div class="row"><a class="btn small primary" data-act="misslink" data-link="rur" href="${esc(G.utm(G.LINKS.rur, "guerra"))}" target="_blank" rel="noopener">Jogar o RUR</a>
+      <a class="btn small" data-act="misslink" data-link="round" href="${esc(G.utm(G.LINKS.round, "guerra"))}" target="_blank" rel="noopener">Round clássico</a></div>
+  </div>
+  ${G.alvosHtml()}`;
 };
 
 G.views.relatorios = () => {
@@ -565,6 +699,9 @@ G.openReport = (id) => {
   if (!r) return;
   const firstView = !r.seen;
   r.seen = true;
+  if (!G.S.flags) G.S.flags = {};
+  G.S.flags.readReport = true; // missão "Leia o relatório"
+  G.checkMissions();
   G.save();
   const s = r.summary, b = r.battle;
   const lootLine = s.loot && G.RES.some((k) => s.loot[k]) || (s.loot && s.loot.roids)
@@ -727,13 +864,43 @@ document.addEventListener("click", (e) => {
       G.showGame();
       break;
     }
-    case "tab": G.ui.tab = el.dataset.tab; G.render(); window.scrollTo(0, 0); break;
-    case "roid": if (G.buyRoid(el.dataset.res)) G.toast(`+1 roid de ${G.RES_NAME[el.dataset.res]}`, "good"); G.render(); break;
+    case "tab": G.goTab(el.dataset.tab); break;
+    case "goto": {
+      const tab = el.dataset.tab;
+      if (tab === "missoes-camp") { G.ui.tab = "missoes"; G.render(); setTimeout(() => { const t = document.getElementById("missoes-camp"); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); }, 30); break; }
+      if (el.dataset.tech) G.ui.highlightTech = el.dataset.tech;
+      G.goTab(tab);
+      break;
+    }
+    case "claim": {
+      if (G.claimMission(el.dataset.id)) {
+        const mi = G.MISSION_BY_ID[el.dataset.id];
+        G.toast(`🎁 ${mi ? mi.title : "Missão"} — recompensa coletada!`, "good");
+        G.checkMissions();
+        G.render();
+      }
+      break;
+    }
+    case "misslink": {
+      if (!G.S.flags) G.S.flags = {};
+      G.S.flags["clicked_" + el.dataset.link] = true;
+      G.checkMissions(); G.save();
+      setTimeout(G.render, 50); // deixa o link abrir primeiro
+      break;
+    }
+    case "chaptertoggle": {
+      const cap = +el.dataset.cap;
+      G.ui.chapterOpen = G.ui.chapterOpen || {};
+      G.ui.chapterOpen[cap] = !G.ui.chapterOpen[cap];
+      G.render();
+      break;
+    }
+    case "roid": if (G.buyRoid(el.dataset.res)) G.toast(`+1 roid de ${G.RES_NAME[el.dataset.res]}`, "good"); G.checkMissions(); G.render(); break;
     case "research": {
       const t = G.TECH_BY_KEY[el.dataset.key];
       if (G.startResearch(el.dataset.key)) G.toast(t && t.kind === "building" ? "Construção iniciada" : "Pesquisa iniciada", "good");
       else G.toast("Não é possível iniciar agora.", "bad");
-      G.render();
+      G.checkMissions(); G.render();
       break;
     }
     case "techcat": {
@@ -745,7 +912,7 @@ document.addEventListener("click", (e) => {
     case "max": $("#q-" + el.dataset.cls).value = Math.max(1, G.maxAffordable(el.dataset.cls)); break;
     case "build": {
       const n = +$("#q-" + el.dataset.cls).value;
-      if (G.queueShips(el.dataset.cls, n)) { G.toast(`${n}× ${G.shipName(S.race, el.dataset.cls)} na fila`, "good"); G.render(); }
+      if (G.queueShips(el.dataset.cls, n)) { G.toast(`${n}× ${G.shipName(S.race, el.dataset.cls)} na fila`, "good"); G.checkMissions(); G.render(); }
       else G.toast("Recursos insuficientes.", "bad");
       break;
     }

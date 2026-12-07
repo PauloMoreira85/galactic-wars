@@ -42,8 +42,10 @@ G.newGame = (name, race, slot) => {
     camp: 0, // índice global da próxima missão de campanha
     contracts: [], contractsAt: 0, endlessWins: 0,
     xp: 0, level: 1,
-    stats: { wins: 0, losses: 0, killed: 0, lost: 0, raidsHeld: 0, raidsLost: 0, built: 0 },
+    stats: { wins: 0, losses: 0, killed: 0, lost: 0, raidsHeld: 0, raidsLost: 0, built: 0, contractWins: 0 },
     reports: [], log: [], raid: null, nextId: 1,
+    flags: {}, // eventos ("abriu aba", "clicou link", "leu relatório")
+    missions: { done: {}, claimed: {}, chaptersClaimed: {}, chapter: G.CHAPTER_IDS[0] }, // progresso das missões
   };
   G.refreshContracts(true);
   G.log(`Bem-vindo, ${name}. Seu planeta ${G.RACES[race].name} está pronto. Construa, pesquise e cumpra missões!`, "good");
@@ -153,7 +155,82 @@ G.cancelBuild = (i) => {
   G.save();
 };
 
-// ---------- missões ----------
+// ---------- sistema de missões (objetivos em capítulos) ----------
+// Garante a estrutura (saves antigos / robustez).
+G.mState = () => {
+  const S = G.S;
+  if (!S.missions) S.missions = { done: {}, claimed: {}, chaptersClaimed: {}, chapter: G.CHAPTER_IDS[0] };
+  const m = S.missions;
+  m.done = m.done || {}; m.claimed = m.claimed || {}; m.chaptersClaimed = m.chaptersClaimed || {};
+  if (!m.chapter) m.chapter = G.CHAPTER_IDS[0];
+  if (!S.flags) S.flags = {};
+  return m;
+};
+// done[id] guarda o tick em que ficou pronta (pode ser 0 no tick inicial) — testa presença, não truthiness.
+G.missionDone = (id) => { const m = G.mState(); return m.done[id] != null; };
+G.missionReady = (id) => { const m = G.mState(); return m.done[id] != null && !m.claimed[id]; };
+// Marca como prontas (done) todas as missões já cumpridas. Retorna as que viraram prontas AGORA.
+G.checkMissions = () => {
+  if (!G.S) return [];
+  const m = G.mState(), S = G.S, novas = [];
+  for (const mi of G.visibleMissions()) {
+    if (m.done[mi.id] != null) continue;
+    let ok = false;
+    try { ok = !!mi.check(S); } catch (e) { ok = false; }
+    if (ok) { m.done[mi.id] = S.tick; if (!S.offline) novas.push(mi); }
+  }
+  return novas;
+};
+// Aplica uma recompensa {metalium,carbonum,plutonium,roids,xp,ships:{cls:n}}.
+G.applyReward = (rw) => {
+  if (!rw) return;
+  G.RES.forEach((r) => { if (rw[r]) G.S.res[r] += rw[r]; });
+  if (rw.roids) for (let i = 0; i < rw.roids; i++) {
+    const r = G.RES.reduce((a, b) => (G.S.roids[a] <= G.S.roids[b] ? a : b));
+    G.S.roids[r]++;
+  }
+  if (rw.xp) G.addXp(rw.xp);
+  if (rw.ships) for (const c of G.CLASSES) if (rw.ships[c]) G.S.home[c] += rw.ships[c];
+};
+G.rewardEmpty = (rw) => !rw || (!G.RES.some((r) => rw[r]) && !rw.roids && !rw.xp && !(rw.ships && G.CLASSES.some((c) => rw.ships[c])));
+// Coleta a recompensa de uma missão pronta.
+G.claimMission = (id) => {
+  const m = G.mState(), mi = G.MISSION_BY_ID[id];
+  if (!mi || m.done[id] == null || m.claimed[id]) return false;
+  m.claimed[id] = true;
+  G.applyReward(mi.reward);
+  G.log(`🎁 Missão concluída: ${mi.title}.`, "good");
+  G.maybeAdvanceChapter();
+  G.save();
+  return true;
+};
+// Quando todas as missões (coletáveis) de um capítulo foram coletadas, libera a recompensa
+// de capítulo e passa pro próximo capítulo com missão pendente.
+G.chapterCleared = (cap) => {
+  const m = G.mState();
+  return G.chapterMissions(cap).every((mi) => m.claimed[mi.id]);
+};
+G.maybeAdvanceChapter = () => {
+  const m = G.mState();
+  for (const cap of G.CHAPTER_IDS) {
+    if (G.chapterCleared(cap) && !m.chaptersClaimed[cap]) {
+      m.chaptersClaimed[cap] = true;
+      const ch = G.CHAPTERS.find((c) => c.id === cap);
+      if (ch && ch.reward) { G.applyReward(ch.reward); G.log(`🏅 Capítulo "${ch.name}" concluído! Recompensa entregue.`, "good"); }
+    }
+  }
+  // capítulo atual = primeiro com missão não coletada
+  const pend = G.CHAPTER_IDS.find((cap) => G.chapterMissions(cap).some((mi) => !m.claimed[mi.id]));
+  m.chapter = pend || G.CHAPTER_IDS[G.CHAPTER_IDS.length - 1];
+};
+// Todas as missões coletadas → entra a aba Guerra.
+G.allMissionsDone = () => { if (!G.S) return false; const m = G.mState(); return G.visibleMissions().every((mi) => m.claimed[mi.id]); };
+// Primeira missão não concluída do capítulo atual (pro card "Próximo passo").
+G.nextStepMission = () => {
+  const m = G.mState();
+  return G.chapterMissions(m.chapter).find((mi) => !m.claimed[mi.id]) || null;
+};
+
 G.campaignMission = (idx) => {
   let i = idx;
   for (let s = 0; s < G.CAMPAIGN.length; s++) {
@@ -370,6 +447,8 @@ G.resolveMission = (fl) => {
   const lines = [];
   if (win) {
     S.stats.wins++;
+    if (m.kind === "contract") S.stats.contractWins = (S.stats.contractWins || 0) + 1;
+    if (lost === 0) { if (!S.flags) S.flags = {}; S.flags.flawlessWin = true; } // missão "Sem baixas"
     const rw = m.reward;
     G.RES.forEach((r) => (loot[r] += rw[r] || 0));
     loot.roids += rw.roids || 0;
@@ -523,6 +602,9 @@ G.advance = () => {
   const rr = G.maybeRaid();
   if (rr) newReports.push(rr);
   G.refreshContracts(false);
+  // missões: marca as que ficaram prontas neste tick (não acumula toast em catch-up offline)
+  const ready = G.checkMissions();
+  if (ready.length && !S.offline) S._missionsReady = (S._missionsReady || []).concat(ready.map((mi) => mi.id));
   G.save();
   return newReports;
 };
@@ -571,6 +653,16 @@ G.migrateSave = (S) => {
     S.v = 2;
   }
   if (!S.lastTickAt) S.lastTickAt = Date.now();
+  // Sistema de missões: estrutura + marca como prontas as já cumpridas (saves antigos
+  // começam com várias pra coletar). Roda sempre, é idempotente.
+  if (!S.flags) S.flags = {};
+  if (!S.stats) S.stats = {};
+  if (S.stats.contractWins === undefined) S.stats.contractWins = 0;
+  if (!S.missions) S.missions = { done: {}, claimed: {}, chaptersClaimed: {}, chapter: G.CHAPTER_IDS[0] };
+  const prev = G.S; G.S = S; // checkMissions/mState usam G.S
+  G.checkMissions();
+  G.maybeAdvanceChapter();
+  G.S = prev;
 };
 
 // ---------- catch-up pelo relógio ----------
