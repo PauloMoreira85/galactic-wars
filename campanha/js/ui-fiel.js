@@ -570,7 +570,7 @@ G.unitsRefTableHtml = (race) => {
       const hq = S.home[u.nome] || 0, tot = mine[u.nome] || 0;
       return `<tr>
         <td class="ship-cell">${fFoto(u.nome)}<span><b>${fesc(u.nome)}</b><small>${G.CLS_LABEL[u.classe]} · ${G.TIPO_LABEL[u.tipo]}</small></span></td>
-        ${own ? `<td class="have"><b>${G.fmt(tot)}</b>${tot ? `<small>hangar ${G.fmt(hq)} · frotas ${G.fmt(tot - hq)}</small>` : ""}</td>` : ""}
+        ${own ? `<td class="have"><b>${G.fmt(tot)}</b></td>` : ""}
         <td>${u.alvos.length ? u.alvos.map((a) => (a === "Ro" ? "Roids" : G.CLS_LABEL[a])).join(", ") : "nenhum"}</td>
         <td>${u.ini}</td><td>${u.agi}</td><td>${u.varm}</td><td>${u.qarm}</td><td>${u.pfog}</td><td>${u.fusel}</td><td>${u.rp}</td>
         <td>${fcost(G.shipCost(u.nome))}</td><td>${u.ticks}</td><td>${u.comb}</td><td>${own ? G.effectiveTec(u.classe, red) : (G.BASE_TEC[u.classe] || "—")}</td></tr>`;

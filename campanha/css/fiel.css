@@ -1,5 +1,8 @@
 /* ===== Estilos das telas fiéis ao original (complementa style.css) ===== */
-.ships-wrap { overflow-x: auto; }
+.ships-wrap { overflow-x: auto; max-width: 100%; }
+/* Tabela de naves dentro do modal: rola na horizontal em vez de vazar pela direita */
+.modal .ships-wrap { -webkit-overflow-scrolling: touch; }
+.modal .ships-wrap table.ships.official { width: auto; min-width: 100%; }
 table.ships.official th, table.ships.official td { font-size: 12px; padding: 6px 5px; white-space: nowrap; }
 table.ships.official td.ship-cell { white-space: normal; min-width: 170px; }
 table.ships.official .ship-foto { width: 72px; height: 54px; object-fit: contain; }
