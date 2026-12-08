@@ -210,7 +210,10 @@ table.ships tr.locked { opacity: .45; }
 .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.65); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
 .modal { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; width: 100%; max-width: 560px; max-height: 92vh; overflow: auto; }
 .modal.wide { max-width: 960px; }
-.modal canvas { width: 100%; height: auto; border-radius: 10px; display: block; border: 1px solid var(--line); }
+.modal canvas { width: 100%; height: auto; border-radius: 10px; display: block; border: 1px solid var(--line); pointer-events: none; }
+/* controles da batalha sempre clicáveis e à mão, mesmo com a animação rodando */
+.viewer-ctl { position: sticky; bottom: 0; z-index: 2; background: var(--panel); padding-top: 8px; }
+.modal .row.right { position: sticky; bottom: 0; z-index: 2; background: var(--panel); padding-top: 8px; }
 .viewer-ctl { justify-content: center; margin: 8px 0; }
 .rep h4 { margin-top: 8px; }
 .rep p { font-size: 13px; }

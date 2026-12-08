@@ -111,12 +111,15 @@ G.SHIP_FACTORY = {
 };
 
 // Rótulos PT das categorias, na ordem de exibição.
+// Ordem pensada pro solo: primeiro o que dá produção e frota (Mineração, Naves,
+// Deslocamento). Inteligência e Sabotagem valem mais no multiplayer, então vão
+// pro fim e entram recolhidas por padrão (ver G.ui.techCollapsed em ui.js).
 G.TECH_CATS = [
   { key: "mineracao", label: "Mineração" },
-  { key: "tec", label: "Deslocamento" },
-  { key: "espionagem", label: "Inteligência" },
-  { key: "sabotagem", label: "Sabotagem" },
   { key: "naves", label: "Naves" },
+  { key: "tec", label: "Deslocamento" },
+  { key: "espionagem", label: "Inteligência", mpHint: true },
+  { key: "sabotagem", label: "Sabotagem", mpHint: true },
 ];
 
 // Tick em tempo real (30 s/tick): os tempos da árvore foram pensados em "ticks de

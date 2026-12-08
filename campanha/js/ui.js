@@ -442,7 +442,13 @@ G.views.planeta = () => {
 };
 
 // Guarda quais categorias estão recolhidas (igual ao Dashboard do round).
-G.ui.techCollapsed = G.ui.techCollapsed || {};
+// Por padrão, as categorias "mpHint" (Inteligência/Sabotagem) começam recolhidas,
+// porque quase não têm efeito no solo — não atrapalham a lista de quem joga só.
+G.ui.techCollapsed = G.ui.techCollapsed || (() => {
+  const init = {};
+  (G.TECH_CATS || []).forEach((c) => { if (c.mpHint) init[c.key] = true; });
+  return init;
+})();
 G.views.pesquisa = () => {
   const S = G.S;
   const jobOf = (t) => S[G.techQueueKey(t.key)]; // fila dependente do tipo (research/building)
@@ -459,7 +465,7 @@ G.views.pesquisa = () => {
     return `<div class="panel tech-cat">
       <button class="tech-cat-head" data-act="techcat" data-cat="${c.key}">
         <span class="tech-cat-caret">${collapsed ? "▸" : "▾"}</span>
-        <span class="tech-cat-title">${c.label}</span>
+        <span class="tech-cat-title">${c.label}${c.mpHint ? ` <small class="muted">· mais útil no multiplayer</small>` : ""}</span>
         <span class="tech-cat-sum">
           ${running ? `<span class="tech-cat-run">● em andamento</span>` : canAct ? `<span class="tech-cat-act">● disponível</span>` : ""}
           <span class="muted small">${doneN}/${items.length}</span>
@@ -528,7 +534,7 @@ G.views.estaleiro = () => {
       return `<tr class="${locked ? "locked" : ""}"><td class="ship-cell">${G.shipFoto(S.race, c)}<span><b>${G.shipName(S.race, c)}</b><small>${G.CLASS_NAME[c]}</small></span></td>
         <td>${Math.round(s.atk * mods.atk)}</td><td>${Math.round(s.hull * mods.hull)}</td><td>${s.shield}</td>
         <td>${costHtml(G.shipCost(c))}</td><td>${s.ticks}</td>
-        <td>${locked ? `🔒 ${esc(fab.name)}` : `<div class="buy"><input type="number" min="1" value="1" id="q-${c}"><button class="btn small ghost" data-act="max" data-cls="${c}">máx ${G.maxAffordable(c)}</button><button class="btn small primary" data-act="build" data-cls="${c}">Construir</button></div>`}</td></tr>`;
+        <td>${locked ? `🔒 ${esc(fab.name)}` : `<div class="buy"><input type="number" min="1" value="1" id="q-${c}"><button class="btn small ghost" data-act="max" data-cls="${c}" title="Preenche com o máximo que você consegue pagar agora">cabe ${G.maxAffordable(c)}</button><button class="btn small primary" data-act="build" data-cls="${c}">Construir</button></div>`}</td></tr>`;
     }).join("")}
   </table></div>
   <div class="card"><h3>Fila de produção</h3>
@@ -813,8 +819,9 @@ G.openSend = (mission) => {
     <p class="muted">Inimigo: <b style="color:${f.color}">${f.name}</b> · Nível ${mission.diff} · poder estimado ~${G.fmt(ep)}${traits.length ? " · " + traits.join(", ") : ""}</p>
     <p>Recompensa: ${rewardHtml(mission.reward)} · Viagem: ${G.travelTime(mission.travel)} tick(s) para ir + ${G.travelTime(mission.travel)} para voltar (${2 * G.travelTime(mission.travel)} no total)</p>
     ${S.raid ? `<p class="muted small" style="color:var(--warn,#f0b84a)">⚠️ Ataque ao seu planeta em ${S.raid.left} tick(s). Deixe naves em casa para defender.</p>` : ""}
-    <table class="ships send">${G.CLASSES.filter((c) => S.home[c] > 0).map((c) => { const pre = Math.max(1, Math.ceil(S.home[c] * 0.7)); return `<tr><td><b>${G.shipName(S.race, c)}</b><small>${G.CLASS_NAME[c]}</small></td>
-      <td>disponível ${G.fmt(S.home[c])}</td><td><input type="number" min="0" max="${S.home[c]}" value="${pre}" data-send="${c}"></td></tr>`; }).join("") || `<tr><td>Você não tem naves em casa. Construa no Estaleiro.</td></tr>`}</table>
+    <table class="ships send">${G.CLASSES.filter((c) => S.home[c] > 0).map((c) => `<tr><td><b>${G.shipName(S.race, c)}</b><small>${G.CLASS_NAME[c]}</small></td>
+      <td>disponível ${G.fmt(S.home[c])}</td><td><input type="number" min="0" max="${S.home[c]}" value="${S.home[c]}" data-send="${c}"></td></tr>`).join("") || `<tr><td>Você não tem naves em casa. Construa no Estaleiro.</td></tr>`}</table>
+    ${G.countShips(S.home) ? `<div class="row"><button class="btn small" id="send-all" type="button">Enviar tudo</button><button class="btn small ghost" id="send-keep" type="button">Deixar metade em casa</button></div>` : ""}
     <p id="send-odds"></p>
     <p class="muted small">Chance de vitória: <b class="bad">Suicida</b> / <b class="bad">Muito arriscado</b> → evite · <b class="warn">Equilibrado</b> → 50/50 · <b class="good">Favorável</b> / <b class="good">Esmagador</b> → vitória provável. Mais naves = mais poder.</p>
     <p class="muted small">Naves enviadas deixam o planeta sem essa defesa até voltarem.</p>
@@ -827,8 +834,23 @@ G.openSend = (mission) => {
   const upd = () => {
     const p = G.power(read(), mods);
     const [o, oc] = odds(p, ep);
-    $("#send-odds", m).innerHTML = `Seu poder: <b>${G.fmt(p)}</b> vs ~${G.fmt(ep)} — <b class="${oc}">${o}</b>`;
+    // dica: quanto falta de poder pra ficar "Favorável" (r >= 1.4)
+    const need = Math.ceil(ep * 1.4);
+    const gap = need - p;
+    const hint = (oc === "bad" && gap > 0)
+      ? ` <span class="muted small">— faltam ~${G.fmt(gap)} de poder (construa mais naves no Estaleiro)</span>`
+      : "";
+    $("#send-odds", m).innerHTML = `Seu poder: <b>${G.fmt(p)}</b> vs ~${G.fmt(ep)} — <b class="${oc}">${o}</b>${hint}`;
   };
+  const setAll = (frac) => {
+    m.querySelectorAll("[data-send]").forEach((inp) => {
+      const avail = S.home[inp.dataset.send];
+      inp.value = frac >= 1 ? avail : Math.floor(avail * frac);
+    });
+    upd();
+  };
+  const bAll = $("#send-all", m); if (bAll) bAll.onclick = () => setAll(1);
+  const bKeep = $("#send-keep", m); if (bKeep) bKeep.onclick = () => setAll(0.5);
   m.addEventListener("input", upd);
   upd();
   $("#send-go", m).onclick = () => {
