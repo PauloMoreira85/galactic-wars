@@ -285,6 +285,7 @@ G.showGame = () => {
         <div class="tick-prog"><i id="t-nextbar"></i></div></div>
       <span class="paused-badge" id="t-paused" hidden>PAUSADO</span>
       <button class="btn small btn-pause" id="t-pausebtn" data-act="pause" title="Pausar o tempo"></button>
+      <button class="btn small" data-act="tabela" title="Tabela de naves">Tabela</button>
       <button class="btn ghost small" data-act="howto" title="Como jogar">?</button>
       <button class="btn small btn-exit" data-act="exit" title="Salvar e voltar ao menu">Sair</button></div>
   </header>
@@ -1198,6 +1199,7 @@ document.addEventListener("click", (e) => {
     case "import": G.openImport(); break;
     case "export-menu": G.openExportMenu(); break;
     case "howto": G.openHowTo(); break;
+    case "tabela": G.openUnitsTable(); break;
     case "pause": G.togglePause(); break;
     case "exit": G.openExitModal(); break;
     case "exit-run": G.exitGame(false); break;
