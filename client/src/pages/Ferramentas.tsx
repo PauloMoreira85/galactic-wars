@@ -417,6 +417,10 @@ function Calculadora() {
     </div>
   );
 
+  // Saque de roids por tick (cumulativo) e total — preenchidos no render do resultado.
+  let saqueByTick: { saque: number; antes: number }[] = [];
+  let saqueTotal = 0;
+
   return (
     <div className="panel">
       <h2>Calculadora de Combate</h2>
@@ -603,18 +607,32 @@ function Calculadora() {
             ))}
           </div>
 
-          {result.ticks.map((tk) => (
+          {(() => {
+            // Saque por tick CUMULATIVO: a cada tick o alvo perde o que já foi capturado,
+            // então o tick seguinte rouba o % do que SOBROU (igual ao motor real, que faz
+            // roids -= capturado por tick). Antes a simulação calculava sempre sobre o
+            // estoque original, superestimando o saque (bug apontado pelo Felipe).
+            const roids0 = parseInt(targetRoids, 10) || 0;
+            let left = roids0;
+            saqueByTick = result.ticks.map((tk) => {
+              if (roids0 <= 0 || tk.raidCapacity <= 0) return { saque: 0, antes: left };
+              const antes = left;
+              const saque = Math.min(tk.raidCapacity, Math.floor(antes * tk.ratePct / 100));
+              left -= saque;
+              return { saque, antes };
+            });
+            saqueTotal = saqueByTick.reduce((a, s) => a + s.saque, 0);
+            return null;
+          })()}
+          {result.ticks.map((tk, ti) => (
             <div key={tk.tick} style={{ marginTop: 12, borderTop: "1px solid var(--border)", paddingTop: 10 }}>
               <div className="cost" style={{ marginBottom: 6 }}>
                 <b>Tick {tk.tick}</b> — Ataque {fmt(tk.aBefore)}→<b>{fmt(tk.aAfter)}</b> <span style={{ color: "var(--danger)" }}>(−{fmt(Math.round(tk.aScoreLost))} pts)</span> · Defesa {fmt(tk.dBefore)}→<b>{fmt(tk.dAfter)}</b> <span style={{ color: "var(--danger)" }}>(−{fmt(Math.round(tk.dScoreLost))} pts)</span>
                 {tk.raidCapacity > 0 && <span className="roid-count"> · capacidade dos roiders: {fmt(tk.raidCapacity)}</span>}
                 <span className="roid-count"> · <b style={{ color: "var(--carbonum)" }}>roidcap {tk.ratePct}%</b></span>
-                {(() => {
-                  const roids = parseInt(targetRoids, 10) || 0;
-                  if (roids <= 0 || tk.raidCapacity <= 0) return null;
-                  const saque = Math.min(tk.raidCapacity, Math.floor(roids * tk.ratePct / 100));
-                  return <span className="roid-count"> · <b style={{ color: "var(--carbonum)" }}>saque ~{fmt(saque)} roids</b> <span style={{ opacity: 0.7 }}>({tk.ratePct}% de {fmt(roids)})</span></span>;
-                })()}
+                {saqueByTick[ti]?.antes > 0 && tk.raidCapacity > 0 && (
+                  <span className="roid-count"> · <b style={{ color: "var(--carbonum)" }}>saque ~{fmt(saqueByTick[ti].saque)} roids</b> <span style={{ opacity: 0.7 }}>({tk.ratePct}% de {fmt(saqueByTick[ti].antes)})</span></span>
+                )}
               </div>
               <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
                 {([["⚔️ Ataque", tk.attacker], ["🛡️ Defesa", tk.defender]] as const).map(([label, rows]) => (
@@ -639,6 +657,15 @@ function Calculadora() {
               </div>
             </div>
           ))}
+          {saqueTotal > 0 && (
+            <div className="cost" style={{ marginTop: 12, borderTop: "1px solid var(--border)", paddingTop: 10 }}>
+              💰 <b>Total de roids capturados nos 3 ticks:</b> <b style={{ color: "var(--carbonum)", fontSize: 16 }}>~{fmt(saqueTotal)} roids</b>
+              <span className="roid-count"> ({saqueByTick.map((s) => fmt(s.saque)).join(" + ")})</span>
+              <div className="roid-count" style={{ fontSize: 11, opacity: 0.8, marginTop: 2 }}>
+                Cada tick saqueia o % sobre os roids que <b>sobraram</b> do tick anterior (o alvo vai esvaziando), como no combate real.
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

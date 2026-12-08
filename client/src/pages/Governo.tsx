@@ -380,7 +380,7 @@ export function CargoMG() {
         <div className="roid-count">Nenhum planeta na galáxia.</div>
       ) : mgFleets.map((p, i) => (
         <div key={i} className="roid-row" style={{ display: "block" }}>
-          <div><b>{p.planet}</b> <span className="roid-count">({p.commander}) · <CoordLink c={p.coords} /></span></div>
+          <div><b>{p.planet}</b> <span className="roid-count">({p.commander}) · <b style={{ color: "var(--accent)" }}>{p.race}</b> · <CoordLink c={p.coords} /></span></div>
           <div className="roid-count fleet-base-row" style={{ marginTop: 2 }}>
             🏠 Base ({p.baseTotal} naves): <span style={{ color: "var(--text)" }}>{fmtUnits(p.base)}</span>
           </div>

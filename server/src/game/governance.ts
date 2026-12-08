@@ -5,6 +5,7 @@ import { addMorale } from "./morale.js";
 import { galaxyId, galaxyWhere, galaxyDecompose } from "./geo.js";
 import { parseUnits, totalUnits } from "./unitmap.js";
 import { radarVisibleCount } from "./catalog.js";
+import { RACES, type RaceKey } from "./races.js";
 import { exileToRandomPublic } from "./relocation.js";
 import { config } from "../config.js";
 
@@ -465,7 +466,7 @@ export async function mgFleets(mgPlanetId: string) {
   const st = await ensureGalaxy(g);
   if (st.mgPlanetId !== mgPlanetId) throw new Error("Apenas o Ministro da Guerra pode ver isto");
   const tick = (await prisma.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;
-  const planets = await prisma.planet.findMany({ where: galaxyWhere(g), include: { user: { select: { username: true } } } });
+  const planets = await prisma.planet.findMany({ where: galaxyWhere(g), include: { user: { select: { username: true, race: true } } } });
   const allFleets = await prisma.fleet.findMany({ where: { ownerPlanetId: { in: planets.map((p) => p.id) } } });
   // Visão militar COMPLETA de aliado: naves na base (hangar) + todas as frotas,
   // com a composição real (inclusive naves invisíveis — é inteligência interna).
@@ -481,8 +482,10 @@ export async function mgFleets(mgPlanetId: string) {
         units: u, total: totalUnits(u),
       };
     });
+    const rk = (p.user.race ?? "humanos") as RaceKey;
     return {
       planet: p.name, commander: p.user.username,
+      race: RACES[rk]?.name ?? "Humanos",
       coords: `${p.galaxy}:${p.system}:${p.slot}`,
       base, baseTotal: totalUnits(base), fleets,
     };

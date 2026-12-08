@@ -662,7 +662,7 @@ export const api = {
 };
 
 export interface MgFleet { name: string; mission: string; status: string; target: string; ticks: number; units: Record<string, number>; total: number }
-export interface MgPlanet { planet: string; commander: string; coords: string; base: Record<string, number>; baseTotal: number; fleets: MgFleet[] }
+export interface MgPlanet { planet: string; commander: string; race: string; coords: string; base: Record<string, number>; baseTotal: number; fleets: MgFleet[] }
 export interface WarMove { fleetName: string; from: string; fromPlanet: string; fromCommander: string; ships: number | null; status: string; tec: number; engaged: boolean }
 export interface WarProd { ship: string; quantity: number; ticks: number }
 export interface WarCombat { tick: number; attacker: string; attackerCoords: string; winner: string }
