@@ -559,27 +559,34 @@ G.defStatus = () => {
 const EMOJI_RE = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}]\uFE0F?\s?|\uFE0F/gu;
 // ---------- Tabela de unidades (botão "Tabela" no topo) ----------
 // Mesma tabela da aba Naves / do kit de ferramentas, em modo referência (sem compra).
-G.unitsRefTableHtml = () => {
+G.unitsRefTableHtml = (race) => {
   const S = G.S, red = G.travelReduction();
-  const units = G.raceUnits();
-  const mine = G.allPlayerShips();
+  const own = race === S.race;            // só a raça do jogador mostra "Tenho" e TEC real
+  const units = G.unitsOfRace(race);
+  const mine = own ? G.allPlayerShips() : {};
   return `<div class="card ships-wrap"><table class="ships official">
-    <tr><th>Nave</th><th title="Quantas você tem: hangar + frotas">Tenho</th><th title="Classes que ela atinge, em ordem">Alvos</th><th title="Iniciativa: menor atira primeiro">Ini</th><th title="Agilidade">Agi</th><th title="Velocidade das armas">VArm</th><th title="Quantidade de armas">QArm</th><th title="Poder de fogo">PFog</th><th title="Fuselagem">Fus</th><th title="Resistência ao PEM (%)">RP</th><th>Custo</th><th title="Ticks de construção">Ticks</th><th title="Combustível (Plutonium) por viagem">Comb</th><th title="Tempo estimado de chegada com a sua tecnologia">TEC</th></tr>
+    <tr><th>Nave</th>${own ? `<th title="Quantas você tem: hangar + frotas">Tenho</th>` : ""}<th title="Classes que ela atinge, em ordem">Alvos</th><th title="Iniciativa: menor atira primeiro">Ini</th><th title="Agilidade">Agi</th><th title="Velocidade das armas">VArm</th><th title="Quantidade de armas">QArm</th><th title="Poder de fogo">PFog</th><th title="Fuselagem">Fus</th><th title="Resistência ao PEM (%)">RP</th><th>Custo</th><th title="Ticks de construção">Ticks</th><th title="Combustível (Plutonium) por viagem">Comb</th><th title="Tempo estimado de chegada com a sua tecnologia">TEC</th></tr>
     ${units.map((u) => {
       const hq = S.home[u.nome] || 0, tot = mine[u.nome] || 0;
-      return `<tr class="${G.unitUnlocked(u) ? "" : "locked"}">
+      return `<tr>
         <td class="ship-cell">${fFoto(u.nome)}<span><b>${fesc(u.nome)}</b><small>${G.CLS_LABEL[u.classe]} · ${G.TIPO_LABEL[u.tipo]}</small></span></td>
-        <td class="have"><b>${G.fmt(tot)}</b>${tot ? `<small>hangar ${G.fmt(hq)} · frotas ${G.fmt(tot - hq)}</small>` : ""}</td>
+        ${own ? `<td class="have"><b>${G.fmt(tot)}</b>${tot ? `<small>hangar ${G.fmt(hq)} · frotas ${G.fmt(tot - hq)}</small>` : ""}</td>` : ""}
         <td>${u.alvos.length ? u.alvos.map((a) => (a === "Ro" ? "Roids" : G.CLS_LABEL[a])).join(", ") : "nenhum"}</td>
         <td>${u.ini}</td><td>${u.agi}</td><td>${u.varm}</td><td>${u.qarm}</td><td>${u.pfog}</td><td>${u.fusel}</td><td>${u.rp}</td>
-        <td>${fcost(G.shipCost(u.nome))}</td><td>${u.ticks}</td><td>${u.comb}</td><td>${G.effectiveTec(u.classe, red)}</td></tr>`;
+        <td>${fcost(G.shipCost(u.nome))}</td><td>${u.ticks}</td><td>${u.comb}</td><td>${own ? G.effectiveTec(u.classe, red) : (G.BASE_TEC[u.classe] || "—")}</td></tr>`;
     }).join("")}
   </table></div>
   <p class="muted small">No combate todos atiram em ordem de Iniciativa (menor primeiro; empate, a defesa atira antes). Cada nave mira as classes de Alvos na ordem. Chance de acerto = 25 + VArm do atacante − Agi do alvo (%). Dano = acertos × PFog; cada Fus de dano derruba uma nave. PEM (Daharan) paralisa por 1 tick em vez de destruir; RP é a chance de resistir. Invisível (Rakshasa) não aparece no radar. Assimiladora (c-Mech) captura o que abate. Com uma Rainha viva, as naves Insecta ganham 30% de fogo. Roiders capturam roids: cada roider ativo leva QArm roids por tick, de 5% a 15% dos roids do alvo.</p>`;
 };
-G.openUnitsTable = () => {
+G.openUnitsTable = (race) => {
   if (!G.S) return;
-  G.modal(`<h2>Tabela de naves — ${fesc(G.RACES[G.S.race].name)}</h2>${G.unitsRefTableHtml()}
+  race = race || G.S.race;
+  const tabs = Object.keys(G.RACES).map((k) =>
+    `<button class="btn small ${k === race ? "primary" : "ghost"}" data-act="tabela" data-race="${k}">${fesc(G.RACES[k].name)}${k === G.S.race ? " (sua)" : ""}</button>`
+  ).join("");
+  G.modal(`<h2>Tabela de naves — ${fesc(G.RACES[race].name)}</h2>
+    <div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:10px">${tabs}</div>
+    ${G.unitsRefTableHtml(race)}
     <div class="row right"><button class="btn primary" data-act="close">Fechar</button></div>`, "wide");
 };
 

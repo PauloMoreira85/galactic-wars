@@ -1199,7 +1199,7 @@ document.addEventListener("click", (e) => {
     case "import": G.openImport(); break;
     case "export-menu": G.openExportMenu(); break;
     case "howto": G.openHowTo(); break;
-    case "tabela": G.openUnitsTable(); break;
+    case "tabela": G.openUnitsTable(el.dataset.race); break;
     case "pause": G.togglePause(); break;
     case "exit": G.openExitModal(); break;
     case "exit-run": G.exitGame(false); break;
