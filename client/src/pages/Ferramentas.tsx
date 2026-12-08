@@ -4,6 +4,7 @@ import { CoordLink, CoordNavContext } from "../components/CoordLink";
 import { IntelReport } from "../components/IntelReport";
 import { planetLabel } from "../components/PlanetTag";
 import { GLOSSARIO } from "../components/Termo";
+import { shipLabel } from "../shipClass";
 
 function fmt(n: number) {
   return n.toLocaleString("pt-BR");
@@ -412,7 +413,7 @@ function Calculadora() {
       <b>{side === "a" ? "⚔️ Ataque" : "🛡️ Defesa"}: {fmt(side === "a" ? totA : totD)} nave(s)</b>
       {" "}<span className="roid-count">· <b style={{ color: "var(--carbonum)" }}>{fmt(side === "a" ? scoreA : scoreD)} pts</b></span>
       {Object.keys(map).length === 0 ? <span className="roid-count"> — vazio</span> : (
-        <div className="roid-count">{Object.entries(map).map(([n, q]) => `${fmt(q)}× ${n}`).join(" · ")}</div>
+        <div className="roid-count">{Object.entries(map).map(([n, q]) => `${fmt(q)}× ${shipLabel(n)}`).join(" · ")}</div>
       )}
     </div>
   );
@@ -481,7 +482,7 @@ function Calculadora() {
                   <div style={{ flex: "1 1 220px", minWidth: 180 }}>
                     <b>{s.label}</b> <span className="roid-count">· {fmt(s.total)} nave(s)</span>
                     {s.detail && <span className="roid-count" style={{ fontSize: 11 }}> · {s.detail}</span>}
-                    <div className="roid-count" style={{ fontSize: 11, opacity: 0.8 }}>{Object.entries(s.units).map(([n, q]) => `${fmt(q)}× ${n}`).join(" · ")}</div>
+                    <div className="roid-count" style={{ fontSize: 11, opacity: 0.8 }}>{Object.entries(s.units).map(([n, q]) => `${fmt(q)}× ${shipLabel(n)}`).join(" · ")}</div>
                   </div>
                   <button onClick={(e) => applySource(s.units, "a", !e.altKey)} title="Soma no ATAQUE (Alt = substituir)" style={{ padding: "4px 10px" }}>⚔️ +Ataque</button>
                   <button onClick={(e) => applySource(s.units, "d", !e.altKey)} title="Soma na DEFESA (Alt = substituir)" style={{ padding: "4px 10px" }}>🛡️ +Defesa</button>
@@ -525,7 +526,7 @@ function Calculadora() {
                   <div style={{ flex: "1 1 220px", minWidth: 180 }}>
                     <b>{s.label}</b> <span className="roid-count">· {fmt(s.total)} nave(s)</span>
                     {s.detail && <span className="roid-count" style={{ fontSize: 11 }}> · {s.detail}</span>}
-                    <div className="roid-count" style={{ fontSize: 11, opacity: 0.8 }}>{Object.entries(s.units).map(([n, q]) => `${fmt(q)}× ${n}`).join(" · ")}</div>
+                    <div className="roid-count" style={{ fontSize: 11, opacity: 0.8 }}>{Object.entries(s.units).map(([n, q]) => `${fmt(q)}× ${shipLabel(n)}`).join(" · ")}</div>
                   </div>
                   <button onClick={(e) => applySource(s.units, "a", !e.altKey)} title="Somar esta frota no ATAQUE (Alt = substituir)" style={{ padding: "4px 10px" }}>⚔️ +Ataque</button>
                   <button onClick={(e) => applySource(s.units, "d", !e.altKey)} title="Somar esta frota na DEFESA (Alt = substituir)" style={{ padding: "4px 10px" }}>🛡️ +Defesa</button>
@@ -643,7 +644,7 @@ function Calculadora() {
                       <tbody>
                         {rows.map((r) => (
                           <tr key={r.name}>
-                            <td>{r.name}{r.assim > 0 && <span className="roid-count" title="assimiladas"> +{fmt(r.assim)}🔧</span>}</td>
+                            <td>{shipLabel(r.name)}{r.assim > 0 && <span className="roid-count" title="assimiladas"> +{fmt(r.assim)}🔧</span>}</td>
                             <td className="roid-count">{fmt(r.before)}</td>
                             <td style={{ color: "var(--danger)" }}>{r.lost > 0 ? `−${fmt(r.lost)}` : "—"}</td>
                             <td className="roid-count">{r.pem > 0 ? fmt(r.pem) : "—"}</td>

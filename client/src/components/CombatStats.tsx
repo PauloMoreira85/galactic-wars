@@ -1,3 +1,5 @@
+import { shipLabel } from "../shipClass";
+
 type LogEntry = {
   side: "a" | "d";
   ini: number;
@@ -90,7 +92,7 @@ export function CombatStats({ log }: { log: LogEntry[] }) {
                 return (
                   <tr key={i}>
                     <td style={{ color: r.side === "a" ? "var(--danger)" : "var(--carbonum)" }}>{r.side === "a" ? "⚔️" : "🛡️"}</td>
-                    <td className="fg-name">{r.ship}</td>
+                    <td className="fg-name">{shipLabel(r.ship)}</td>
                     <td>{fmt(r.count)}</td>
                     <td>{fmt(r.shots)}</td>
                     <td className="roid-count">{chance}%</td>

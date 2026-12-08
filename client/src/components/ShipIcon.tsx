@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { shipClassOf } from "../shipClass";
 
 // Slug acento-seguro igual ao servidor (catalog.ts): "Deméter" -> "demeter".
 function slug(s: string): string {
@@ -17,10 +18,12 @@ export function ShipIcon({ name, size = 24 }: { name: string; size?: number }) {
 }
 
 // Nome da nave com ícone ao lado (inline), pra usar em células de tabela.
+// Mostra a classe entre parênteses (ex.: "Artemis (Ca)") pra identificar o tipo.
 export function ShipName({ name, size = 22 }: { name: string; size?: number }) {
+  const cls = shipClassOf(name);
   return (
     <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
-      <ShipIcon name={name} size={size} /><b>{name}</b>
+      <ShipIcon name={name} size={size} /><b>{name}</b>{cls && <span className="roid-count" style={{ fontWeight: 400 }}>({cls})</span>}
     </span>
   );
 }

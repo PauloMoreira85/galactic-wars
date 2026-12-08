@@ -3,6 +3,7 @@ import { api, REFRESH_MS } from "../api";
 import { CoordLink } from "../components/CoordLink";
 import { PlanetTag } from "../components/PlanetTag";
 import { ShipName } from "../components/ShipIcon";
+import { shipLabel } from "../shipClass";
 import { CombatChart } from "../components/CombatChart";
 import { CombatStats } from "../components/CombatStats";
 import { pickCombatVideo } from "../components/combatVideo";
@@ -164,11 +165,11 @@ export function Combats() {
                 <div>
                   <div className="roid-count" title="naves do atacante capturadas pela defesa — voltam na frota do assimilador">🔧 Defesa assimilou {youIsDefender ? "(suas naves ganhas)" : ""}</div>
                   <div style={{ color: "var(--accent)" }}>
-                    {(youIsDefender && mine.length > 0 ? mine : d.assimByDefense!).map((u) => `${u.name} ×${fmt(u.count)}`).join(" · ")}
+                    {(youIsDefender && mine.length > 0 ? mine : d.assimByDefense!).map((u) => `${shipLabel(u.name)} ×${fmt(u.count)}`).join(" · ")}
                   </div>
                   {sharedWithAllies && (
                     <div className="roid-count" style={{ fontSize: 11, opacity: 0.85 }}>
-                      total do lado (dividido com aliados): {d.assimByDefense!.map((u) => `${u.name} ×${fmt(u.count)}`).join(" · ")}
+                      total do lado (dividido com aliados): {d.assimByDefense!.map((u) => `${shipLabel(u.name)} ×${fmt(u.count)}`).join(" · ")}
                     </div>
                   )}
                   {youIsDefender && <div className="roid-count" style={{ fontSize: 11, opacity: 0.85 }}>voltam na sua frota quando ela retornar à base</div>}
@@ -178,7 +179,7 @@ export function Combats() {
               {(d.assimByAttacker?.length ?? 0) > 0 && (
                 <div>
                   <div className="roid-count" title="naves da defesa capturadas pelo atacante — voltam na frota do assimilador">🔧 Atacante assimilou {!youIsDefender ? "(suas naves ganhas)" : ""}</div>
-                  <div style={{ color: "var(--accent)" }}>{d.assimByAttacker!.map((u) => `${u.name} ×${fmt(u.count)}`).join(" · ")}</div>
+                  <div style={{ color: "var(--accent)" }}>{d.assimByAttacker!.map((u) => `${shipLabel(u.name)} ×${fmt(u.count)}`).join(" · ")}</div>
                   {!youIsDefender && <div className="roid-count" style={{ fontSize: 11, opacity: 0.85 }}>voltam na sua frota quando ela retornar à base</div>}
                 </div>
               )}
@@ -190,13 +191,13 @@ export function Combats() {
               {(d.aUnused?.length ?? 0) > 0 && (
                 <div>
                   <div className="roid-count" title="naves vivas que não acharam alvo pra atirar (ex.: excedente de roiders)">🚫 Atacante — sobraram sem atirar</div>
-                  <div className="roid-count" style={{ color: "var(--text)" }}>{d.aUnused!.map((u) => `${u.name} ×${fmt(u.count)}`).join(" · ")}</div>
+                  <div className="roid-count" style={{ color: "var(--text)" }}>{d.aUnused!.map((u) => `${shipLabel(u.name)} ×${fmt(u.count)}`).join(" · ")}</div>
                 </div>
               )}
               {(d.dUnused?.length ?? 0) > 0 && (
                 <div>
                   <div className="roid-count">🚫 Defesa — sobraram sem atirar</div>
-                  <div className="roid-count" style={{ color: "var(--text)" }}>{d.dUnused!.map((u) => `${u.name} ×${fmt(u.count)}`).join(" · ")}</div>
+                  <div className="roid-count" style={{ color: "var(--text)" }}>{d.dUnused!.map((u) => `${shipLabel(u.name)} ×${fmt(u.count)}`).join(" · ")}</div>
                 </div>
               )}
             </div>
@@ -275,7 +276,7 @@ export function Combats() {
                   <tbody>
                     {d.raid.rows.map((r) => (
                       <tr key={r.name}>
-                        <td>{r.name}</td>
+                        <td>{shipLabel(r.name)}</td>
                         <td>{fmt(r.active)}</td>
                         <td>{r.cargo}</td>
                         <td>{fmt(r.capacity)}</td>

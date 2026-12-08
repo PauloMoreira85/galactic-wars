@@ -2,10 +2,11 @@ import { useEffect, useState } from "react";
 import { api, REFRESH_MS, type GovView, type MgPlanet, type WarInfoPlanet, type WarMove } from "../api";
 import { CoordLink } from "../components/CoordLink";
 import { PlanetTag } from "../components/PlanetTag";
+import { shipLabel } from "../shipClass";
 
 // "Caça ×10 · Hela ×5" a partir do mapa de naves.
 function fmtUnits(u: Record<string, number>): string {
-  const s = Object.entries(u).filter(([, c]) => c > 0).map(([n, c]) => `${n} ×${c}`).join(" · ");
+  const s = Object.entries(u).filter(([, c]) => c > 0).map(([n, c]) => `${shipLabel(n)} ×${c}`).join(" · ");
   return s || "—";
 }
 

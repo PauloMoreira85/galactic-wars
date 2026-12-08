@@ -2,6 +2,7 @@
 // tela Inteligência (espionagem ao vivo) quanto em Ferramentas (Visualizar Espionagem).
 import { useState } from "react";
 import { CoordLink, linkifyCoords } from "./CoordLink";
+import { shipLabel } from "../shipClass";
 function fmt(n: number) { return n.toLocaleString("pt-BR"); }
 
 // Monta um texto limpo do relatório (pra colar no fórum/WhatsApp). Sem HTML, só texto.
@@ -21,7 +22,7 @@ function intelToText(intel: any): string {
   if (intel.roids) L.push(`Roids: ${fmt(intel.roids.metalium)}M · ${fmt(intel.roids.carbonum)}C · ${fmt(intel.roids.plutonium)}P`);
   if (intel.totalShips != null) L.push(`Total de naves: ${fmt(intel.totalShips)}`);
   if (intel.ships) {
-    for (const x of intel.ships) L.push(`  ${x.name}: ${fmt(x.count)}`);
+    for (const x of intel.ships) L.push(`  ${shipLabel(x.name)}: ${fmt(x.count)}`);
     const tot = intel.ships.reduce((s: number, x: any) => s + (x.count ?? 0), 0);
     L.push(`  Total de naves: ${fmt(tot)}`);
   }
@@ -34,7 +35,7 @@ function intelToText(intel: any): string {
     const u = Object.entries(f.units ?? {}).filter(([, q]: any) => q > 0);
     if (!u.length) continue;
     const dest = f.target && f.target !== "—" ? ` → ${f.target} (${f.ticksRemaining}t)` : "";
-    L.push(`${f.name ?? `Frota ${i + 1}`}${f.status ? ` [${f.status}]` : ""}${dest}: ${u.map(([n, q]: any) => `${n} ×${fmt(q)}`).join(" · ")}`);
+    L.push(`${f.name ?? `Frota ${i + 1}`}${f.status ? ` [${f.status}]` : ""}${dest}: ${u.map(([n, q]: any) => `${shipLabel(n)} ×${fmt(q)}`).join(" · ")}`);
   }
   if (intel.news?.length) { L.push("Notícias:"); for (const n of intel.news) L.push(`  ${n}`); }
   if (intel.traffic?.length) {
@@ -100,7 +101,7 @@ export function IntelReport({ intel }: { intel: any }) {
           <table>
             <thead><tr><th>Nave</th><th>Qtd</th></tr></thead>
             <tbody>
-              {intel.ships.map((x: any) => <tr key={x.name}><td>{x.name}</td><td>{fmt(x.count)}</td></tr>)}
+              {intel.ships.map((x: any) => <tr key={x.name}><td>{shipLabel(x.name)}</td><td>{fmt(x.count)}</td></tr>)}
               <tr><td className="roid-count"><b>Total de naves</b></td><td className="roid-count"><b>{fmt(intel.ships.reduce((s: number, x: any) => s + (x.count ?? 0), 0))}</b></td></tr>
             </tbody>
           </table>
@@ -162,7 +163,7 @@ export function IntelReport({ intel }: { intel: any }) {
               <thead><tr><th>Nave</th>{cols.map((c) => <th key={c.key}>{c.label}</th>)}</tr></thead>
               <tbody>
                 {ships.map((n) => (
-                  <tr key={n}><td className="fg-name"><b>{n}</b></td>{cols.map((c) => <td key={c.key}>{(c.units[n] ?? 0) > 0 ? fmt(c.units[n]) : "·"}</td>)}</tr>
+                  <tr key={n}><td className="fg-name"><b>{shipLabel(n)}</b></td>{cols.map((c) => <td key={c.key}>{(c.units[n] ?? 0) > 0 ? fmt(c.units[n]) : "·"}</td>)}</tr>
                 ))}
                 <tr><td className="roid-count">Estado</td>{cols.map((c) => <td key={c.key} className="roid-count">{c.info ? c.info.status : "na base"}</td>)}</tr>
                 <tr><td className="roid-count">Destino</td>{cols.map((c) => <td key={c.key} className="roid-count">{c.info && c.info.target && c.info.target !== "—" ? <><CoordLink c={c.info.target} /> ({c.info.ticksRemaining}t)</> : "—"}</td>)}</tr>
