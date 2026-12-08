@@ -121,10 +121,10 @@ p { margin: 6px 0; }
 .log li.good { color: #b8f5d2; } .log li.bad { color: #ffb9bf; } .log li.warn { color: #ffe1a3; }
 
 .roidcard { text-align: center; }
-.roid-ic { width: 64px; height: 64px; margin: 0 auto 8px; border-radius: 42% 58% 55% 45% / 50% 40% 60% 50%; box-shadow: inset -10px -8px 0 rgba(0,0,0,.35), 0 0 20px rgba(255,255,255,.08); }
-.roid-ic.metalium { background: radial-gradient(circle at 35% 35%, #e9eef8, #7c879c); }
-.roid-ic.carbonum { background: radial-gradient(circle at 35% 35%, #ffc58f, #a4531a); }
-.roid-ic.plutonium { background: radial-gradient(circle at 35% 35%, #b5ffd1, #1d9a54); }
+.roid-ic { width: 84px; height: 84px; margin: 0 auto 8px; background-size: contain; background-repeat: no-repeat; background-position: center; }
+.roid-ic.metalium { background-image: url("../assets/img/roids/metalium.png"); filter: drop-shadow(0 4px 10px rgba(0,0,0,.5)) drop-shadow(0 0 14px rgba(185,195,214,.35)); }
+.roid-ic.carbonum { background-image: url("../assets/img/roids/carbonum.png"); filter: drop-shadow(0 4px 10px rgba(0,0,0,.5)) drop-shadow(0 0 14px rgba(255,157,77,.4)); }
+.roid-ic.plutonium { background-image: url("../assets/img/roids/plutonium.png"); filter: drop-shadow(0 4px 10px rgba(0,0,0,.5)) drop-shadow(0 0 16px rgba(92,255,157,.45)); }
 .big-num { font-size: 26px; font-weight: 800; }
 
 .tiers { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
