@@ -676,6 +676,28 @@ gameRouter.post("/spy", async (req: AuthedRequest, res) => {
     // Transmissão: notícias recentes do alvo. Pega 60 (mesmo tanto que o dono vê na
     // aba Notícias) — o código de 20 trazia pouco histórico (reclamação: "AT muito curto").
     intel.news = (await recentNews(target.id, 60)).map((n) => `#${n.tick} ${n.message}`);
+    // E o TRÁFEGO chegando no alvo (ataques/defesas a caminho) — a descrição da tech
+    // promete "Notícias do alvo E tráfego" e no round passado o AT mostrava isso embaixo
+    // das notícias. Frotas que miram a coord EXATA do alvo (outbound/engaged/garrison).
+    const tkNow2 = (await prisma.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;
+    const incoming = await prisma.fleet.findMany({
+      where: { targetGalaxy: target.galaxy, targetSystem: target.system, targetSlot: target.slot, status: { in: ["outbound", "engaged", "garrison"] } },
+    });
+    if (incoming.length) {
+      const srcIds = [...new Set(incoming.map((f) => f.ownerPlanetId))];
+      const srcs = await prisma.planet.findMany({ where: { id: { in: srcIds } }, include: { user: { select: { username: true } } } });
+      const srcMap = new Map(srcs.map((p) => [p.id, p]));
+      intel.traffic = incoming
+        .sort((a, b) => (a.mission === "attack" ? 0 : 1) - (b.mission === "attack" ? 0 : 1) || (a.arriveTick - b.arriveTick))
+        .map((f) => {
+          const o = srcMap.get(f.ownerPlanetId);
+          const tipo = f.mission === "attack" ? "⚔️ ataque" : "🛡️ defesa";
+          const origem = `${o?.name ?? "?"} (${o?.user.username ?? "?"}) ${f.originGalaxy}:${f.originSystem}:${f.originSlot}`;
+          const ships = radarVisibleCount(parseUnits(f.units));
+          const quando = f.status === "garrison" ? "já guarnecendo" : f.status === "engaged" ? "em combate" : `chega em ${Math.max(0, f.arriveTick - tkNow2)}t`;
+          return `${tipo} de ${origem} — ${ships} nave(s), ${quando}`;
+        });
+    }
   } else if (agent === "D") {
     // Duplo: frotas do alvo AGORA (estado atual). Frota parada (idle) aparece
     // como "na base" — sem o destino/missão do último ataque (lixo antigo).

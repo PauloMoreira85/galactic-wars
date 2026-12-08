@@ -37,6 +37,7 @@ function intelToText(intel: any): string {
     L.push(`${f.name ?? `Frota ${i + 1}`}${f.status ? ` [${f.status}]` : ""}${dest}: ${u.map(([n, q]: any) => `${n} ×${fmt(q)}`).join(" · ")}`);
   }
   if (intel.news?.length) { L.push("Notícias:"); for (const n of intel.news) L.push(`  ${n}`); }
+  if (intel.traffic?.length) { L.push("Tráfego (chegando):"); for (const t of intel.traffic) L.push(`  ${t}`); }
   return L.join("\n");
 }
 
@@ -109,6 +110,14 @@ export function IntelReport({ intel }: { intel: any }) {
           {intel.news.length === 0
             ? <div className="roid-count">sem notícias</div>
             : intel.news.map((n: string, i: number) => <div key={i} className="roid-count">{linkifyCoords(n)}</div>)}
+        </div>
+      )}
+      {intel.news && (
+        <div style={{ marginTop: 8 }}>
+          <div className="cost">Tráfego do alvo (frotas chegando):</div>
+          {!intel.traffic || intel.traffic.length === 0
+            ? <div className="roid-count">nenhuma frota a caminho do alvo</div>
+            : intel.traffic.map((t: string, i: number) => <div key={i} className="roid-count">{linkifyCoords(t)}</div>)}
         </div>
       )}
       {(intel.base || intel.fleets) && (() => {
