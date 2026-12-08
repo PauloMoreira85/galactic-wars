@@ -509,6 +509,28 @@ model ChatMessage {
   @@index([room])
 }
 
+// ===== Almirante IA [BOT] =====
+// Players que já receberam boas-vindas do bot (playerKey = authorName em minúsculas).
+model AlmirantePlayer {
+  playerKey String   @id
+  welcomed  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  lastSeen  DateTime @default(now())
+}
+
+// Logs do bot: kind = unanswered (não soube responder) | escalation (chamou a equipe) | activity (opcional).
+model AlmiranteLog {
+  id         String   @id @default(cuid())
+  kind       String
+  room       String
+  authorName String
+  body       String
+  detail     String   @default("")
+  createdAt  DateTime @default(now())
+
+  @@index([kind, createdAt])
+}
+
 // Fórum: tópicos e posts (comunidade).
 model ForumTopic {
   id         String      @id @default(cuid())

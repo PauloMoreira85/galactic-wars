@@ -27,6 +27,7 @@ import { addNews, recentNews } from "../game/news.js";
 import { createAlliance, renameAlliance, requestJoin, cancelJoinRequest, acceptRequest, rejectRequest, leaveAlliance, kickMember, setMemberRole, allianceView, allianceFleetsView, setOrders, attackBoardView, toggleAttackLock, addAttackTarget, removeAttackTarget, claimTarget, unclaimTarget, setTargetShared, shareIntel, allianceIntelView, unshareIntel, runAttackCommand, pushAlliance, allianceMateIds } from "../game/alliance.js";
 import { forumIndex, listTopics, createTopic, getTopic, reply as forumReply, deleteTopic, isForum } from "../game/forum.js";
 import { sendChat, recentChat, olderChat, resolveRoom } from "../game/chat.js";
+import { almiranteOnPlayerMessage } from "../game/almirante/index.js";
 import { pushPublicKey, saveSubscription, removeSubscription, PUSH_ENABLED, pushChatUniverso } from "../game/push.js";
 import { checkMissions, missionsView } from "../game/missions.js";
 import { sendPM, inbox, sentbox, markRead, unreadCount, conversations, conversation } from "../game/pm.js";
@@ -1273,6 +1274,15 @@ gameRouter.post("/chat/:room", async (req: AuthedRequest, res) => {
     }
     const author = await myName(req.userId!);
     await sendChat(room.key, author, p.data.body);
+    // Almirante IA [BOT]: analisa a mensagem e, se for o caso, responde no chat.
+    // Sem await de propósito: não atrasa a resposta do jogador.
+    almiranteOnPlayerMessage({
+      logicalRoom: req.params.room,
+      roomKey: room.key,
+      userId: req.userId!,
+      author,
+      body: p.data.body,
+    });
     // Push aos outros membros quando a mensagem é na sala de Aliança ou Ataque
     // (avisa no celular mesmo com o app fechado). Universo/galáxia não pusham.
     if (req.params.room === "alianca" || req.params.room === "ataque") {

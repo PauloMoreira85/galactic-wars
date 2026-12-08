@@ -1,0 +1,23 @@
+# O que é o Galactic War
+
+Fonte: textos do site do jogo original (galacticwar.com.br), bundle público `index-C9tONarz.js`, e `/api/meta` de cada servidor.
+
+- Galactic War é um jogo de estratégia espacial multiplayer no navegador, com rounds.
+- Cada jogador comanda um planeta. No chat, os jogadores são citados pelo nome do planeta (a dica do chat diz: "digite @ pra mencionar um planeta").
+- Existem dois servidores multiplayer:
+  - **Round clássico**: https://galacticwar.com.br. 1 tick = 3.600 segundos (1 hora). Round de 2.400 ticks.
+  - **RUR (Round Ultra-Rápido)**: https://rur.galacticwar.com.br. O site descreve: "RUR — Round Ultra-Rápido. O universo em 100 minutos." 1 tick = 5 segundos, round de 1.200 ticks. Horários de início do RUR: 12:00, 18:00 e 22:00.
+- **Campanha Solo**: https://campanha.galacticwar.com.br. Versão single-player, pra jogar sozinho e aprender.
+- O site está marcado como BETA.
+- Recursos do jogo: Metalium (M), Carbonum (C) e Plutonium (P). Também existem os roids (asteroides).
+- Comunidade: grupo do WhatsApp do jogo e fórum (https://forum.galacticwar.com.br).
+- Menu do jogo (algumas partes): Planeta, Galáxia, Frotas, Tecnologia, Naves, Recursos, Missões, Combates, Tráfego, Inteligência, Sabotagem, Alianças, Rankings, Associados, Fórum, Chat do Universo, Chat da Galáxia, Mensagem Privada, Ferramentas, Grupo do WhatsApp.
+
+## Tick
+- O tick é a unidade de tempo do jogo. Produção de recursos, pesquisas, construções, viagens de frota e combates andam por tick.
+- Clássico: 1 tick por hora. RUR: 1 tick a cada 5 segundos.
+
+## Campanha Solo
+- A Campanha é single-player e salva no navegador (localStorage).
+- Tem muitas missões em capítulos; quando a corrente principal acaba, a aba Missões vira Guerra (só ataque e defesa).
+- Serve pra aprender o jogo antes de enfrentar outros comandantes no RUR e no clássico.
