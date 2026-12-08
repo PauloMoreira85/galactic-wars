@@ -1,0 +1,22 @@
+/* ===== Estilos das telas fiéis ao original (complementa style.css) ===== */
+.ships-wrap { overflow-x: auto; }
+table.ships.official th, table.ships.official td { font-size: 12px; padding: 6px 5px; white-space: nowrap; }
+table.ships.official td.ship-cell { white-space: normal; min-width: 170px; }
+table.ships.official .ship-foto { width: 72px; height: 54px; object-fit: contain; }
+table.ships .buy { display: flex; gap: 4px; align-items: center; }
+table.ships .buy input, table.ships.transfer input { width: 70px; }
+.f-units { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.f-unit { display: inline-flex; align-items: center; gap: 6px; background: var(--panel2, #141a33); border: 1px solid var(--line, #232a52); border-radius: 8px; padding: 3px 8px 3px 3px; font-size: 13px; }
+.f-unit .ship-foto { width: 40px; height: 30px; object-fit: contain; border: 0; }
+.fleet-card.out { border-color: var(--accent, #7b5cff); }
+.fleet-card h3 small { font-weight: 400; margin-left: 6px; }
+table.ships.transfer td { padding: 4px 6px; }
+table.ships.transfer .ship-foto { width: 48px; height: 36px; object-fit: contain; }
+table.ships.rep td, table.ships.rep th { font-size: 12px; padding: 4px 6px; }
+.ally-card { border-color: rgba(90,169,255,.5); }
+.warn { color: var(--warn, #ffc24b); }
+.tabs .tab span:empty { display: none; }
+@media (max-width: 720px) {
+  table.ships.official th:nth-child(n+3):nth-child(-n+9), table.ships.official td:nth-child(n+3):nth-child(-n+9) { display: none; }
+}
+table.ships .buy input, table.ships.transfer input { background: #0b1028; color: var(--text, #e6e9ff); border: 1px solid var(--line, #232a52); border-radius: 6px; padding: 3px 6px; }

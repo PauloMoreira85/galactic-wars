@@ -121,10 +121,10 @@ p { margin: 6px 0; }
 .log li.good { color: #b8f5d2; } .log li.bad { color: #ffb9bf; } .log li.warn { color: #ffe1a3; }
 
 .roidcard { text-align: center; }
-.roid-ic { width: 84px; height: 84px; margin: 0 auto 8px; background-size: contain; background-repeat: no-repeat; background-position: center; }
-.roid-ic.metalium { background-image: url("../assets/img/roids/metalium.png"); filter: drop-shadow(0 4px 10px rgba(0,0,0,.5)) drop-shadow(0 0 14px rgba(185,195,214,.35)); }
-.roid-ic.carbonum { background-image: url("../assets/img/roids/carbonum.png"); filter: drop-shadow(0 4px 10px rgba(0,0,0,.5)) drop-shadow(0 0 14px rgba(255,157,77,.4)); }
-.roid-ic.plutonium { background-image: url("../assets/img/roids/plutonium.png"); filter: drop-shadow(0 4px 10px rgba(0,0,0,.5)) drop-shadow(0 0 16px rgba(92,255,157,.45)); }
+.roid-ic { width: 64px; height: 64px; margin: 0 auto 8px; border-radius: 42% 58% 55% 45% / 50% 40% 60% 50%; box-shadow: inset -10px -8px 0 rgba(0,0,0,.35), 0 0 20px rgba(255,255,255,.08); }
+.roid-ic.metalium { background: radial-gradient(circle at 35% 35%, #e9eef8, #7c879c); }
+.roid-ic.carbonum { background: radial-gradient(circle at 35% 35%, #ffc58f, #a4531a); }
+.roid-ic.plutonium { background: radial-gradient(circle at 35% 35%, #b5ffd1, #1d9a54); }
 .big-num { font-size: 26px; font-weight: 800; }
 
 .tiers { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
@@ -386,7 +386,15 @@ table.ships tr.locked .ship-foto { filter: grayscale(.6) brightness(.85); }
 .title-screen.menu { position: relative; z-index: 1; max-width: 1100px; padding: 36px 20px 10px; }
 .title-screen.menu ~ .site-footer { position: relative; z-index: 1; margin-top: 20px; }
 
-.menu-logo { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+/* ---------- logo oficial ---------- */
+.menu-logo { display: flex; flex-direction: column; align-items: center; gap: 0; }
+.menu-logo-img { display: block; width: min(520px, 92vw); height: auto;
+  filter: drop-shadow(0 0 22px rgba(37,211,255,.30)) drop-shadow(0 0 54px rgba(255,176,32,.14));
+  animation: menuLogoGlow 5s ease-in-out infinite; }
+@keyframes menuLogoGlow { 50% { filter: drop-shadow(0 0 30px rgba(37,211,255,.45)) drop-shadow(0 0 70px rgba(255,176,32,.22)); } }
+.menu-logo-sub { margin-top: -4px; font-size: 15px; font-weight: 700; letter-spacing: 10px; text-indent: 10px; text-transform: uppercase; color: #9fd0ff; text-shadow: 0 0 14px rgba(37,211,255,.6); }
+.foot-logo-oficial { display: flex; align-items: center; gap: 10px; }
+.foot-brasao { width: 40px; height: 40px; border-radius: 50%; }
 .menu-emblem { width: 64px; height: 64px; filter: drop-shadow(0 0 14px rgba(123,92,255,.85)) drop-shadow(0 0 30px rgba(37,211,255,.45)); animation: menuPulse 4s ease-in-out infinite; }
 @keyframes menuPulse { 50% { filter: drop-shadow(0 0 22px rgba(123,92,255,1)) drop-shadow(0 0 44px rgba(37,211,255,.6)); } }
 .title-screen.menu .logo span { filter: drop-shadow(0 0 18px rgba(123,92,255,.75)) drop-shadow(0 0 40px rgba(90,169,255,.35)); }
@@ -467,7 +475,8 @@ table.ships tr.locked .ship-foto { filter: grayscale(.6) brightness(.85); }
 }
 @media (max-width: 760px) {
   .title-screen.menu { padding: 22px 14px 6px; }
-  .menu-emblem { width: 50px; height: 50px; }
+  .menu-logo-img { width: min(360px, 92vw); }
+  .menu-logo-sub { font-size: 12px; letter-spacing: 7px; text-indent: 7px; }
   .title-screen.menu .logo span { font-size: 32px; letter-spacing: 3px; white-space: nowrap; }
   .title-screen.menu .subtitle { font-size: 14px; margin: 10px auto 14px; }
   .menu-news { margin-bottom: 18px; border-radius: 16px; }
@@ -488,5 +497,41 @@ table.ships tr.locked .ship-foto { filter: grayscale(.6) brightness(.85); }
   .mf-art { height: 90px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .menu-bg .menu-nebula, .menu-emblem, .menu-slots .slot { animation: none; }
+  .menu-bg .menu-nebula, .menu-logo-img, .menu-slots .slot { animation: none; }
 }
+
+/* ---------- progresso offline / pausa / sair ---------- */
+.slot-offline { margin: 0 0 2px; font-size: 13px; }
+.slot-offline b { color: var(--text, #e9ecff); }
+.slot-pend { color: #2bffa6; font-weight: 700; }
+.slot-paused { display: inline-block; padding: 1px 8px; border-radius: 999px; background: #ffb020; color: #1a1200; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; font-size: 11px; }
+.slot-offline-hint { margin: 0 0 10px; font-size: 11.5px; line-height: 1.35; }
+.menu-notice { max-width: 720px; margin: 0 auto 18px; padding: 10px 16px; border-radius: 12px; text-align: center; font-weight: 600;
+  background: rgba(43,255,166,.10); border: 1px solid rgba(43,255,166,.45); color: #b9ffe3; }
+.menu-notice.paused { background: rgba(255,176,32,.10); border-color: rgba(255,176,32,.5); color: #ffe0a3; }
+.tickbox .paused-badge, .paused-badge { display: inline-block; padding: 4px 10px; border-radius: 6px; background: #ffb020; color: #1a1200; font-weight: 900; letter-spacing: 2px; font-size: 13px;
+  box-shadow: 0 0 16px rgba(255,176,32,.6); color: #1a1200; animation: pausedBlink 1.6s ease-in-out infinite; }
+.paused-badge[hidden] { display: none; }
+@keyframes pausedBlink { 50% { opacity: .55; } }
+.btn-pause.on { background: #ffb020; color: #1a1200; border-color: #ffb020; }
+body.is-paused .tick-prog i { background: #ffb020; }
+.btn-exit { border-color: rgba(229,51,138,.55); }
+.exit-opts { display: grid; gap: 10px; margin: 14px 0; }
+.exit-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; padding: 12px 14px; white-space: normal; }
+.exit-opt small { font-weight: 400; opacity: .85; }
+.away-sum { font-size: 16px; }
+.away-sum b { color: #2bffa6; }
+.away-cap { padding: 8px 10px; border-radius: 8px; background: rgba(255,176,32,.10); border: 1px solid rgba(255,176,32,.45); color: #ffe0a3; font-size: 13.5px; }
+/* ---------- missões de defesa ---------- */
+.def-prog { display: block; margin-top: 3px; font-size: 12px; }
+.def-prog b { color: #9fd0ff; }
+.def-st { color: var(--muted); }
+.def-st.warn { color: #ffb020; }
+.def-st.good { color: #2bffa6; }
+.raid-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 14px; padding: 10px 14px; border-radius: 10px;
+  background: rgba(255,176,32,.10); border: 1px solid rgba(255,176,32,.55); }
+.raid-bar b { color: #ffb020; }
+@media (max-width: 640px) {
+  .tickbox { flex-wrap: wrap; justify-content: flex-end; }
+}
+@media (prefers-reduced-motion: reduce) { .paused-badge { animation: none; } }

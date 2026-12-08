@@ -29,33 +29,33 @@ G.RES_SHORT = { metalium: "M", carbonum: "C", plutonium: "P" };
 
 G.RACES = {
   humanos: {
-    name: "Humanos", tagline: "Naves resistentes (+30% casco)",
-    lore: "Engenharia robusta e blindagem pesada. A raça mais equilibrada — perfeita para começar.",
-    hull: 1.3, cost: 1, firstStrike: false, disable: false, stealth: false, assimilate: false,
+    name: "Humanos", tagline: "Naves resistentes",
+    lore: "Engenharia robusta e blindagem pesada. As naves humanas aguentam muito castigo antes de cair. A raça mais equilibrada do universo, boa para quem está começando.",
+    strengths: ["Naves resistentes e equilibradas", "Boas no ataque e na defesa", "Ideal para iniciantes"],
     color: "#5aa9ff",
   },
   daharan: {
-    name: "Daharan", tagline: "PEM: paralisam o inimigo e atiram primeiro",
-    lore: "Pacifistas que dominam o Pulso Eletro-Magnético. Naves paralisadas viram sucata recuperada após a vitória.",
-    hull: 1, cost: 1, firstStrike: true, disable: true, stealth: false, assimilate: false,
+    name: "Daharan", tagline: "PEM paralisante, atiram primeiro",
+    lore: "Civilização pacifista que domina o Pulso Eletro-Magnético. Seus tiros não destroem: paralisam as naves inimigas por um tick. Têm a menor iniciativa do universo, então disparam antes de todos.",
+    strengths: ["PEM paralisa o inimigo antes dele atirar", "Ótimos defensores", "Excelentes roiders"],
     color: "#f3c84b",
   },
   rakshasa: {
-    name: "Rakshasa", tagline: "Furtivos: emboscam no 1º turno, +15% ataque",
-    lore: "Mestres da furtividade. O inimigo não os vê chegar — o primeiro turno de toda batalha é deles.",
-    hull: 0.9, cost: 1, firstStrike: false, disable: false, stealth: true, assimilate: false, atk: 1.15,
+    name: "Rakshasa", tagline: "Naves invisíveis",
+    lore: "Mestres da furtividade. Suas frotas não aparecem no radar inimigo, exceto os roiders. Contra-espionagem 30% mais forte.",
+    strengths: ["Naves invisíveis ao radar", "+30% de contra-espionagem", "Leves e rápidas"],
     color: "#b07cff",
   },
   mech: {
-    name: "c-Mech", tagline: "Assimilam naves inimigas destruídas",
-    lore: "Máquinas auto-replicantes. Cada nave inimiga destruída tem chance de ser assimilada para a sua frota.",
-    hull: 1, cost: 1.15, firstStrike: false, disable: false, stealth: false, assimilate: true,
+    name: "c-Mech", tagline: "Assimilam naves inimigas em combate",
+    lore: "Seres mecânicos auto-replicantes. Quando uma nave assimiladora c-Mech abate uma nave inimiga, pode capturá-la para a própria frota, gastando assimiladoras de valor equivalente.",
+    strengths: ["Capturam naves inimigas em combate", "Crescem com a frota do inimigo"],
     color: "#5fe0c0",
   },
   insecta: {
-    name: "Insecta", tagline: "Frágeis (-40% casco) e baratíssimas (-50% custo)",
-    lore: "O enxame. Cada nave é descartável, mas a força está no número esmagador.",
-    hull: 0.6, cost: 0.5, firstStrike: false, disable: false, stealth: false, assimilate: false,
+    name: "Insecta", tagline: "Frágeis e baratas, vencem na quantidade",
+    lore: "Os enxames. Cada nave é frágil e descartável, mas custa muito pouco: a força está no número. Com uma Rainha viva no combate, o enxame ganha 30% de poder de fogo.",
+    strengths: ["Naves baratíssimas e numerosas", "Rainha: +30% de fogo ao enxame"],
     color: "#8fdc4a",
   },
 };
@@ -86,17 +86,18 @@ G.SHIP_NAMES = {
   piratas:  { caca: "Saqueador", corveta: "Corsário", fragata: "Bucaneiro", destroyer: "Flibusteiro", cruzador: "Galeão", navemae: "Leviatã" },
   vazio:    { caca: "Sombra", corveta: "Eco", fragata: "Espectro", destroyer: "Abismo", cruzador: "Eclipse", navemae: "Arauto do Vazio" },
 };
-G.shipName = (race, cls) => (G.SHIP_NAMES[race] || G.SHIP_NAMES.piratas)[cls];
+G.shipName = (race, cls) => { const f = G.FACTIONS && G.FACTIONS[race]; const r = f ? f.race : race; return (G.repShip && G.repShip(r, cls)) || (G.SHIP_NAMES[r] || G.SHIP_NAMES.humanos)[cls]; };
 
-// Facções inimigas (controladas pelo computador)
+// Facções da Campanha: planetas controlados pelo computador, cada um de uma raça
+// oficial e com as naves oficiais dessa raça (nada de naves inventadas).
 G.FACTIONS = {
-  piratas:  { name: "Piratas do Cinturão", hull: 1, disable: false, firstStrike: false, stealth: false, assimilate: false, color: "#ff6b5a" },
-  insecta:  { name: "Enxame Insecta", hull: 0.6, disable: false, firstStrike: false, stealth: false, assimilate: false, color: "#8fdc4a", swarm: 1.8 },
-  mech:     { name: "c-Mech Renegados", hull: 1, disable: false, firstStrike: false, stealth: false, assimilate: true, color: "#5fe0c0" },
-  daharan:  { name: "Dissidentes Daharan", hull: 1, disable: true, firstStrike: true, stealth: false, assimilate: false, color: "#f3c84b" },
-  rakshasa: { name: "Clã Rakshasa", hull: 0.9, disable: false, firstStrike: false, stealth: true, assimilate: false, atk: 1.15, color: "#b07cff" },
-  humanos:  { name: "Desertores Humanos", hull: 1.3, disable: false, firstStrike: false, stealth: false, assimilate: false, color: "#5aa9ff" },
-  vazio:    { name: "Armada do Vazio", hull: 1.2, disable: false, firstStrike: true, stealth: false, assimilate: false, atk: 1.1, color: "#ff3d8b" },
+  piratas:  { name: "Piratas do Cinturão", race: "humanos", color: "#ff6b5a", desc: "Desertores humanos que tomaram planetas no Cinturão de Órion. Usam naves Humanas." },
+  insecta:  { name: "Enxame Insecta", race: "insecta", color: "#8fdc4a", desc: "Planetas-colmeia da Nebulosa Vespa. Naves Insecta." },
+  mech:     { name: "c-Mech Renegados", race: "mech", color: "#5fe0c0", desc: "Uma mente c-Mech renegada na Fronteira de Ferro. Assimila as suas naves." },
+  daharan:  { name: "Dissidentes Daharan", race: "daharan", color: "#f3c84b", desc: "Daharan que abandonaram o pacifismo. PEM e roiders." },
+  rakshasa: { name: "Clã Rakshasa", race: "rakshasa", color: "#b07cff", desc: "Clã de saqueadores invisíveis ao radar." },
+  humanos:  { name: "Desertores Humanos", race: "humanos", color: "#5aa9ff", desc: "Frotas humanas sem bandeira." },
+  vazio:    { name: "Armada do Vazio", race: "daharan", color: "#ff3d8b", desc: "Planetas sombrios do espaço entre galáxias. Operam naves Daharan com PEM." },
 };
 
 // ===== Árvore de tecnologia CANÔNICA (portada do round multiplayer) =====
@@ -111,15 +112,13 @@ G.SHIP_FACTORY = {
 };
 
 // Rótulos PT das categorias, na ordem de exibição.
-// Ordem pensada pro solo: primeiro o que dá produção e frota (Mineração, Naves,
-// Deslocamento). Inteligência e Sabotagem valem mais no multiplayer, então vão
-// pro fim e entram recolhidas por padrão (ver G.ui.techCollapsed em ui.js).
+// Mesma ordem do jogo original. Inteligência e Sabotagem funcionam contra os planetas da Campanha.
 G.TECH_CATS = [
   { key: "mineracao", label: "Mineração" },
-  { key: "naves", label: "Naves" },
   { key: "tec", label: "Deslocamento" },
-  { key: "espionagem", label: "Inteligência", mpHint: true },
-  { key: "sabotagem", label: "Sabotagem", mpHint: true },
+  { key: "espionagem", label: "Inteligência" },
+  { key: "sabotagem", label: "Sabotagem" },
+  { key: "naves", label: "Naves" },
 ];
 
 // Tick em tempo real (30 s/tick): os tempos da árvore foram pensados em "ticks de
@@ -153,43 +152,43 @@ G.TECH = [
     { key: "geracaoPortais", name: "Queima de anti-plutônium", kind: "research", desc: "Amplia a capacidade dos propulsores neutralizando plutônium.", cost: 15000, ticks: 12 },
     { key: "reguladorPortais", name: "Propulsores de Anti-matéria", kind: "building", desc: "Queima matéria/anti-matéria (−2 ticks de viagem, total).", cost: 30000, ticks: 24 },
     { key: "dobrasEspaciais", name: "Hiper computadores", kind: "research", desc: "Calcula rotas para Saltos espaciais seguros.", cost: 50000, ticks: 36 },
-    { key: "estabilizadorVortex", name: "Saltos espaciais", kind: "building", desc: "Dobras espaciais (efeito no multiplayer).", cost: 75000, ticks: 48 },
+    { key: "estabilizadorVortex", name: "Saltos espaciais", kind: "building", desc: "Dobras espaciais (−3 ticks de viagem, total).", cost: 75000, ticks: 48 },
     { key: "hiperespaco", name: "Estudo de buracos de minhoca", kind: "research", desc: "Controle de buracos de minhoca artificiais.", cost: 150000, ticks: 60 },
-    { key: "reatorHiperespaco", name: "Travessia de buracos", kind: "building", desc: "Buracos de minhoca em frotas (efeito no multiplayer).", cost: 250000, ticks: 60 },
+    { key: "reatorHiperespaco", name: "Travessia de buracos", kind: "building", desc: "Buracos de minhoca em frotas (−4 ticks de viagem, total).", cost: 250000, ticks: 60 },
   ]),
   ...G._track("espionagem", [
     { key: "pesqEscolaEspionagem", name: "Escola de Espionagem", kind: "research", desc: "Treinamento básico de agentes.", cost: 2500, ticks: 12 },
-    { key: "centralInteligencia", name: "Central de Inteligência", kind: "building", desc: "Treina Coordenadores de Operações e Contra-Espionagem. Habilita espionagem (efeito no multiplayer).", cost: 10000, ticks: 12 },
+    { key: "centralInteligencia", name: "Central de Inteligência", kind: "building", desc: "Treina Coordenadores de Operações e Contra-Espionagem. Habilita Agentes de Espionagem (AE) e Contra-Espionagem (AC).", cost: 10000, ticks: 12 },
     { key: "pesqTreinamentoPadrao", name: "Treinamento padrão", kind: "research", desc: "Treina agentes para infiltração em planetas inimigos.", cost: 15000, ticks: 24 },
-    { key: "servicoSecreto", name: "Formação do Serviço Secreto", kind: "building", desc: "Agentes Padrão: raça, pontuação, recursos, roids e naves (efeito no multiplayer).", cost: 20000, ticks: 36 },
+    { key: "servicoSecreto", name: "Formação do Serviço Secreto", kind: "building", desc: "Agentes Padrão: raça, pontuação, recursos, roids e total de naves.", cost: 20000, ticks: 36 },
     { key: "pesqEspecialistas", name: "Treinamento de especialistas", kind: "research", desc: "Escola de agentes especializados em capacidade militar.", cost: 35000, ticks: 48 },
-    { key: "agentesMilitares", name: "Agentes Militares", kind: "building", desc: "Revelam quais e quantas naves o alvo tem (efeito no multiplayer).", cost: 50000, ticks: 60 },
+    { key: "agentesMilitares", name: "Agentes Militares", kind: "building", desc: "Agentes Militares: revelam quais e quantas naves o alvo tem.", cost: 50000, ticks: 60 },
     { key: "pesqCaptacao", name: "Investimento em Captação", kind: "research", desc: "Interceptação de frequências de notícias militares.", cost: 75000, ticks: 72 },
-    { key: "transmissao", name: "Equipe de Transmissão", kind: "building", desc: "Notícias do alvo e tráfego de frotas (efeito no multiplayer).", cost: 100000, ticks: 72 },
+    { key: "transmissao", name: "Equipe de Transmissão", kind: "building", desc: "Agentes de Transmissão: notícias do alvo e ataques que ele prepara.", cost: 100000, ticks: 72 },
     { key: "pesqInfiltracao", name: "Táticas de Infiltração", kind: "research", desc: "Engenharia social para infiltrar agentes em cargos de confiança.", cost: 150000, ticks: 96 },
-    { key: "agentesDuplos", name: "Agentes Duplos", kind: "building", desc: "Revelam todas as frotas do alvo (efeito no multiplayer).", cost: 250000, ticks: 96 },
+    { key: "agentesDuplos", name: "Agentes Duplos", kind: "building", desc: "Agentes Duplos: revelam todas as frotas do alvo.", cost: 250000, ticks: 96 },
   ]),
   ...G._track("sabotagem", [
     { key: "pesqTaticasSabotagem", name: "Táticas de Sabotagem", kind: "research", desc: "Táticas básicas para sabotagens em planetas inimigos.", cost: 2500, ticks: 12 },
-    { key: "sabSistemasMineracao", name: "Sistemas de Mineração", kind: "building", desc: "Explosão de Mina: reduz a produção do alvo (efeito no multiplayer).", cost: 7500, ticks: 12 },
+    { key: "sabSistemasMineracao", name: "Sistemas de Mineração", kind: "building", desc: "Explosão de Mina: reduz a produção do alvo em 50% por 4 ticks.", cost: 7500, ticks: 12 },
     { key: "pesqEstudoProducao", name: "Estudo de produção", kind: "research", desc: "Métodos para interferir na produção de naves.", cost: 10000, ticks: 12 },
-    { key: "sabEquipeProducao", name: "Equipe de Produção", kind: "building", desc: "Blackout Industrial: atrasa a produção do alvo (efeito no multiplayer).", cost: 15000, ticks: 12 },
+    { key: "sabEquipeProducao", name: "Equipe de Produção", kind: "building", desc: "Blackout Industrial: atrasa a produção de naves do alvo em 6 ticks.", cost: 15000, ticks: 12 },
     { key: "pesqPistasFalsas", name: "Táticas de pistas falsas", kind: "research", desc: "Métodos para atrapalhar espionagem e contra-espionagem.", cost: 20000, ticks: 12 },
-    { key: "sabInfiltracao", name: "Infiltração na Inteligência", kind: "building", desc: "Roubo de Recursos (efeito no multiplayer).", cost: 30000, ticks: 24 },
+    { key: "sabInfiltracao", name: "Infiltração na Inteligência", kind: "building", desc: "Roubo de Recursos: rouba 15% dos recursos do alvo e destrói outros 15%.", cost: 30000, ticks: 24 },
     { key: "pesqNovasMineracao", name: "Novas táticas de mineração", kind: "research", desc: "Métodos mais eficazes para prejudicar a mineração.", cost: 40000, ticks: 24 },
-    { key: "sabEquipeMineracao", name: "Equipe de Mineração", kind: "building", desc: "Vazamento Radioativo (efeito no multiplayer).", cost: 60000, ticks: 24 },
+    { key: "sabEquipeMineracao", name: "Equipe de Mineração", kind: "building", desc: "Vazamento Radioativo: reduz a produção do alvo em 75% por 6 ticks.", cost: 60000, ticks: 24 },
     { key: "pesqNovasProducao", name: "Novas táticas de Produção", kind: "research", desc: "Métodos mais eficazes para prejudicar a produção.", cost: 100000, ticks: 24 },
-    { key: "sabProducaoAvancada", name: "Equipe Avançada de Produção", kind: "building", desc: "Vírus Industrial e Forjar Ordem (efeito no multiplayer).", cost: 125000, ticks: 36 },
+    { key: "sabProducaoAvancada", name: "Equipe Avançada de Produção", kind: "building", desc: "Vírus Industrial (atrasa naves do alvo em 16 ticks) e Forjar Ordem (frotas do alvo recuam).", cost: 125000, ticks: 36 },
     { key: "pesqRouboTec", name: "Roubo tecnológico", kind: "research", desc: "Infiltra um cientista nos laboratórios do alvo.", cost: 150000, ticks: 36 },
-    { key: "sabAssimiladora", name: "Equipe Assimiladora", kind: "building", desc: "Roubo de Tecnologia (efeito no multiplayer).", cost: 250000, ticks: 48 },
+    { key: "sabAssimiladora", name: "Equipe Assimiladora", kind: "building", desc: "Roubo de Tecnologia: copia uma tecnologia do alvo.", cost: 250000, ticks: 48 },
     { key: "pesqGuerraPsicologica", name: "Guerra Psicológica", kind: "research", desc: "Técnicas para minar a moral de uma população inimiga.", cost: 180000, ticks: 48 },
-    { key: "sabRedeBoatos", name: "Rede de Boatos", kind: "building", desc: "Boatos: derruba a moral do alvo (efeito no multiplayer).", cost: 300000, ticks: 48 },
+    { key: "sabRedeBoatos", name: "Rede de Boatos", kind: "building", desc: "Boatos: derruba a moral do alvo em 30.", cost: 300000, ticks: 48 },
     { key: "pesqAgitacao", name: "Agitação Social", kind: "research", desc: "Métodos para fomentar conflitos internos no alvo.", cost: 240000, ticks: 48 },
-    { key: "sabIntrigas", name: "Célula de Intrigas", kind: "building", desc: "Intrigas Internas (efeito no multiplayer).", cost: 380000, ticks: 60 },
+    { key: "sabIntrigas", name: "Célula de Intrigas", kind: "building", desc: "Intrigas Internas: derruba a moral do alvo em 60.", cost: 380000, ticks: 60 },
     { key: "pesqRedeSuborno", name: "Rede de Suborno", kind: "research", desc: "Contatos para comprar a lealdade de agentes inimigos.", cost: 320000, ticks: 60 },
-    { key: "sabSuborno", name: "Equipe de Suborno", kind: "building", desc: "Suborno de Agentes (efeito no multiplayer).", cost: 480000, ticks: 60 },
+    { key: "sabSuborno", name: "Equipe de Suborno", kind: "building", desc: "Suborno de Agentes: corta pela metade a contra-espionagem do alvo por 8 ticks.", cost: 480000, ticks: 60 },
     { key: "pesqBloqueioOrbital", name: "Bloqueio Orbital", kind: "research", desc: "Táticas para cercar e isolar um planeta inimigo.", cost: 420000, ticks: 72 },
-    { key: "sabIsolamento", name: "Equipe de Bloqueio", kind: "building", desc: "Isolamento Militar (efeito no multiplayer).", cost: 600000, ticks: 72 },
+    { key: "sabIsolamento", name: "Equipe de Bloqueio", kind: "building", desc: "Isolamento Militar: o alvo não recebe defesa de aliados por 8 ticks.", cost: 600000, ticks: 72 },
   ]),
   ...G._track("naves", [
     { key: "fundicaoCacas", name: "Indústrias de Naves", kind: "building", desc: "Cria indústrias que constroem naves. Permite produzir Caças.", cost: 2500, ticks: 12 },
@@ -241,8 +240,7 @@ G.miningBonus = () => ({
   carbonum: (G.techDone("minaCristal") ? 3000 : 0) + (G.techDone("minaProfundaCristal") ? 25000 : 0),
   plutonium: (G.techDone("labEonio") ? 3000 : 0) + (G.techDone("labReforcado") ? 25000 : 0),
 });
-// Redução do tempo de viagem (ticks): 1 por construção de deslocamento (máx −2).
-G.travelReduction = () => ["geradorSubvacuo", "reguladorPortais"].filter((k) => G.techDone(k)).length;
+// Redução do tempo de viagem: ver G.travelReduction em units.js (vale a maior construção: −1/−2/−3/−4).
 // Nave liberada no estaleiro quando a fábrica correspondente está construída.
 G.canBuildShip = (cls) => G.techDone(G.SHIP_FACTORY[cls]);
 
@@ -325,34 +323,32 @@ G.CHAPTERS = [
 ];
 
 // Helpers de verificação (recebem S = G.S).
-G._totalShips = (cls) => {
-  const S = G.S; let n = (S.home[cls] || 0);
-  for (const f of S.fleets) n += (f.ships[cls] || 0);
-  for (const b of S.build) if (b.cls === cls) n += b.n;
+G._totalShips = (cls) => { // por classe oficial (hangar + frotas + fila do estaleiro)
+  const S = G.S, code = G.OLD_CLS[cls] || cls;
+  let n = G.umap.byClass(S.home, code);
+  for (const f of S.fleets) n += G.umap.byClass(f.units, code);
+  for (const b of S.build) if (G.UNIT[b.name] && G.UNIT[b.name].classe === code) n += b.n;
   return n;
 };
-G._fleetPower = () => {
-  const mods = G.raceMods(); let p = G.power(G.S.home, mods);
-  for (const f of G.S.fleets) p += G.power(f.ships, mods);
-  return p;
-};
+// "pontos de frota" = pontuação das naves (canon: (Metalium + Carbonum) × 0,1)
+G._fleetPower = () => G.fleetScore(G.allPlayerShips());
 G._prodTotal = () => { const p = G.production(); return G.RES.reduce((t, r) => t + p[r], 0); };
-G._queueTypes = () => new Set(G.S.build.map((b) => b.cls)).size;
+G._queueTypes = () => new Set(G.S.build.map((b) => b.name)).size;
 G._f = (k) => !!(G.S.flags && G.S.flags[k]); // flag de evento
 
 G.MISSIONS = [
   // --- Capítulo 1: Primeiros passos ---
-  { id: "m001", cap: 1, title: "Seu planeta", text: "Abra a aba Roids e conheça seu planeta.", guide: { tab: "planeta" }, check: () => G._f("visitTab_planeta"), reward: { metalium: 1000 } },
+  { id: "m001", cap: 1, title: "Seu planeta", text: "Abra a aba Recursos e conheça seu planeta.", guide: { tab: "planeta" }, check: () => G._f("visitTab_planeta"), reward: { metalium: 1000 } },
   { id: "m002", cap: 1, title: "Mais minério", text: "Produza roids até ter 5 de Metalium.", guide: { tab: "planeta" }, check: (S) => S.roids.metalium >= 5, reward: { metalium: 1500, carbonum: 1000 } },
-  { id: "m003", cap: 1, title: "Primeira obra", text: "Inicie a Fundição de Metalium na aba Pesquisa.", guide: { tab: "pesquisa", tech: "centroMineracao" }, check: () => G.techStarted("centroMineracao"), reward: { carbonum: 2000 } },
+  { id: "m003", cap: 1, title: "Primeira obra", text: "Inicie a Fundição de Metalium na aba Tecnologia.", guide: { tab: "pesquisa", tech: "centroMineracao" }, check: () => G.techStarted("centroMineracao"), reward: { carbonum: 2000 } },
   { id: "m004", cap: 1, title: "Primeiro estudo", text: "Inicie a pesquisa Propulsores de alta velocidade. Pesquisa e obra rodam ao mesmo tempo.", guide: { tab: "pesquisa", tech: "mecanicaQuantica" }, check: () => G.techStarted("mecanicaQuantica"), reward: { metalium: 1500, carbonum: 1500 } },
-  { id: "m005", cap: 1, title: "Estaleiro ligado", text: "Coloque 3 Caças na fila do Estaleiro.", guide: { tab: "estaleiro" }, check: () => G._totalShips("caca") >= 9, reward: { ships: { caca: 2 } } },
+  { id: "m005", cap: 1, title: "Estaleiro ligado", text: "Coloque 3 Caças na fila da aba Naves.", guide: { tab: "estaleiro" }, check: () => G._totalShips("caca") >= 9, reward: { ships: { caca: 2 } } },
   { id: "m006", cap: 1, title: "Batalha: Patrulha de Rotina", type: "batalha", text: "Vença a primeira missão do Cinturão.", guide: { tab: "missoes" }, check: (S) => S.camp >= 1, reward: { metalium: 3000, carbonum: 2000 } },
   { id: "m007", cap: 1, title: "Leia o relatório", text: "Abra um relatório de batalha.", guide: { tab: "relatorios" }, check: () => G._f("readReport"), reward: { xp: 50 } },
   { id: "m008", cap: 1, title: "A obra ficou pronta", text: "Conclua a Fundição de Metalium (+3.000 Metalium/tick).", guide: { tab: "pesquisa", tech: "centroMineracao" }, check: () => G.techDone("centroMineracao"), reward: { carbonum: 2000 } },
   { id: "m009", cap: 1, title: "Linha de Carbonum", text: "Inicie o Desenvolvimento de Carbonum.", guide: { tab: "pesquisa", tech: "extracaoCristal" }, check: () => G.techStarted("extracaoCristal"), reward: { metalium: 2500 } },
   { id: "m010", cap: 1, title: "Batalha: Comboio Roubado", type: "batalha", text: "Recupere o cargueiro de Carbonum.", guide: { tab: "missoes" }, check: (S) => S.camp >= 2, reward: { carbonum: 6000 } },
-  { id: "m011", cap: 1, title: "Defenda o planeta", text: "Segure um ataque ao seu planeta. Deixe naves em casa.", check: (S) => S.stats.raidsHeld >= 1, reward: { ships: { caca: 3 }, metalium: 3000 } },
+  { id: "m011", cap: 1, title: "Defenda o planeta", text: "Segure um ataque ao seu planeta. Deixe naves no hangar.", check: (S) => S.stats.raidsHeld >= 1, reward: { ships: { caca: 3 }, metalium: 3000 } },
   { id: "m012", cap: 1, title: "15 roids", text: "Tenha 15 roids no total.", guide: { tab: "planeta" }, check: () => G.totalRoids() >= 15, reward: { metalium: 5000, carbonum: 3000 } },
 
   // --- Capítulo 2: Economia ---
@@ -370,10 +366,10 @@ G.MISSIONS = [
   // --- Capítulo 3: Estaleiro e frota ---
   { id: "m023", cap: 3, title: "Múltiplos Propulsores", text: "Pesquise o Sistema de Múltiplos Propulsores.", guide: { tab: "pesquisa", tech: "pesqMultiplosPropulsores" }, check: () => G.techDone("pesqMultiplosPropulsores"), reward: { metalium: 5000, carbonum: 5000 } },
   { id: "m024", cap: 3, title: "Fábrica de Corvetas", text: "Construa a Fabricação de Corvetas.", guide: { tab: "pesquisa", tech: "producaoCorvetas" }, check: () => G.techDone("producaoCorvetas"), reward: { ships: { corveta: 2 } } },
-  { id: "m025", cap: 3, title: "Esquadrão", text: "Tenha 10 Corvetas (casa + frotas + fila).", guide: { tab: "estaleiro" }, check: () => G._totalShips("corveta") >= 10, reward: { metalium: 10000 } },
+  { id: "m025", cap: 3, title: "Esquadrão", text: "Tenha 10 Corvetas (hangar + frotas + fila).", guide: { tab: "estaleiro" }, check: () => G._totalShips("corveta") >= 10, reward: { metalium: 10000 } },
   { id: "m026", cap: 3, title: "Ampliação de Fuselagem", text: "Pesquise a Ampliação de Fuselagem.", guide: { tab: "pesquisa", tech: "pesqFuselagem" }, check: () => G.techDone("pesqFuselagem"), reward: { carbonum: 10000 } },
   { id: "m027", cap: 3, title: "Fábrica de Fragatas", text: "Construa a Fabricação de Fragatas.", guide: { tab: "pesquisa", tech: "montagemFragatas" }, check: () => G.techDone("montagemFragatas"), reward: { ships: { fragata: 2 } } },
-  { id: "m028", cap: 3, title: "Frota de 500", text: "Chegue a 500 de poder de frota total.", check: () => G._fleetPower() >= 500, reward: { metalium: 15000, carbonum: 10000 } },
+  { id: "m028", cap: 3, title: "Frota de 500", text: "Chegue a 500 de pontos de frota (naves somadas).", check: () => G._fleetPower() >= 500, reward: { metalium: 15000, carbonum: 10000 } },
   { id: "m029", cap: 3, title: "Sistema múltiplo de armas", text: "Pesquise o Sistema múltiplo de armas.", guide: { tab: "pesquisa", tech: "pesqMultiploArmas" }, check: () => G.techDone("pesqMultiploArmas"), reward: { carbonum: 20000 } },
   { id: "m030", cap: 3, title: "Fábrica de Destroyers", text: "Construa a Fabricação de Destroyers.", guide: { tab: "pesquisa", tech: "fabricaDestroyers" }, check: () => G.techDone("fabricaDestroyers"), reward: { ships: { destroyer: 1 } } },
   { id: "m031", cap: 3, title: "Linha pesada", text: "Tenha 5 Destroyers.", guide: { tab: "estaleiro" }, check: () => G._totalShips("destroyer") >= 5, reward: { metalium: 25000, plutonium: 10000 } },

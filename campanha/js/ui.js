@@ -47,7 +47,7 @@ G.footerHtml = () => `
   <footer class="site-footer">
     <div class="foot-cols">
       <div class="foot-brand">
-        <div class="logo tiny"><span>GALACTIC WAR</span></div>
+        <div class="logo tiny foot-logo-oficial"><img class="foot-brasao" src="assets/img/brasao.webp" width="256" height="256" alt="" loading="lazy"><span>GALACTIC WAR</span></div>
         <p class="muted">Campanha single-player 2D do universo Galactic War. Grátis, roda no navegador, salva sozinho. Quando quiser enfrentar gente de verdade, o round rápido te espera.</p>
       </div>
       <div class="foot-col">
@@ -71,13 +71,14 @@ G.openHowTo = () => {
   G.modal(`
     <h2>Como jogar</h2>
     <div class="howto">
-      <p><b>O tempo só anda quando você quer.</b> Clique em <b>Avançar ▶</b> (ou aperte a barra de espaço) pra passar um tick. Dá pra sair e voltar quando quiser — o jogo salva sozinho neste navegador.</p>
+      <p><b>O tempo anda sozinho:</b> 1 tick a cada 30 segundos, com o jogo aberto ou fechado. O jogo salva sozinho neste navegador.</p>
+      <p><b>Saindo do jogo:</b> clique em <b>Sair</b> no topo e escolha. <b>Sair e deixar rodando</b>: sua base continua produzindo por até 8 horas fora (os ticks entram quando você clica em Continuar; o que passar de 8h não conta). <b>Sair pausado</b>: nada acontece até você voltar, nem produção nem ataque. Dá pra pausar e retomar a qualquer hora pelo botão <b>Pausar</b>, ao lado do relógio.</p>
       <ol>
         <li><b>Roids & recursos:</b> na aba <b>Roids</b>, produza roids pra ganhar Metalium, Carbonum e Plutonium a cada tick. Cada roid novo custa mais que o anterior.</li>
         <li><b>Pesquisa & Construção:</b> siga a árvore de tecnologia (Mineração, Deslocamento, Inteligência, Sabotagem, Naves). Construa as fábricas para liberar cada classe de nave e os reatores de mineração para produzir mais recursos. Cada item exige o anterior da sua linha.</li>
         <li><b>Estaleiro:</b> construa naves. Elas ficam <b>em casa</b> defendendo seu planeta.</li>
         <li><b>Missões:</b> envie frotas pra campanha (4 setores, com chefes) ou pros contratos (repetíveis). A frota viaja, luta e volta com o espólio.</li>
-        <li><b>Defesa:</b> o radar avisa 3 ticks antes de um ataque ao seu planeta. Deixe naves em casa pra segurar.</li>
+        <li><b>Defesa:</b> ataques ao seu planeta chegam sozinhos, sem aviso de hora (depois do escudo de novato de 2 dias). O radar avisa 3 ticks antes (1 min e meio). Quem defende são as naves <b>em casa</b> (aba Frota): deixe parte da frota parada pra segurar.</li>
         <li><b>Patente:</b> cada vitória dá XP e sobe sua patente (Cadete → Lenda Galáctica), aumentando a produção.</li>
       </ol>
       <div class="card howto-cta">
@@ -103,9 +104,25 @@ G.slotInfo = (slot) => {
     const all = G.MISSIONS || [];
     const missDone = all.filter((mi) => claimed[mi.id]).length;
     return { name: s.name, race: s.race, tick: s.tick || 0, level: s.level || 1, camp: s.camp || 0,
-      missDone, missTotal: all.length || 302, savedAt: s.lastTickAt || s.createdAt || 0 };
+      missDone, missTotal: all.length || 302, savedAt: s.lastTickAt || s.createdAt || 0,
+      paused: !!s.paused, ...G.offlinePending(s.lastTickAt) };
   } catch { return null; }
 };
+// Ticks que entram ao continuar: min(agora - lastTickAt, 8h) / tick.
+G.OFFLINE_CAP_MS = () => G.OFFLINE_CAP_TICKS * G.TICK_MS;
+G.offlinePending = (lastTickAt) => {
+  if (!lastTickAt) return { pending: 0, capped: false };
+  const away = Math.max(0, Date.now() - lastTickAt);
+  return { pending: Math.floor(Math.min(away, G.OFFLINE_CAP_MS()) / G.TICK_MS), capped: away >= G.OFFLINE_CAP_MS() };
+};
+// "14h 05min", "35min", "2h"
+G.fmtDur = (ms) => {
+  const m = Math.max(0, Math.floor(ms / 60000)), h = Math.floor(m / 60), r = m % 60;
+  if (!h) return `${r}min`;
+  return r ? `${h}h ${String(r).padStart(2, "0")}min` : `${h}h`;
+};
+G.OFFLINE_HINT = "Sua base continua produzindo enquanto você está fora, por até 8 horas. Os ticks entram quando você clica em Continuar.";
+G.PAUSED_HINT = "Carreira pausada: nada acontece enquanto você está fora. O relógio volta a contar quando você retomar.";
 G.menuShipImg = (race, cls, clsAttr) => {
   const a = G.ShipArt && G.ShipArt.info(race, cls); // sprite de cima (fundo transparente)
   return a ? `<img class="${clsAttr}" src="${G.ShipArt.base}top/${a[0]}.webp" alt="" loading="lazy" onerror="this.remove()">` : "";
@@ -166,6 +183,9 @@ G.showTitle = () => {
             <div><b>${camp}/${total}</b><span>Batalhas</span></div>
             <div><b>${i.missDone}/${i.missTotal}</b><span>Missões</span></div>
           </div>
+          ${i.paused
+            ? `<p class="slot-offline paused" title="${G.PAUSED_HINT}"><b>Tick ${G.fmt(i.tick)}</b> · <span class="slot-paused">Pausado</span></p><p class="slot-offline-hint muted">${G.PAUSED_HINT}</p>`
+            : `<p class="slot-offline" title="${G.OFFLINE_HINT}"><b>Tick ${G.fmt(i.tick)}</b> · <span class="slot-pend">+${G.fmt(i.pending)}${i.capped ? " (máx. 8h)" : " te esperando"}</span></p><p class="slot-offline-hint muted">${G.OFFLINE_HINT}</p>`}
           <div class="slot-prog" title="Missões coletadas: ${i.missDone} de ${i.missTotal}"><i style="width:${Math.max(pct, i.missDone ? 2 : 0)}%"></i></div>
           <div class="slot-actions">
             <button class="btn primary slot-go" data-act="load" data-slot="${n}">${G.menuIco.play}Continuar</button>
@@ -179,8 +199,8 @@ G.showTitle = () => {
   <div class="menu-bg" aria-hidden="true"><div class="menu-nebula"></div><canvas id="menu-stars"></canvas></div>
   <div class="title-screen menu">
     <div class="menu-logo">
-      <svg class="menu-emblem" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="mlg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#25d3ff"/><stop offset="1" stop-color="#7c5cff"/></linearGradient></defs><circle cx="20" cy="20" r="9" fill="url(#mlg)"/><ellipse cx="20" cy="20" rx="17" ry="6" fill="none" stroke="#ffb020" stroke-width="2.2" transform="rotate(-22 20 20)"/></svg>
-      <div class="logo"><span>GALACTIC WAR</span><small>Campanha</small></div>
+      <img class="menu-logo-img" src="assets/img/logo-oficial.webp" srcset="assets/img/logo-oficial.webp 900w, assets/img/logo-oficial@2x.webp 1800w" sizes="(max-width: 640px) 90vw, 520px" width="900" height="383" alt="Galactic War — The Universe at War" decoding="async">
+      <div class="menu-logo-sub">Campanha</div>
     </div>
     <p class="subtitle">Comande seu planeta, monte sua frota e conquiste a galáxia — no seu ritmo. Seu progresso fica salvo neste navegador.</p>
     <div class="menu-news" aria-label="Novidades">
@@ -263,7 +283,10 @@ G.showGame = () => {
     <div class="tickbox">
       <div class="tickclock"><span id="t-tick"></span><span id="t-next" class="muted small"></span>
         <div class="tick-prog"><i id="t-nextbar"></i></div></div>
-      <button class="btn ghost small" data-act="howto" title="Como jogar">?</button></div>
+      <span class="paused-badge" id="t-paused" hidden>PAUSADO</span>
+      <button class="btn small btn-pause" id="t-pausebtn" data-act="pause" title="Pausar o tempo"></button>
+      <button class="btn ghost small" data-act="howto" title="Como jogar">?</button>
+      <button class="btn small btn-exit" data-act="exit" title="Salvar e voltar ao menu">Sair</button></div>
   </header>
   <div class="main">
     <nav class="tabs" id="tabs"></nav>
@@ -313,6 +336,7 @@ G.startClock = () => {
     // 2ª aba no mesmo navegador: não roda tick (senão o save avança em dobro).
     if (!G.isOwner()) { G.showTwoTabsNotice(); return; }
     G.hideTwoTabsNotice();
+    if (G.S.paused) { G.updateClockUI(); return; } // pausado: o tempo não anda
     const before = G.S.tick;
     const reports = G.catchUp(false);
     if (G.S.tick !== before) G.render(); // tick andou: atualiza tick, recursos e a aba (filas, frotas)
@@ -344,7 +368,12 @@ G.updateClockUI = () => {
   const nextEl = document.getElementById("t-next");
   if (!G.S || !nextEl) return;
   const left = G.msToNextTick();
-  nextEl.textContent = `próximo tick em ${G.fmtTime(left)}`;
+  const paused = !!G.S.paused;
+  nextEl.textContent = paused ? "tempo parado" : `próximo tick em ${G.fmtTime(left)}`;
+  const pb = document.getElementById("t-paused"); if (pb) pb.hidden = !paused;
+  const btn = document.getElementById("t-pausebtn");
+  if (btn) { btn.textContent = paused ? "Retomar" : "Pausar"; btn.classList.toggle("on", paused); btn.title = paused ? "Retomar o tempo" : "Pausar o tempo"; }
+  document.body.classList.toggle("is-paused", paused);
   const bar = document.getElementById("t-nextbar");
   if (bar) bar.style.width = `${100 * (1 - left / G.TICK_MS)}%`;
 };
@@ -353,16 +382,18 @@ G.updateClockUI = () => {
 // quando a ausência foi relevante (> 4 ticks), ou null.
 G.absenceCatchUp = () => {
   const S = G.S;
-  if (!S) return null;
+  if (!S || S.paused) return null; // pausado: sem catch-up
   const awayMs = Date.now() - S.lastTickAt;
   const dueTicks = Math.floor(awayMs / G.TICK_MS);
   if (dueTicks <= 0) return null;
   const before = { tick: S.tick, res: { ...S.res }, wins: S.stats.wins, losses: S.stats.losses, raidsHeld: S.stats.raidsHeld, raidsLost: S.stats.raidsLost };
   const reports = G.catchUp(true);
   const ticked = S.tick - before.tick;
-  if (ticked < 5) return null; // ausência curta: sem modal
+  if (ticked <= 0) return null;
+  const capped = awayMs > G.OFFLINE_CAP_MS();
+  if (ticked < 5 && !capped) { G.toast(`Você ficou fora ${G.fmtDur(awayMs)}. Sua base rodou ${ticked} tick(s).`, "info"); return null; }
   return {
-    ms: awayMs, ticks: ticked,
+    ms: awayMs, ticks: ticked, capped, countedMs: Math.min(awayMs, G.OFFLINE_CAP_MS()),
     res: G.RES.reduce((a, r) => (a[r] = S.res[r] - before.res[r], a), {}),
     wins: S.stats.wins - before.wins, losses: S.stats.losses - before.losses,
     raidsHeld: S.stats.raidsHeld - before.raidsHeld, raidsLost: S.stats.raidsLost - before.raidsLost,
@@ -376,7 +407,9 @@ G.openAwayModal = (a) => {
   G.modal(`
     <div class="away">
       <h2>Enquanto você estava fora</h2>
-      <p class="muted">Passaram-se ${G.fmtTime(a.ms)} (${a.ticks} ticks). O planeta continuou trabalhando:</p>
+      <p class="away-sum">Você ficou fora <b>${G.fmtDur(a.ms)}</b>. Sua base rodou <b>${G.fmt(a.ticks)} ticks</b> (limite de 8h offline).</p>
+      ${a.capped ? `<p class="away-cap">Ficou fora ${G.fmtDur(a.ms)}, contou ${G.fmtDur(a.countedMs)}. O que passou de 8h não conta. Se for ficar muito tempo fora, use "Sair pausado".</p>` : ""}
+      <p class="muted">O planeta continuou trabalhando:</p>
       <ul class="away-list">
         ${resLines || `<li class="muted">Sem recursos novos.</li>`}
         ${battles ? `<li>⚔️ ${a.wins} vitória(s) e ${a.losses} derrota(s) em combate</li>` : ""}
@@ -390,7 +423,7 @@ G.openAwayModal = (a) => {
 
 // Tutorial guiado — 3 passos. O tempo corre sozinho (1 tick a cada 30 s).
 G.TUTORIAL = [
-  { icon: "🪐", title: "1. Produza roids", text: "O tempo corre sozinho: <b>1 tick a cada 30 segundos</b>, mesmo com o jogo fechado. Na aba <b>Roids</b>, produza roids pra ganhar recursos (Metalium, Carbonum, Plutonium) <b>a cada tick</b>. Mais roids = mais recursos. É a sua base econômica." },
+  { icon: "🪐", title: "1. Produza roids", text: "O tempo corre sozinho: <b>1 tick a cada 30 segundos</b>, mesmo com o jogo fechado (até 8h fora; use <b>Sair pausado</b> ou o botão <b>Pausar</b> pra congelar). Na aba <b>Roids</b>, produza roids pra ganhar recursos (Metalium, Carbonum, Plutonium) <b>a cada tick</b>. Mais roids = mais recursos. É a sua base econômica." },
   { icon: "🔬", title: "2. Pesquise e construa", text: "Em <b>Pesquisa</b>, siga a árvore de tecnologia: construa fábricas para liberar novas naves e reatores de mineração para render mais recursos. Pesquisa e construção rodam <b>ao mesmo tempo</b>. No <b>Estaleiro</b>, construa naves — elas ficam em casa defendendo seu planeta." },
   { icon: "🎯", title: "3. Ataque", text: "Em <b>Missões</b> (ou na Central de Comando), envie sua frota pra campanha. Ela viaja, luta e volta com o espólio. Depois é só repetir: produzir → pesquisar → construir → atacar." },
 ];
@@ -472,7 +505,14 @@ G.render = () => {
   if (!keys.includes(G.ui.tab)) G.ui.tab = G.ui.tab === "missoes" ? "guerra" : G.ui.tab === "guerra" ? "missoes" : "comando";
   $("#tabs").innerHTML = G.tabsNow().map(([k, ic, name]) => `<button class="tab ${G.ui.tab === k ? "on" : ""}" data-act="tab" data-tab="${k}">
     <span>${ic}</span>${name}${k === "relatorios" && unseen ? `<em>${unseen}</em>` : ""}${k === "missoes" && ready ? `<em class="good">${ready}</em>` : ""}${k === "comando" && S.raid ? `<em class="warn">!</em>` : ""}</button>`).join("");
-  $("#content").innerHTML = (G.views[G.ui.tab] || G.views.comando)();
+  $("#content").innerHTML = (S.raid && G.ui.tab !== "comando" ? G.raidBarHtml() : "") + (G.views[G.ui.tab] || G.views.comando)();
+};
+// Faixa de radar em qualquer aba (menos Comando, que já tem o card).
+G.raidBarHtml = () => {
+  const S = G.S;
+  return `<div class="raid-bar"><b>Radar: ataque ao planeta em ${S.raid.left} tick(s).</b>
+    <span>Quem defende são as naves em casa (poder ${G.fmt(G.power(S.home, G.raceMods()))}).</span>
+    ${G.ui.tab !== "frota" ? `<button class="btn primary small" data-act="goto" data-tab="frota">Ir pra Frota</button>` : ""}</div>`;
 };
 
 G.views = {};
@@ -497,6 +537,7 @@ G.nextStepHtml = () => {
     <div class="ns-kick">${esc(cap ? cap.name : "Capítulo " + mi.cap)} · ${doneN}/${caps.length}</div>
     <h3>Próximo passo: ${esc(mi.title)}</h3>
     <p>${esc(mi.text || "")}</p>
+    ${ready ? "" : G.missExtra(mi)}
     <div class="ns-row">${btn}<span class="ns-reward">${G.rewardEmpty(mi.reward) ? "" : "Recompensa: " + rewardHtml(mi.reward)}</span></div>
   </div>`;
 };
@@ -511,7 +552,8 @@ G.views.comando = () => {
   ${G.nextStepHtml()}
   ${S.raid ? `<div class="card alert"><b>⚠️ Ataque inimigo em ${S.raid.left} tick(s)!</b>
     <p>${G.FACTIONS[S.raid.faction].name} vem com poder estimado de ~${G.fmt(G.power(S.raid.ships, G.FACTIONS[S.raid.faction]))}.
-    Sua defesa (naves em casa): ${G.fmt(G.power(S.home, G.raceMods()))}.</p></div>` : ""}
+    Sua defesa (naves em casa): ${G.fmt(G.power(S.home, G.raceMods()))}.</p>
+    <button class="btn primary small" data-act="goto" data-tab="frota">Ver naves em casa (Frota)</button></div>` : ""}
   <div class="grid2">
     <div class="card">
       <h3>Próxima missão da campanha</h3>
@@ -700,12 +742,33 @@ G.missRight = (mi) => {
   if (mi.type === "batalha") return G.campaignBusy() ? `<em>frota a caminho</em>` : `<button class="btn small" data-act="goto" data-tab="missoes-camp">na Campanha ↓</button>`;
   return `<button class="btn small" data-act="goto" data-tab="${(mi.guide && mi.guide.tab) || "comando"}"${mi.guide && mi.guide.tech ? ` data-tech="${mi.guide.tech}"` : ""}>ir fazer</button>`;
 };
+// Progresso das missões de defesa (o ataque é aleatório, então mostramos o que falta e o status).
+G.DEF_GOALS = { m011: ["raidsHeld", 1, "defesa"], d11: ["raidsHeld", 3, "defesas"], d12: ["raidsHeld", 10, "defesas"], d13: ["raidsHeld", 25, "defesas"], d14: ["raidsHeld", 60, "defesas"],
+  d21: ["raidsHeldNoLoss", 1, "defesa intacta"], d22: ["raidsHeldNoLoss", 5, "defesas intactas"], d23: ["raidsHeldNoLoss", 20, "defesas intactas"],
+  d31: ["homeGuardTicks", 20, "ticks"], d32: ["homeGuardTicks", 100, "ticks"], d33: ["homeGuardTicks", 400, "ticks"], w03: ["raidsHeld", 5, "defesas", "weekly"] };
+G.defStatus = () => {
+  const S = G.S;
+  if (S.raid) return `<span class="def-st warn">Ataque chegando em ${S.raid.left} tick(s)! Deixe naves em casa.</span>`;
+  if (G.novatoShield && G.novatoShield()) return `<span class="def-st">Escudo de novato ativo: ataques só depois de 2 dias de conta.</span>`;
+  if (S.tick < 15) return `<span class="def-st">Ataques começam a partir do tick 15.</span>`;
+  return `<span class="def-st">Aguardando próximo ataque (chega sozinho, o radar avisa 3 ticks antes).</span>`;
+};
+G.missExtra = (mi) => {
+  const g = G.DEF_GOALS[mi.id];
+  if (!g || !G.S) return "";
+  const [key, goal, unit, period] = g;
+  const cur = Math.min(goal, period ? G.periodCount(period, key) : G.counterValue(key));
+  const guard = key === "homeGuardTicks";
+  if (cur >= goal) return `<small class="def-prog"><b>${G.fmt(cur)}/${G.fmt(goal)} ${unit}</b> · <span class="def-st good">cumprida, é só coletar.</span></small>`;
+  const st = guard ? (G.countShips(G.S.home) >= 5 ? `<span class="def-st good">Contando: você tem ${G.fmt(G.countShips(G.S.home))} naves em casa.</span>` : `<span class="def-st warn">Parado: precisa de 5+ naves em casa.</span>`) : G.defStatus();
+  return `<small class="def-prog"><b>${G.fmt(cur)}/${G.fmt(goal)} ${unit}</b> · ${st}</small>`;
+};
 G.missLi = (mi, right) => {
   const m = G.mState();
   const claimed = !!m.claimed[mi.id];
   const ready = G.missionReady(mi.id);
   return `<li class="${claimed ? "done" : ready ? "next" : ""}">
-    <div class="mi-txt"><b>${esc(mi.title)}</b><small class="muted">${esc(mi.text || "")}</small>${G.rewardEmpty(mi.reward) ? "" : `<small class="mi-rw">${rewardHtml(mi.reward)}</small>`}</div>
+    <div class="mi-txt"><b>${esc(mi.title)}</b><small class="muted">${esc(mi.text || "")}</small>${claimed ? "" : G.missExtra(mi)}${G.rewardEmpty(mi.reward) ? "" : `<small class="mi-rw">${rewardHtml(mi.reward)}</small>`}</div>
     <div class="mi-act">${right != null ? right : G.missRight(mi)}</div></li>`;
 };
 
@@ -787,7 +850,7 @@ G.views.missoes = () => {
         const done = G.periodMissionDone(mi), claimed = G.periodMissionClaimed(mi);
         const right = claimed ? `<span class="tech-ok">✓ coletada</span>` : (done ? `<button class="btn primary small" data-act="claimperiod" data-id="${mi.id}">🎁 Coletar</button>` : `<button class="btn small" data-act="goto" data-tab="${(mi.guide && mi.guide.tab) || "comando"}">ir fazer</button>`);
         return `<li class="${claimed ? "done" : done ? "next" : ""}">
-          <div class="mi-txt"><b>${esc(mi.title)}</b><small class="muted">${esc(mi.text || "")}</small>${G.rewardEmpty(mi.reward) ? "" : `<small class="mi-rw">${rewardHtml(mi.reward)}</small>`}</div>
+          <div class="mi-txt"><b>${esc(mi.title)}</b><small class="muted">${esc(mi.text || "")}</small>${claimed ? "" : G.missExtra(mi)}${G.rewardEmpty(mi.reward) ? "" : `<small class="mi-rw">${rewardHtml(mi.reward)}</small>`}</div>
           <div class="mi-act">${right}</div></li>`;
       }).join("")}</ol>`;
   } else {
@@ -854,7 +917,7 @@ G.guerraExtrasHtml = () => {
       <ol class="mlist">${list.map((mi) => {
         const done = G.periodMissionDone(mi), claimed = G.periodMissionClaimed(mi);
         const right = claimed ? `<span class="tech-ok">✓ coletada</span>` : (done ? `<button class="btn primary small" data-act="claimperiod" data-id="${mi.id}">🎁 Coletar</button>` : `<button class="btn small" data-act="goto" data-tab="${(mi.guide && mi.guide.tab) || "comando"}">ir fazer</button>`);
-        return `<li class="${claimed ? "done" : done ? "next" : ""}"><div class="mi-txt"><b>${esc(mi.title)}</b><small class="muted">${esc(mi.text || "")}</small>${G.rewardEmpty(mi.reward) ? "" : `<small class="mi-rw">${rewardHtml(mi.reward)}</small>`}</div><div class="mi-act">${right}</div></li>`;
+        return `<li class="${claimed ? "done" : done ? "next" : ""}"><div class="mi-txt"><b>${esc(mi.title)}</b><small class="muted">${esc(mi.text || "")}</small>${claimed ? "" : G.missExtra(mi)}${G.rewardEmpty(mi.reward) ? "" : `<small class="mi-rw">${rewardHtml(mi.reward)}</small>`}</div><div class="mi-act">${right}</div></li>`;
       }).join("")}</ol>`;
   } else if (cur === "conquista") {
     const uniq = [...new Map(G.visibleMissions().filter((mi) => mi.track === "conquista").map((mi) => [mi.id, mi])).values()];
@@ -1135,6 +1198,10 @@ document.addEventListener("click", (e) => {
     case "import": G.openImport(); break;
     case "export-menu": G.openExportMenu(); break;
     case "howto": G.openHowTo(); break;
+    case "pause": G.togglePause(); break;
+    case "exit": G.openExitModal(); break;
+    case "exit-run": G.exitGame(false); break;
+    case "exit-pause": G.exitGame(true); break;
     case "title": G.closeModal(); G.showTitle(); break;
     case "race": G.ui.newGame.setRace(el.dataset.race); break;
     case "start": {
@@ -1272,3 +1339,53 @@ window.addEventListener("DOMContentLoaded", G.showTitle);
 window.addEventListener("beforeunload", () => {
   try { const o = G.ownerFresh(); if (o && o.id === G.tabId) localStorage.removeItem(G.OWNER_KEY); } catch {}
 });
+
+
+// ---------- pausar / sair ----------
+// Pausado: o relógio para, não há catch-up offline e o save grava paused:true.
+// Ao retomar, lastTickAt é reancorado pra não contar o tempo parado.
+const _catchUpRaw = G.catchUp;
+G.catchUp = (silent) => (G.S && G.S.paused ? [] : _catchUpRaw(silent));
+const _msToNextRaw = G.msToNextTick;
+G.msToNextTick = () => (G.S && G.S.paused ? G.TICK_MS - (G.S.pausedElapsed || 0) : _msToNextRaw());
+G.setPaused = (on) => {
+  const S = G.S; if (!S || !!S.paused === !!on) return;
+  if (on) {
+    _catchUpRaw(false); // fecha os ticks devidos até agora
+    S.pausedElapsed = Math.max(0, (Date.now() - S.lastTickAt) % G.TICK_MS);
+    S.paused = true; S.pausedAt = Date.now();
+  } else {
+    S.lastTickAt = Date.now() - (S.pausedElapsed || 0);
+    S.paused = false; delete S.pausedElapsed; delete S.pausedAt;
+  }
+  G.save();
+};
+G.togglePause = () => {
+  const on = !G.S.paused;
+  G.setPaused(on);
+  G.toast(on ? "Jogo pausado. O tempo parou." : "Jogo retomado. O tempo voltou a correr.", on ? "warn" : "good");
+  G.render(); G.updateClockUI();
+};
+G.openExitModal = () => {
+  G.modal(`<div class="exit-modal">
+    <h2>Sair do jogo</h2>
+    <p class="muted">Seu progresso é salvo neste navegador. Como você quer deixar sua base?</p>
+    <div class="exit-opts">
+      <button class="btn primary exit-opt" data-act="exit-run"><b>Sair e deixar rodando (até 8h)</b><small>Sua base continua produzindo enquanto você está fora, por até 8 horas. Ataques ainda podem chegar.</small></button>
+      <button class="btn exit-opt" data-act="exit-pause"><b>Sair pausado</b><small>Nada acontece até você voltar: nem produção, nem ataque.</small></button>
+    </div>
+    <div class="row right"><button class="btn ghost" data-act="close">Continuar jogando</button></div>
+  </div>`);
+};
+G.exitGame = (pause) => {
+  if (!G.S) return;
+  if (pause) G.setPaused(true);
+  else if (G.S.paused) G.setPaused(false);
+  else { _catchUpRaw(false); G.save(); }
+  G.closeModal();
+  G.showTitle();
+  const msg = pause ? "Progresso salvo. Carreira pausada: nada acontece até você voltar."
+    : "Progresso salvo. Sua base continua rodando por até 8h enquanto você está fora.";
+  const box = document.querySelector(".title-screen.menu");
+  if (box) { const d = document.createElement("div"); d.className = "menu-notice" + (pause ? " paused" : ""); d.setAttribute("role", "status"); d.textContent = msg; box.prepend(d); }
+};

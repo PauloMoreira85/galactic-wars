@@ -49,6 +49,13 @@ a{color:inherit;text-decoration:none}
   animation:neb 48s ease-in-out infinite alternate}
 @keyframes neb{to{transform:translate3d(-2%,1.5%,0) scale(1.06)}}
 
+/* ---------- logo oficial ---------- */
+.logo .logo-brasao{width:46px;height:46px;border-radius:50%;filter:drop-shadow(0 0 10px rgba(37,211,255,.45))}
+.foot-brand .logo .logo-brasao{width:54px;height:54px}
+.hero-logo{display:flex;flex-direction:column;align-items:flex-start;margin:0 0 18px}
+.hero-logo img{display:block;width:min(540px,100%);height:auto;filter:drop-shadow(0 0 26px rgba(37,211,255,.28)) drop-shadow(0 0 60px rgba(255,176,32,.14))}
+.hero-logo-sub{align-self:center;margin-top:-6px;font:700 15px/1 var(--head);letter-spacing:.55em;text-indent:.55em;text-transform:uppercase;color:#9fdcff;text-shadow:0 0 14px rgba(37,211,255,.6)}
+
 /* ---------- navegação ---------- */
 .nav{position:fixed;top:0;left:0;right:0;z-index:50;transition:background .3s,border-color .3s,backdrop-filter .3s;border-bottom:1px solid transparent}
 .nav.solid{background:rgba(5,8,19,.78);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-color:var(--line)}
@@ -305,6 +312,9 @@ footer li a{color:#b4c0e2;transition:.2s}footer li a:hover{color:#fff;padding-le
 }
 @media (max-width:900px){
   .hero{padding-top:96px;min-height:auto}
+  .hero-logo{align-items:center;margin-bottom:14px}
+  .hero-logo img{width:min(420px,94vw)}
+  .logo .logo-brasao{width:40px;height:40px}
   .hero-grid{grid-template-columns:1fr;gap:10px}
   .stage{order:2;max-width:560px;margin-inline:auto;width:100%}
   .steps{grid-template-columns:1fr 1fr}
@@ -370,7 +380,7 @@ footer li a{color:#b4c0e2;transition:.2s}footer li a:hover{color:#fff;padding-le
 <header class="nav" id="nav">
   <div class="wrap nav-in">
     <a class="logo" href="#topo" aria-label="Galactic War: Campanha">
-      <svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#25d3ff"/><stop offset="1" stop-color="#7c5cff"/></linearGradient></defs><circle cx="20" cy="20" r="9" fill="url(#lg)"/><ellipse cx="20" cy="20" rx="17" ry="6" fill="none" stroke="#ffb020" stroke-width="2.2" transform="rotate(-22 20 20)"/></svg>
+      <img class="logo-brasao" src="assets/img/brasao.webp" srcset="assets/img/brasao.webp 256w, assets/img/brasao@2x.webp 512w" sizes="46px" width="256" height="256" alt="" decoding="async">
       <span>Galactic War<small>Campanha</small></span>
     </a>
     <nav class="nav-links" aria-label="Seções">
@@ -385,6 +395,10 @@ footer li a{color:#b4c0e2;transition:.2s}footer li a:hover{color:#fff;padding-le
 <section class="hero">
   <div class="wrap hero-grid">
     <div class="hero-copy">
+      <div class="hero-logo rv">
+        <img src="assets/img/logo-oficial.webp" srcset="assets/img/logo-oficial.webp 900w, assets/img/logo-oficial@2x.webp 1800w" sizes="(max-width: 900px) 92vw, 540px" width="900" height="383" alt="Galactic War — The Universe at War" fetchpriority="high" decoding="async">
+        <span class="hero-logo-sub">Campanha</span>
+      </div>
       <span class="pill rv"><i></i>Grátis · no navegador · sem instalar</span>
       <h1 class="rv" style="--d:.08s"><span class="l1">Comande seu <br class="br-m">planeta.</span><span class="l2">Sozinho, no seu ritmo.</span></h1>
       <p class="sub rv" style="--d:.16s">Minere, pesquise, construa sua frota e vença 20 missões contra piratas, enxames e a Armada do Vazio. Grátis, no navegador, sem instalar.</p>
@@ -422,7 +436,7 @@ footer li a{color:#b4c0e2;transition:.2s}footer li a:hover{color:#fff;padding-le
   <div class="wrap stats-grid rv">
     <div class="stat"><b data-n="5">5</b><span>Raças jogáveis</span></div>
     <div class="stat"><b data-n="20">20</b><span>Missões + 4 chefes</span></div>
-    <div class="stat"><b data-n="6">6</b><span>Classes de nave</span></div>
+    <div class="stat"><b data-n="60">60</b><span>Naves oficiais</span></div>
     <div class="stat"><b>Grátis</b><span>No navegador</span></div>
   </div>
 </div>
@@ -435,8 +449,8 @@ footer li a{color:#b4c0e2;transition:.2s}footer li a:hover{color:#fff;padding-le
     <p class="lead rv">Um jogo 2D de estratégia espacial no navegador. Você comanda um planeta, evolui no seu ritmo e o progresso fica salvo no navegador.</p>
     <div class="steps">
       <article class="step rv" style="--c:#25d3ff"><span class="n">01</span><div class="i"><svg class="ico"><use href="#i-gem"/></svg></div><h3>Minere</h3><p>Minere 3 recursos (Metalium, Carbonum e Plutonium) com seus roids, os asteroides. O custo do próximo roid sobe a cada roid.</p></article>
-      <article class="step rv" style="--c:#7c5cff;--d:.08s"><span class="n">02</span><div class="i"><svg class="ico"><use href="#i-flask"/></svg></div><h3>Pesquise</h3><p>Mineração, armamento, blindagem, propulsão e estaleiro, além de liberar classes de nave, do Caça à Nave-mãe.</p></article>
-      <article class="step rv" style="--c:#ffb020;--d:.16s"><span class="n">03</span><div class="i"><svg class="ico"><use href="#i-rocket"/></svg></div><h3>Construa</h3><p>Monte a frota no estaleiro, em fila de produção. Seis classes de nave, do Caça à Nave-mãe.</p></article>
+      <article class="step rv" style="--c:#7c5cff;--d:.08s"><span class="n">02</span><div class="i"><svg class="ico"><use href="#i-flask"/></svg></div><h3>Pesquise</h3><p>A mesma árvore do Galactic War: mineração, indústrias de naves, deslocamento, inteligência e sabotagem.</p></article>
+      <article class="step rv" style="--c:#ffb020;--d:.16s"><span class="n">03</span><div class="i"><svg class="ico"><use href="#i-rocket"/></svg></div><h3>Construa</h3><p>As 12 naves oficiais da sua raça, custando Metalium e Carbonum. Monte até 5 frotas; o Plutonium é o combustível.</p></article>
       <article class="step rv" style="--c:#e5338a;--d:.24s"><span class="n">04</span><div class="i"><svg class="ico"><use href="#i-trophy"/></svg></div><h3>Vença</h3><p>Batalha 2D animada (1×, 2×, 4× ou pular) e relatório de cada combate. Defenda seu planeta e cumpra as missões.</p></article>
     </div>
 
@@ -458,7 +472,7 @@ footer li a{color:#b4c0e2;transition:.2s}footer li a:hover{color:#fff;padding-le
         <h2 class="rv">Pense como <em>comandante</em></h2>
         <div class="extras">
           <div class="extra rv"><div class="i"><svg class="ico"><use href="#i-clock"/></svg></div><div><strong>O tempo corre sozinho</strong><span>Cada tick leva 30 segundos. Saiu da aba? Até 8 horas de progresso te esperam quando você voltar.</span></div></div>
-          <div class="extra rv" style="--d:.08s"><div class="i"><svg class="ico"><use href="#i-radar"/></svg></div><div><strong>Defenda</strong><span>O radar avisa 3 ticks antes de um ataque ao seu planeta. Deixe naves em casa.</span></div></div>
+          <div class="extra rv" style="--d:.08s"><div class="i"><svg class="ico"><use href="#i-radar"/></svg></div><div><strong>Defenda</strong><span>O radar avisa quando um ataque vem ao seu planeta. Naves no hangar e frotas no planeta defendem.</span></div></div>
           <div class="extra rv" style="--d:.16s"><div class="i"><svg class="ico"><use href="#i-save"/></svg></div><div><strong>Progresso salvo</strong><span>3 espaços de save no navegador, com exportar e importar progresso.</span></div></div>
           <div class="extra rv" style="--d:.24s"><div class="i"><svg class="ico"><use href="#i-medal"/></svg></div><div><strong>11 patentes</strong><span>Ganhe XP e suba de Cadete a Lenda Galáctica. Depois da campanha, modo infinito de contratos.</span></div></div>
         </div>
@@ -477,7 +491,7 @@ footer li a{color:#b4c0e2;transition:.2s}footer li a:hover{color:#fff;padding-le
         <figure class="slide" style="margin:0"><img style="object-fit:contain" src="assets/img/shot-batalha.webp" alt="Batalha 2D animada entre a frota do jogador e piratas" width="914" height="429" loading="lazy"><figcaption>Batalha animada<small>Lasers, explosões e barra de casco. Assista em 1×, 2×, 4× ou pule.</small></figcaption></figure>
         <figure class="slide" style="margin:0"><img src="assets/img/shot-raca.webp" alt="Tela de escolha de raça" width="1400" height="854" loading="lazy"><figcaption>Escolha sua raça<small>Cada uma com uma habilidade de combate única.</small></figcaption></figure>
         <figure class="slide" style="margin:0"><img src="assets/img/shot-pesquisa.webp" alt="Árvore de pesquisa e construção" width="1400" height="903" loading="lazy"><figcaption>Pesquisa e construção<small>Uma pesquisa e uma construção ao mesmo tempo, cada item libera o próximo.</small></figcaption></figure>
-        <figure class="slide" style="margin:0"><img style="object-fit:contain" src="assets/img/shot-estaleiro.webp" alt="Estaleiro com as seis classes de nave" width="1022" height="565" loading="lazy"><figcaption>Estaleiro<small>Seis classes, do Caça à Nave-mãe, em fila de produção.</small></figcaption></figure>
+        <figure class="slide" style="margin:0"><img style="object-fit:contain" src="assets/img/shot-estaleiro.webp" alt="Naves oficiais da raça" width="1022" height="565" loading="lazy"><figcaption>Estaleiro<small>As naves oficiais da sua raça, em ordens paralelas.</small></figcaption></figure>
       </div>
     </div>
     <div class="shot-ctl rv">
@@ -515,11 +529,11 @@ footer li a{color:#b4c0e2;transition:.2s}footer li a:hover{color:#fff;padding-le
   <div class="wrap">
     <div class="center"><p class="kicker rv">Escolha seu lado</p><h2 class="rv">As 5 <em>raças</em></h2><p class="lead rv">Cada raça tem uma habilidade de combate única. Humanos são o ponto de partida mais equilibrado.</p></div>
     <div class="races">
-      <article class="race rv" style="--c:#25d3ff"><div class="race-art"><img src="assets/img/ship-artemis.webp" alt="Nave Humana" width="720" height="371" loading="lazy"></div><span class="tag">Equilíbrio</span><h3>Humanos</h3><p>Naves resistentes (+30% casco). A mais equilibrada, ideal pra começar.</p></article>
-      <article class="race rv" style="--c:#7c5cff;--d:.07s"><div class="race-art"><img src="assets/img/ship-amon-ra.webp" alt="Nave Daharan" width="720" height="350" loading="lazy"></div><span class="tag">Defesa</span><h3>Daharan</h3><p>PEM: paralisam o inimigo e atiram primeiro. Os melhores defensores.</p></article>
-      <article class="race rv" style="--c:#e5338a;--d:.14s"><div class="race-art"><img src="assets/img/ship-thor.webp" alt="Nave Rakshasa" width="720" height="259" loading="lazy"></div><span class="tag">Furtivos</span><h3>Rakshasa</h3><p>Emboscam no 1º turno (+15% ataque). O inimigo não os vê chegar.</p></article>
-      <article class="race rv" style="--c:#ffb020;--d:.21s"><div class="race-art"><img src="assets/img/ship-cerridwen.webp" alt="Nave c-Mech" width="720" height="317" loading="lazy"></div><span class="tag">Assimilam</span><h3>c-Mech</h3><p>Cada nave inimiga destruída pode virar sua.</p></article>
-      <article class="race rv" style="--c:#2bffa6;--d:.28s"><div class="race-art"><img src="assets/img/ship-rainha.webp" alt="Nave Insecta" width="670" height="402" loading="lazy"></div><span class="tag">Enxame</span><h3>Insecta</h3><p>Naves frágeis mas baratíssimas (-50% custo). Vencem no número.</p></article>
+      <article class="race rv" style="--c:#25d3ff"><div class="race-art"><img src="assets/img/ship-artemis.webp" alt="Nave Humana" width="720" height="371" loading="lazy"></div><span class="tag">Equilíbrio</span><h3>Humanos</h3><p>Naves resistentes e equilibradas, boas no ataque e na defesa. Ideal pra começar.</p></article>
+      <article class="race rv" style="--c:#7c5cff;--d:.07s"><div class="race-art"><img src="assets/img/ship-amon-ra.webp" alt="Nave Daharan" width="720" height="350" loading="lazy"></div><span class="tag">Defesa</span><h3>Daharan</h3><p>PEM: paralisam o inimigo por um tick e atiram antes de todos. Ótimos defensores.</p></article>
+      <article class="race rv" style="--c:#e5338a;--d:.14s"><div class="race-art"><img src="assets/img/ship-thor.webp" alt="Nave Rakshasa" width="720" height="259" loading="lazy"></div><span class="tag">Invisíveis</span><h3>Rakshasa</h3><p>Frotas que não aparecem no radar inimigo e contra-espionagem 30% mais forte.</p></article>
+      <article class="race rv" style="--c:#ffb020;--d:.21s"><div class="race-art"><img src="assets/img/ship-cerridwen.webp" alt="Nave c-Mech" width="720" height="317" loading="lazy"></div><span class="tag">Assimilam</span><h3>c-Mech</h3><p>Assimiladoras capturam naves inimigas em combate para a sua frota.</p></article>
+      <article class="race rv" style="--c:#2bffa6;--d:.28s"><div class="race-art"><img src="assets/img/ship-rainha.webp" alt="Nave Insecta" width="670" height="402" loading="lazy"></div><span class="tag">Enxame</span><h3>Insecta</h3><p>Naves frágeis e baratas que vencem no número. Com a Rainha viva, o enxame ganha 30% de fogo.</p></article>
     </div>
     <p class="art-note rv">Arte 3D das naves. Dentro do jogo, as batalhas são em 2D animado.</p>
   </div>
@@ -576,7 +590,7 @@ footer li a{color:#b4c0e2;transition:.2s}footer li a:hover{color:#fff;padding-le
   <div class="wrap">
     <div class="foot-grid">
       <div class="foot-brand">
-        <a class="logo" href="#topo"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="9" fill="url(#lg)"/><ellipse cx="20" cy="20" rx="17" ry="6" fill="none" stroke="#ffb020" stroke-width="2.2" transform="rotate(-22 20 20)"/></svg><span>Galactic War<small>Campanha</small></span></a>
+        <a class="logo" href="#topo"><img class="logo-brasao" src="assets/img/brasao.webp" srcset="assets/img/brasao.webp 256w, assets/img/brasao@2x.webp 512w" sizes="54px" width="256" height="256" alt="" decoding="async"><span>Galactic War<small>Campanha</small></span></a>
         <p>Aqui você treina contra a máquina. O verdadeiro Galactic War é contra comandantes de verdade.</p>
       </div>
       <div><h4>O jogo</h4><ul><li><a href="jogar.html">Jogar a Campanha</a></li><li><a href="#como-jogar">Como jogar</a></li></ul></div>
