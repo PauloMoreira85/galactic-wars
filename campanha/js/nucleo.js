@@ -59,8 +59,8 @@ G.production = () => {
   return Object.fromEntries(G.RES.map((r) => [r, Math.floor((G.S.roids[r] * G.ROID_PRODUCTION_PER_TICK + (b[r] || 0)) * mm)]));
 };
 G.totalRoids = () => G.RES.reduce((t, r) => t + G.S.roids[r], 0);
-// Custo do próximo roid de um recurso: 1.000 × (roids desse recurso + 1), só Metalium.
-G.roidCost = (r) => ({ metalium: 1000 * ((G.S.roids[r || "metalium"] || 0) + 1), carbonum: 0, plutonium: 0 });
+// Custo do próximo roid: pago no PRÓPRIO recurso do roid, 1.000 × (roids desse recurso + 1).
+G.roidCost = (r) => { r = r || "metalium"; const c = { metalium: 0, carbonum: 0, plutonium: 0 }; c[r] = 1000 * ((G.S.roids[r] || 0) + 1); return c; };
 G.buyRoid = (r) => {
   if (!G.RES.includes(r)) return false;
   const cost = G.roidCost(r);

@@ -96,7 +96,7 @@ G.views.planeta = () => {
   const S = G.S, prod = G.production(), bonus = G.miningBonus();
   return `
   <h2>Recursos</h2>
-  <p class="muted">Cada roid produz ${G.ROID_PRODUCTION_PER_TICK} do seu recurso por tick. Minerar um asteroide novo custa 1.000 de Metalium × (roids daquele recurso + 1). Roids também se capturam em combate, com roiders.</p>
+  <p class="muted">Cada roid produz ${G.ROID_PRODUCTION_PER_TICK} do seu recurso por tick. Minerar um asteroide novo é pago no próprio recurso dele: 1.000 × (roids daquele recurso + 1). Cada mineração só encarece o próximo roid do mesmo recurso. Roids também se capturam em combate, com roiders.</p>
   <div class="grid3">
     ${G.RES.map((r) => { const cost = G.roidCost(r); return `<div class="card roidcard">
       <div class="roid-ic ${r}"></div>

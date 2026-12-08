@@ -386,7 +386,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
     const lbl = RES_META.find((r) => r.key === resource)?.label ?? resource;
     const custo = roidTotalCost(resource, count);
     // No RUR (tick 5s) as confirmações atrapalham demais — pula. No principal, confirma.
-    if (!IS_RUR && !window.confirm(`Iniciar ${count} roid${count > 1 ? "s" : ""} de ${lbl}?\n\nCusto: ${fmt(custo)} de Metalium.`)) return;
+    if (!IS_RUR && !window.confirm(`Iniciar ${count} roid${count > 1 ? "s" : ""} de ${lbl}?\n\nCusto: ${fmt(custo)} de ${lbl}.`)) return;
     setBusy(resource);
     try {
       setView(await api.buildRoid(resource, count));
@@ -521,10 +521,10 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
     { key: "tecnologia", label: "Tecnologia" },
   ];
 
-  // Todo roid é pago em METALIUM (canon original). planet.nextRoidCost[r] = custo
-  // em metalium do próximo roid de r (escala com os roids daquele recurso).
+  // Cada roid é pago no PRÓPRIO recurso (canon original): roid de Plutonium gasta
+  // Plutonium, etc. planet.nextRoidCost[r] = custo (no recurso r) do próximo roid de r.
   const roidCost = (r: Resource) => planet.nextRoidCost[r];
-  const canAffordRoid = (r: Resource) => planet.resources.metalium >= roidCost(r);
+  const canAffordRoid = (r: Resource) => planet.resources[r] >= roidCost(r);
 
   // Árvore de Tecnologia: Pesquisa + Construção JUNTAS, na ordem do canon, por
   // categoria (mesmo esquema da referência). Construção só libera depois da sua
@@ -899,7 +899,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
           <div className="panel">
             <h2>Asteroides (roids) — {planet.roids.total} no total</h2>
             <div className="cost">
-              Inicie a mineração de roids (pago em <b>Metalium</b>) — digite a <b>quantidade</b> pra iniciar vários de uma vez (o jogo soma o custo progressivo). O custo sobe <b>+1.000</b> a cada roid daquele recurso. Cada roid produz <b>250</b>/tick. Teto: <b>{fmt(30000000)}</b> por recurso (o que passar é perdido).
+              Inicie a mineração de roids — cada roid é pago <b>no próprio recurso</b> (roid de Plutonium gasta Plutonium). Digite a <b>quantidade</b> pra iniciar vários de uma vez (o jogo soma o custo progressivo). O custo sobe <b>+1.000</b> a cada roid daquele recurso. Cada roid produz <b>250</b>/tick. Teto: <b>{fmt(30000000)}</b> por recurso (o que passar é perdido).
             </div>
             {RES_META.map(({ key, label }) => (
               <div className="roid-row" key={key}>
@@ -911,7 +911,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
                   </div>
                 </div>
                 <div style={{ textAlign: "right" }}>
-                  <div className="roid-count" style={!canAffordRoid(key) ? { color: "var(--danger)" } : undefined}>próximo: {fmt(roidCost(key))} Metalium{(roidQty[key] || 0) > 1 ? ` · ${roidQty[key]}x = ${fmt(roidTotalCost(key, roidQty[key]))}` : ""}{!canAffordRoid(key) && " ⚠️ falta Metalium"}</div>
+                  <div className="roid-count" style={!canAffordRoid(key) ? { color: "var(--danger)" } : undefined}>próximo: {fmt(roidCost(key))} {label}{(roidQty[key] || 0) > 1 ? ` · ${roidQty[key]}x = ${fmt(roidTotalCost(key, roidQty[key]))}` : ""}{!canAffordRoid(key) && ` ⚠️ falta ${label}`}</div>
                   <div style={{ display: "flex", gap: 6, justifyContent: "flex-end", alignItems: "center" }}>
                     <input type="number" min={1} placeholder="1" value={roidQty[key] || ""}
                       onChange={(e) => setRoidQty((q) => ({ ...q, [key]: e.target.value === "" ? 0 : Math.max(1, Math.floor(Number(e.target.value))) }))}

@@ -96,11 +96,10 @@ export function nextFleetSlotCost(currentSlots: number) {
 }
 
 // Custo do PRÓXIMO roid de `resource`, dado quantos roids DESSE recurso o planeta
-// já tem. Pago SEMPRE em METALIUM (canon original), escalando com a quantidade.
-export function nextRoidCost(_resource: ResourceKey, countOfResource: number) {
-  return {
-    metalium: ROID_COST_PER * (Math.max(0, countOfResource) + 1),
-    carbonum: 0,
-    plutonium: 0,
-  };
+// já tem. Pago no PRÓPRIO recurso do roid (canon original): roid de Plutonium gasta
+// Plutonium, etc. ROID_COST_PER × (roids daquele recurso + 1).
+export function nextRoidCost(resource: ResourceKey, countOfResource: number) {
+  const cost = { metalium: 0, carbonum: 0, plutonium: 0 };
+  cost[resource] = ROID_COST_PER * (Math.max(0, countOfResource) + 1);
+  return cost;
 }
