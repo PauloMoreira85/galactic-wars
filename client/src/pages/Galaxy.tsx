@@ -60,10 +60,12 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
   // Frotas prontas na base (carregadas) que podem ser enviadas.
   const idleFleets = fleets.filter((f) => f.idle && f.totalShips > 0);
 
-  async function loadSystem() {
+  // gal/sys opcionais: ao navegar por gotoCoords, o state ainda tem o valor antigo
+  // no mesmo ciclo, então passamos a coord nova direto pra carregar o sistema certo.
+  async function loadSystem(gal: number = galaxy, sys: number = system) {
     setError("");
     try {
-      setData(await api.galaxy(galaxy, system));
+      setData(await api.galaxy(gal, sys));
     } catch (e: any) {
       setError(e.message ?? "Falha");
     }
@@ -80,8 +82,18 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
   useEffect(() => {
     if (!gotoCoords) { setGalaxy(g || 1); setSystem(s || 1); return; }
     const [gg, ss] = gotoCoords.split("#")[0].split(":").map(Number);
-    if (gg >= 1 && gg <= 10) setGalaxy(gg);
-    if (ss >= 1 && ss <= 6) setSystem(ss);
+    // Aceita qualquer coord numérica (inclusive galáxias privadas/exílio com número
+    // alto); o backend valida. O teto fixo 1..10/1..6 travava o pulo pra essas coords,
+    // deixando na galáxia antiga ("não carrega a galáxia selecionada"). Só ignora NaN.
+    const ng = Number.isFinite(gg) && gg >= 1 ? gg : galaxy;
+    const ns = Number.isFinite(ss) && ss >= 1 ? ss : system;
+    if (ng !== galaxy) setGalaxy(ng);
+    if (ns !== system) setSystem(ns);
+    // Força recarregar MESMO quando gg/ss são iguais aos atuais (effect de [galaxy,system]
+    // não dispara nesse caso): sem isso, clicar numa coord do sistema já aberto não recarrega.
+    // Passa a coord nova direto (o state só atualiza no próximo ciclo).
+    loadSystem(ng, ns);
+    loadTraffic(ng, ns);
   }, [gotoCoords]);
 
   useEffect(() => {
@@ -105,7 +117,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
   useEffect(() => { if ((gview === "universe" || gview === "vizinhanca" || gview === "3d") && !universe) api.universe().then(setUniverse).catch(() => {}); }, [gview, universe]);
   // Tráfego entrante (frotas a caminho do setor) — pras linhas do mapa tático.
   const [traffic, setTraffic] = useState<Awaited<ReturnType<typeof api.trafficAt>>["fleets"]>([]);
-  async function loadTraffic() { try { setTraffic((await api.trafficAt(galaxy, system)).fleets); } catch {} }
+  async function loadTraffic(gal: number = galaxy, sys: number = system) { try { setTraffic((await api.trafficAt(gal, sys)).fleets); } catch {} }
   // Recarrega o tráfego da galáxia VISUALIZADA (muda ao navegar entre galáxias).
   useEffect(() => { loadTraffic(); const t = setInterval(loadTraffic, REFRESH_MS); return () => clearInterval(t); }, [galaxy, system]);
   // Convites de galáxia privada pendentes (mostra banner no topo pra aceitar/recusar).
