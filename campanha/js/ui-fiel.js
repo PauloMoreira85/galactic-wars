@@ -447,7 +447,7 @@ G.openHowTo = () => {
       <p><b>O tempo corre sozinho:</b> 1 tick a cada 30 segundos, mesmo com o jogo fechado (até 8 horas de ausência). No multiplayer o RUR tem tick de 5 segundos e o round clássico, de 1 hora.</p>
       <p><b>Saindo do jogo:</b> clique em <b>Sair</b> no topo e escolha. <b>Sair e deixar rodando</b>: seu planeta continua produzindo por até 8 horas fora (os ticks entram quando você clica em Continuar; o que passar de 8h não conta). <b>Sair pausado</b>: nada acontece até você voltar, nem produção nem ataque. Dá para pausar e retomar a qualquer hora pelo botão <b>Pausar</b>, ao lado do relógio.</p>
       <ol>
-        <li><b>Recursos:</b> cada roid produz 250 por tick. Na aba Recursos, minere asteroides (custam Metalium). Plutonium é combustível, paga agentes e sabotagens.</li>
+        <li><b>Recursos:</b> cada roid produz 250 por tick. Na aba Recursos, minere asteroides (cada um é pago no próprio recurso dele). Plutonium é combustível das frotas, paga agentes e sabotagens.</li>
         <li><b>Tecnologia:</b> 5 linhas sequenciais (Mineração, Deslocamento, Inteligência, Sabotagem, Naves). Uma pesquisa e uma construção ao mesmo tempo.</li>
         <li><b>Naves:</b> as 12 naves oficiais da sua raça. Construa as Indústrias de Naves para liberar os Caças; o roider básico já vem liberado.</li>
         <li><b>Frotas:</b> crie até 5 frotas e transfira naves do hangar. Só frotas atacam. Ao partir, a frota gasta combustível.</li>
