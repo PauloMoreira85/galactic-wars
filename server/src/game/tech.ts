@@ -194,11 +194,16 @@ export function miningBonus(levels: TechLevels): { metalium: number; carbonum: n
     plutonium: (levelOf(levels, "labEonio") >= 1 ? 3000 : 0) + (levelOf(levels, "labReforcado") >= 1 ? 25000 : 0),
   };
 }
-// Redução do tempo de viagem (em ticks): 1 por construção de deslocamento.
-// Só existem 2 construções na árvore (geradorSubvacuo, reguladorPortais) → máx −2.
+// Redução TOTAL do tempo de viagem (em ticks): vale a MAIOR construção de
+// Deslocamento que o planeta tem. NÃO soma — quem tem as 4 fica com −4, não −10.
+// Viagem de alta velocidade −1 · Propulsores de Anti-matéria −2 · Saltos
+// espaciais −3 · Travessia de buracos −4 (bate com as descrições da árvore).
+const TRAVEL_STEPS: [string, number][] = [
+  ["reatorHiperespaco", 4], ["estabilizadorVortex", 3], ["reguladorPortais", 2], ["geradorSubvacuo", 1],
+];
 export function travelReductionTicks(levels: TechLevels): number {
-  return ["geradorSubvacuo", "reguladorPortais"]
-    .filter((k) => levelOf(levels, k) >= 1).length;
+  for (const [k, red] of TRAVEL_STEPS) if (levelOf(levels, k) >= 1) return red;
+  return 0;
 }
 export function canBuildShip(levels: TechLevels, cls: ShipClass): boolean {
   return levelOf(levels, SHIP_FACTORY[cls]) >= 1;

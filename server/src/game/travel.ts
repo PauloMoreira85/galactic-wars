@@ -5,9 +5,10 @@
 // O TEC MÍNIMO (com toda a tecnologia de deslocamento pesquisada) tem de bater com
 // a tabela de unidades (unitTable.ts), por classe:
 //   Caça=2 · Corveta=3 · Fragata=4 · Destroyer=4 · Cruzador=5 · Nave-mãe=5.
-// A árvore de Deslocamento tem SÓ 2 construções que reduzem viagem (−1 cada),
-// então a redução máxima real é −2. Logo a BASE (sem propulsão) = tabela + 2:
-//   Ca 4-2=2 · Co 5-2=3 · Fr 6-2=4 · De 6-2=4 · Cr 7-2=5 · Na 7-2=5.
+// A árvore de Deslocamento tem 4 construções e a redução vale a MAIOR (−1/−2/−3/−4,
+// não soma), então a redução máxima real é −4. Logo a BASE (sem propulsão) = tabela + 4:
+//   Ca 6-4=2 · Co 7-4=3 · Fr 8-4=4 · De 8-4=4 · Cr 9-4=5 · Na 9-4=5.
+// Quem NÃO pesquisou deslocamento fica mais lento que o mínimo da tabela.
 // Roider segue a classe real da nave (Fr/Co/Cr…), então a entrada Ro é só fallback.
 
 import type { ClasseCode } from "./unitTable.js";
@@ -15,8 +16,8 @@ import { unitByName } from "./catalog.js";
 import type { UnitMap } from "./unitmap.js";
 import { galaxyDecompose } from "./geo.js";
 
-const BASE_TEC: Record<ClasseCode, number> = { Ca: 4, Co: 5, Fr: 6, De: 6, Cr: 7, Na: 7, Ro: 6 };
-const MAX_PROPULSAO_REDUCTION = 2;
+const BASE_TEC: Record<ClasseCode, number> = { Ca: 6, Co: 7, Fr: 8, De: 8, Cr: 9, Na: 9, Ro: 8 };
+const MAX_PROPULSAO_REDUCTION = 4;
 
 export function effectiveTec(classe: ClasseCode, propulsaoLevel: number): number {
   const red = Math.min(MAX_PROPULSAO_REDUCTION, Math.max(0, propulsaoLevel));
