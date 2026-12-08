@@ -390,11 +390,11 @@ G.Viewer.PROFILES = [
 // (vista de cima, fundo transparente, NARIZ APONTANDO PRA DIREITA). A foto do estaleiro fica em assets/naves/foto/<id>.webp.
 // Piratas e Vazio não têm nave própria no jogo original: usam naves "roubadas"/sombrias com tom ajustado.
 G.SHIP_ART = {
-  humanos: { caca: ["artemis", 256, 249], corveta: ["perseu", 209, 256], fragata: ["demeter", 221, 256], destroyer: ["tanatos", 256, 141], cruzador: ["hermes", 256, 199], navemae: ["hercules", 231, 256] },
-  rakshasa: { caca: ["thor", 256, 234], corveta: ["attila", 253, 256], fragata: ["freya", 210, 256], destroyer: ["loki", 256, 143], cruzador: ["tyr", 227, 256], navemae: ["odin", 256, 175] },
-  daharan: { caca: ["osiris", 198, 256], corveta: ["horus", 225, 256], fragata: ["bastet", 256, 246], destroyer: ["nut", 235, 256], cruzador: ["sekmet", 231, 256], navemae: ["neftis", 256, 245] },
-  insecta: { caca: ["formiga", 256, 177], corveta: ["mosca", 212, 256], fragata: ["mosquito", 209, 256], destroyer: ["aranha", 239, 256], cruzador: ["escorpiao", 256, 171], navemae: ["cupim", 256, 248] },
-  mech: { caca: ["caillech", 256, 232], corveta: ["gwynn", 256, 228], fragata: ["lugh", 256, 217], destroyer: ["fea", 211, 256], cruzador: ["scathach", 249, 256], navemae: ["danu", 234, 256] },
+  humanos: { caca: ["artemis", 256, 249], corveta: ["perseu", 256, 222], fragata: ["demeter", 256, 206], destroyer: ["tanatos", 256, 141], cruzador: ["hermes", 256, 139], navemae: ["hercules", 256, 248] },
+  rakshasa: { caca: ["thor", 256, 234], corveta: ["attila", 256, 233], fragata: ["freya", 234, 256], destroyer: ["loki", 256, 143], cruzador: ["tyr", 244, 256], navemae: ["odin", 256, 175] },
+  daharan: { caca: ["osiris", 239, 256], corveta: ["horus", 256, 189], fragata: ["bastet", 256, 212], destroyer: ["nut", 256, 198], cruzador: ["sekmet", 256, 157], navemae: ["neftis", 256, 166] },
+  insecta: { caca: ["formiga", 256, 177], corveta: ["mosca", 256, 214], fragata: ["mosquito", 256, 209], destroyer: ["aranha", 256, 251], cruzador: ["escorpiao", 256, 171], navemae: ["cupim", 256, 216] },
+  mech: { caca: ["caillech", 256, 232], corveta: ["gwynn", 256, 183], fragata: ["lugh", 256, 139], destroyer: ["fea", 256, 176], cruzador: ["scathach", 256, 161], navemae: ["danu", 233, 256] },
   piratas: { caca: ["cerridwen", 252, 256], corveta: ["isis", 256, 196], fragata: ["zeus", 256, 185], destroyer: ["cernunnos", 256, 159], cruzador: ["anubis", 256, 157], navemae: ["amon-ra", 256, 146] },
   vazio: { caca: ["heimdall", 185, 256], corveta: ["abelha", 227, 256], fragata: ["vespa", 256, 242], destroyer: ["morrigan", 253, 256], cruzador: ["baldur", 227, 256], navemae: ["rainha", 256, 137] },
 };
