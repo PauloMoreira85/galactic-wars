@@ -37,7 +37,15 @@ function intelToText(intel: any): string {
     L.push(`${f.name ?? `Frota ${i + 1}`}${f.status ? ` [${f.status}]` : ""}${dest}: ${u.map(([n, q]: any) => `${n} ×${fmt(q)}`).join(" · ")}`);
   }
   if (intel.news?.length) { L.push("Notícias:"); for (const n of intel.news) L.push(`  ${n}`); }
-  if (intel.traffic?.length) { L.push("Tráfego (chegando):"); for (const t of intel.traffic) L.push(`  ${t}`); }
+  if (intel.traffic?.length) {
+    L.push("Tráfego (chegando):");
+    for (const t of intel.traffic) {
+      const tipo = t.attack ? "- ataque" : "+ defesa";
+      const quando = t.status === "engaged" ? "em combate" : t.status === "garrison" ? "no local" : `${t.ticks}t`;
+      const orig = t.originName ? `${t.owner} de ${t.originName} (${t.origin})` : `${t.owner} (${t.origin})`;
+      L.push(`  ${tipo}: ${orig} · ${t.fleetName} · ${fmt(t.ships)} nave(s) · ${quando}`);
+    }
+  }
   return L.join("\n");
 }
 
@@ -114,10 +122,30 @@ export function IntelReport({ intel }: { intel: any }) {
       )}
       {intel.news && (
         <div style={{ marginTop: 8 }}>
-          <div className="cost">Tráfego do alvo (frotas chegando):</div>
+          <div className="cost" style={{ marginBottom: 4 }}>
+            Tráfego do alvo (frotas chegando): <span style={{ color: "var(--danger)" }}>− ataques</span>, <span style={{ color: "var(--carbonum)" }}>+ defesas</span>
+          </div>
           {!intel.traffic || intel.traffic.length === 0
             ? <div className="roid-count">nenhuma frota a caminho do alvo</div>
-            : intel.traffic.map((t: string, i: number) => <div key={i} className="roid-count">{linkifyCoords(t)}</div>)}
+            : (
+              <table className="traffic-table">
+                <thead><tr><th>Origem</th><th>Frota</th><th>Naves</th><th>TEC</th></tr></thead>
+                <tbody>
+                  {intel.traffic.map((t: any, i: number) => (
+                    <tr key={i} style={{ color: t.attack ? "var(--danger)" : "var(--carbonum)" }}>
+                      <td>
+                        <span style={{ fontFamily: "var(--mono)" }}>{t.attack ? "− " : "+ "}</span>
+                        {t.originName ? <>{t.owner} <span style={{ opacity: 0.85 }}>de {t.originName}</span> </> : <>{t.owner} </>}
+                        (<CoordLink c={t.origin} />)
+                      </td>
+                      <td>{t.fleetName}</td>
+                      <td>{fmt(t.ships)}</td>
+                      <td>{t.status === "engaged" ? "em combate" : t.status === "garrison" ? "✓ no local" : `${t.ticks}`}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
         </div>
       )}
       {(intel.base || intel.fleets) && (() => {

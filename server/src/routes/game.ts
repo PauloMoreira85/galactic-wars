@@ -687,15 +687,21 @@ gameRouter.post("/spy", async (req: AuthedRequest, res) => {
       const srcIds = [...new Set(incoming.map((f) => f.ownerPlanetId))];
       const srcs = await prisma.planet.findMany({ where: { id: { in: srcIds } }, include: { user: { select: { username: true } } } });
       const srcMap = new Map(srcs.map((p) => [p.id, p]));
+      // Estruturado (igual à aba Tráfego): ataque = vermelho, defesa = verde.
       intel.traffic = incoming
         .sort((a, b) => (a.mission === "attack" ? 0 : 1) - (b.mission === "attack" ? 0 : 1) || (a.arriveTick - b.arriveTick))
         .map((f) => {
           const o = srcMap.get(f.ownerPlanetId);
-          const tipo = f.mission === "attack" ? "⚔️ ataque" : "🛡️ defesa";
-          const origem = `${o?.name ?? "?"} (${o?.user.username ?? "?"}) ${f.originGalaxy}:${f.originSystem}:${f.originSlot}`;
-          const ships = radarVisibleCount(parseUnits(f.units));
-          const quando = f.status === "garrison" ? "já guarnecendo" : f.status === "engaged" ? "em combate" : `chega em ${Math.max(0, f.arriveTick - tkNow2)}t`;
-          return `${tipo} de ${origem} — ${ships} nave(s), ${quando}`;
+          return {
+            attack: f.mission === "attack",
+            owner: o?.user.username ?? "?",
+            originName: o?.name ?? null,
+            origin: `${f.originGalaxy}:${f.originSystem}:${f.originSlot}`,
+            fleetName: f.name,
+            ships: radarVisibleCount(parseUnits(f.units)),
+            status: f.status,
+            ticks: Math.max(0, f.arriveTick - tkNow2),
+          };
         });
     }
   } else if (agent === "D") {
