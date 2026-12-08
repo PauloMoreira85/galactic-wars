@@ -164,13 +164,15 @@ G.views.estaleiro = () => {
   <h2>Naves</h2>
   <p class="muted">As 12 naves oficiais da raça ${G.RACES[S.race].name}. O roider básico (${fesc(G.nativeRoider(S.race))}) já vem liberado; as outras exigem a construção da classe na linha Naves. Custo só em Metalium e Carbonum; o pedido inteiro fica pronto junto. Cancelar devolve o proporcional ao tempo que falta.</p>
   <div class="card ships-wrap"><table class="ships official">
-    <tr><th>Nave</th><th title="Classes que ela atinge, em ordem">Alvos</th><th title="Iniciativa: menor atira primeiro">Ini</th><th title="Agilidade">Agi</th><th title="Velocidade das armas">VArm</th><th title="Quantidade de armas">QArm</th><th title="Poder de fogo">PFog</th><th title="Fuselagem">Fus</th><th title="Resistência ao PEM (%)">RP</th><th>Custo</th><th title="Ticks de construção">Ticks</th><th title="Combustível (Plutonium) por viagem">Comb</th><th title="Tempo estimado de chegada com a sua tecnologia">TEC</th><th></th></tr>
-    ${units.map((u) => {
+    <tr><th>Nave</th><th title="Quantas você tem: hangar + frotas">Tenho</th><th title="Classes que ela atinge, em ordem">Alvos</th><th title="Iniciativa: menor atira primeiro">Ini</th><th title="Agilidade">Agi</th><th title="Velocidade das armas">VArm</th><th title="Quantidade de armas">QArm</th><th title="Poder de fogo">PFog</th><th title="Fuselagem">Fus</th><th title="Resistência ao PEM (%)">RP</th><th>Custo</th><th title="Ticks de construção">Ticks</th><th title="Combustível (Plutonium) por viagem">Comb</th><th title="Tempo estimado de chegada com a sua tecnologia">TEC</th><th></th></tr>
+    ${(() => { G._mine = G.allPlayerShips(); return ""; })()}${units.map((u) => {
       const ok = G.unitUnlocked(u);
+      const hq = S.home[u.nome] || 0, tot = G._mine[u.nome] || 0;
       const fab = G.TECH_BY_KEY[G.CLS_FACTORY[u.classe]];
       const id = "q-" + u.slug;
       return `<tr class="${ok ? "" : "locked"}">
         <td class="ship-cell">${fFoto(u.nome)}<span><b>${fesc(u.nome)}</b><small>${G.CLS_LABEL[u.classe]} · ${G.TIPO_LABEL[u.tipo]}</small></span></td>
+        <td class="have"><b>${G.fmt(tot)}</b>${tot ? `<small>hangar ${G.fmt(hq)} · frotas ${G.fmt(tot - hq)}</small>` : ""}</td>
         <td>${u.alvos.length ? u.alvos.map((a) => (a === "Ro" ? "Roids" : G.CLS_LABEL[a])).join(", ") : "nenhum"}</td>
         <td>${u.ini}</td><td>${u.agi}</td><td>${u.varm}</td><td>${u.qarm}</td><td>${u.pfog}</td><td>${u.fusel}</td><td>${u.rp}</td>
         <td>${fcost(G.shipCost(u.nome))}</td><td>${u.ticks}</td><td>${u.comb}</td><td>${G.effectiveTec(u.classe, red)}</td>
