@@ -59,12 +59,16 @@ export async function fixFleetsAfterMove(
     where: { ownerPlanetId: planetId },
     data: { originGalaxy: to.galaxy, originSystem: to.system, originSlot: to.slot },
   });
-  // 2) Frotas (de qualquer um) que MIRAM a coord antiga dele e ainda estão a caminho:
-  //    atualiza o DESTINO pra nova coord (seguem o alvo).
+  // 2) Frotas (de qualquer um) que MIRAM a coord antiga dele e ainda estão A CAMINHO:
+  //    atualiza o DESTINO pra nova coord (seguem o alvo). NÃO inclui "engaged": uma frota
+  //    em COMBATE está travada naquele cerco pela coordenada; mover o alvo no meio do
+  //    combate fazia o resolveSiege reprocessar o cerco na coord nova e gerar relatórios
+  //    de batalha DUPLICADOS (1 por frota/defensor, no mesmo tick). O combate em curso
+  //    termina na coord antiga e as frotas voltam pra casa normalmente.
   await prisma.fleet.updateMany({
     where: {
       targetGalaxy: from.galaxy, targetSystem: from.system, targetSlot: from.slot,
-      status: { in: ["scheduled", "outbound", "engaged", "garrison", "returning"] },
+      status: { in: ["scheduled", "outbound", "returning", "garrison"] },
     },
     data: { targetGalaxy: to.galaxy, targetSystem: to.system, targetSlot: to.slot },
   });
