@@ -92,29 +92,142 @@ G.openHowTo = () => {
     <div class="row right"><button class="btn primary" data-act="close">Entendi</button></div>`, "wide");
 };
 
-// ---------- tela inicial ----------
+// ---------- tela inicial (menu de carreiras) ----------
+// Lê um espaço direto do localStorage, sem carregar (nem migrar) o save.
+G.slotInfo = (slot) => {
+  const raw = localStorage.getItem(G.SAVE_PREFIX + slot);
+  if (!raw) return null;
+  try {
+    const s = JSON.parse(raw);
+    const claimed = (s.missions && s.missions.claimed) || {};
+    const all = G.MISSIONS || [];
+    const missDone = all.filter((mi) => claimed[mi.id]).length;
+    return { name: s.name, race: s.race, tick: s.tick || 0, level: s.level || 1, camp: s.camp || 0,
+      missDone, missTotal: all.length || 302, savedAt: s.lastTickAt || s.createdAt || 0 };
+  } catch { return null; }
+};
+G.menuShipImg = (race, cls, clsAttr) => {
+  const a = G.ShipArt && G.ShipArt.info(race, cls); // sprite de cima (fundo transparente)
+  return a ? `<img class="${clsAttr}" src="${G.ShipArt.base}top/${a[0]}.webp" alt="" loading="lazy" onerror="this.remove()">` : "";
+};
+G.menuIco = {
+  trash: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
+  play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+  down: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
+  up: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M5 20h14"/></svg>',
+  wa: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 0 1-11.8 7L4 20l1.1-4A8 8 0 1 1 20 12z"/><path d="M9 9.5c.3 2.4 2.1 4.2 4.5 4.5l1-1.3 1.8.8-.4 1.4c-3.6.6-7.4-2.6-7.3-6.4l1.4-.4.8 1.8z"/></svg>',
+};
+// Fundo vivo (mesma nebulosa + campo de estrelas da landing), só na tela inicial.
+G.menuBgStart = () => {
+  const cv = document.getElementById("menu-stars");
+  if (!cv) return;
+  const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const cx = cv.getContext("2d"); let W, H, stars = [], shoot = null;
+  const mk = () => { const n = Math.min(230, Math.round(W * H / 8500)); stars = []; for (let i = 0; i < n; i++) { const z = Math.random(); stars.push({ x: Math.random() * W, y: Math.random() * H, z, r: .35 + z * 1.25, p: Math.random() * 6.28, s: .4 + Math.random() * 1.4, c: Math.random() < .14 ? "255,214,140" : Math.random() < .3 ? "160,225,255" : "235,240,255" }); } };
+  const size = () => { const dpr = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0); mk(); };
+  const draw = (t) => {
+    cx.clearRect(0, 0, W, H);
+    for (const s of stars) { const y = ((s.y - t * .004 * s.z) % H + H) % H; let a = .35 + .65 * (.5 + .5 * Math.sin(t * .001 * s.s + s.p)); if (RM) a = .7;
+      cx.fillStyle = "rgba(" + s.c + "," + (a * (.35 + s.z * .65)).toFixed(3) + ")"; cx.beginPath(); cx.arc(s.x, y, s.r, 0, 6.283); cx.fill(); }
+    if (!RM) { if (!shoot && Math.random() < .004) shoot = { x: Math.random() * W * .8 + W * .2, y: Math.random() * H * .4, l: 0 };
+      if (shoot) { shoot.l += 14; const g = cx.createLinearGradient(shoot.x, shoot.y, shoot.x + shoot.l * .8, shoot.y - shoot.l * .45); g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(1, "rgba(255,255,255,.9)"); cx.strokeStyle = g; cx.lineWidth = 1.6; cx.beginPath(); cx.moveTo(shoot.x, shoot.y); cx.lineTo(shoot.x + shoot.l * .8, shoot.y - shoot.l * .45); cx.stroke(); shoot.x -= 10; shoot.y += 5.5; if (shoot.l > 260 || shoot.x < -50) shoot = null; } }
+  };
+  size(); addEventListener("resize", size);
+  const loop = (t) => { if (!cv.isConnected) { removeEventListener("resize", size); return; } if (!document.hidden) draw(t); requestAnimationFrame(loop); };
+  if (RM) draw(0); else requestAnimationFrame(loop);
+};
 G.showTitle = () => {
   G.stopClock();
   G.S = null;
+  const infos = [1, 2, 3].map((n) => G.slotInfo(n));
+  // "Continuar" em destaque no save jogado mais recentemente
+  let recent = -1; infos.forEach((i, k) => { if (i && (recent < 0 || i.savedAt > infos[recent].savedAt)) recent = k; });
+  const total = G.campaignTotal();
+  const slotHtml = (n, k) => {
+    const i = infos[k];
+    if (!i) return `<div class="slot empty" style="--i:${k}">
+        <span class="slot-n">Espaço ${n}</span>
+        <div class="slot-sil" aria-hidden="true">${G.menuShipImg("humanos", "cruzador", "")}<span class="slot-plus">${G.menuIco.plus}</span></div>
+        <h3>Nova carreira</h3>
+        <p class="muted small">Escolha sua raça e comece a comandar seu planeta.</p>
+        <button class="btn slot-new" data-act="new" data-slot="${n}">${G.menuIco.plus}Nova carreira</button>
+      </div>`;
+    const race = G.RACES[i.race] || G.RACES.humanos;
+    const camp = Math.min(i.camp, total);
+    const pct = i.missTotal ? Math.round(100 * i.missDone / i.missTotal) : 0;
+    return `<div class="slot filled ${k === recent ? "recent" : ""}" style="--rc:${race.color};--i:${k}">
+        <div class="slot-art">${G.menuShipImg(i.race, "navemae", "")}<span class="slot-n">Espaço ${n}</span>${k === recent ? `<span class="slot-recent">Último jogado</span>` : ""}</div>
+        <div class="slot-body">
+          <h3>${esc(i.name)}</h3>
+          <p class="slot-race"><i></i>${race.name} · ${G.rankName(i.level)} <span class="muted">(nv ${i.level})</span></p>
+          <div class="slot-stats">
+            <div><b>${G.fmt(i.tick)}</b><span>Tick</span></div>
+            <div><b>${camp}/${total}</b><span>Batalhas</span></div>
+            <div><b>${i.missDone}/${i.missTotal}</b><span>Missões</span></div>
+          </div>
+          <div class="slot-prog" title="Missões coletadas: ${i.missDone} de ${i.missTotal}"><i style="width:${Math.max(pct, i.missDone ? 2 : 0)}%"></i></div>
+          <div class="slot-actions">
+            <button class="btn primary slot-go" data-act="load" data-slot="${n}">${G.menuIco.play}Continuar</button>
+            <button class="btn slot-del" data-act="del" data-slot="${n}" title="Apagar carreira" aria-label="Apagar carreira">${G.menuIco.trash}</button>
+          </div>
+        </div>
+      </div>`;
+  };
+  const anySave = infos.some(Boolean);
   $("#app").innerHTML = `
-  <div class="title-screen">
-    <div class="logo"><span>GALACTIC WAR</span><small>Campanha</small></div>
-    <p class="subtitle">Comande seu planeta, monte sua frota e conquiste a galáxia — no seu ritmo. Seu progresso fica salvo neste navegador.</p>
-    <div class="slots">
-      ${[1, 2, 3].map((n) => {
-        const i = G.slotInfo(n);
-        if (!i) return `<div class="slot empty"><h3>Espaço ${n}</h3><p>Vazio</p><button class="btn primary" data-act="new" data-slot="${n}">Nova carreira</button></div>`;
-        const camp = Math.min(i.camp, G.campaignTotal());
-        return `<div class="slot"><h3>${esc(i.name)}</h3>
-          <p>${G.RACES[i.race].name} · ${G.rankName(i.level)} (nv ${i.level})</p>
-          <p>Tick ${i.tick} · Campanha ${camp}/${G.campaignTotal()}</p>
-          <div class="row"><button class="btn primary" data-act="load" data-slot="${n}">Continuar</button>
-          <button class="btn ghost small" data-act="del" data-slot="${n}" title="Apagar">🗑</button></div></div>`;
-      }).join("")}
+  <div class="menu-bg" aria-hidden="true"><div class="menu-nebula"></div><canvas id="menu-stars"></canvas></div>
+  <div class="title-screen menu">
+    <div class="menu-logo">
+      <svg class="menu-emblem" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="mlg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#25d3ff"/><stop offset="1" stop-color="#7c5cff"/></linearGradient></defs><circle cx="20" cy="20" r="9" fill="url(#mlg)"/><ellipse cx="20" cy="20" rx="17" ry="6" fill="none" stroke="#ffb020" stroke-width="2.2" transform="rotate(-22 20 20)"/></svg>
+      <div class="logo"><span>GALACTIC WAR</span><small>Campanha</small></div>
     </div>
-    <button class="btn ghost" data-act="import">Importar save</button>
+    <p class="subtitle">Comande seu planeta, monte sua frota e conquiste a galáxia — no seu ritmo. Seu progresso fica salvo neste navegador.</p>
+    <div class="menu-news" aria-label="Novidades">
+      <b>Novidades</b><span>300+ missões</span><span>naves reais em 2D</span><span>tick automático (30 s)</span><span>diárias e conquistas</span>
+    </div>
+    <div class="slots menu-slots">
+      ${[1, 2, 3].map((n, k) => slotHtml(n, k)).join("")}
+    </div>
+    <div class="menu-save">
+      <button class="btn ghost" data-act="import">${G.menuIco.up}Importar save</button>
+      ${anySave ? `<button class="btn ghost" data-act="export-menu">${G.menuIco.down}Exportar save</button>` : ""}
+    </div>
+    <div class="menu-funnel">
+      <div class="mf-art" aria-hidden="true">${G.menuShipImg("daharan", "navemae", "")}</div>
+      <div class="mf-txt">
+        <span class="mf-kick">O próximo nível</span>
+        <h3>Aqui você treina. O Galactic War de verdade é contra outros comandantes.</h3>
+        <p class="muted">Alianças, espionagem e guerra em tempo real no multiplayer, grátis no navegador.</p>
+      </div>
+      <div class="mf-btns">
+        <a class="btn primary" href="${G.utm(G.LINKS.rur, "menu-inicio")}" target="_blank" rel="noopener">Jogar o RUR (round rápido)</a>
+        <a class="btn" href="${G.utm(G.LINKS.round, "menu-inicio")}" target="_blank" rel="noopener">Round clássico</a>
+        <a class="btn mf-wa" href="${G.LINKS.whatsapp}" target="_blank" rel="noopener">${G.menuIco.wa}Grupo do WhatsApp</a>
+      </div>
+    </div>
   </div>
   ${G.footerHtml()}`;
+  G.menuBgStart();
+};
+
+// Exportar pela tela inicial: escolhe o espaço (vai direto se só houver um).
+G.openExportMenu = () => {
+  const filled = [1, 2, 3].filter((n) => G.slotInfo(n));
+  if (!filled.length) return G.toast("Nenhuma carreira salva para exportar.", "warn");
+  const show = (n) => {
+    const raw = localStorage.getItem(G.SAVE_PREFIX + n);
+    const code = btoa(unescape(encodeURIComponent(raw)));
+    const i = G.slotInfo(n);
+    G.modal(`<h2>Exportar save</h2><p class="muted">Espaço ${n} — ${esc(i ? i.name : "")}. Copie este código e guarde. Para restaurar, use "Importar save".</p>
+      <textarea readonly class="code">${code}</textarea>
+      <div class="row right"><button class="btn primary" data-act="close">Fechar</button></div>`);
+    $(".code").select();
+  };
+  if (filled.length === 1) return show(filled[0]);
+  const m = G.modal(`<h2>Exportar save</h2><p class="muted">Qual carreira você quer exportar?</p>
+    <div class="row center">${filled.map((n) => { const i = G.slotInfo(n); return `<button class="btn" data-exp="${n}">Espaço ${n} — ${esc(i.name)}</button>`; }).join("")}</div>`);
+  m.querySelectorAll("[data-exp]").forEach((b) => b.onclick = () => show(+b.dataset.exp));
 };
 
 G.showNewGame = (slot) => {
@@ -1020,6 +1133,7 @@ document.addEventListener("click", (e) => {
       if (confirm("Apagar esta carreira para sempre? Isso não pode ser desfeito.")) { G.deleteSlot(+el.dataset.slot); G.showTitle(); }
       break;
     case "import": G.openImport(); break;
+    case "export-menu": G.openExportMenu(); break;
     case "howto": G.openHowTo(); break;
     case "title": G.closeModal(); G.showTitle(); break;
     case "race": G.ui.newGame.setRace(el.dataset.race); break;
