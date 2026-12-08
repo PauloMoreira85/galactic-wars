@@ -673,8 +673,9 @@ gameRouter.post("/spy", async (req: AuthedRequest, res) => {
     const u = raceKey === "rakshasa" ? Object.fromEntries(Object.entries(units).filter(([n]) => unitByName(n)?.roider)) : units;
     intel.ships = sortShipNames(Object.keys(u)).map((name) => ({ name, count: u[name] }));
   } else if (agent === "T") {
-    // Transmissão: notícias recentes do alvo.
-    intel.news = (await recentNews(target.id, 20)).map((n) => `#${n.tick} ${n.message}`);
+    // Transmissão: notícias recentes do alvo. Pega 60 (mesmo tanto que o dono vê na
+    // aba Notícias) — o código de 20 trazia pouco histórico (reclamação: "AT muito curto").
+    intel.news = (await recentNews(target.id, 60)).map((n) => `#${n.tick} ${n.message}`);
   } else if (agent === "D") {
     // Duplo: frotas do alvo AGORA (estado atual). Frota parada (idle) aparece
     // como "na base" — sem o destino/missão do último ataque (lixo antigo).
