@@ -695,14 +695,27 @@ export async function galaxyTraffic(planetId: string) {
   const moving = await prisma.fleet.findMany({
     where: { ownerPlanetId: { in: galaxyPlanets.map((p) => p.id) }, status: { in: ["outbound", "engaged", "returning", "garrison"] } },
   });
+  // Nome do planeta ALVO de cada frota (como no GW original). Os alvos podem estar em
+  // qualquer galáxia, então busca por todas as coordenadas de destino em movimento.
+  const targetCoordSet = new Set(moving.map((f) => `${f.targetGalaxy}:${f.targetSystem}:${f.targetSlot}`));
+  const targetPlanets = targetCoordSet.size
+    ? await prisma.planet.findMany({
+        where: { OR: [...targetCoordSet].map((c) => { const [g, s, sl] = c.split(":").map(Number); return { galaxy: g, system: s, slot: sl }; }) },
+        select: { galaxy: true, system: true, slot: true, name: true },
+      })
+    : [];
+  const targetNameMap = new Map(targetPlanets.map((t) => [`${t.galaxy}:${t.system}:${t.slot}`, t.name]));
+
   const byOwner = new Map<string, { planet: string; owner: string; coords: string; fleets: any[] }>();
   for (const f of moving) {
     const o = pById.get(f.ownerPlanetId);
     if (!o) continue;
     if (!byOwner.has(o.id)) byOwner.set(o.id, { planet: o.name, owner: o.user.username, coords: `${o.galaxy}:${o.system}:${o.slot}`, fleets: [] });
+    const targetCoords = `${f.targetGalaxy}:${f.targetSystem}:${f.targetSlot}`;
     byOwner.get(o.id)!.fleets.push({
       name: f.name, mission: f.mission, status: f.status,
-      target: `${f.targetGalaxy}:${f.targetSystem}:${f.targetSlot}`,
+      target: targetCoords,
+      targetName: targetNameMap.get(targetCoords) ?? null, // nome do planeta alvo (vazio = coord deserta)
       ships: radarVisibleCount(parseUnits(f.units)), // radar esconde as invisíveis até de quem é dono
       ticks: Math.max(0, f.arriveTick - nowTick),
       captured: { metalium: f.capMetalium, carbonum: f.capCarbonum, plutonium: f.capPlutonium },

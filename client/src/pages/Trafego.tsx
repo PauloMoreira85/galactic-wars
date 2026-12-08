@@ -110,7 +110,7 @@ export function Trafego({ onGoto }: { onGoto?: (coords: string) => void }) {
                   <tr key={j}>
                     <td>{f.name}</td>
                     <td style={{ color: atk ? "var(--danger)" : "var(--carbonum)" }}>{atk ? "⚔️ ataque" : "🛡️ defesa"}</td>
-                    <td><Coord c={f.target} /></td>
+                    <td>{f.targetName ? <><b>{f.targetName}</b> <span className="roid-count">(<Coord c={f.target} />)</span></> : <Coord c={f.target} />}</td>
                     <td>{fmt(f.ships)}</td>
                     <td className="roid-count" style={has ? { color: "var(--carbonum)" } : undefined}>{has ? `${fmt(c.metalium)}/${fmt(c.carbonum)}/${fmt(c.plutonium)}` : "—"}</td>
                     <td>{STATUS[f.status] ?? f.status}{f.status !== "engaged" && f.ticks > 0 ? ` · ${f.ticks}t` : ""}</td>
