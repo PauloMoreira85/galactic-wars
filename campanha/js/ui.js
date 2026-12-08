@@ -212,6 +212,9 @@ G.showTitle = () => {
     <div class="menu-save">
       <button class="btn ghost" data-act="import">${G.menuIco.up}Importar save</button>
       ${anySave ? `<button class="btn ghost" data-act="export-menu">${G.menuIco.down}Exportar save</button>` : ""}
+      ${G.cloud && G.cloud.isLogged()
+        ? `<button class="btn ghost" data-act="cloud-pull" title="Baixar o progresso salvo na nuvem">Nuvem: ${G.cloud.getUser() || "conta"} ⟳</button>`
+        : `<button class="btn ghost" data-act="acct-login">Entrar / salvar na nuvem</button>`}
     </div>
     <div class="menu-funnel">
       <div class="mf-art" aria-hidden="true">${G.menuShipImg("daharan", "navemae", "")}</div>
@@ -1200,6 +1203,25 @@ document.addEventListener("click", (e) => {
     case "export-menu": G.openExportMenu(); break;
     case "howto": G.openHowTo(); break;
     case "tabela": G.openUnitsTable(el.dataset.race); break;
+    case "acct-save":
+      if (G.openAccountModal) G.openAccountModal(() => {
+        G.save();
+        if (G.cloud) G.cloud.cloudSave().then(() => G.toast && G.toast("Progresso salvo na nuvem.", "good")).catch(() => {});
+        G.openExitModal();
+      });
+      break;
+    case "acct-login":
+      if (G.openAccountModal) G.openAccountModal(() => { G.showTitle(); });
+      break;
+    case "cloud-pull":
+      if (G.cloud) G.cloud.cloudLoad().then((r) => {
+        if (!r || !r.parsed || !r.parsed.slots) { G.toast && G.toast("Nenhum progresso na nuvem ainda.", "warn"); return; }
+        if (!confirm("Baixar o progresso salvo na nuvem? Isto substitui os espaços deste navegador pelos da sua conta.")) return;
+        G.cloud.writeLocalSlots(r.parsed.slots);
+        G.toast && G.toast("Progresso da nuvem carregado.", "good");
+        G.showTitle();
+      }).catch((e) => { G.toast && G.toast("Falha ao baixar: " + e.message, "bad"); });
+      break;
     case "pause": G.togglePause(); break;
     case "exit": G.openExitModal(); break;
     case "exit-run": G.exitGame(false); break;
@@ -1369,6 +1391,10 @@ G.togglePause = () => {
   G.render(); G.updateClockUI();
 };
 G.openExitModal = () => {
+  const logged = G.cloud && G.cloud.isLogged();
+  const acctLine = logged
+    ? `<p class="muted small">Conta: <b>${G.cloud.getUser() || ""}</b> — seu progresso também é salvo na nuvem (continua em qualquer aparelho).</p>`
+    : `<p class="muted small">Quer continuar em outro aparelho? <button class="btn small" data-act="acct-save">Salvar na nuvem (criar conta)</button></p>`;
   G.modal(`<div class="exit-modal">
     <h2>Sair do jogo</h2>
     <p class="muted">Seu progresso é salvo neste navegador. Como você quer deixar sua base?</p>
@@ -1376,6 +1402,7 @@ G.openExitModal = () => {
       <button class="btn primary exit-opt" data-act="exit-run"><b>Sair e deixar rodando (até 8h)</b><small>Sua base continua produzindo enquanto você está fora, por até 8 horas. Ataques ainda podem chegar.</small></button>
       <button class="btn exit-opt" data-act="exit-pause"><b>Sair pausado</b><small>Nada acontece até você voltar: nem produção, nem ataque.</small></button>
     </div>
+    ${acctLine}
     <div class="row right"><button class="btn ghost" data-act="close">Continuar jogando</button></div>
   </div>`);
 };
@@ -1384,6 +1411,8 @@ G.exitGame = (pause) => {
   if (pause) G.setPaused(true);
   else if (G.S.paused) G.setPaused(false);
   else { _catchUpRaw(false); G.save(); }
+  // Logado: garante o save na nuvem ao sair (sem esperar o debounce).
+  if (G.cloud && G.cloud.isLogged()) G.cloud.cloudSave().catch(() => {});
   G.closeModal();
   G.showTitle();
   const msg = pause ? "Progresso salvo. Carreira pausada: nada acontece até você voltar."

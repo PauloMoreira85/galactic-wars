@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { randomBytes } from "node:crypto";
 import { prisma } from "../db.js";
-import { signToken } from "../auth.js";
+import { signToken, requireAuth, type AuthedRequest } from "../auth.js";
 import { sendMail } from "../email.js";
 import { clientIp, recordIp } from "../game/ipguard.js";
 import { STARTING, SLOTS_PER_SYSTEM, GALAXIES } from "../game/constants.js";
@@ -45,7 +45,9 @@ const registerSchema = z.object({
   password: z.string().min(6).max(100),
   planetName: z.string().min(1).max(30).optional(),
   preposition: z.enum(["de", "da", "do"]).optional(),
-  race: z.enum(RACE_KEYS as [string, ...string[]]),
+  // Opcional: quando vier, cria o planeta e entra no round (fluxo do round normal).
+  // Quando NÃO vier (ex.: cadastro pela campanha), cria só a conta/identidade.
+  race: z.enum(RACE_KEYS as [string, ...string[]]).optional(),
   // Nome real e telefone OBRIGATÓRIOS: precisamos pra contato/reativação (chamar o
   // pessoal de volta pro jogo). Telefone com pelo menos 8 dígitos.
   fullName: z.string().trim().min(2, "Informe seu nome completo").max(60),
@@ -135,6 +137,25 @@ authRouter.post("/register", async (req, res) => {
 
   try {
     const hash = await bcrypt.hash(password, 10);
+
+    // Sem raça: cadastro de IDENTIDADE pura (ex.: campanha). Cria só a conta,
+    // sem planeta nem alocação de slot no mapa. O usuário entra no round depois
+    // (escolhe raça e ganha planeta) por outro caminho.
+    if (!race) {
+      const user = await prisma.user.create({
+        data: {
+          email,
+          username,
+          password: hash,
+          fullName: fullName.trim(),
+          whatsapp: whatsapp.trim(),
+        },
+      });
+      await recordIp(user.id, clientIp(req));
+      return res.json({ token: signToken(user.id), username: user.username });
+    }
+
+    // Com raça: fluxo do round normal — cria o planeta e entra no round.
     const coords = await allocateSlot();
     const gs = await prisma.gameState.findUnique({ where: { id: 1 } });
     const tick = gs?.tickNumber ?? 0;
@@ -208,6 +229,17 @@ authRouter.post("/login", async (req, res) => {
 
   await recordIp(user.id, clientIp(req));
   return res.json({ token: signToken(user.id), username: user.username });
+});
+
+// Identidade do usuário logado (sem estado de jogo). Usado pela campanha e pelo
+// RUR para reconhecer a conta a partir do token do app (conta única).
+authRouter.get("/me", requireAuth, async (req: AuthedRequest, res) => {
+  const user = await prisma.user.findUnique({
+    where: { id: req.userId },
+    select: { id: true, username: true, email: true, fullName: true, whatsapp: true },
+  });
+  if (!user) return res.status(404).json({ error: "Conta nao encontrada" });
+  return res.json(user);
 });
 
 // ===== Recuperação de senha por e-mail =====

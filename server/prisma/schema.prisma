@@ -38,6 +38,16 @@ model User {
   // alianca, build, protection). Vazio/null = recebe tudo (default).
   notifOff  String?
   planet    Planet?
+  campaignSave CampaignSave?
+}
+
+// Save da Campanha (single-player) na nuvem, por conta. Guarda o JSON dos slots
+// da campanha para o jogador continuar em qualquer aparelho (conta única).
+model CampaignSave {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  data      String   // JSON do save da campanha (slots)
+  updatedAt DateTime @updatedAt
 }
 
 model Planet {
