@@ -63,10 +63,10 @@ const SHIP_NAMES: Record<Exclude<RaceKey, "mech">, Record<ShipClass, string>> = 
     caca: "Bastet", corveta: "Tóth", fragata: "Hórus",
     destroyer: "Set", cruzador: "Anúbis", navemae: "Rá",
   },
-  // Insetos (Nave-mãe = só a Rainha; Cupim/Gafanhoto = Cruzador; Louva/Escorpião = Destroyer)
+  // Insetos (canon 2010: Nave-mãe = só a Rainha; Cupim = Destroyer; Escorpião/Louva/Gafanhoto = Cruzador)
   insecta: {
     caca: "Formiga", corveta: "Mosca", fragata: "Aranha",
-    destroyer: "Escorpião", cruzador: "Gafanhoto", navemae: "Rainha",
+    destroyer: "Cupim", cruzador: "Gafanhoto", navemae: "Rainha",
   },
 };
 

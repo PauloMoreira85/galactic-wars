@@ -79,9 +79,9 @@ G._UNIT_RAW = [
     ["Besouro", "Co", ["Ro"], 99, 25, 1, 1, 1, 11, 45, 1000, 1250, 0, 8, 35, 3, "Roider"],
     ["Mosquito", "Co", ["Co", "Ca"], 33, 25, 35, 7, 3, 11, 40, 1250, 1000, 0, 8, 45, 3, "Inseto"],
     ["Aranha", "Fr", ["De", "Fr"], 51, 25, 30, 12, 4, 35, 65, 2000, 4000, 0, 12, 100, 4, "Inseto"],
-    ["Louva-a-Deus", "De", ["Ro"], 99, 13, 1, 3, 1, 125, 70, 16000, 11500, 0, 20, 400, 5, "Roider"],
-    ["Escorpião", "De", ["De"], 71, 13, 15, 15, 20, 160, 75, 10000, 13000, 0, 20, 350, 5, "Inseto"],
-    ["Cupim", "Cr", ["Na", "Cr"], 81, 26, 20, 15, 30, 250, 85, 12000, 20000, 0, 24, 750, 5, "Inseto"],
+    ["Louva-a-Deus", "Cr", ["Ro"], 99, 13, 1, 3, 1, 125, 70, 16000, 11500, 0, 20, 400, 5, "Roider"],
+    ["Escorpião", "Cr", ["De"], 71, 13, 15, 15, 20, 160, 75, 10000, 13000, 0, 20, 350, 5, "Inseto"],
+    ["Cupim", "De", ["Na", "Cr"], 81, 26, 20, 15, 30, 250, 85, 12000, 20000, 0, 24, 750, 5, "Inseto"],
     ["Gafanhoto", "Cr", ["Ca", "Co"], 47, 20, 35, 40, 5, 280, 90, 15000, 20000, 0, 24, 650, 5, "Inseto"],
     ["Rainha", "Na", [], 91, 7, 0, 0, 0, 300, 90, 20000, 35000, 0, 24, 1000, 5, "Inseto"],
   ]],];
@@ -125,7 +125,7 @@ G.REP_SHIP = {
   daharan:  { Ca: "Osíris", Co: "Hórus", Fr: "Bastet", De: "Nut", Cr: "Sekmet", Na: "Néftis" },
   rakshasa: { Ca: "Thor", Co: "Attila", Fr: "Freya", De: "Baldur", Cr: "Tyr", Na: "Odin" },
   mech:     { Ca: "Caillech", Co: "Gwynn", Fr: "Lugh", De: "Fea", Cr: "Scathach", Na: "Danu" },
-  insecta:  { Ca: "Formiga", Co: "Mosca", Fr: "Aranha", De: "Escorpião", Cr: "Gafanhoto", Na: "Rainha" },
+  insecta:  { Ca: "Formiga", Co: "Mosca", Fr: "Aranha", De: "Cupim", Cr: "Gafanhoto", Na: "Rainha" },
 };
 G.repShip = (race, cls) => {
   const code = G.OLD_CLS[cls] || cls;

@@ -81,7 +81,7 @@ G.SHIP_NAMES = {
   humanos:  { caca: "Artemis", corveta: "Perseu", fragata: "Deméter", destroyer: "Tânatos", cruzador: "Hermes", navemae: "Hércules" },
   rakshasa: { caca: "Thor", corveta: "Átila", fragata: "Freya", destroyer: "Loki", cruzador: "Tyr", navemae: "Odin" },
   daharan:  { caca: "Osíris", corveta: "Hórus", fragata: "Bastet", destroyer: "Nut", cruzador: "Sekmet", navemae: "Néftis" },
-  insecta:  { caca: "Formiga", corveta: "Mosca", fragata: "Aranha", destroyer: "Escorpião", cruzador: "Gafanhoto", navemae: "Rainha" },
+  insecta:  { caca: "Formiga", corveta: "Mosca", fragata: "Aranha", destroyer: "Cupim", cruzador: "Gafanhoto", navemae: "Rainha" },
   mech:     { caca: "Caillech", corveta: "Gwynn", fragata: "Lugh", destroyer: "Fea", cruzador: "Scathach", navemae: "Danu" },
   piratas:  { caca: "Saqueador", corveta: "Corsário", fragata: "Bucaneiro", destroyer: "Flibusteiro", cruzador: "Galeão", navemae: "Leviatã" },
   vazio:    { caca: "Sombra", corveta: "Eco", fragata: "Espectro", destroyer: "Abismo", cruzador: "Eclipse", navemae: "Arauto do Vazio" },

@@ -6,7 +6,7 @@ export const SHIP_CLASS: Record<string, string> = {
   "Osíris": "Ca", Isis: "Ca", "Hórus": "Co", Geb: "Co", Seth: "Fr", Bastet: "Fr", Nut: "De", Sekmet: "Cr", "Anúbis": "Cr", Thoth: "Cr", "Néftis": "Na", "Amon-Rá": "Na",
   Thor: "Ca", Njord: "Ca", Heimdall: "Ca", Attila: "Co", Hela: "Co", Fenrir: "Co", Loki: "Fr", Freya: "Fr", Vidar: "De", Baldur: "De", Tyr: "Cr", Odin: "Na",
   Caillech: "Ca", Cerridwen: "Ca", Gwynn: "Co", Badb: "Co", Smertrios: "Fr", Lugh: "Fr", Morrigan: "Fr", Fea: "De", Macha: "De", Scathach: "Cr", Danu: "Na", Cernunnos: "Na",
-  Formiga: "Ca", Abelha: "Ca", Vespa: "Ca", Mosca: "Co", Besouro: "Co", Mosquito: "Co", Aranha: "Fr", "Louva-a-Deus": "De", "Escorpião": "De", Cupim: "Cr", Gafanhoto: "Cr", Rainha: "Na",
+  Formiga: "Ca", Abelha: "Ca", Vespa: "Ca", Mosca: "Co", Besouro: "Co", Mosquito: "Co", Aranha: "Fr", "Louva-a-Deus": "Cr", "Escorpião": "Cr", Cupim: "De", Gafanhoto: "Cr", Rainha: "Na",
 };
 
 // Código da classe de uma nave (ou "" se desconhecida).

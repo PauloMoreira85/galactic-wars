@@ -90,12 +90,12 @@ Roiders: Smertrios (Fragata, Qarm 1)
 | Besouro | Corveta | Roider | 99 | 25 | 1 | 1 | 1 | 11 | 45 | 1.000 | 1.250 | 0 | 8 | 3 | Roider |
 | Mosquito | Corveta | Corveta, Caça | 33 | 25 | 35 | 7 | 3 | 11 | 40 | 1.250 | 1.000 | 0 | 8 | 3 | Inseto |
 | Aranha | Fragata | Destroyer, Fragata | 51 | 25 | 30 | 12 | 4 | 35 | 65 | 2.000 | 4.000 | 0 | 12 | 4 | Inseto |
-| Louva-a-Deus | Destroyer | Roider | 99 | 13 | 1 | 3 | 1 | 125 | 70 | 16.000 | 11.500 | 0 | 20 | 5 | Roider |
-| Escorpião | Destroyer | Destroyer | 71 | 13 | 15 | 15 | 20 | 160 | 75 | 10.000 | 13.000 | 0 | 20 | 5 | Inseto |
-| Cupim | Cruzador | Nave-mãe, Cruzador | 81 | 26 | 20 | 15 | 30 | 250 | 85 | 12.000 | 20.000 | 0 | 24 | 5 | Inseto |
+| Louva-a-Deus | Cruzador | Roider | 99 | 13 | 1 | 3 | 1 | 125 | 70 | 16.000 | 11.500 | 0 | 20 | 5 | Roider |
+| Escorpião | Cruzador | Destroyer | 71 | 13 | 15 | 15 | 20 | 160 | 75 | 10.000 | 13.000 | 0 | 20 | 5 | Inseto |
+| Cupim | Destroyer | Nave-mãe, Cruzador | 81 | 26 | 20 | 15 | 30 | 250 | 85 | 12.000 | 20.000 | 0 | 24 | 5 | Inseto |
 | Gafanhoto | Cruzador | Caça, Corveta | 47 | 20 | 35 | 40 | 5 | 280 | 90 | 15.000 | 20.000 | 0 | 24 | 5 | Inseto |
 | Rainha | Nave-mãe | — | 91 | 7 | 0 | 0 | 0 | 300 | 90 | 20.000 | 35.000 | 0 | 24 | 5 | Inseto |
-Roiders: Besouro (Corveta, Qarm 1); Louva-a-Deus (Destroyer, Qarm 3). A Insecta só tem a Rainha como Nave-mãe.
+Roiders: Besouro (Corveta, Qarm 1); Louva-a-Deus (Cruzador, Qarm 3). A Insecta só tem a Rainha como Nave-mãe; o Cupim é o único Destroyer (canon 2010).
 ## Frotas
 - As naves ficam no hangar (base). Pra enviar naves pra fora, crie uma frota em Frotas → "Criar frota" e use as setas « » pra transferir naves do hangar pra frota.
 - Vagas de frota: compra permanente, custo ×5 a cada vaga (Metalium = Carbonum): 1ª 5.000, 2ª 25.000, 3ª 125.000, 4ª 625.000, 5ª 3.125.000. Máximo de 5 vagas.
