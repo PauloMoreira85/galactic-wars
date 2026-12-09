@@ -638,11 +638,17 @@ export async function resolveSiege(target: { galaxy: number; system: number; slo
   const dActive: UnitMap = {}; for (const c of defContribs) for (const n of Object.keys(c.units)) dActive[n] = (dActive[n] || 0) + c.units[n];
 
   // Cap de roids: ATAQUE = pontuação de combate das naves ENVIADAS (roider não conta);
-  // DEFESA = PONTUAÇÃO TOTAL do planeta alvo (roids+estoque+pesquisa+naves da base — o
-  // "a pontuação dele conta mesmo sem nada na base") + pontuação das frotas ALIADAS que
-  // vieram defender (garrison). Assim planeta forte/bem defendido segura mais o saque.
+  // DEFESA = PONTUAÇÃO TOTAL do planeta alvo — e isso inclui TODAS as naves dele, mesmo
+  // as que saíram (frotas fora atacando/defendendo). Antes o score usava só a base
+  // (def.units), então quem esvaziava a base virava "alvo fraco" e o atacante caía em
+  // overkill, saqueando menos (bug: dava pra blindar o roid tirando a frota). Agora
+  // somamos as naves de TODAS as frotas do alvo ao score dele. (+ frotas ALIADAS que
+  // vieram defender — garrison.)
+  const tgtFleets = await prisma.fleet.findMany({ where: { ownerPlanetId: def.id }, select: { units: true } });
+  const defAllShips: UnitMap = parseUnits(def.units);
+  for (const f of tgtFleets) { const fu = parseUnits(f.units); for (const n of Object.keys(fu)) defAllShips[n] = (defAllShips[n] || 0) + fu[n]; }
   const alliedDefScore = garr.reduce((s, f) => s + combatScore(parseUnits(f.units)), 0);
-  const defTotalScore = planetScore(def, parseUnits(def.units)) + alliedDefScore;
+  const defTotalScore = planetScore(def, defAllShips) + alliedDefScore;
   const rate = roidCapRate(combatScore(aActive), defTotalScore);
   const st: BattleState = { atkInit: { ...aActive }, defInit: { ...dActive }, aActive: { ...aActive }, dActive: { ...dActive }, aLost: {}, dLost: {}, aPem: {}, dPem: {}, rate };
   // dAssim = atacantes assimilados pela defesa; aAssim = defensores assimilados pelo atacante.
