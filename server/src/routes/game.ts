@@ -12,7 +12,7 @@ import { createFleet, setFleetComposition, transferUnits, renameFleet, dispatchF
 import { galaxyId, galaxyDecompose, NUM_SETORES, NUM_PARALELOS } from "../game/geo.js";
 import { allocateRurSlot } from "../game/round.js";
 import { recallFleet, BATTLE_TICKS, simulateCombat, roidCapRate } from "../game/combat.js";
-import { unitsOfRace, isUnitUnlocked, CLASS_LABEL, unitByName, shipImage, radarVisibleCount, raceTable } from "../game/catalog.js";
+import { unitsOfRace, isUnitUnlocked, CLASS_LABEL, unitByName, shipImage, radarVisibleCount, isInvisibleShip, raceTable } from "../game/catalog.js";
 import { UNIT_TABLE } from "../game/unitTable.js";
 import { associadoView, becomeAssociado, changeName, changePlanetName, changeSkin, activateShield, deactivateShield } from "../game/associados.js";
 import { autoExile } from "../game/relocation.js";
@@ -670,8 +670,10 @@ gameRouter.post("/spy", async (req: AuthedRequest, res) => {
     intel.online = Date.now() - new Date(target.user.lastSeen).getTime() < 5 * 60 * 1000;
   } else if (agent === "M") {
     // Militar: QUAIS e quantas naves — TODAS do alvo (base + todas as frotas, já
-    // somadas em `units` acima). Rakshasa: só roiders aparecem.
-    const u = raceKey === "rakshasa" ? Object.fromEntries(Object.entries(units).filter(([n]) => unitByName(n)?.roider)) : units;
+    // somadas em `units` acima). Naves INVISÍVEIS (tipo Invisivel, ex.: Rakshasa)
+    // NUNCA aparecem — nem quando foram ASSIMILADAS pelo Mech (a invisibilidade é
+    // da nave, não da raça do dono). Só as roiders invisíveis são detectáveis.
+    const u = Object.fromEntries(Object.entries(units).filter(([n]) => !isInvisibleShip(n)));
     intel.ships = sortShipNames(Object.keys(u)).map((name) => ({ name, count: u[name] }));
   } else if (agent === "T") {
     // Transmissão: notícias recentes do alvo. Pega 60 (mesmo tanto que o dono vê na
@@ -712,9 +714,13 @@ gameRouter.post("/spy", async (req: AuthedRequest, res) => {
     const tick = state?.tickNumber ?? 0;
     const STATUS_PT: Record<string, string> = { idle: "na base", outbound: "indo", engaged: "em combate", returning: "voltando", garrison: "guarnição" };
     const fleets = await prisma.fleet.findMany({ where: { ownerPlanetId: target.id } });
+    // Esconde naves INVISÍVEIS (tipo Invisivel, ex.: Rakshasa) de QUALQUER frota —
+    // inclusive as ASSIMILADAS pelo Mech (a invisibilidade é da nave, não da raça).
+    const semInvis = (m: Record<string, number>) => Object.fromEntries(Object.entries(m).filter(([n]) => !isInvisibleShip(n)));
     intel.fleets = fleets
-      .filter((f) => Object.values(parseUnits(f.units)).reduce((a, b) => a + b, 0) > 0) // ignora frotas vazias
-      .map((f) => {
+      .map((f) => ({ f, u: semInvis(parseUnits(f.units)) }))
+      .filter(({ u }) => Object.values(u).reduce((a, b) => a + b, 0) > 0) // ignora frotas vazias (ou só-invisíveis)
+      .map(({ f, u }) => {
         const moving = f.status !== "idle";
         return {
           name: f.name,
@@ -722,10 +728,10 @@ gameRouter.post("/spy", async (req: AuthedRequest, res) => {
           status: STATUS_PT[f.status] ?? f.status,
           target: moving ? `${f.targetGalaxy}:${f.targetSystem}:${f.targetSlot}` : "—",
           ticksRemaining: moving ? (f.status === "engaged" ? Math.max(0, BATTLE_TICKS - f.battleTicksDone) : Math.max(0, f.arriveTick - tick)) : 0,
-          units: sortUnitMap(parseUnits(f.units)),
+          units: sortUnitMap(u),
         };
       });
-    intel.base = sortUnitMap(units); // naves que ficaram na base (ordenadas por classe)
+    intel.base = sortUnitMap(semInvis(units)); // naves na base (sem invisíveis), ordenadas por classe
   }
   // O alvo é notificado da espionagem (com a coordenada do espião — assim, via
   // agente T, dá pra ver quem andou espionando o alvo).

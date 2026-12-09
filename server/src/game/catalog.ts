@@ -44,6 +44,14 @@ export function radarVisibleCount(units: Record<string, number>): number {
   return n;
 }
 
+// Uma nave é invisível (tipo "Invisivel", ex.: naves Rakshasa)? A invisibilidade é
+// propriedade DA NAVE, não da raça do dono: naves Rakshasa ASSIMILADAS pelo Mech
+// continuam invisíveis e NUNCA podem vazar no agente militar/radar. As roiders
+// invisíveis continuam detectáveis (sempre foram a exceção).
+export function isInvisibleShip(name: string): boolean {
+  return INVISIBLE_SHIPS.has(name) && !unitByName(name)?.roider;
+}
+
 // O roider de classe mais baixa de cada raça é NATIVO (construível desde o início).
 export function nativeRoiderName(race: RaceKey): string | null {
   const roiders = unitsOfRace(race).filter((u) => u.roider);
