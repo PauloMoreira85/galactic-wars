@@ -240,25 +240,27 @@ export function Combats() {
         <div className="panel">
           <h2>Asteroides</h2>
           {(() => {
-            // Total = roids do alvo antes do saque; Perdidos = o que saiu do alvo (= capturado);
-            // Sua captura = o que VOCÊ embolsou (só o atacante leva roids).
+            // Total = roids do alvo antes do saque; Perdidos = TOTAL que saiu do alvo
+            // (todos os atacantes, = capturedByRes); Sua captura = a PARCELA que VOCÊ
+            // embolsou (cap). Antes "Perdidos" mostrava sua parcela (ficava = Sua captura).
             const tot = d.targetRoidsByRes ?? { metalium: 0, carbonum: 0, plutonium: 0 };
+            const perdidos = d.capturedByRes ?? cap; // total perdido pelo alvo (fallback p/ relatórios antigos)
             const minha = iAmAtk ? cap : { metalium: 0, carbonum: 0, plutonium: 0 };
-            const linha = (label: string, dot: string, total: number, perd: number, cap: number) => (
+            const linha = (label: string, dot: string, total: number, perd: number, capMine: number) => (
               <tr>
                 <td><span className={`dot ${dot}`} /> {label}</td>
                 <td>{fmt(total)}</td>
                 <td style={{ color: perd > 0 ? "var(--danger)" : undefined }}>{fmt(perd)}</td>
-                <td style={{ color: cap > 0 ? "var(--carbonum)" : undefined }}>{fmt(cap)}</td>
+                <td style={{ color: capMine > 0 ? "var(--carbonum)" : undefined }}>{fmt(capMine)}</td>
               </tr>
             );
             return (
               <table>
-                <thead><tr><th>Asteroides</th><th>Total</th><th>Perdidos</th><th>Sua captura</th></tr></thead>
+                <thead><tr><th>Asteroides</th><th>Total</th><th>Perdidos (alvo)</th><th>Sua captura</th></tr></thead>
                 <tbody>
-                  {linha("Asteroides de Metalium", "metalium", tot.metalium, cap.metalium, minha.metalium)}
-                  {linha("Asteroides de Carbonum", "carbonum", tot.carbonum, cap.carbonum, minha.carbonum)}
-                  {linha("Asteroides de Plutônium", "plutonium", tot.plutonium, cap.plutonium, minha.plutonium)}
+                  {linha("Asteroides de Metalium", "metalium", tot.metalium, perdidos.metalium, minha.metalium)}
+                  {linha("Asteroides de Carbonum", "carbonum", tot.carbonum, perdidos.carbonum, minha.carbonum)}
+                  {linha("Asteroides de Plutônium", "plutonium", tot.plutonium, perdidos.plutonium, minha.plutonium)}
                 </tbody>
               </table>
             );

@@ -727,8 +727,12 @@ export async function resolveSiege(target: { galaxy: number; system: number; slo
     attacker: rows(st.atkInit, st.aLost, st.aPem, dAssim),
     defender: rows(st.defInit, st.dLost, st.dPem, aAssim),
     captured: roundCap,
+    // capturedByRes = TOTAL que saiu do alvo neste tick (todos os atacantes). A coluna
+    // "Perdidos" (do alvo) usa isto; "Sua captura" usa `captured` (a parcela do leitor,
+    // injetada por atacante no myReport). roundCap é o total — aqui no baseReport.
+    capturedByRes: roundCap,
     // Roids do alvo ANTES do saque, por recurso (pro relatório estilo original:
-    // Total | Perdidos | Sua captura). Perdidos do alvo = o que foi capturado.
+    // Total | Perdidos | Sua captura). Perdidos do alvo = o que foi capturado (total).
     targetRoidsByRes: { metalium: roids.metalium + roundCap.metalium, carbonum: roids.carbonum + roundCap.carbonum, plutonium: roids.plutonium + roundCap.plutonium },
     raid: { capacity, ratePct: Math.round(st.rate * 100), targetRoids: targetRoidsTotal, rows: raidRows, captured: roundCap.metalium + roundCap.carbonum + roundCap.plutonium },
     attackers, defenders,

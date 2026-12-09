@@ -522,7 +522,8 @@ export const api = {
         attackerRace?: string;
         defenderRace?: string;
         ticks: number;
-        captured?: Record<Resource, number>;
+        captured?: Record<Resource, number>; // SUA parcela (atacante que lê)
+        capturedByRes?: Record<Resource, number>; // TOTAL que saiu do alvo (todos os atacantes)
         targetRoidsByRes?: Record<Resource, number>; // roids do alvo (por recurso) antes do saque
         raid?: { capacity: number; ratePct: number; targetRoids?: number; captured: number; capturedTotal?: number; rows: { name: string; active: number; cargo: number; capacity: number }[] };
         attacker: { name: string; before: number; lost: number; pem: number; assim: number; survivors: number }[];
