@@ -1,5 +1,5 @@
 import { useEffect, useState, Fragment } from "react";
-import { api, clearToken, IS_RUR, MAIN_URL, RUR_URL, REFRESH_MS, type PlanetView, type Resource, type TechItem, type UnitItem } from "../api";
+import { api, clearToken, IS_RUR, MAIN_URL, RUR_URL, CAMPANHA_URL, REFRESH_MS, type PlanetView, type Resource, type TechItem, type UnitItem } from "../api";
 import { CoordNavContext, CoordLink } from "../components/CoordLink";
 import { InfoHint } from "../components/InfoHint";
 import { Galaxy } from "./Galaxy";
@@ -658,6 +658,13 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
             {IS_RUR ? "🌍 Jogo principal ↗" : "⚡ Jogar o RUR ↗"}
             <div style={{ fontSize: 11, fontWeight: 400, opacity: 0.75 }}>
               {IS_RUR ? "modo clássico · nova janela" : "round ultra-rápido · nova janela"}
+            </div>
+          </a>
+          <a className="menu-link" href={CAMPANHA_URL} target="_blank" rel="noopener noreferrer"
+            style={{ color: "var(--accent)", fontWeight: 700, lineHeight: 1.25 }}>
+            🎯 Campanha Solo ↗
+            <div style={{ fontSize: 11, fontWeight: 400, opacity: 0.75 }}>
+              treinar sozinho · nova janela
             </div>
           </a>
           {view.admin && (

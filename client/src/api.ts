@@ -31,6 +31,8 @@ export type Resource = "metalium" | "carbonum" | "plutonium";
 // Modos do jogo (instâncias separadas). Detecta o RUR pelo subdomínio.
 export const MAIN_URL = "https://galacticwar.com.br";
 export const RUR_URL = "https://rur.galacticwar.com.br";
+// Campanha Solo (single-player, estática): chamariz pra treinar sozinho.
+export const CAMPANHA_URL = "https://campanha.galacticwar.com.br";
 // Link de convite do Discord da comunidade. Deixe "" pra esconder os botões.
 // Quando criar o servidor, cole aqui o link (ex.: "https://discord.gg/abc123").
 export const DISCORD_URL = "";
