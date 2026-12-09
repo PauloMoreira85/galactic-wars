@@ -139,6 +139,11 @@ export async function executeSabotage(saboteurPlanetId: string, target: { galaxy
     saboteurPlanetId: me.id, targetGalaxy: target.galaxy, targetSystem: target.system, targetSlot: target.slot,
     key, launchTick: tick, resolveTick: tick + def.ticks,
   } });
+  // Aviso ao ALVO durante o preparo (pedido do FC): o radar detecta a INFILTRAÇÃO em
+  // andamento, mas NÃO revela qual sabotagem é nem quem a mandou — isso só aparece na
+  // conclusão. Serve pra ele saber que está sob ataque e correr pra treinar CE.
+  await addNews(tgt.id, tick, `⚠️ Radar: atividade de espionagem inimiga detectada — uma sabotagem está em andamento contra você. Reforce a contra-espionagem (CE).`).catch(() => {});
+  pushToUser(tgt.userId, { title: "⚠️ Sabotagem em andamento", body: "Infiltração inimiga detectada no seu planeta — reforce a CE.", tag: "noticia", url: "/" }).catch(() => {});
   return { success: true, message: `🕵️ ${def.name} enviada! A infiltração conclui em ${def.ticks} tick(s) — só então você saberá se deu certo.` };
 }
 
