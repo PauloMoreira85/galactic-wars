@@ -793,20 +793,35 @@ export async function resolveSiege(target: { galaxy: number; system: number; slo
   }
 
   // 1 relatório por planeta atacante (cada um vê o combate COMBINADO).
+  // IMPORTANTE: a captura de roids é DIVIDIDA entre todos os atacantes (por capacidade
+  // de roider). O relatório de cada um mostra a PARCELA DELE (roidGain[ownerId]), não o
+  // total do tick (roundCap). Antes todos viam o total como se fosse só seu — parecia
+  // que um atacante sozinho tinha levado tudo. "Perdidos" do alvo segue sendo o total
+  // (é o que o alvo perdeu); "Sua captura"/"Capturado neste tick" é só a parte dele.
   const atkCoordsList: string[] = [];
   for (const ownerId of atkOwners) {
     const atk = await prisma.planet.findUnique({ where: { id: ownerId }, include: { user: { select: { race: true } } } });
     if (!atk) continue;
     atkCoordsList.push(`${atk.name} (${atk.galaxy}:${atk.system}:${atk.slot})`);
+    const mine = roidGain[ownerId] ?? { m: 0, c: 0, p: 0 };
+    const myCap = { metalium: mine.m, carbonum: mine.c, plutonium: mine.p };
+    const myReport = {
+      ...baseReport,
+      captured: myCap, // "Sua captura" = parcela DESTE atacante
+      // targetRoidsByRes: Total do alvo (antes do saque) = restante + TOTAL perdido
+      // (roundCap), não só a minha parte — a coluna "Total"/"Perdidos" é do alvo.
+      raid: { ...baseReport.raid, captured: myCap.metalium + myCap.carbonum + myCap.plutonium, capturedTotal: roundCap.metalium + roundCap.carbonum + roundCap.plutonium },
+      attackerRace: raceTable(raceOf(atk.user.race)),
+      assimByYouDefender: assimRows(dAssimShare["base"] ?? {}),
+    };
     await prisma.battleReport.create({ data: {
       tick, attackerPlanetId: atk.id, defenderPlanetId: def.id,
       attackerName: atk.name, defenderName: def.name,
       attackerCoords: `${atk.galaxy}:${atk.system}:${atk.slot}`, defenderCoords: `${def.galaxy}:${def.system}:${def.slot}`,
       winner: "engaged",
-      capturedMetalium: roundCap.metalium, capturedCarbonum: roundCap.carbonum, capturedPlutonium: roundCap.plutonium,
-      // assimByYouDefender = parcela do DONO da base (quem lê é o atacante, mas o bloco
-      // "defesa assimilou" deve refletir o que a base levou, não o total do lado).
-      report: JSON.stringify({ ...baseReport, attackerRace: raceTable(raceOf(atk.user.race)), assimByYouDefender: assimRows(dAssimShare["base"] ?? {}) }),
+      // Persistido na coluna = parcela DESTE atacante (bate com o que ele recebeu).
+      capturedMetalium: myCap.metalium, capturedCarbonum: myCap.carbonum, capturedPlutonium: myCap.plutonium,
+      report: JSON.stringify(myReport),
     }});
   }
   // Relatório também pros ALIADOS que mandaram defesa (donos das guarnições): sem

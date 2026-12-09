@@ -295,7 +295,10 @@ export function Combats() {
                 {d.raid.targetRoids != null && (
                   <div>• Limite do tick: <b>{d.raid.ratePct}%</b> dos roids do alvo = <b>{fmt(Math.floor(d.raid.targetRoids * d.raid.ratePct / 100))}</b> <span style={{ opacity: 0.7 }}>(alvo tem {fmt(d.raid.targetRoids)} roids; {d.raid.ratePct}% do total, por tick)</span></div>
                 )}
-                <div style={{ marginTop: 2 }}>→ <b style={{ color: "var(--carbonum)" }}>Capturado neste tick: {fmt(d.raid.captured)} roids</b></div>
+                {d.raid.capturedTotal != null && d.raid.capturedTotal > d.raid.captured && (
+                  <div style={{ marginTop: 2 }}>• Saque total do grupo neste tick: <b>{fmt(d.raid.capturedTotal)}</b> roids <span style={{ opacity: 0.7 }}>(dividido entre os atacantes pela capacidade de roider)</span></div>
+                )}
+                <div style={{ marginTop: 2 }}>→ <b style={{ color: "var(--carbonum)" }}>{d.raid.capturedTotal != null && d.raid.capturedTotal > d.raid.captured ? "Sua parte neste tick" : "Capturado neste tick"}: {fmt(d.raid.captured)} roids</b></div>
                 <div style={{ marginTop: 2, opacity: 0.7 }}>O combate dura até 3 ticks — você saqueia a cada tick, então o total do ataque é a soma dos ticks.</div>
               </div>
             </div>
