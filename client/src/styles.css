@@ -485,6 +485,7 @@ input:focus, select:focus { outline: none; border-color: var(--accent); box-shad
 .auth-tabs button { flex: 1; }
 .auth-tabs button.active { background: rgba(37,211,255,0.28); border-color: var(--accent); color: var(--text-bright); }
 .error { color: var(--danger); font-size: 13px; margin-bottom: 12px; min-height: 16px; text-shadow: 0 0 8px rgba(255,90,110,0.4); }
+.success { color: #37e07a; font-size: 13px; margin-bottom: 12px; min-height: 16px; text-shadow: 0 0 8px rgba(55,224,122,0.4); }
 .link { background: none; border: none; color: var(--accent); padding: 0; box-shadow: none; text-shadow: none; }
 .link:hover { box-shadow: none; background: none; text-decoration: underline; }
 

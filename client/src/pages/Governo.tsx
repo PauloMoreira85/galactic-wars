@@ -30,15 +30,18 @@ function fleetEstado(mission: string, status: string): { label: string; color: s
 function useGov() {
   const [gov, setGov] = useState<GovView | null>(null);
   const [error, setError] = useState("");
+  const [okMsg, setOkMsg] = useState("");
   async function load() {
     try { setGov(await api.gov()); } catch (e: any) { setError(e.message ?? "Falha"); }
   }
   useEffect(() => { load(); const t = setInterval(load, REFRESH_MS); return () => clearInterval(t); }, []);
-  async function act(fn: () => Promise<GovView>) {
-    setError("");
-    try { setGov(await fn()); } catch (e: any) { setError(e.message ?? "Falha"); }
+  // `ok` (opcional): mensagem de sucesso a exibir quando a ação não lança erro.
+  // Sem feedback, o jogador não sabia se a doação/ação funcionou (ficava sem aviso).
+  async function act(fn: () => Promise<GovView>, ok?: string) {
+    setError(""); setOkMsg("");
+    try { setGov(await fn()); if (ok) setOkMsg(ok); } catch (e: any) { setError(e.message ?? "Falha"); }
   }
-  return { gov, error, setError, act, reload: load };
+  return { gov, error, setError, okMsg, setOkMsg, act, reload: load };
 }
 
 const LOADING = <div className="panel"><div className="roid-count">Carregando governo...</div></div>;
@@ -143,7 +146,7 @@ export function Votacao() {
 // o fundo (qualquer membro). O mercado do fundo já está em Recursos.
 // ===================================================================
 export function FundoGalaxia() {
-  const { gov, error, act } = useGov();
+  const { gov, error, okMsg, act } = useGov();
   const [contrib, setContrib] = useState({ metalium: 0, carbonum: 0, plutonium: 0 });
   if (!gov) return LOADING;
   return (
@@ -167,9 +170,17 @@ export function FundoGalaxia() {
           <input type="number" min={0} placeholder="M" value={contrib.metalium || ""} onChange={(e) => setContrib({ ...contrib, metalium: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} style={{ width: 90, margin: 0, padding: "4px 6px" }} />
           <input type="number" min={0} placeholder="C" value={contrib.carbonum || ""} onChange={(e) => setContrib({ ...contrib, carbonum: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} style={{ width: 90, margin: 0, padding: "4px 6px" }} />
           <input type="number" min={0} placeholder="P" value={contrib.plutonium || ""} onChange={(e) => setContrib({ ...contrib, plutonium: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} style={{ width: 90, margin: 0, padding: "4px 6px" }} />
-          <button onClick={() => act(async () => { const r = await api.govContribute(contrib.metalium, contrib.carbonum, contrib.plutonium); setContrib({ metalium: 0, carbonum: 0, plutonium: 0 }); return r; })}>doar ao fundo</button>
+          <button onClick={() => {
+            const partes = [
+              contrib.metalium ? `${fmt(contrib.metalium)} M` : "",
+              contrib.carbonum ? `${fmt(contrib.carbonum)} C` : "",
+              contrib.plutonium ? `${fmt(contrib.plutonium)} P` : "",
+            ].filter(Boolean).join(" · ");
+            act(async () => { const r = await api.govContribute(contrib.metalium, contrib.carbonum, contrib.plutonium); setContrib({ metalium: 0, carbonum: 0, plutonium: 0 }); return r; }, `✅ Você doou ao fundo: ${partes || "0"}.`);
+          }}>doar ao fundo</button>
         </div>
       </div>
+      {okMsg && <div className="success">{okMsg}</div>}
 
       {/* Livro caixa: histórico das doações do fundo (transparência p/ a galáxia). */}
       {gov.donations && gov.donations.length > 0 && (
@@ -283,7 +294,7 @@ export function CargoCG() {
 // do fundo aos planetas (com teto por janela visível).
 // ===================================================================
 export function CargoME() {
-  const { gov, error, act } = useGov();
+  const { gov, error, okMsg, act } = useGov();
   const [taxInput, setTaxInput] = useState<number | null>(null);
   const [feeInput, setFeeInput] = useState<number | null>(null);
   const [donTo, setDonTo] = useState("");
@@ -342,9 +353,22 @@ export function CargoME() {
           <input type="number" min={0} placeholder="M" value={don.metalium || ""} onChange={(e) => setDon({ ...don, metalium: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} style={{ width: 80, margin: 0, padding: "4px 6px" }} />
           <input type="number" min={0} placeholder="C" value={don.carbonum || ""} onChange={(e) => setDon({ ...don, carbonum: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} style={{ width: 80, margin: 0, padding: "4px 6px" }} />
           <input type="number" min={0} placeholder="P" value={don.plutonium || ""} onChange={(e) => setDon({ ...don, plutonium: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} style={{ width: 80, margin: 0, padding: "4px 6px" }} />
-          <button disabled={!donTo} onClick={() => act(() => api.govDonate(donTo, don.metalium, don.carbonum, don.plutonium))}>doar</button>
+          <button disabled={!donTo} onClick={() => {
+            const alvo = gov.members.find((m) => m.id === donTo)?.name ?? "planeta";
+            const partes = [
+              don.metalium ? `${fmt(don.metalium)} M` : "",
+              don.carbonum ? `${fmt(don.carbonum)} C` : "",
+              don.plutonium ? `${fmt(don.plutonium)} P` : "",
+            ].filter(Boolean).join(" · ");
+            act(async () => {
+              const r = await api.govDonate(donTo, don.metalium, don.carbonum, don.plutonium);
+              setDon({ metalium: 0, carbonum: 0, plutonium: 0 });
+              return r;
+            }, `✅ Doação enviada a ${alvo}: ${partes || "0"}.`);
+          }}>doar</button>
         </div>
       </div>
+      {okMsg && <div className="success">{okMsg}</div>}
       {error && <div className="error">{error}</div>}
     </>
   );
