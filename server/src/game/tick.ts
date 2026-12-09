@@ -129,12 +129,16 @@ async function applyTicks(fromTick: number, toTick: number) {
   await processBuildOrders(toTick);
   const t4 = Date.now();
   for (let t = fromTick + 1; t <= toTick; t++) {
-    await launchScheduledFleets(t); // frotas agendadas partem antes de processar viagens
     await processFleets(t);
     await resolveSabotages(t);
     await finalizePendingDeletes(t); // remove planetas "abandonados" sem mais combate
     await runBotsTick(t); // RUR: bots ativos crescem (no-op fora do RUR)
     if (t % MORALE_DECAY_EVERY === 0) await decayAndClampMorale(); // moral decai -1 a cada 5 ticks
+    // Frotas agendadas (delay) partem no FIM do tick (pedido do FC): depois de processar
+    // viagens/combate deste tick. Assim a agendada do tick das 20h "sai às 20:58", não às
+    // 20:00 — ela não participa do combate/viagem DESTE tick, começa a valer no próximo.
+    // Agendamento, delay, chegada: tudo inalterado; muda só a ORDEM dentro do tick.
+    await launchScheduledFleets(t);
   }
   await notifyProtectionEnd(fromTick, toTick); // push "proteção acabou" (1x, best-effort)
   const t5 = Date.now();
