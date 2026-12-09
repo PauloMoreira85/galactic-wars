@@ -42,7 +42,7 @@ São 5 raças jogáveis: Humanos, Daharan, Rakshasa, c-Mech e Insecta.
 - Pontos fortes: Naves baratíssimas e numerosas; Difíceis de parar — sempre sobram naves; Boas defensoras e versáteis
 - Pontos fracos: Naves muito frágeis; Fracas individualmente — dependem da quantidade
 - Efeito mecânico no servidor: Casco ×0,6 (−40%). Custo das naves ×0,5 (−50%).
-- Naves: Formiga (Caça), Abelha (Caça), Vespa (Caça), Mosca (Corveta), Besouro (Corveta, roider), Mosquito (Corveta), Aranha (Fragata), Louva-a-Deus (Cruzador, roider), Escorpião (Cruzador), Cupim (Nave-mãe), Gafanhoto (Nave-mãe), Rainha (Nave-mãe)
+- Naves: Formiga (Caça), Abelha (Caça), Vespa (Caça), Mosca (Corveta), Besouro (Corveta, roider), Mosquito (Corveta), Aranha (Fragata), Louva-a-Deus (Destroyer, roider), Escorpião (Destroyer), Cupim (Cruzador), Gafanhoto (Cruzador), Rainha (Nave-mãe). Só a Rainha é Nave-mãe.
 
 ## Qual raça escolher pra começar
 - A descrição oficial dos Humanos diz que é "a raça mais equilibrada do universo, perfeita para quem está começando".

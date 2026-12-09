@@ -165,7 +165,7 @@ export function FundoGalaxia() {
 
       {/* Doar PRA o fundo — qualquer planeta da galáxia pode contribuir. */}
       <div style={{ marginTop: 10 }}>
-        <div className="cost" style={{ marginBottom: 4 }}>🤝 Doar recursos PRA o fundo (o ME distribui depois):</div>
+        <div className="cost" style={{ marginBottom: 4 }}>🤝 Doar recursos PARA o fundo (o ME distribui depois):</div>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
           <input type="number" min={0} placeholder="M" value={contrib.metalium || ""} onChange={(e) => setContrib({ ...contrib, metalium: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} style={{ width: 90, margin: 0, padding: "4px 6px" }} />
           <input type="number" min={0} placeholder="C" value={contrib.carbonum || ""} onChange={(e) => setContrib({ ...contrib, carbonum: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} style={{ width: 90, margin: 0, padding: "4px 6px" }} />
