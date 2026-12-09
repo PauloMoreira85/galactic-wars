@@ -129,59 +129,17 @@ export async function executeSabotage(saboteurPlanetId: string, target: { galaxy
   if (me.plutonium < def.plut) throw new Error(`Plutonium insuficiente: a operação custa ${def.plut} (você tem ${me.plutonium})`);
   await prisma.planet.update({ where: { id: me.id }, data: { plutonium: { decrement: def.plut } } });
 
-  // Sucesso = disputa AE (seu) × AC (do alvo), pesada pelos roids do alvo (nunca 0/100%).
-  const tgtCE = parseAgents(tgt.agents)["CE"] ?? 0;
-  const tgtRoids = tgt.roidMetalium + tgt.roidCarbonum + tgt.roidPlutonium;
-  const myAE = parseAgents(me.agents)["AE"] ?? 0;
-  // Fase 1 (bgnweb): chance com especialização racial — bônus ofensivo da raça do
-  // sabotador e resistência da raça do alvo, conforme a categoria da sabotagem.
-  // Sem diminishing returns: como não dá pra empilhar o mesmo tipo (trava acima),
-  // o spam que o DR combatia não existe mais. A chance é a disputa AE × CE direta.
-  const succ = sabotageChance(myAE, me.user.race, tgtCE, tgtRoids, tgt.user.race, def.category);
-  const coord = `${target.galaxy}:${target.system}:${target.slot}`;
-  const meCoord = `${me.galaxy}:${me.system}:${me.slot}`;
-  const meNome = `${me.name} (${meCoord})`;
-  if (Math.random() > succ) {
-    // Mensagem HONESTA sobre a causa da falha (antes dizia sempre "contra-espionagem
-    // do alvo", mesmo quando o alvo não tinha CE nenhum — parecia bug):
-    //  • AE 0  → você não tem Agente de Espionagem (impossível operar).
-    //  • CE>0  → a contra-espionagem REAL do alvo barrou.
-    //  • senão → faltou força (AE baixo pros roids do alvo).
-    const chancePct = Math.round(succ * 100);
-    let saboteurMsg: string;
-    let detail: string;
-    if (myAE <= 0) {
-      saboteurMsg = `❌ Sua sabotagem (${def.name}) em ${tgt.name} (${coord}) falhou: você não tem Agente de Espionagem (AE). Treine AE na Inteligência.`;
-      detail = "sem Agente de Espionagem (AE)";
-    } else if (tgtCE > 0) {
-      saboteurMsg = `🛡️ Sua sabotagem (${def.name}) em ${tgt.name} (${coord}) foi barrada pela contra-espionagem do alvo (chance era ${chancePct}%).`;
-      detail = "barrada pela contra-espionagem do alvo";
-    } else {
-      saboteurMsg = `❌ Sua sabotagem (${def.name}) em ${tgt.name} (${coord}) falhou: AE insuficiente pro tamanho do alvo (chance era ${chancePct}%). Treine mais AE.`;
-      detail = "AE insuficiente (alvo sem contra-espionagem)";
-    }
-    // O alvo só é avisado se a defesa dele (CE) é que barrou — se o atacante só
-    // não tinha força, não vaza nada pro alvo.
-    if (tgtCE > 0) {
-      await addNews(tgt.id, tick, `🛡️ Sua contra-espionagem barrou uma tentativa de sabotagem de ${meNome} (${def.name})`);
-    }
-    await prisma.sabotageLog.create({ data: {
-      saboteurPlanetId: me.id, targetGalaxy: target.galaxy, targetSystem: target.system, targetSlot: target.slot,
-      targetName: tgt.name, key, success: false, detail, tick,
-    } }).catch(() => {});
-    await addNews(me.id, tick, saboteurMsg);
-    return { success: false, message: `${saboteurMsg} Custou ${def.plut} de plutônio.` };
-  }
-
-  // Sucesso no lançamento: o efeito leva `def.ticks` ticks pra concluir.
+  // A sabotagem é ENVIADA e leva `def.ticks` ticks pra concluir (como uma frota em
+  // trânsito). O resultado (sucesso × barrada pela CE) NÃO é decidido agora — a
+  // disputa AE×CE acontece no resolveTick (applySabotageEffect), usando a CE do alvo
+  // NAQUELE momento. No envio ninguém sabe se vai dar certo, e o alvo não é avisado.
+  // A trava "mesmo tipo em preparo" (acima) impede mandar outra igual enquanto esta
+  // não concluir — então não dá mais pra spammar a mesma sabotagem.
   await prisma.sabotageOrder.create({ data: {
     saboteurPlanetId: me.id, targetGalaxy: target.galaxy, targetSystem: target.system, targetSlot: target.slot,
     key, launchTick: tick, resolveTick: tick + def.ticks,
   } });
-  // +moral pela sabotagem bem-sucedida (nível = posição na cadeia de sabotagem).
-  const tier = SABOTAGES.findIndex((s) => s.key === key) + 1;
-  await addMorale(me.id, tier);
-  return { success: true, message: `🕵️ ${def.name} infiltrada! Efeito em ${def.ticks} tick(s).` };
+  return { success: true, message: `🕵️ ${def.name} enviada! A infiltração conclui em ${def.ticks} tick(s) — só então você saberá se deu certo.` };
 }
 
 // Cancela/aborta uma sabotagem AINDA em andamento (antes do efeito concluir).
@@ -206,12 +164,54 @@ export async function cancelSabotage(saboteurPlanetId: string, orderId: string) 
 
 // Aplica o EFEITO de uma sabotagem já infiltrada (chamado quando o resolveTick chega).
 async function applySabotageEffect(saboteurPlanetId: string, target: { galaxy: number; system: number; slot: number }, key: string, tick: number): Promise<string> {
-  const tgt = await prisma.planet.findUnique({ where: { galaxy_system_slot: target } });
+  const def = SAB_BY_KEY[key];
+  const tgt = await prisma.planet.findUnique({ where: { galaxy_system_slot: target }, include: { user: { select: { race: true } } } });
   if (!tgt) return ""; // alvo sumiu (reset/exílio) — efeito perdido
   // Identificação do sabotador pra notícia da vítima (quem fez + coordenada).
-  const saboteur = await prisma.planet.findUnique({ where: { id: saboteurPlanetId }, select: { name: true, galaxy: true, system: true, slot: true } });
+  const saboteur = await prisma.planet.findUnique({ where: { id: saboteurPlanetId }, select: { name: true, galaxy: true, system: true, slot: true, userId: true, agents: true, user: { select: { race: true } } } });
   const sabCoord = saboteur ? `${saboteur.galaxy}:${saboteur.system}:${saboteur.slot}` : "?";
   const sabNome = saboteur ? `${saboteur.name} (${sabCoord})` : "um inimigo desconhecido";
+  const coordStr = `${target.galaxy}:${target.system}:${target.slot}`;
+
+  // ===== Disputa AE×CE AGORA (no fim do preparo), com a CE ATUAL do alvo =====
+  // O resultado só é decidido aqui — assim CE treinada durante o preparo conta, e o
+  // envio não revela nada. Se a sabotagem falhar, nenhum efeito é aplicado.
+  if (def && saboteur) {
+    const tgtCE = parseAgents(tgt.agents)["CE"] ?? 0;
+    const tgtRoids = tgt.roidMetalium + tgt.roidCarbonum + tgt.roidPlutonium;
+    const myAE = parseAgents(saboteur.agents)["AE"] ?? 0;
+    const succ = sabotageChance(myAE, saboteur.user.race, tgtCE, tgtRoids, tgt.user.race, def.category);
+    if (Math.random() > succ) {
+      const chancePct = Math.round(succ * 100);
+      let saboteurMsg: string, failDetail: string;
+      if (myAE <= 0) {
+        saboteurMsg = `❌ Sua sabotagem (${def.name}) em ${tgt.name} (${coordStr}) falhou: você não tem Agente de Espionagem (AE). Treine AE na Inteligência.`;
+        failDetail = "sem Agente de Espionagem (AE)";
+      } else if (tgtCE > 0) {
+        saboteurMsg = `🛡️ Sua sabotagem (${def.name}) em ${tgt.name} (${coordStr}) foi barrada pela contra-espionagem do alvo (chance era ${chancePct}%).`;
+        failDetail = "barrada pela contra-espionagem do alvo";
+      } else {
+        saboteurMsg = `❌ Sua sabotagem (${def.name}) em ${tgt.name} (${coordStr}) falhou: AE insuficiente pro tamanho do alvo (chance era ${chancePct}%). Treine mais AE.`;
+        failDetail = "AE insuficiente (alvo sem contra-espionagem)";
+      }
+      // O alvo só é avisado se a CE DELE barrou (não vaza quando foi só falta de força).
+      if (tgtCE > 0) {
+        await addNews(tgt.id, tick, `🛡️ Sua contra-espionagem barrou uma tentativa de sabotagem de ${sabNome} (${def.name})`).catch(() => {});
+      }
+      await prisma.sabotageLog.create({ data: {
+        saboteurPlanetId, targetGalaxy: target.galaxy, targetSystem: target.system, targetSlot: target.slot,
+        targetName: tgt.name, key, success: false, detail: failDetail, tick,
+      } }).catch(() => {});
+      await addNews(saboteurPlanetId, tick, saboteurMsg).catch(() => {});
+      pushToUser(saboteur.userId, { title: "Sabotagem falhou", body: saboteurMsg, tag: "noticia", url: "/" }).catch(() => {});
+      return ""; // falhou: sem efeito
+    }
+    // Sucesso: +moral pela sabotagem (nível = posição na cadeia). Antes isso era dado
+    // no envio; agora só quando ela de fato dá certo.
+    const tier = SABOTAGES.findIndex((s) => s.key === key) + 1;
+    await addMorale(saboteurPlanetId, tier).catch(() => {});
+  }
+
   let detail = "";
   switch (key) {
     case "explosao_mina":
