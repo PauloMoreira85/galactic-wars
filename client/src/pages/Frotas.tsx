@@ -267,6 +267,12 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
                   ))}
                 </tr>
                 <tr className="fg-meta">
+                  <td title="Total de naves nesta frota">Naves (total)</td><td>—</td>
+                  {fleets.map((f) => (
+                    <td key={f.id} className="roid-count" style={{ fontWeight: 600, color: f.totalShips > 0 ? "var(--fg)" : "var(--muted)" }}>{fmt(f.totalShips)}</td>
+                  ))}
+                </tr>
+                <tr className="fg-meta">
                   <td title="Galáxia (mesma) / mesmo Setor ou Paralelo / resto do Universo">Viagem (G/S/U)</td><td>—</td>
                   {fleets.map((f) => (
                     <td key={f.id} className="roid-count">{f.travel.galaxia}/{f.travel.setor}/{f.travel.universo}t<div>⛽{fmt(f.travel.fuel)}</div></td>

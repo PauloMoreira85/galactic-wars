@@ -152,6 +152,7 @@ export interface PlanetView {
   galaxyFund: { metalium: number; carbonum: number; plutonium: number; taxRate: number; marketFee: number; marketLocked: boolean; iAmCG?: boolean; iAmME?: boolean; iAmMG?: boolean; iAmMD?: boolean };
   tech: TechItem[];
   effects: { espionage: number };
+  sabotageEffects: { kind: string; pct: number; label: string; ticksRemaining: number }[];
   units: UnitItem[];
   queue: QueueItem[];
   game: {

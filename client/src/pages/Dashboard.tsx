@@ -802,6 +802,18 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
 
         {section === "planeta" && (
           <>
+            {view.sabotageEffects && view.sabotageEffects.length > 0 && (
+              <div className="panel" style={{ borderColor: "var(--danger)", background: "rgba(255,80,80,0.06)" }}>
+                <h2 style={{ color: "var(--danger)" }}>💥 Sabotagens em vigor</h2>
+                <div className="roid-count" style={{ marginBottom: 6 }}>Efeitos de sabotagem ativos no seu planeta — somem quando o tempo acabar.</div>
+                {view.sabotageEffects.map((s, i) => (
+                  <div className="roid-row" key={i} style={{ alignItems: "center" }}>
+                    <div><b style={{ color: "#ffd9d9" }}>{s.label}</b></div>
+                    <div className="roid-count">faltam <b style={{ color: "var(--danger)" }}>{s.ticksRemaining}t</b></div>
+                  </div>
+                ))}
+              </div>
+            )}
             {showIntro ? (
               <div className="panel intro-guide">
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>

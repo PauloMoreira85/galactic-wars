@@ -218,6 +218,17 @@ async function planetView(userId: string) {
 
   const roids = { metalium: planet.roidMetalium, carbonum: planet.roidCarbonum, plutonium: planet.roidPlutonium, total: totalRoids(planet) };
 
+  // Sabotagens ATIVAS sofridas: efeitos em vigor no planeta (ficam visíveis enquanto
+  // duram). Mostra o que a sabotagem faz e quantos ticks faltam pra acabar.
+  const activeEffects = await prisma.planetEffect.findMany({ where: { planetId: planet.id, expiresTick: { gt: tick } } });
+  const sabotageEffects = activeEffects.map((e) => {
+    let label: string;
+    if (e.kind === "prodfreeze") label = "🏭 Linha de produção de naves paralisada";
+    else if (e.kind === "proddebuff") label = `📉 Produção reduzida em ${e.pct}%`;
+    else label = e.kind;
+    return { kind: e.kind, pct: e.pct, label, ticksRemaining: Math.max(0, e.expiresTick - tick) };
+  }).sort((a, b) => b.ticksRemaining - a.ticksRemaining);
+
   return {
     commander: planet.user.username,
     commanderAvatar: planet.user.avatar ?? null,
@@ -289,6 +300,7 @@ async function planetView(userId: string) {
     units,
     queue,
     effects: { espionage: espionageLevel(levels) },
+    sabotageEffects,
     mustChooseRace,
     game: {
       tickNumber: tick, lastTickAt: state?.lastTickAt ?? null, tickIntervalSeconds: config.tickIntervalSeconds,
