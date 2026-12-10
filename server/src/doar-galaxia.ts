@@ -22,9 +22,13 @@ function has(name: string): boolean { return process.argv.slice(2).includes(name
 async function main() {
   const gal = arg("gal");                    // "4:2" (setor:paralelo)
   const slotsRaw = arg("slots");             // "3,5,6,7"
-  const valor = Math.max(0, Math.floor(Number(arg("valor") || 0)));
-  if (!gal || !slotsRaw || valor <= 0) {
+  const valorNum = Number(arg("valor"));
+  const valor = Math.max(0, Math.floor(valorNum));
+  // NaN <= 0 é FALSE, então sem este Number.isFinite o script passava com valor=NaN
+  // e o Prisma estourava "increment: NaN". Rejeita antes.
+  if (!gal || !slotsRaw || !Number.isFinite(valorNum) || valor <= 0) {
     console.log("Uso: gal=4:2 slots=3,5,6,7 valor=6000000 [confirmar=sim]");
+    console.log("(valor precisa ser um número inteiro > 0)");
     return;
   }
   const [g, s] = gal.split(":").map(Number);
