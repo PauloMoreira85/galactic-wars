@@ -556,7 +556,8 @@ export async function allianceFleetsView(planetId: string) {
       owner: owner?.user.username ?? "?", ownerCoords: coordOf(owner),
       name: f.name, mission: f.mission, status: STATUS[f.status] ?? f.status,
       target: `${f.targetGalaxy}:${f.targetSystem}:${f.targetSlot}`,
-      ships: totalUnits(parseUnits(f.units)),
+      // O dono vê as próprias invisíveis; pros aliados o radar as esconde (Rakshasa).
+      ships: f.ownerPlanetId === planetId ? totalUnits(parseUnits(f.units)) : radarVisibleCount(parseUnits(f.units)),
       ticksLeft: f.status === "engaged" ? 0 : Math.max(0, f.arriveTick - tick),
     };
   }).sort((a, b) => a.ticksLeft - b.ticksLeft);
@@ -612,7 +613,9 @@ export async function allianceFleetsView(planetId: string) {
         owner: o?.user.username ?? "?",
         fleetName: f.name,
         attack,                                   // ataque (vermelho) vs defesa (verde)
-        ships: attack ? radarVisibleCount(parseUnits(f.units)) : totalUnits(parseUnits(f.units)),
+        // Radar esconde invisíveis (Rakshasa) SEMPRE — inclusive em defesa de aliado.
+        // Naves invisíveis só aparecem via Agente Duplo / espionagem com código.
+        ships: radarVisibleCount(parseUnits(f.units)),
         status: f.status,
         ticks: f.status === "engaged" || f.status === "garrison" ? 0 : Math.max(0, f.arriveTick - tick),
       };

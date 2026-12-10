@@ -284,8 +284,12 @@ export async function dispatchFleet(planetId: string, fleetId: string, target: C
           }
         }
       } else {
-        await tx.news.create({ data: { planetId: tgtP.id, tick, message: `🛡️ Reforço a caminho: ${planet.name} (${fromCoord}) mandou ${totalUnits(fleetUnits)} nave(s) pra te defender — chega em ${tt} tick(s).` } });
-        pushMsg = { userId: tgtP.userId, title: "🛡️ Defesa a caminho!", body: `${planet.name} (${fromCoord}) mandou ${totalUnits(fleetUnits)} nave(s) pra te defender — chega em ${tt} tick(s).`, tag: "defesa" };
+        // Radar esconde invisíveis (Rakshasa): a contagem é só das visíveis; se a frota
+        // é toda invisível (0 visíveis), não mostra número (senão vazaria).
+        const vis = radarVisibleCount(fleetUnits);
+        const qtd = vis > 0 ? `${vis} nave(s)` : "um reforço";
+        await tx.news.create({ data: { planetId: tgtP.id, tick, message: `🛡️ Reforço a caminho: ${planet.name} (${fromCoord}) mandou ${qtd} pra te defender — chega em ${tt} tick(s).` } });
+        pushMsg = { userId: tgtP.userId, title: "🛡️ Defesa a caminho!", body: `${planet.name} (${fromCoord}) mandou ${qtd} pra te defender — chega em ${tt} tick(s).`, tag: "defesa" };
       }
     }
     return { ok: true, arriveIn: tt, pushMsg };
@@ -341,8 +345,12 @@ export async function launchScheduledFleets(tick: number) {
         }
       }
     } else {
-      await addNews(tgtP.id, tick, `🛡️ Reforço a caminho: ${planet.name} (${fromCoord}) mandou ${totalUnits(fleetUnits)} nave(s) pra te defender — chega em ${tt} tick(s).`);
-      pushToUser(tgtP.userId, { title: "🛡️ Defesa a caminho!", body: `${planet.name} (${fromCoord}) mandou ${totalUnits(fleetUnits)} nave(s) pra te defender — chega em ${tt} tick(s).`, tag: "defesa", url: "/" }).catch(() => {});
+      // Radar esconde invisíveis (Rakshasa): só conta as visíveis; frota toda invisível
+      // não mostra número (senão vazaria que o reforço traz naves invisíveis).
+      const vis = radarVisibleCount(fleetUnits);
+      const qtd = vis > 0 ? `${vis} nave(s)` : "um reforço";
+      await addNews(tgtP.id, tick, `🛡️ Reforço a caminho: ${planet.name} (${fromCoord}) mandou ${qtd} pra te defender — chega em ${tt} tick(s).`);
+      pushToUser(tgtP.userId, { title: "🛡️ Defesa a caminho!", body: `${planet.name} (${fromCoord}) mandou ${qtd} pra te defender — chega em ${tt} tick(s).`, tag: "defesa", url: "/" }).catch(() => {});
     }
   }
 }
@@ -522,7 +530,12 @@ export async function processFleets(uptoTick: number) {
       const sender = await prisma.planet.findUnique({ where: { id: fleet.ownerPlanetId }, select: { name: true, galaxy: true, system: true, slot: true } });
       if (targetPlanet.id !== fleet.ownerPlanetId) {
         const sc = sender ? ` (${sender.galaxy}:${sender.system}:${sender.slot})` : "";
-        await prisma.news.create({ data: { planetId: targetPlanet.id, tick: uptoTick, message: `🛡️ Reforço chegou: a frota de ${sender?.name ?? "um aliado"}${sc} está defendendo seu planeta (${totalUnits(parseUnits(fleet.units))} nave[s])` } });
+        // Radar esconde invisíveis (Rakshasa): a contagem na notícia é só das naves
+        // VISÍVEIS. Se a frota é toda invisível (0 visíveis), não mostra número nenhum
+        // — senão vazaria que o aliado trouxe naves invisíveis.
+        const vis = radarVisibleCount(parseUnits(fleet.units));
+        const qtd = vis > 0 ? ` (${vis} nave[s])` : "";
+        await prisma.news.create({ data: { planetId: targetPlanet.id, tick: uptoTick, message: `🛡️ Reforço chegou: a frota de ${sender?.name ?? "um aliado"}${sc} está defendendo seu planeta${qtd}` } });
       }
       // Registro de DEFESA no menu Combates (mesmo sem combate): comprova que a
       // frota chegou e guarneceu NESTE tick. 1 registro por tick (igual ataque) —
