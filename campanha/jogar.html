@@ -5,24 +5,34 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Galactic War — Campanha</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='7' fill='%237b5cff'/%3E%3Cellipse cx='16' cy='16' rx='13' ry='4.5' fill='none' stroke='%235aa9ff' stroke-width='2' transform='rotate(-20 16 16)'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/fiel.css">
-  <link rel="stylesheet" href="css/narrado.css">
+  <!-- BUMP ao mudar QUALQUER js/css da campanha: invalida o cache do navegador de
+       TODOS os arquivos de uma vez. Senão o jogador fica com build antiga em cache
+       (ex.: combat.js com o bug de arredondamento já corrigido no disco). -->
+  <script>window.GW_BUILD = "20261210a";</script>
+  <script>
+  (function(){
+    var v = "?v=" + window.GW_BUILD;
+    // CSS
+    ["css/style.css","css/fiel.css","css/narrado.css"].forEach(function(href){
+      document.write('<link rel="stylesheet" href="'+href+v+'">');
+    });
+  })();
+  </script>
 </head>
 <body>
   <div id="app"></div>
   <div id="toasts"></div>
-  <script src="js/data.js"></script>
-  <script src="js/units.js"></script>
-  <script src="js/combat.js"></script>
-  <script src="js/agents.js"></script>
-  <script src="js/engine.js"></script>
-  <script src="js/nucleo.js"></script>
-  <script src="js/missoes.js"></script>
-  <script src="js/viewer.js"></script>
-  <script src="js/ui.js"></script>
-  <script src="js/ui-fiel.js"></script>
-  <script src="js/narrado.js"></script>
-  <script src="js/nuvem.js"></script>
+  <script>
+  (function(){
+    var v = "?v=" + window.GW_BUILD;
+    // Ordem IMPORTA (engine depende de combat/units, ui depende de nucleo...).
+    // document.write mantém o carregamento SÍNCRONO e na ordem declarada.
+    ["js/data.js","js/units.js","js/combat.js","js/agents.js","js/engine.js",
+     "js/nucleo.js","js/missoes.js","js/viewer.js","js/ui.js","js/ui-fiel.js",
+     "js/narrado.js","js/nuvem.js"].forEach(function(src){
+      document.write('<script src="'+src+v+'"><\/script>');
+    });
+  })();
+  </script>
 </body>
 </html>
