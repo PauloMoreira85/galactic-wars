@@ -712,6 +712,39 @@ export async function resolveSiege(target: { galaxy: number; system: number; slo
   const dDist = distributeUnits(survivors(st.dActive, st.dPem), defContribs, dAssim, dAssimShare);
   const assimRows = (m: UnitMap) => Object.entries(m).filter(([, q]) => q > 0).map(([name, count]) => ({ name, count }));
 
+  // "Suas naves" do relatório = SÓ as naves do leitor (não o lado defensor inteiro com
+  // aliados). Monta as rows a partir dos contribuintes daquele dono: before = iniciais
+  // somadas, survivors = sobreviventes (dDist) somados, lost/pem derivam. Bug corrigido:
+  // a coluna "Suas naves" mostrava o lado DEFENDENDO completo (base + aliados).
+  const yourSideRows = (contribIds: string[]) => {
+    const ids = new Set(contribIds);
+    const before: UnitMap = {}, surv: UnitMap = {};
+    for (const c of defContribs) if (ids.has(c.id)) for (const n of Object.keys(c.units)) before[n] = (before[n] || 0) + c.units[n];
+    for (const id of contribIds) { const s = dDist[id] ?? {}; for (const n of Object.keys(s)) surv[n] = (surv[n] || 0) + s[n]; }
+    return initKeys.map((n) => {
+      const b = before[n] || 0, sv = surv[n] || 0;
+      return { name: n, before: b, lost: Math.max(0, b - sv), pem: 0, assim: 0, survivors: sv };
+    }).filter((r) => r.before > 0 || r.lost > 0);
+  };
+  // IDs dos contribuintes que pertencem ao DONO DA BASE (base + frotas idle dele; as
+  // guarnições são de aliados e viram relatório próprio).
+  const baseOwnerIds = ["base", ...idle.filter((f) => totalUnits(parseUnits(f.units)) > 0).map((f) => f.id)];
+  // "Suas naves" do lado ATACANTE pra um dono: só as frotas DELE (atkContribs são frotas,
+  // cada uma de um dono). before = iniciais do tick (atkInit por frota), surv = aDist.
+  const atkInitById = new Map(atkContribs.map((c) => [c.id, c.units]));
+  const yourSideAtk = (ownerPlanetId: string) => {
+    const myFleetIds = engaged.filter((f) => f.ownerPlanetId === ownerPlanetId).map((f) => f.id);
+    const before: UnitMap = {}, surv: UnitMap = {};
+    for (const id of myFleetIds) {
+      const b = atkInitById.get(id) ?? {}; for (const n of Object.keys(b)) before[n] = (before[n] || 0) + b[n];
+      const s = aDist[id] ?? {}; for (const n of Object.keys(s)) surv[n] = (surv[n] || 0) + s[n];
+    }
+    return initKeys.map((n) => {
+      const b = before[n] || 0, sv = surv[n] || 0;
+      return { name: n, before: b, lost: Math.max(0, b - sv), pem: 0, assim: 0, survivors: sv };
+    }).filter((r) => r.before > 0 || r.lost > 0);
+  };
+
   // Persiste a defesa (base + frotas defensoras) e os roids restantes.
   await prisma.planet.update({ where: { id: def.id }, data: { units: stringifyUnits(dDist["base"] ?? {}), roidMetalium: roids.metalium, roidCarbonum: roids.carbonum, roidPlutonium: roids.plutonium } });
   for (const c of defContribs) if (c.id !== "base") await prisma.fleet.update({ where: { id: c.id }, data: { units: stringifyUnits(dDist[c.id] ?? {}) } });
@@ -746,6 +779,9 @@ export async function resolveSiege(target: { galaxy: number; system: number; slo
     assimByDefense: Object.entries(dAssim).filter(([, q]) => q > 0).map(([name, count]) => ({ name, count })),
     assimByAttacker: Object.entries(aAssim).filter(([, q]) => q > 0).map(([name, count]) => ({ name, count })),
     aUnused, dUnused, // naves que sobraram sem atirar, por lado
+    // "Suas naves" do DONO DA BASE defensora = só a frota dele (base + idle dele), não o
+    // lado defensor inteiro com aliados. O atacante que lê usa o próprio lado (atacante).
+    yourSide: yourSideRows(baseOwnerIds),
     round: 1, ticks: 1, log: st.log ?? [],
   };
 
@@ -827,6 +863,9 @@ export async function resolveSiege(target: { galaxy: number; system: number; slo
       raid: { ...baseReport.raid, captured: myCap.metalium + myCap.carbonum + myCap.plutonium, capturedTotal: roundCap.metalium + roundCap.carbonum + roundCap.plutonium },
       attackerRace: raceTable(raceOf(atk.user.race)),
       assimByYouDefender: assimRows(dAssimShare["base"] ?? {}),
+      // "Suas naves" do ATACANTE = só as frotas DELE (não o lado atacante inteiro, que
+      // pode ter várias frotas de aliados atacando junto).
+      yourSide: yourSideAtk(ownerId),
     };
     await prisma.battleReport.create({ data: {
       tick, attackerPlanetId: atk.id, defenderPlanetId: def.id,
@@ -855,7 +894,8 @@ export async function resolveSiege(target: { galaxy: number; system: number; slo
       attackerCoords: `${def.galaxy}:${def.system}:${def.slot}`, defenderCoords: `${ally.galaxy}:${ally.system}:${ally.slot}`,
       winner: "ally-defense",
       // assimByYouDefender = o que ESTE aliado assimilou (a parcela dele, não o total do lado).
-      report: JSON.stringify({ ...baseReport, allyDefense: true, defendedCoords: `${def.galaxy}:${def.system}:${def.slot}`, defendedName: def.name, assimByYouDefender: assimRows(myAssim) }),
+      // yourSide = só as frotas DESTE aliado (não o lado defensor inteiro).
+      report: JSON.stringify({ ...baseReport, allyDefense: true, defendedCoords: `${def.galaxy}:${def.system}:${def.slot}`, defendedName: def.name, assimByYouDefender: assimRows(myAssim), yourSide: yourSideRows(garr.filter((f) => f.ownerPlanetId === allyId).map((f) => f.id)) }),
     }});
   }
   // Moral do combate (canon): atacar planeta MAIS FORTE (+7/tick); atacar alvo

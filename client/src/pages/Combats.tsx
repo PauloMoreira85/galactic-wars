@@ -77,6 +77,9 @@ export function Combats() {
     type Row = { name: string; before: number; lost: number; pem: number; assim: number; survivors: number };
     const defMap = new Map<string, Row>(d.defender.map((r) => [r.name, r]));
     const atkMap = new Map<string, Row>(d.attacker.map((r) => [r.name, r]));
+    // "Suas naves" = SÓ as do leitor (d.yourSide). Fallback: relatórios antigos sem o
+    // campo repetem o lado do leitor (comportamento anterior).
+    const yourMap = d.yourSide ? new Map<string, Row>(d.yourSide.map((r) => [r.name, r])) : null;
     const names = Array.from(new Set([...d.defender.map((r) => r.name), ...d.attacker.map((r) => r.name)]));
     const cell = (r?: Row) => r
       ? <><td>{fmt(r.before)}</td><td style={{ color: r.lost > 0 ? "var(--danger)" : undefined }}>{fmt(r.lost)}{r.assim > 0 && <span title="dessas perdas, quantas foram assimiladas pelo inimigo" style={{ color: "var(--accent)" }}> ({fmt(r.assim)})</span>}</td><td style={{ color: r.pem > 0 ? "var(--plutonium)" : undefined }}>{r.pem ? fmt(r.pem) : "—"}</td></>
@@ -226,14 +229,14 @@ export function Combats() {
                     <td className="fg-name"><ShipName name={n} /></td>
                     {cell(defMap.get(n))}
                     {cell(atkMap.get(n))}
-                    {cell((youIsDefender ? defMap : atkMap).get(n))}
+                    {cell((yourMap ?? (youIsDefender ? defMap : atkMap)).get(n))}
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
           <div className="roid-count" style={{ marginTop: 6, fontSize: 11, opacity: 0.8 }}>
-            Perdidas = total abatidas (entre parênteses, quantas o inimigo assimilou). PEM = paralisadas. "Suas naves" repete o seu lado no combate.
+            Perdidas = total abatidas (entre parênteses, quantas o inimigo assimilou). PEM = paralisadas. "Suas naves" = só a sua frota (não o lado inteiro com aliados).
           </div>
         </div>
 

@@ -528,6 +528,7 @@ export const api = {
         raid?: { capacity: number; ratePct: number; targetRoids?: number; captured: number; capturedTotal?: number; rows: { name: string; active: number; cargo: number; capacity: number }[] };
         attacker: { name: string; before: number; lost: number; pem: number; assim: number; survivors: number }[];
         defender: { name: string; before: number; lost: number; pem: number; assim: number; survivors: number }[];
+        yourSide?: { name: string; before: number; lost: number; pem: number; assim: number; survivors: number }[]; // SÓ as naves do leitor (não o lado inteiro com aliados)
         attackers?: { name: string; coords?: string; ships: number }[];
         defenders?: { name: string; coords?: string; ships: number; you?: boolean }[];
         aUnused?: { name: string; count: number }[];
