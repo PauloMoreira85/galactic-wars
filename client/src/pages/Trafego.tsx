@@ -57,8 +57,11 @@ export function Trafego({ onGoto }: { onGoto?: (coords: string) => void }) {
         // Blocos: o SEU planeta primeiro, depois por coord. Dentro, ataque antes de defesa, por TEC.
         const blocos = [...byTarget.values()].sort((a, b) => (a.toMe ? -1 : b.toMe ? 1 : a.coord.localeCompare(b.coord)));
 
-        const linha = (f: typeof data.fleets[number], atk: boolean) => (
-          <tr key={f.origin + f.fleetName} style={{ color: atk ? "var(--danger)" : "var(--carbonum)" }}>
+        const linha = (f: typeof data.fleets[number], atk: boolean, idx: number) => (
+          // key precisa do índice: duas frotas do MESMO atacante, mesma origem e mesmo
+          // NOME de frota colidiam em (origin+fleetName) e o React renderizava só UMA —
+          // por isso "me atacando com 2 frotas" mostrava só 1 linha. idx desempata.
+          <tr key={f.origin + "|" + f.fleetName + "|" + idx} style={{ color: atk ? "var(--danger)" : "var(--carbonum)" }}>
             <td>
               <span style={{ fontFamily: "var(--mono)" }}>{atk ? "− " : "+ "}</span>
               {f.originName ? <>{f.owner} <span style={{ opacity: 0.85 }}>de {f.originName}</span> </> : <>{f.owner} </>}
@@ -82,8 +85,8 @@ export function Trafego({ onGoto }: { onGoto?: (coords: string) => void }) {
               <table className="traffic-table">
                 <thead><tr><th>Origem</th><th>Frota</th><th>Naves</th><th>TEC</th></tr></thead>
                 <tbody>
-                  {ataques.map((f) => linha(f, true))}
-                  {defesas.map((f) => linha(f, false))}
+                  {ataques.map((f, i) => linha(f, true, i))}
+                  {defesas.map((f, i) => linha(f, false, i))}
                 </tbody>
               </table>
             </div>
