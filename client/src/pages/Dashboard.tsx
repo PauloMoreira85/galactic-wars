@@ -259,6 +259,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
   const [view, setView] = useState<PlanetView | null>(null);
   const [ranking, setRanking] = useState<Awaited<ReturnType<typeof api.ranking>>["ranking"]>([]);
   const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState(""); // falha ao carregar o /me (fora loading eterno)
   const [busy, setBusy] = useState<Resource | null>(null);
   const [qty, setQty] = useState<Record<string, number>>({});
   const [shipBusy, setShipBusy] = useState<string | null>(null);
@@ -333,10 +334,15 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
 
   async function refresh() {
     try {
-      const [v, r] = await Promise.all([api.me(), api.ranking()]);
+      // SÓ o /me decide se o jogo carrega. Ranking/tráfego/mensagens são SECUNDÁRIOS:
+      // se qualquer um falhar, NÃO pode travar o jogo em "Carregando o universo..."
+      // (bug: Promise.all([me, ranking]) — se o ranking desse 500, o view ficava null
+      // pra sempre). Cada secundário tem seu próprio try isolado.
+      const v = await api.me();
       setView(v);
-      setRanking(r.ranking);
+      setLoadError("");
       setNewsUnread(v.newsUnread ?? 0);
+      try { setRanking((await api.ranking()).ranking); } catch {}
       try {
         const t = await api.traffic();
         setAlerts({
@@ -354,6 +360,10 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
       const msg = String(e?.message ?? "");
       if (/autenticado|token|encontrad/i.test(msg)) {
         onLogout();
+      } else if (!view) {
+        // /me falhou por OUTRO motivo (500, rede, servidor reiniciando no deploy...) e
+        // ainda não temos estado: mostra erro + botão recarregar em vez de loading eterno.
+        setLoadError(msg || "Não foi possível carregar o jogo. Tente novamente.");
       }
     }
   }
@@ -478,7 +488,20 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
     setMenuOpen(false); // fecha o menu retrátil ao escolher uma seção (celular)
   }
 
-  if (!view) return <div className="app">Carregando o universo...</div>;
+  if (!view) {
+    if (loadError) return (
+      <div className="app" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 12, alignItems: "flex-start" }}>
+        <div style={{ color: "var(--danger)" }}>⚠️ Não foi possível carregar o universo.</div>
+        <div className="roid-count">{loadError}</div>
+        <div className="roid-count">O servidor pode estar reiniciando (deploy). Aguarde alguns segundos e recarregue.</div>
+        <div style={{ display: "flex", gap: 8 }}>
+          <button onClick={() => { setLoadError(""); refresh(); }}>🔄 Tentar de novo</button>
+          <button className="btn-danger" onClick={onLogout}>Sair</button>
+        </div>
+      </div>
+    );
+    return <div className="app">Carregando o universo...</div>;
+  }
 
   // Início de round: tela obrigatória de escolha de raça (bloqueia o jogo).
   if (view.mustChooseRace) return <RaceChoiceScreen view={view} onChosen={refresh} onLogout={onLogout} />;
