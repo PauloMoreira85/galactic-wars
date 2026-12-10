@@ -74,8 +74,12 @@ export async function buildUnit(planetId: string, unitName: string, quantity: nu
       where: { id: planetId },
       data: { metalium: { decrement: cost.metalium }, carbonum: { decrement: cost.carbonum }, plutonium: { decrement: cost.plutonium } },
     });
+    // Linha de produção paralisada por sabotagem (Blackout/Vírus Industrial): a ordem
+    // NOVA também é afetada — só começa a contar quando o congelamento acabar.
+    const freeze = await tx.planetEffect.findFirst({ where: { planetId, kind: "prodfreeze", expiresTick: { gt: tick } } });
+    const start = freeze ? freeze.expiresTick : tick;
     const order = await tx.buildOrder.create({
-      data: { planetId, kind: "ship", shipClass: unitName, quantity, startTick: tick, completeTick: tick + u.ticks },
+      data: { planetId, kind: "ship", shipClass: unitName, quantity, startTick: start, completeTick: start + u.ticks },
     });
     // Construção de naves NÃO gera notícia (mantém em segredo — a frota é a surpresa).
     return order;

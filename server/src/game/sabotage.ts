@@ -228,9 +228,23 @@ async function applySabotageEffect(saboteurPlanetId: string, target: { galaxy: n
     case "blackout":
     case "virus": {
       const add = key === "virus" ? 16 : 6;
+      // PARALISA a linha de produção de naves por `add` ticks: as ordens que JÁ
+      // estão em produção E as que o alvo colocar durante o congelamento. Efeito
+      // prodfreeze acumula a janela (se já havia um freeze, estende). buildUnit lê
+      // esse efeito e faz a ordem nova só começar a contar após o fim do freeze.
+      const existing = await prisma.planetEffect.findFirst({ where: { planetId: tgt.id, kind: "prodfreeze", expiresTick: { gt: tick } } });
+      const freezeUntil = Math.max(tick, existing?.expiresTick ?? tick) + add;
+      if (existing) await prisma.planetEffect.update({ where: { id: existing.id }, data: { expiresTick: freezeUntil } });
+      else await prisma.planetEffect.create({ data: { planetId: tgt.id, kind: "prodfreeze", pct: 100, expiresTick: freezeUntil } });
+      // Empurra as ordens de nave em curso pra concluírem só após o fim do congelamento.
       const orders = await prisma.buildOrder.findMany({ where: { planetId: tgt.id, kind: "ship" } });
-      for (const o of orders) await prisma.buildOrder.update({ where: { id: o.id }, data: { completeTick: o.completeTick + add } });
-      detail = `produção de naves atrasada em ${add} ticks`; break;
+      for (const o of orders) {
+        if (o.completeTick <= freezeUntil) {
+          const restante = Math.max(1, o.completeTick - o.startTick);
+          await prisma.buildOrder.update({ where: { id: o.id }, data: { startTick: freezeUntil, completeTick: freezeUntil + restante } });
+        }
+      }
+      detail = `linha de produção de naves paralisada por ${add} ticks`; break;
     }
     case "roubo_recursos": {
       // Rouba 15% dos recursos do alvo (vai pro saboteur) e destrói outros 15% (perda total
