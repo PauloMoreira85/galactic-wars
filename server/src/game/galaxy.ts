@@ -419,25 +419,30 @@ export async function processFleets(uptoTick: number) {
     });
     if (!targetPlanet) return;
     const sender = await prisma.planet.findUnique({ where: { id: fleet.ownerPlanetId }, select: { name: true, galaxy: true, system: true, slot: true } });
-    const defUnits = parseUnits(fleet.units);
-    // 1 REGISTRO POR (dono, planeta defendido, tick) — não por frota. Se o dono mandou
-    // 2+ frotas que chegaram no MESMO tick no MESMO planeta, SOMA as naves num só
-    // registro em vez de criar vários "defendi" iguais (bug: 2 frotas = 2 linhas).
+    // O relatório de defesa mostra TODAS as naves que defendiam o planeta neste tick
+    // (pedido do FC): a base do planeta defendido + TODAS as guarnições (suas e dos
+    // aliados). Antes mostrava só a frota do próprio dono. 1 registro por (dono, planeta,
+    // tick) — se o mesmo dono mandou 2+ frotas, não duplica; todos veem a defesa total.
+    const defAll: Record<string, number> = {};
+    const basePlanet = await prisma.planet.findUnique({ where: { id: targetPlanet.id }, select: { units: true } });
+    if (basePlanet) { const bu = parseUnits(basePlanet.units); for (const n of Object.keys(bu)) defAll[n] = (defAll[n] || 0) + bu[n]; }
+    const garrisons = await prisma.fleet.findMany({ where: {
+      status: "garrison", targetGalaxy: fleet.targetGalaxy, targetSystem: fleet.targetSystem, targetSlot: fleet.targetSlot,
+    } });
+    for (const g of garrisons) { const gu = parseUnits(g.units); for (const n of Object.keys(gu)) defAll[n] = (defAll[n] || 0) + gu[n]; }
+    const defRows = Object.keys(defAll).filter((n) => defAll[n] > 0)
+      .map((n) => ({ name: n, before: defAll[n], lost: 0, pem: 0, assim: 0, survivors: defAll[n] }));
+    // 1 registro por (dono, planeta defendido, tick): se já existe, só reescreve com a
+    // defesa total atual (não cria outro). Evita 2 frotas = 2 linhas "defendi".
     const existing = await prisma.battleReport.findFirst({ where: {
       tick: atTick, attackerPlanetId: fleet.ownerPlanetId, defenderPlanetId: targetPlanet.id, winner: "defense",
     } });
     if (existing) {
       const rep = JSON.parse(existing.report || "{}");
-      const acc: Record<string, number> = {};
-      for (const r of (rep.attacker ?? [])) acc[r.name] = (acc[r.name] || 0) + (r.before || 0);
-      for (const n of Object.keys(defUnits)) acc[n] = (acc[n] || 0) + defUnits[n];
-      rep.attacker = Object.keys(acc).filter((n) => acc[n] > 0)
-        .map((n) => ({ name: n, before: acc[n], lost: 0, pem: 0, assim: 0, survivors: acc[n] }));
+      rep.attacker = defRows;
       await prisma.battleReport.update({ where: { id: existing.id }, data: { report: JSON.stringify(rep) } });
       return;
     }
-    const defRows = Object.keys(defUnits).filter((n) => defUnits[n] > 0)
-      .map((n) => ({ name: n, before: defUnits[n], lost: 0, pem: 0, assim: 0, survivors: defUnits[n] }));
     await prisma.battleReport.create({ data: {
       tick: atTick,
       attackerPlanetId: fleet.ownerPlanetId, defenderPlanetId: targetPlanet.id,
