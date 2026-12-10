@@ -303,7 +303,11 @@ function fireAt(typeName: string, count: number, enemyActive: UnitMap, enemyLost
       // Chance Média de Acerto (oficial): CMA% = 25 + (Varm atacante - Agi defensor)
       const cma = Math.max(0, Math.min(100, 25 + A.varm - T.agi)) / 100;
       const dmg = shotsT * cma * pfog;
-      const killed = Math.min(pool(t), Math.floor(dmg / T.fusel));
+      // +1e-9: a alocação proporcional de tiros corta shotsT exatamente no "need" pra
+      // limpar o alvo, mas o produto em ponto flutuante dá 5.9999999 em vez de 6.0 e o
+      // floor derrubava 1 pra 0 — bug em que 1.011 Thor não matavam 1 Artemis e ela
+      // sobrevivia a 3.141 naves ("sem vencedor"). O epsilon absorve esse erro de float.
+      const killed = Math.min(pool(t), Math.floor(dmg / T.fusel + 1e-9));
       // Tiros que o alvo absorve: se ainda sobrou alvo deste tipo, TODOS os tiros
       // alocados foram úteis; se o alvo acabou, só os tiros que bastaram pra abatê-lo.
       if (cma > 0 && pfog > 0) {

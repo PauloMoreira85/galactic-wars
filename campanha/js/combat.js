@@ -51,7 +51,10 @@ G._fireAt = (typeName, count, enemyActive, enemyLost, enemyPem, side, assimOut, 
       log.push({ side, ship: typeName, count, target: t, shots: Math.round(shots), action: "pem", amount: par, chance: Math.round(hit * 100) });
     } else {
       const cma = Math.max(0, Math.min(100, 25 + A.varm - T.agi)) / 100;
-      const killed = Math.min(pool(t), Math.floor((shots * cma * pfog) / T.fusel));
+      // +1e-9: a alocação proporcional corta os tiros exatamente no "need" pra limpar o
+      // alvo, mas o produto em float dá 5.9999999 em vez de 6.0 e o floor derrubava 1 pra
+      // 0 — bug em que 1.011 Thor não matavam 1 Artemis (ela sobrevivia a 3.141 naves).
+      const killed = Math.min(pool(t), Math.floor((shots * cma * pfog) / T.fusel + 1e-9));
       if (cma > 0 && pfog > 0) useful += Math.min(shots, pool(t) - killed > 0 ? shots : (killed * T.fusel) / (cma * pfog));
       const kp = Math.min(enemyPem[t] || 0, killed);
       if (kp > 0) enemyPem[t] -= kp;
