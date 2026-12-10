@@ -714,12 +714,12 @@ gameRouter.post("/spy", async (req: AuthedRequest, res) => {
     const tick = state?.tickNumber ?? 0;
     const STATUS_PT: Record<string, string> = { idle: "na base", outbound: "indo", engaged: "em combate", returning: "voltando", garrison: "guarnição" };
     const fleets = await prisma.fleet.findMany({ where: { ownerPlanetId: target.id } });
-    // Esconde naves INVISÍVEIS (tipo Invisivel, ex.: Rakshasa) de QUALQUER frota —
-    // inclusive as ASSIMILADAS pelo Mech (a invisibilidade é da nave, não da raça).
-    const semInvis = (m: Record<string, number>) => Object.fromEntries(Object.entries(m).filter(([n]) => !isInvisibleShip(n)));
+    // Agente Duplo é o nível MÁXIMO de espionagem: mostra TODAS as naves do alvo,
+    // INCLUSIVE as invisíveis (Rakshasa) — diferente do Militar (M) e do radar comum,
+    // que escondem as invisíveis. Por isso aqui NÃO filtra por isInvisibleShip.
     intel.fleets = fleets
-      .map((f) => ({ f, u: semInvis(parseUnits(f.units)) }))
-      .filter(({ u }) => Object.values(u).reduce((a, b) => a + b, 0) > 0) // ignora frotas vazias (ou só-invisíveis)
+      .map((f) => ({ f, u: parseUnits(f.units) }))
+      .filter(({ u }) => Object.values(u).reduce((a, b) => a + b, 0) > 0) // ignora frotas vazias
       .map(({ f, u }) => {
         const moving = f.status !== "idle";
         return {
@@ -731,7 +731,10 @@ gameRouter.post("/spy", async (req: AuthedRequest, res) => {
           units: sortUnitMap(u),
         };
       });
-    intel.base = sortUnitMap(semInvis(units)); // naves na base (sem invisíveis), ordenadas por classe
+    // BASE = só as naves REALMENTE paradas na base (parseUnits(target.units)), NÃO o
+    // `units` somado com as frotas — senão a mesma frota aparecia na BASE e na coluna
+    // dela (duplicava, ex.: Hela 700 na base E na frota voltando). Invisíveis incluídas.
+    intel.base = sortUnitMap(parseUnits(target.units));
   }
   // O alvo é notificado da espionagem (com a coordenada do espião — assim, via
   // agente T, dá pra ver quem andou espionando o alvo).
