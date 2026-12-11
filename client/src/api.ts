@@ -20,7 +20,21 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await fetch(`/api${path}`, { ...options, headers });
+  // TIMEOUT obrigatório: sem isso, um fetch que fica pendurado (servidor reiniciando no
+  // deploy, proxy segurando a conexão, resposta que nunca termina) deixava a promise
+  // pendente pra SEMPRE — e o jogo travava em "Carregando o universo..." sem cair no
+  // catch (bug do RUR). Com AbortController vira erro em 20s e a UI mostra "tentar de novo".
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 20000);
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, { ...options, headers, signal: ctrl.signal });
+  } catch (e: any) {
+    if (e?.name === "AbortError") throw new Error("O servidor demorou demais pra responder. Tente de novo.");
+    throw new Error("Falha de conexão com o servidor. Verifique a internet e tente de novo.");
+  } finally {
+    clearTimeout(timer);
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error ?? `Erro ${res.status}`);
   return data as T;
