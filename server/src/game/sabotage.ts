@@ -58,15 +58,15 @@ function sabotageChance(attackerAE: number, attackerRace: string, targetCE: numb
 //  `plut`  = custo em PLUTONIUM pago no lançamento (mesmo se a sabotagem falhar).
 //            Sabotagem é cara e só gasta plutônio (nada de metal/carbono).
 export const SABOTAGES: SabotageDef[] = [
-  { key: "explosao_mina", name: "Explosão de Mina", building: "sabSistemasMineracao", ticks: 4, plut: 15000, desc: "Reduz a produção de recursos do alvo em 50% por 4 ticks.", category: "economica" },
-  { key: "blackout", name: "Blackout Industrial", building: "sabEquipeProducao", ticks: 4, plut: 10000, desc: "Atrasa a produção de naves do alvo em 6 ticks.", category: "industrial" },
-  { key: "roubo_recursos", name: "Roubo de Recursos", building: "sabInfiltracao", ticks: 8, plut: 18000, desc: "Rouba 15% dos recursos do alvo e destrói outros 15%.", category: "roubo" },
+  { key: "explosao_mina", name: "Explosão de Mina", building: "sabSistemasMineracao", ticks: 4, plut: 25000, desc: "Reduz a produção de recursos do alvo em 50% por 4 ticks.", category: "economica" },
+  { key: "blackout", name: "Blackout Industrial", building: "sabEquipeProducao", ticks: 4, plut: 20000, desc: "Paralisa a produção de naves do alvo por 4 ticks.", category: "industrial" },
+  { key: "roubo_recursos", name: "Roubo de Recursos", building: "sabInfiltracao", ticks: 8, plut: 18000, desc: "Rouba 10% dos recursos do alvo e destrói outros 10%.", category: "roubo" },
   { key: "vazamento", name: "Vazamento Radioativo", building: "sabEquipeMineracao", ticks: 10, plut: 90000, desc: "Reduz a produção do alvo em 75% por 6 ticks.", category: "economica" },
-  { key: "virus", name: "Vírus Industrial", building: "sabProducaoAvancada", ticks: 12, plut: 70000, desc: "Atrasa a produção de naves do alvo em 16 ticks.", category: "tech" },
+  { key: "virus", name: "Vírus Industrial", building: "sabProducaoAvancada", ticks: 12, plut: 70000, desc: "Paralisa a produção de naves do alvo por 10 ticks.", category: "tech" },
   { key: "forjar_ordem", name: "Forjar Ordem", building: "sabProducaoAvancada", ticks: 6, plut: 180000, desc: "Faz TODAS as frotas do alvo recuarem (até as que já estão defendendo).", category: "informacao" },
   { key: "roubo_tecnologia", name: "Roubo de Tecnologia", building: "sabAssimiladora", ticks: 16, plut: 150000, desc: "Copia uma tecnologia do alvo (ele NÃO perde a dele).", category: "tech" },
-  { key: "boatos", name: "Boatos", building: "sabRedeBoatos", ticks: 8, plut: 40000, desc: "Espalha rumores e derruba a moral do alvo em 30.", category: "informacao" },
-  { key: "intrigas", name: "Intrigas Internas", building: "sabIntrigas", ticks: 10, plut: 70000, desc: "Instala conflito interno: derruba a moral do alvo em 60.", category: "informacao" },
+  { key: "boatos", name: "Boatos", building: "sabRedeBoatos", ticks: 8, plut: 40000, desc: "Espalha rumores e derruba a moral do alvo em 25.", category: "informacao" },
+  { key: "intrigas", name: "Intrigas Internas", building: "sabIntrigas", ticks: 10, plut: 70000, desc: "Instala conflito interno: derruba a moral do alvo em 40.", category: "informacao" },
   { key: "suborno", name: "Suborno de Agentes", building: "sabSuborno", ticks: 12, plut: 380000, desc: "Reduz pela metade a contra-espionagem (CE) do alvo por 8 ticks (depois os agentes voltam).", category: "inteligencia" },
   { key: "isolamento", name: "Isolamento Militar", building: "sabIsolamento", ticks: 14, plut: 500000, desc: "Isola o alvo: ele não RECEBE defesa de aliados por 8 ticks.", category: "militar" },
 ];
@@ -124,6 +124,11 @@ export async function executeSabotage(saboteurPlanetId: string, target: { galaxy
   // em paralelo. Assim some o antigo spam de "Roubo de Recursos" em 9 alvos de uma vez.
   const pendente = await prisma.sabotageOrder.findFirst({ where: { saboteurPlanetId, key } });
   if (pendente) throw new Error(`Você já tem uma "${def.name}" em andamento — espere ela concluir pra lançar outra do mesmo tipo (use outra sabotagem enquanto isso).`);
+  // Teto GLOBAL: no máximo 2 sabotagens em andamento ao mesmo tempo por sabotador.
+  // Antes dava pra disparar 11 tipos diferentes de uma vez num alvo (muito over).
+  const SAB_MAX_PARALELO = 2;
+  const emAndamento = await prisma.sabotageOrder.count({ where: { saboteurPlanetId } });
+  if (emAndamento >= SAB_MAX_PARALELO) throw new Error(`Você já tem ${emAndamento} sabotagens em andamento (máx ${SAB_MAX_PARALELO}). Espere uma concluir (ou cancele) pra lançar outra.`);
 
   // Custo da operação: só PLUTONIUM, caro, pago AGORA (mesmo se a sabotagem falhar).
   if (me.plutonium < def.plut) throw new Error(`Plutonium insuficiente: a operação custa ${def.plut} (você tem ${me.plutonium})`);
@@ -227,7 +232,7 @@ async function applySabotageEffect(saboteurPlanetId: string, target: { galaxy: n
       detail = "-75% de produção por 6 ticks"; break;
     case "blackout":
     case "virus": {
-      const add = key === "virus" ? 16 : 6;
+      const add = key === "virus" ? 10 : 4;
       // PARALISA a linha de produção de naves por `add` ticks: as ordens que JÁ
       // estão em produção E as que o alvo colocar durante o congelamento. Efeito
       // prodfreeze acumula a janela (se já havia um freeze, estende). buildUnit lê
@@ -246,10 +251,19 @@ async function applySabotageEffect(saboteurPlanetId: string, target: { galaxy: n
       }
       detail = `linha de produção de naves paralisada por ${add} ticks`; break;
     }
+    case "boatos":
+      // Derruba a moral do alvo (boatos = -25). BUG antigo: não havia case, então a
+      // sabotagem cobrava plutônio e "dava certo" sem efeito nenhum. Agora aplica.
+      await addMorale(tgt.id, -25).catch(() => {});
+      detail = "moral do alvo caiu 25"; break;
+    case "intrigas":
+      // Conflito interno (-40 de moral). Mesmo bug do boatos: não tinha efeito.
+      await addMorale(tgt.id, -40).catch(() => {});
+      detail = "moral do alvo caiu 40"; break;
     case "roubo_recursos": {
-      // Rouba 15% dos recursos do alvo (vai pro saboteur) e destrói outros 15% (perda total
-      // de 30% do estoque do alvo). Mais forte: 8% era pouco pra valer a pena (pedido do FC).
-      const steal = { m: Math.floor(tgt.metalium * 0.15), c: Math.floor(tgt.carbonum * 0.15), p: Math.floor(tgt.plutonium * 0.15) };
+      // Rouba 10% dos recursos do alvo (vai pro saboteur) e destrói outros 10% (perda total
+      // de 20% do estoque do alvo). Era 15%+15%=30% — muito over num hit só.
+      const steal = { m: Math.floor(tgt.metalium * 0.10), c: Math.floor(tgt.carbonum * 0.10), p: Math.floor(tgt.plutonium * 0.10) };
       const lose = { m: steal.m * 2, c: steal.c * 2, p: steal.p * 2 }; // metade vai pro saboteur, metade é destruída
       await prisma.planet.update({ where: { id: tgt.id }, data: { metalium: { decrement: lose.m }, carbonum: { decrement: lose.c }, plutonium: { decrement: lose.p } } });
       await prisma.planet.update({ where: { id: saboteurPlanetId }, data: { metalium: { increment: steal.m }, carbonum: { increment: steal.c }, plutonium: { increment: steal.p } } }).catch(() => {});

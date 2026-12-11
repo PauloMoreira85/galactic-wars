@@ -95,13 +95,17 @@ export function spySuccessChance(attackerAE: number, targetCE: number, targetRoi
   // (roids/8) sem limite — alvo gordo de roids e 0 CE barrava quase tudo. Agora a
   // parcela passiva satura (máx ~15 de CE equivalente), então quem não investe em
   // contra-espionagem REAL fica vulnerável, e o AE do atacante volta a valer.
-  const PASSIVE_CAP = 15;
+  // Sabotagem é mais difícil que espionagem: defesa passiva por roids com teto MAIOR
+  // (um alvo gordo resiste mais, mesmo sem CE), CE pesa 2,5× e o teto de sucesso é 90%
+  // (não 95%). Isso tira o "over" — antes AE médio sabotava quase sempre quem não tinha
+  // CE. Espionagem segue com os valores antigos (cap 15, peso 1, teto 95%).
+  const PASSIVE_CAP = isSabotage ? 22 : 15;
   const passive = Math.min(PASSIVE_CAP, Math.max(0, targetRoids) / (ROIDS_POR_CE * 8));
   const ceScaled = ceRaw + passive;
   const a3 = ae ** 3;
   const c3 = ceScaled ** 3;
-  const weight = isSabotage ? 2 : 1; // sabotagem: CE pesa o dobro
+  const weight = isSabotage ? 2.5 : 1; // sabotagem: CE pesa 2,5× (espionagem: 1×)
   const chance = a3 / (a3 + weight * c3);
-  // Teto 95% (nunca certeza absoluta); piso 0 (defesa pode blindar quase tudo).
-  return Math.max(0, Math.min(0.95, chance));
+  const teto = isSabotage ? 0.90 : 0.95; // sabotagem nunca passa de 90%
+  return Math.max(0, Math.min(teto, chance));
 }
