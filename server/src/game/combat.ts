@@ -29,8 +29,18 @@ export function roidCapRate(atkScore: number, defScore: number): number {
   const cap = CAP_MAX * Math.sqrt(Math.max(1, defScore) / Math.max(1, atkScore));
   return Math.max(CAP_MIN, Math.min(CAP_MAX, cap));
 }
-// Mech: a assimilação CONSOME a assimiladora e é equilibrada por VALOR (custo),
-// não 1:1. Pra assimilar naves inimigas de valor V, gasta V em assimiladoras.
+// Mech: a assimilação CONSOME a assimiladora e é equilibrada por VALOR (custo).
+// ANTES era 1:1 (assimilar valor V custava V em assimiladoras), o que ficava PÉSSIMO:
+// uma Danu (54k) assimilando um Sekmet (28k) gastava 1 Danu inteira por alvo barato —
+// o Mech perdia ~2× o valor que ganhava, "não compensava" (reclamação do pessoal Mech:
+// "preciso de 5 NM pra cada Cr que me ataca"). Agora o custo em naves próprias é só uma
+// FRAÇÃO do valor assimilado (default 0.75), configurável por ASSIM_COST_FRAC.
+// Ex. 0.75: assimilar 28k de inimigo custa ~21k de Mech, não 54k (antes 1:1 = perder o
+// dobro). Buff moderado: o Mech ainda paga pra assimilar, mas deixa de ser prejuízo.
+const ASSIM_COST_FRAC = (() => {
+  const v = Number(process.env.ASSIM_COST_FRAC ?? "0.75");
+  return Number.isFinite(v) && v > 0 ? Math.min(1, v) : 0.75;
+})();
 
 // Carga de roids por roider ATIVO (não-paralisado): cada roider rouba `qarm`
 // roids (Quantidade de Armas da tabela). Ex.: Seth=1, Netuno=2, Thoth=3.
@@ -333,8 +343,10 @@ function fireAt(typeName: string, count: number, enemyActive: UnitMap, enemyLost
           const spent = g * tCost;
           valueBudget -= spent;
           if (selfActive && selfLost) {
-            // Arredonda pra CIMA: toda assimilação custa no mínimo 1 nave.
-            assimCost = Math.min(selfActive[typeName] ?? 0, Math.max(1, Math.ceil(spent / aCost)));
+            // Custo em naves próprias = FRAÇÃO (ASSIM_COST_FRAC) do valor assimilado,
+            // convertida em naves desta assimiladora. Arredonda pra CIMA (mín 1): toda
+            // assimilação ainda custa ao menos 1 nave, mas MUITO menos que o 1:1 antigo.
+            assimCost = Math.min(selfActive[typeName] ?? 0, Math.max(1, Math.ceil((spent * ASSIM_COST_FRAC) / aCost)));
             selfActive[typeName] = (selfActive[typeName] ?? 0) - assimCost;
             selfLost[typeName] = (selfLost[typeName] ?? 0) + assimCost;
           }

@@ -7,6 +7,9 @@
 window.G = window.G || {};
 
 G.BATTLE_TICKS = 3;
+// Custo da assimilação em naves próprias = FRAÇÃO do valor assimilado (paridade com o
+// server ASSIM_COST_FRAC). Antes era 1:1 e o Mech perdia ~o dobro do valor que ganhava.
+G.ASSIM_COST_FRAC = 0.75;
 G.roidCapRate = (atkScore, defScore) => Math.max(0.05, Math.min(0.15, 0.15 * Math.sqrt(Math.max(1, defScore) / Math.max(1, atkScore))));
 
 // Um tipo de nave dispara. Retorna o log de efeitos (para relatório e visualizador).
@@ -67,7 +70,7 @@ G._fireAt = (typeName, count, enemyActive, enemyLost, enemyPem, side, assimOut, 
         if (g > 0) {
           assimOut[t] = (assimOut[t] || 0) + g;
           const spent = g * tCost; budget -= spent;
-          assimCost = Math.min(selfActive[typeName] || 0, Math.max(1, Math.ceil(spent / aCost)));
+          assimCost = Math.min(selfActive[typeName] || 0, Math.max(1, Math.ceil((spent * G.ASSIM_COST_FRAC) / aCost)));
           selfActive[typeName] = (selfActive[typeName] || 0) - assimCost;
           selfLost[typeName] = (selfLost[typeName] || 0) + assimCost;
         }
