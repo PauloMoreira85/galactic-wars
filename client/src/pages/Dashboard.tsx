@@ -2,6 +2,7 @@ import { useEffect, useState, Fragment } from "react";
 import { api, clearToken, IS_RUR, MAIN_URL, RUR_URL, CAMPANHA_URL, REFRESH_MS, type PlanetView, type Resource, type TechItem, type UnitItem } from "../api";
 import { CoordNavContext, CoordLink } from "../components/CoordLink";
 import { InfoHint } from "../components/InfoHint";
+import { VersionBadge } from "../components/VersionBadge";
 import { Galaxy } from "./Galaxy";
 import { Missoes } from "./Missoes";
 import { Trafego } from "./Trafego";
@@ -1273,6 +1274,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
           <div className="lightbox-cap">{zoom.alt}</div>
         </div>
       )}
+      <VersionBadge />
     </div>
     </CoordNavContext.Provider>
   );

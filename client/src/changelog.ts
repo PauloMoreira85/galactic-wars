@@ -1,0 +1,32 @@
+// ===== Histórico de versões do Galactic War =====
+// FONTE ÚNICA da versão e do changelog. Pra lançar uma atualização: adicione uma nova
+// entrada NO TOPO do array (a primeira é sempre a "atual") e descreva o que mudou.
+//
+// Versão: MAJOR.MINOR.PATCH
+//   PATCH = correção/ajuste pequeno · MINOR = feature nova · MAJOR = mudança grande/round.
+
+export interface ChangelogEntry {
+  version: string;   // "1.4.0"
+  date: string;      // "2026-12-11" (ISO; exibido formatado)
+  title?: string;    // título curto opcional da release
+  changes: string[]; // lista do que mudou (1 linha cada)
+}
+
+export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: "1.4.0",
+    date: "2026-12-11",
+    title: "Balanceamento do Mech + avisos",
+    changes: [
+      "c-Mech: assimilação ficou mais barata — assimilar passa a custar só uma fração do valor em naves próprias (antes o Mech perdia quase o dobro do que ganhava).",
+      "RUR: o aviso de fim de round agora mostra o horário (HH:MM) em que o próximo round começa.",
+      "Naves invisíveis (Rakshasa) não vazam mais a quantidade na defesa (tráfego de aliança e notícias).",
+      "Relatório de defesa (sem combate) mostra todas as naves que defenderam o planeta, e 1 registro por planeta (não 1 por frota).",
+      "Correção: combate deixava 1 nave inimiga sobreviver por erro de arredondamento (ex.: 'sem vencedor').",
+      "Sabotagem (Blackout/Vírus Industrial): agora paralisa de verdade a linha de produção, inclusive naves colocadas depois.",
+      "Sabotagens ativas aparecem na tela do planeta enquanto o efeito dura; o alvo também é avisado durante uma sabotagem em andamento.",
+    ],
+  },
+];
+
+export const CURRENT_VERSION = CHANGELOG[0].version;
