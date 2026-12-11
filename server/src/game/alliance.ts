@@ -574,7 +574,11 @@ export async function allianceFleetsView(planetId: string) {
   // Frota falsa (fake) não aparece — é finta, ninguém sabe que é falsa.
   const enemyOwners = await prisma.planet.findMany({ where: { id: { in: [...new Set(incoming.map((f) => f.ownerPlanetId))] } }, select: { id: true, name: true, galaxy: true, system: true, slot: true } });
   const eById = new Map(enemyOwners.map((p) => [p.id, p]));
-  const attacks = incoming.filter((f) => !f.fake && memberCoords.has(`${f.targetGalaxy}:${f.targetSystem}:${f.targetSlot}`)).map((f) => {
+  // Fintas (fake) APARECEM no tráfego da aliança — igual ao Tráfego da galáxia. O defensor
+  // precisa ver toda frota chegando pra decidir se defende; esconder a finta tira a
+  // estratégia de atacar fake. (A finta ainda não denuncia que é falsa: naves invisíveis
+  // zeram no radar via radarVisibleCount, exatamente como numa frota real.)
+  const attacks = incoming.filter((f) => memberCoords.has(`${f.targetGalaxy}:${f.targetSystem}:${f.targetSlot}`)).map((f) => {
     const atk = eById.get(f.ownerPlanetId);
     return {
       attacker: atk?.name ?? "?", attackerCoords: atk ? `${atk.galaxy}:${atk.system}:${atk.slot}` : "?",
@@ -600,7 +604,9 @@ export async function allianceFleetsView(planetId: string) {
   const trafOwners = await prisma.planet.findMany({ where: { id: { in: trafOwnerIds } }, select: { id: true, name: true, galaxy: true, system: true, slot: true, user: { select: { username: true } } } });
   const trafOwnerById = new Map(trafOwners.map((p) => [p.id, p]));
   const traffic = arriving
-    .filter((f) => !f.fake && memberCoords.has(`${f.targetGalaxy}:${f.targetSystem}:${f.targetSlot}`))
+    // Fintas incluídas (ver nota em `attacks`): o tráfego da aliança mostra as mesmas
+    // frotas do Tráfego da galáxia, fintas inclusive.
+    .filter((f) => memberCoords.has(`${f.targetGalaxy}:${f.targetSystem}:${f.targetSlot}`))
     .map((f) => {
       const o = trafOwnerById.get(f.ownerPlanetId);
       const tgt = planets.find((p) => coordOf(p) === `${f.targetGalaxy}:${f.targetSystem}:${f.targetSlot}`);
