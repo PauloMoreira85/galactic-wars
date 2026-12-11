@@ -132,9 +132,10 @@ function useRoundStatus(view: PlanetView | null) {
   if (now < start) return { label: "Começa em", time: fmtDur(Math.floor((start - now) / 1000)) };
   if (now < end) return { label: "Termina em", time: fmtDur(Math.floor((end - now) / 1000)) };
   // Round encerrado: conta pro próximo início agendado (o servidor calcula —
-  // respeita 1 ou vários rounds por dia).
+  // respeita 1 ou vários rounds por dia). `at` = horário absoluto HH:MM (Brasília).
   const next = view.game.nextRoundStartAt ? new Date(view.game.nextRoundStartAt).getTime() : start + 24 * 3600 * 1000;
-  return { label: "Próximo round", time: fmtDur(Math.floor((next - now) / 1000)) };
+  const at = new Date(next).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
+  return { label: "Próximo round", time: fmtDur(Math.floor((next - now) / 1000)), at, ended: true };
 }
 
 type Section = "planeta" | "missoes" | "galaxia" | "frotas" | "trafego" | "tecnologia" | "naves" | "recursos" | "combates" | "votacao" | "cargoCG" | "cargoME" | "cargoMG" | "cargoMD" | "economia" | "noticias" | "aliancas" | "ranking" | "associados" | "preferencias" | "forum" | "forumgalaxia" | "chat" | "chatGalaxia" | "chatAlianca" | "chatAtaque" | "mensagens" | "sabotagem" | "intel" | "enquetes" | "museu";
@@ -727,7 +728,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
       <main className={`content sec-${section}`}>
         {game.roundEnded && (
           <div className="panel round-ended">
-            🏆 <b>Round encerrado!</b>{ranking[0] && <> Campeão: <b>{ranking[0].username}</b> — {ranking[0].planet} (<CoordLink c={ranking[0].coords} />)</>}. As ações estão congeladas.{roundStatus ? <> Próximo round em <b>{roundStatus.time}</b>.</> : " Aguarde o próximo round."}
+            🏆 <b>Round encerrado!</b>{ranking[0] && <> Campeão: <b>{ranking[0].username}</b> — {ranking[0].planet} (<CoordLink c={ranking[0].coords} />)</>}. As ações estão congeladas.{roundStatus ? <> Próximo round começa às <b>{(roundStatus as any).at}</b> (em <b>{roundStatus.time}</b>).</> : " Aguarde o próximo round."}
           </div>
         )}
 
