@@ -1113,3 +1113,29 @@ td { font-family: var(--mono); }
 @media (max-width: 760px) {
   .version-badge { right: 8px; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
 }
+
+/* ===== Barra de PARCEIROS (rodapé compacto, logos em linha) ===== */
+.partners-bar {
+  margin-top: 28px; padding: 14px 16px; border-top: 1px solid var(--border);
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+}
+.partners-label {
+  font-size: 10px; text-transform: uppercase; letter-spacing: 2px; color: var(--muted);
+}
+.partners-row {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px;
+}
+.partner-logo {
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 6px 10px; background: rgba(255,255,255,0.04); border: 1px solid var(--border);
+  border-radius: 8px; cursor: pointer; transition: border-color .15s, box-shadow .15s, opacity .15s;
+  opacity: 0.9;
+}
+.partner-logo:hover { opacity: 1; border-color: var(--accent); box-shadow: 0 0 14px var(--glow); }
+.partner-logo img {
+  display: block; height: 36px; width: auto; max-width: 200px; object-fit: contain; border-radius: 4px;
+}
+@media (max-width: 760px) {
+  .partners-bar { margin-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); } /* acima da barra de atalhos no jogo */
+  .partner-logo img { height: 30px; max-width: 150px; }
+}

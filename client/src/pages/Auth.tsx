@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, setToken, IS_RUR, MAIN_URL, RUR_URL, DISCORD_URL, type RaceInfo } from "../api";
+import { AdBanner } from "../components/AdBanner";
 
 // /jogar enxuta: a apresentação (o que é o jogo, como jogar, raças) agora vive na
 // landing (/landing). Aqui é só o card de login/cadastro no topo, com um resumo
@@ -209,6 +210,8 @@ export function Auth({ onAuthed }: { onAuthed: () => void }) {
         Galactic War · {new Date().getFullYear()}
         {DISCORD_URL && <> · <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" className="link">Discord</a></>}
       </div>
+
+      <AdBanner variant="partners" placement="cadastro" />
     </div>
   );
 }

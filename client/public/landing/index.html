@@ -251,6 +251,14 @@ footer h4{font-family:var(--f-head);text-transform:uppercase;letter-spacing:.14e
 footer a{display:block;color:var(--muted);text-decoration:none;padding:4px 0}
 footer a:hover{color:var(--text-hi)}
 footer small{color:var(--muted);display:block;margin-top:14px;font-size:13px}
+/* barra de parceiros */
+.partners-bar{margin-top:30px;padding-top:18px;border-top:1px solid rgba(120,160,255,.14);display:flex;flex-direction:column;align-items:center;gap:10px}
+.partners-label{font-size:10px;text-transform:uppercase;letter-spacing:.2em;color:var(--muted)}
+.partners-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px}
+.partner-logo{display:inline-flex;align-items:center;justify-content:center;padding:6px 10px;background:rgba(255,255,255,.04);border:1px solid rgba(120,160,255,.14);border-radius:8px;cursor:pointer;opacity:.9;transition:border-color .15s,opacity .15s}
+.partner-logo:hover{opacity:1;border-color:var(--cyan)}
+.partner-logo img{display:block;height:36px;width:auto;max-width:200px;object-fit:contain;border-radius:4px}
+@media(max-width:760px){.partner-logo img{height:30px;max-width:150px}}
 /* sticky mobile cta */
 .sticky{position:fixed;left:12px;right:12px;bottom:12px;z-index:30;display:none;transform:translateY(140%);transition:transform .3s}
 .sticky.show{transform:none}
@@ -694,6 +702,11 @@ body.vid-open{overflow:hidden}
     <div><h4>Jogo</h4><a href="https://galacticwar.com.br/">galacticwar.com.br</a><a href="https://rur.galacticwar.com.br/jogar?tab=cadastro">RUR — Round Ultra-Rápido</a><a href="https://forum.galacticwar.com.br/">Fórum</a></div>
     <div><h4>Comunidade</h4><a href="https://chat.whatsapp.com/Jsk9vvRbLHs41oSG8YWSkT" target="_blank" rel="noopener">Grupo de WhatsApp</a><a href="#">Instagram @galacticwar_br</a><a href="#">Facebook</a></div>
   </div>
+  <!-- Barra de parceiros (preenchida via API /api/ads). Some se não houver anúncios. -->
+  <div class="partners-bar" id="partners-bar" hidden>
+    <span class="partners-label">Parceiros do jogo · Publicidade</span>
+    <div class="partners-row" id="partners-row"></div>
+  </div>
 </footer>
 <div class="vid-modal" id="vid-modal" hidden role="dialog" aria-modal="true" aria-labelledby="vid-title">
   <div class="vid-dialog">
@@ -871,6 +884,28 @@ const VID_BASE="https://galacticwar.com.br/art/videos/raca-";
 /* sticky cta */
 const hero=$('.hero'),st=$('#sticky');
 new IntersectionObserver(([e])=>st.classList.toggle('show',!e.isIntersecting),{threshold:0}).observe(hero);
+
+/* barra de parceiros: busca os anúncios da API (mesma origem) e monta as logos.
+   Marque os parceiros como placement "todas" no admin pra aparecerem aqui também. */
+(function(){
+  var bar=document.getElementById('partners-bar'), row=document.getElementById('partners-row');
+  if(!bar||!row) return;
+  fetch('/api/ads?placement=landing').then(function(r){return r.json()}).then(function(d){
+    var ads=(d&&d.ads)||[]; if(!ads.length) return;
+    ads.forEach(function(ad){
+      var b=document.createElement('button'); b.className='partner-logo'; b.type='button';
+      b.title=ad.caption||ad.title||'';
+      var img=document.createElement('img'); img.src=ad.imageUrl; img.alt=ad.title||''; img.loading='lazy';
+      b.appendChild(img);
+      b.addEventListener('click',function(){
+        fetch('/api/ads/'+ad.id+'/click',{method:'POST'}).catch(function(){});
+        window.open(ad.linkUrl,'_blank','noopener,noreferrer');
+      });
+      row.appendChild(b);
+    });
+    bar.hidden=false;
+  }).catch(function(){});
+})();
 </script>
 </body>
 </html>

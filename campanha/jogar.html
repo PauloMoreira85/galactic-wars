@@ -8,7 +8,7 @@
   <!-- BUMP ao mudar QUALQUER js/css da campanha: invalida o cache do navegador de
        TODOS os arquivos de uma vez. Senão o jogador fica com build antiga em cache
        (ex.: combat.js com o bug de arredondamento já corrigido no disco). -->
-  <script>window.GW_BUILD = "20261211a";</script>
+  <script>window.GW_BUILD = "20261211b";</script>
   <script>
   (function(){
     var v = "?v=" + window.GW_BUILD;
@@ -18,10 +18,45 @@
     });
   })();
   </script>
+  <style>
+    /* Barra de parceiros (rodapé) — mesma identidade das outras telas do jogo. */
+    #partners-bar{margin:28px auto 24px;max-width:960px;padding:14px 16px;border-top:1px solid rgba(120,160,255,.14);display:flex;flex-direction:column;align-items:center;gap:10px}
+    #partners-bar .plabel{font:600 10px/1 system-ui,sans-serif;text-transform:uppercase;letter-spacing:.2em;color:#8792ad}
+    #partners-bar .prow{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px}
+    #partners-bar .plogo{display:inline-flex;align-items:center;justify-content:center;padding:6px 10px;background:rgba(255,255,255,.04);border:1px solid rgba(120,160,255,.14);border-radius:8px;cursor:pointer;opacity:.9;transition:border-color .15s,opacity .15s}
+    #partners-bar .plogo:hover{opacity:1;border-color:#4fd0ff}
+    #partners-bar .plogo img{display:block;height:36px;width:auto;max-width:200px;object-fit:contain;border-radius:4px}
+    @media(max-width:760px){#partners-bar .plogo img{height:30px;max-width:150px}}
+  </style>
 </head>
 <body>
   <div id="app"></div>
   <div id="toasts"></div>
+  <!-- Barra de parceiros: busca da API do jogo principal (CORS liberado). Some sem anúncios. -->
+  <div id="partners-bar" hidden>
+    <span class="plabel">Parceiros do jogo · Publicidade</span>
+    <div class="prow" id="partners-row"></div>
+  </div>
+  <script>
+  (function(){
+    var API = "https://galacticwar.com.br/api";
+    var bar = document.getElementById('partners-bar'), row = document.getElementById('partners-row');
+    fetch(API + '/ads?placement=landing').then(function(r){return r.json()}).then(function(d){
+      var ads = (d && d.ads) || []; if(!ads.length) return;
+      ads.forEach(function(ad){
+        var b = document.createElement('button'); b.className='plogo'; b.type='button'; b.title = ad.caption || ad.title || '';
+        var img = document.createElement('img'); img.src = ad.imageUrl; img.alt = ad.title || ''; img.loading = 'lazy';
+        b.appendChild(img);
+        b.addEventListener('click', function(){
+          fetch(API + '/ads/' + ad.id + '/click', {method:'POST'}).catch(function(){});
+          window.open(ad.linkUrl, '_blank', 'noopener,noreferrer');
+        });
+        row.appendChild(b);
+      });
+      bar.hidden = false;
+    }).catch(function(){});
+  })();
+  </script>
   <script>
   (function(){
     var v = "?v=" + window.GW_BUILD;

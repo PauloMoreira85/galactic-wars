@@ -3,10 +3,14 @@ import { api, type Ad, type AdPlacement } from "../api";
 
 const CONTACT = "mailto:contato@galacticwar.com.br?subject=Patroc%C3%ADnio%20Galactic%20Wars";
 
-// Banner de anunciantes. variant "stack" (landing, vertical) ou "strip" (faixa no jogo).
-// placement filtra os anúncios pelo local. Sem anúncios: na landing mostra o
-// convite "seu anúncio aqui"; nos demais lugares some.
-export function AdBanner({ variant = "strip", label = true, placement }: { variant?: "stack" | "strip"; label?: boolean; placement?: AdPlacement }) {
+// Banner de anunciantes. variant:
+//   "stack"    = blocos grandes verticais (landing antiga)
+//   "strip"    = faixa larga no jogo
+//   "partners" = BARRA DE PARCEIROS compacta no rodapé (logos pequenas em linha) —
+//                aparece em todas as telas (landing, login, jogo). É a recomendada.
+// placement filtra os anúncios pelo local. Sem anúncios: só o variant "stack" mostra o
+// convite "seu anúncio aqui"; nos demais some.
+export function AdBanner({ variant = "strip", label = true, placement }: { variant?: "stack" | "strip" | "partners"; label?: boolean; placement?: AdPlacement }) {
   const [ads, setAds] = useState<Ad[]>([]);
   useEffect(() => { api.ads(placement).then((d) => setAds(d.ads)).catch(() => {}); }, [placement]);
 
@@ -21,6 +25,22 @@ export function AdBanner({ variant = "strip", label = true, placement }: { varia
   }
 
   const open = (ad: Ad) => { api.adClick(ad.id); window.open(ad.linkUrl, "_blank", "noopener,noreferrer"); };
+
+  // Barra de parceiros: rodapé discreto, logos pequenas em linha, uma legenda só.
+  if (variant === "partners") {
+    return (
+      <div className="partners-bar">
+        <span className="partners-label">Parceiros do jogo · Publicidade</span>
+        <div className="partners-row">
+          {ads.map((ad) => (
+            <button key={ad.id} type="button" className="partner-logo" title={ad.caption || ad.title} onClick={() => open(ad)}>
+              <img src={ad.imageUrl} alt={ad.title} loading="lazy" />
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={`ads ads-${variant}`}>
