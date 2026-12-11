@@ -14,6 +14,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.5.0",
+    date: "2026-12-11",
+    title: "Parceiros + rebalanceamento das sabotagens",
+    changes: [
+      "Nova barra de parceiros no rodapé de todas as telas (landing, login, jogo e campanha).",
+      "Sabotagens rebalanceadas (estavam fortes demais): mais difíceis contra quem não tem contra-espionagem, e a CE do alvo protege muito mais.",
+      "Agora você só pode ter 2 sabotagens em andamento ao mesmo tempo (antes dava pra mandar todas de uma vez num alvo só).",
+      "Efeitos reduzidos: Vírus Industrial paralisa 10 ticks (era 16), Roubo de Recursos tira 20% (era 30%); Blackout e Explosão de Mina ficaram mais caros.",
+      "Correção: Boatos e Intrigas Internas não derrubavam moral nenhuma (cobravam e não faziam efeito) — agora funcionam.",
+    ],
+  },
+  {
     version: "1.4.0",
     date: "2026-12-11",
     title: "Balanceamento do Mech + avisos",
