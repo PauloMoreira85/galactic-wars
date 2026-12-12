@@ -14,6 +14,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.6.1",
+    date: "2026-12-12",
+    title: "Correção: roiders paralisados + destruídos",
+    changes: [
+      "Combate: ao destruir naves, abate primeiro as ATIVAS e depois as paralisadas (PEM). Agora PEM + destruição somados zeram os roiders — não sobra roider ativo roubando quando o total paralisado + destruído cobre a frota toda.",
+    ],
+  },
+  {
     version: "1.6.0",
     date: "2026-12-12",
     title: "Governo, combate e inteligência",

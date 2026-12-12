@@ -331,11 +331,14 @@ function fireAt(typeName: string, count: number, enemyActive: UnitMap, enemyLost
         const needed = poolLeft > 0 ? shotsT : (killed * T.fusel) / (cma * pfog);
         usefulShots += Math.min(shotsT, needed);
       }
-      // Abate primeiro as PARALISADAS (indefesas), depois as ativas.
-      const killPem = Math.min(enemyPem[t] || 0, killed);
-      if (killPem > 0) enemyPem[t] -= killPem;
-      const killAct = killed - killPem;
+      // Abate primeiro as ATIVAS (as que ainda lutam/roubam), depois as paralisadas.
+      // Assim PEM + destruição somados zeram os roiders ativos (ex.: 202 PEM + 32
+      // destruídas em 227 Besouros → 0 ativo pra roubar), em vez de preservar ativos
+      // abatendo só as indefesas. (pedido: nave paralisada+destruída não sobra roiders.)
+      const killAct = Math.min(enemyActive[t] || 0, killed);
       if (killAct > 0) enemyActive[t] -= killAct;
+      const killPem = killed - killAct;
+      if (killPem > 0) enemyPem[t] = (enemyPem[t] || 0) - killPem;
       enemyLost[t] = (enemyLost[t] || 0) + killed;
       // Mech: das naves que ABATE, assimila as que couberem no orçamento de VALOR
       // (luta pelo Mech a partir do próximo tick). Gasta assimiladoras de valor
