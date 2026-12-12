@@ -548,6 +548,8 @@ export const api = {
         defenders?: { name: string; coords?: string; ships: number; you?: boolean }[];
         aUnused?: { name: string; count: number }[];
         dUnused?: { name: string; count: number }[];
+        aScoreLost?: number; // pontos perdidos pelo lado atacante neste combate
+        dScoreLost?: number; // pontos perdidos pelo lado defensor neste combate
         assimByDefense?: { name: string; count: number }[];
         assimByAttacker?: { name: string; count: number }[];
         assimByYouDefender?: { name: string; count: number }[]; // sua parcela (defesa com aliados)

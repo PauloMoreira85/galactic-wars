@@ -86,7 +86,11 @@ interface BattleState {
   atkInit: UnitMap; defInit: UnitMap;
   aActive: UnitMap; dActive: UnitMap; // podem atirar
   aLost: UnitMap; dLost: UnitMap;     // destruídas
-  aPem: UnitMap; dPem: UnitMap;       // paralisadas (sobrevivem)
+  aPem: UnitMap; dPem: UnitMap;       // paralisadas que SOBREVIVERAM (estado p/ mecânica)
+  // PEM TOTAL aplicada no tick — NÃO decrementa quando a nave paralisada é destruída
+  // depois. O relatório mostra isto na coluna PEM (pedido: "marcar TODAS as paralisadas"),
+  // enquanto a mecânica (survivors) usa aPem/dPem (as que sobraram vivas).
+  aPemHit?: UnitMap; dPemHit?: UnitMap;
   rate: number;
   // Quem compõe a defesa: "base" (planeta + frotas idle do dono) + cada frota de
   // GUARNIÇÃO (reforço de aliado). Usado pra devolver sobreviventes a cada um.
@@ -222,7 +226,7 @@ function assimiShareByContributor(
 // surtiram efeito). O excedente (count − usadas) são naves que "sobraram sem atirar":
 // ex.: 100 Osíris precisam só de poucas pra paralisar 2 Perseu — o resto sobra.
 // Retorna 0 se não havia arma ou alvo (nenhuma foi usada).
-function fireAt(typeName: string, count: number, enemyActive: UnitMap, enemyLost: UnitMap, enemyPem: UnitMap, log?: LogEvent[], side?: "a" | "d", assimOut?: UnitMap, selfActive?: UnitMap, selfLost?: UnitMap, fogoMult = 1): number {
+function fireAt(typeName: string, count: number, enemyActive: UnitMap, enemyLost: UnitMap, enemyPem: UnitMap, log?: LogEvent[], side?: "a" | "d", assimOut?: UnitMap, selfActive?: UnitMap, selfLost?: UnitMap, fogoMult = 1, enemyPemHit?: UnitMap): number {
   const A = unitByName(typeName);
   if (!A || A.qarm <= 0 || count <= 0) return 0;
   // Bônus da RAINHA (nave-mãe Insecta): +20% de poder de fogo pras naves Insecta
@@ -302,6 +306,8 @@ function fireAt(typeName: string, count: number, enemyActive: UnitMap, enemyLost
       const hit = Math.max(0, (100 - T.rp) / 100); // RP = chance de resistir
       const par = Math.min(enemyActive[t], Math.floor(shotsT * hit));
       enemyActive[t] -= par; enemyPem[t] = (enemyPem[t] || 0) + par;
+      // PEM total do tick (não decrementa quando a nave morre depois) — p/ relatório.
+      if (enemyPemHit && par > 0) enemyPemHit[t] = (enemyPemHit[t] || 0) + par;
       // Tiros que o alvo absorve = tiros pra paralisar TODAS as ativas (capacidade),
       // limitado aos tiros alocados a este alvo. Se sobrou alvo, todos os tiros foram úteis.
       if (hit > 0) {
@@ -381,8 +387,8 @@ function oneRound(st: BattleState, firedA?: UnitMap, firedD?: UnitMap): { aAssim
     const me = f.side === "a" ? st.aActive : st.dActive;
     if ((me[f.type] || 0) <= 0) continue; // pode ter sido destruída/paralisada antes de atirar
     const usadas = f.side === "a"
-      ? fireAt(f.type, me[f.type], st.dActive, st.dLost, st.dPem, st.log, "a", aAssim, st.aActive, st.aLost, aFogo)
-      : fireAt(f.type, me[f.type], st.aActive, st.aLost, st.aPem, st.log, "d", dAssim, st.dActive, st.dLost, dFogo);
+      ? fireAt(f.type, me[f.type], st.dActive, st.dLost, st.dPem, st.log, "a", aAssim, st.aActive, st.aLost, aFogo, (st.dPemHit ??= {}))
+      : fireAt(f.type, me[f.type], st.aActive, st.aLost, st.aPem, st.log, "d", dAssim, st.dActive, st.dLost, dFogo, (st.aPemHit ??= {}));
     // Acumula quantas naves deste tipo FORAM USADAS (tiros surtiram efeito) neste tick.
     // O excedente (vivas − usadas) = "sobraram sem atirar".
     if (usadas > 0) { const acc = f.side === "a" ? firedA : firedD; if (acc) acc[f.type] = (acc[f.type] || 0) + usadas; }
@@ -464,8 +470,10 @@ export function simulateCombat(attacker0: UnitMap, defender0: UnitMap, ticks = B
     const aScoreAfter = fleetScore(aSurv), dScoreAfter = fleetScore(dSurv);
     out.push({
       tick: t,
-      attacker: rowsOf(st.atkInit, st.aLost, st.aPem, dAssim, aSurv),
-      defender: rowsOf(st.defInit, st.dLost, st.dPem, aAssim, dSurv),
+      // Coluna PEM = PEM TOTAL do tick (inclui as paralisadas que morreram depois);
+      // survivors já veio certo de survivors() usando a PEM viva.
+      attacker: rowsOf(st.atkInit, st.aLost, st.aPemHit ?? st.aPem, dAssim, aSurv),
+      defender: rowsOf(st.defInit, st.dLost, st.dPemHit ?? st.dPem, aAssim, dSurv),
       aBefore: totalUnits(st.atkInit), dBefore: totalUnits(st.defInit),
       aAfter: totalUnits(aSurv), dAfter: totalUnits(dSurv),
       aScoreBefore, dScoreBefore, aScoreAfter, dScoreAfter,
@@ -765,16 +773,19 @@ export async function resolveSiege(target: { galaxy: number; system: number; slo
   const caps = atkContribs.map((c) => ({ id: c.id, cap: raidCapacity(aDist[c.id] ?? {}) }));
 
   // Linhas do relatório (combinado): antes = init do tick, perdas/pem = desta rodada.
+  // `pemLive` = PEM que sobrou viva (p/ survivors); `pemHit` = PEM TOTAL aplicada no tick
+  // (inclui as que foram destruídas depois) — é o que a coluna PEM mostra. Survivors
+  // continua = before − lost − pemLive (a conta certa; as mortas já estão em lost).
   const initKeys = Array.from(new Set([...Object.keys(st.atkInit), ...Object.keys(st.defInit)]));
-  const rows = (before: UnitMap, lost: UnitMap, pem: UnitMap, assim: UnitMap) =>
-    initKeys.map((n) => ({ name: n, before: before[n] || 0, lost: lost[n] || 0, pem: pem[n] || 0, assim: assim[n] ?? 0, survivors: Math.max(0, (before[n] || 0) - (lost[n] || 0) - (pem[n] || 0)) }))
+  const rows = (before: UnitMap, lost: UnitMap, pemLive: UnitMap, pemHit: UnitMap | undefined, assim: UnitMap) =>
+    initKeys.map((n) => ({ name: n, before: before[n] || 0, lost: lost[n] || 0, pem: (pemHit ?? pemLive)[n] || 0, assim: assim[n] ?? 0, survivors: Math.max(0, (before[n] || 0) - (lost[n] || 0) - (pemLive[n] || 0)) }))
       .filter((r) => r.before > 0 || r.lost > 0 || r.pem > 0);
   const raidRows = Object.keys(st.aActive).filter((n) => st.aActive[n] > 0 && roiderCargo(n) > 0)
     .map((n) => ({ name: n, active: st.aActive[n], cargo: roiderCargo(n), capacity: st.aActive[n] * roiderCargo(n) }));
   const baseReport = {
     defenderRace: raceTable(raceOf(def.user.race)),
-    attacker: rows(st.atkInit, st.aLost, st.aPem, dAssim),
-    defender: rows(st.defInit, st.dLost, st.dPem, aAssim),
+    attacker: rows(st.atkInit, st.aLost, st.aPem, st.aPemHit, dAssim),
+    defender: rows(st.defInit, st.dLost, st.dPem, st.dPemHit, aAssim),
     captured: roundCap,
     // capturedByRes = TOTAL que saiu do alvo neste tick (todos os atacantes). A coluna
     // "Perdidos" (do alvo) usa isto; "Sua captura" usa `captured` (a parcela do leitor,
@@ -791,6 +802,10 @@ export async function resolveSiege(target: { galaxy: number; system: number; slo
     assimByDefense: Object.entries(dAssim).filter(([, q]) => q > 0).map(([name, count]) => ({ name, count })),
     assimByAttacker: Object.entries(aAssim).filter(([, q]) => q > 0).map(([name, count]) => ({ name, count })),
     aUnused, dUnused, // naves que sobraram sem atirar, por lado
+    // Pontos perdidos por lado neste combate = pontuação das naves ANTES menos a das
+    // sobreviventes (naves destruídas; paralisadas que sobrevivem não perdem pontos).
+    aScoreLost: Math.round(fleetScore(st.atkInit) - fleetScore(survivors(st.aActive, st.aPem))),
+    dScoreLost: Math.round(fleetScore(st.defInit) - fleetScore(survivors(st.dActive, st.dPem))),
     // "Suas naves" do DONO DA BASE defensora = só a frota dele (base + idle dele), não o
     // lado defensor inteiro com aliados. O atacante que lê usa o próprio lado (atacante).
     yourSide: yourSideRows(baseOwnerIds),

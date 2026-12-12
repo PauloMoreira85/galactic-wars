@@ -81,6 +81,14 @@ export function Combats() {
     // campo repetem o lado do leitor (comportamento anterior).
     const yourMap = d.yourSide ? new Map<string, Row>(d.yourSide.map((r) => [r.name, r])) : null;
     const names = Array.from(new Set([...d.defender.map((r) => r.name), ...d.attacker.map((r) => r.name)]));
+    // Totais do rodapé: soma de naves de cada lado (antes do combate, abatidas e PEM).
+    const sumRows = (rows: Row[]) => rows.reduce(
+      (a, r) => ({ before: a.before + r.before, lost: a.lost + r.lost, pem: a.pem + r.pem }),
+      { before: 0, lost: 0, pem: 0 },
+    );
+    const defTot = sumRows(d.defender);
+    const atkTot = sumRows(d.attacker);
+    const yourTot = sumRows(d.yourSide ?? ((d.allyDefense ? true : !iAmAtk) ? d.defender : d.attacker));
     const cell = (r?: Row) => r
       ? <><td>{fmt(r.before)}</td><td style={{ color: r.lost > 0 ? "var(--danger)" : undefined }}>{fmt(r.lost)}{r.assim > 0 && <span title="dessas perdas, quantas foram assimiladas pelo inimigo" style={{ color: "var(--accent)" }}> ({fmt(r.assim)})</span>}</td><td style={{ color: r.pem > 0 ? "var(--plutonium)" : undefined }}>{r.pem ? fmt(r.pem) : "—"}</td></>
       : <><td className="fg-zero">·</td><td className="fg-zero">·</td><td className="fg-zero">·</td></>;
@@ -148,6 +156,19 @@ export function Combats() {
                   const isYou = d.allyDefense ? x.name === detail.defenderName : x.you;
                   return <div key={i}><b style={{ color: isYou ? "var(--accent)" : "var(--carbonum)" }}>{x.name}</b>{x.coords ? <span className="roid-count"> (<CoordLink c={x.coords} />)</span> : null} <span className="roid-count">{isYou ? "(você) " : "· aliado "}{fmt(x.ships)} naves</span></div>;
                 })}
+              </div>
+            </div>
+          )}
+          {/* Pontos perdidos por lado (pontuação das naves destruídas neste combate). */}
+          {(d.aScoreLost != null || d.dScoreLost != null) && (
+            <div style={{ display: "flex", gap: 24, flexWrap: "wrap", marginTop: 10, borderTop: "1px solid var(--border)", paddingTop: 10 }}>
+              <div>
+                <div className="roid-count">💥 Pontos perdidos — ataque</div>
+                <div style={{ color: (d.aScoreLost ?? 0) > 0 ? "var(--danger)" : "var(--text)", fontWeight: 700 }}>{fmt(Math.round(d.aScoreLost ?? 0))}</div>
+              </div>
+              <div>
+                <div className="roid-count">💥 Pontos perdidos — defesa</div>
+                <div style={{ color: (d.dScoreLost ?? 0) > 0 ? "var(--danger)" : "var(--text)", fontWeight: 700 }}>{fmt(Math.round(d.dScoreLost ?? 0))}</div>
               </div>
             </div>
           )}
@@ -233,10 +254,18 @@ export function Combats() {
                   </tr>
                 ))}
               </tbody>
+              <tfoot>
+                <tr style={{ borderTop: "2px solid var(--border)", fontWeight: 700 }}>
+                  <td className="fg-name">Total de naves</td>
+                  <td style={youDef}>{fmt(defTot.before)}</td><td style={youDef}>{fmt(defTot.lost)}</td><td style={youDef}>{defTot.pem ? fmt(defTot.pem) : "—"}</td>
+                  <td style={youAtk}>{fmt(atkTot.before)}</td><td style={youAtk}>{fmt(atkTot.lost)}</td><td style={youAtk}>{atkTot.pem ? fmt(atkTot.pem) : "—"}</td>
+                  <td>{fmt(yourTot.before)}</td><td>{fmt(yourTot.lost)}</td><td>{yourTot.pem ? fmt(yourTot.pem) : "—"}</td>
+                </tr>
+              </tfoot>
             </table>
           </div>
           <div className="roid-count" style={{ marginTop: 6, fontSize: 11, opacity: 0.8 }}>
-            Perdidas = total abatidas (entre parênteses, quantas o inimigo assimilou). PEM = paralisadas. "Suas naves" = só a sua frota (não o lado inteiro com aliados).
+            Perdidas = total abatidas (entre parênteses, quantas o inimigo assimilou). PEM = paralisadas. "Suas naves" = só a sua frota (não o lado inteiro com aliados). O rodapé soma o total de naves de cada lado.
           </div>
         </div>
 

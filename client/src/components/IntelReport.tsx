@@ -96,31 +96,8 @@ export function IntelReport({ intel }: { intel: any }) {
       {intel.totalShips != null && (
         <div className="roid-count">Total de naves: {fmt(intel.totalShips)} (use agente M p/ detalhar)</div>
       )}
-      {intel.ships && (
-        <>
-          <table>
-            <thead><tr><th>Nave</th><th>Qtd</th></tr></thead>
-            <tbody>
-              {intel.ships.map((x: any) => <tr key={x.name}><td>{shipLabel(x.name)}</td><td>{fmt(x.count)}</td></tr>)}
-              <tr><td className="roid-count"><b>Total de naves</b></td><td className="roid-count"><b>{fmt(intel.ships.reduce((s: number, x: any) => s + (x.count ?? 0), 0))}</b></td></tr>
-            </tbody>
-          </table>
-          <div style={{ marginTop: 4 }}>
-            <button className="link" title="Exportar a frota total do alvo pra Calculadora de Combate como defesa"
-              onClick={() => { const u: Record<string, number> = {}; for (const x of intel.ships) { const v = Number(x.count) || 0; if (v > 0) u[x.name] = (u[x.name] || 0) + v; } exportToCalc(u, intel.race); }}>
-              → exportar pra Calculadora de Combate
-            </button>
-          </div>
-        </>
-      )}
-      {intel.news && (
-        <div>
-          <div className="cost">Notícias do alvo:</div>
-          {intel.news.length === 0
-            ? <div className="roid-count">sem notícias</div>
-            : intel.news.map((n: string, i: number) => <div key={i} className="roid-count">{linkifyCoords(n)}</div>)}
-        </div>
-      )}
+      {/* Tráfego do alvo logo no topo (pedido do usuário: facilita decidir ataque/defesa
+          sem rolar até o fim do relatório). */}
       {intel.news && (
         <div style={{ marginTop: 8 }}>
           <div className="cost" style={{ marginBottom: 4 }}>
@@ -147,6 +124,31 @@ export function IntelReport({ intel }: { intel: any }) {
                 </tbody>
               </table>
             )}
+        </div>
+      )}
+      {intel.ships && (
+        <>
+          <table>
+            <thead><tr><th>Nave</th><th>Qtd</th></tr></thead>
+            <tbody>
+              {intel.ships.map((x: any) => <tr key={x.name}><td>{shipLabel(x.name)}</td><td>{fmt(x.count)}</td></tr>)}
+              <tr><td className="roid-count"><b>Total de naves</b></td><td className="roid-count"><b>{fmt(intel.ships.reduce((s: number, x: any) => s + (x.count ?? 0), 0))}</b></td></tr>
+            </tbody>
+          </table>
+          <div style={{ marginTop: 4 }}>
+            <button className="link" title="Exportar a frota total do alvo pra Calculadora de Combate como defesa"
+              onClick={() => { const u: Record<string, number> = {}; for (const x of intel.ships) { const v = Number(x.count) || 0; if (v > 0) u[x.name] = (u[x.name] || 0) + v; } exportToCalc(u, intel.race); }}>
+              → exportar pra Calculadora de Combate
+            </button>
+          </div>
+        </>
+      )}
+      {intel.news && (
+        <div>
+          <div className="cost">Notícias do alvo:</div>
+          {intel.news.length === 0
+            ? <div className="roid-count">sem notícias</div>
+            : intel.news.map((n: string, i: number) => <div key={i} className="roid-count">{linkifyCoords(n)}</div>)}
         </div>
       )}
       {(intel.base || intel.fleets) && (() => {
