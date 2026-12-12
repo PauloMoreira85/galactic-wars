@@ -14,6 +14,20 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.6.0",
+    date: "2026-12-12",
+    title: "Governo, combate e inteligência",
+    changes: [
+      "Ministro da Economia pode definir uma alíquota de imposto POR recurso (M/C/P), além da alíquota única.",
+      "Forjar Ordem agora recua TODAS as frotas (ataque e defesa) antes do combate — a sabotagem resolve no início do tick.",
+      "Relatório de combate mostra o total de naves de cada lado e os pontos perdidos no ataque e na defesa.",
+      "Coluna PEM do combate passa a marcar todas as naves paralisadas (inclusive as que foram paralisadas e depois destruídas).",
+      "No relatório de espionagem (AT), o tráfego do planeta aparece no topo.",
+      "Botão de 1 clique pra compartilhar uma espionagem com a aliança (no Intel da Tag, em Ferramentas e na Inteligência) — sem copiar/colar código.",
+      "Tráfego da aliança e tráfego da galáxia mostram as mesmas frotas (fintas incluídas).",
+    ],
+  },
+  {
     version: "1.5.0",
     date: "2026-12-11",
     title: "Parceiros + rebalanceamento das sabotagens",
