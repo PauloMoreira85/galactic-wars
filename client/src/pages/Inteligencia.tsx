@@ -64,6 +64,8 @@ export function Inteligencia() {
   const [s, setS] = useState("");
   const [slot, setSlot] = useState("");
   const [spy, setSpy] = useState<any | null>(null);
+  const [spyHash, setSpyHash] = useState<string | null>(null); // hash do relatório atual (p/ compartilhar na Tag)
+  const [shareMsg, setShareMsg] = useState(""); // feedback do botão "compartilhar com a aliança"
   const [error, setError] = useState("");
   const [data, setData] = useState<AgentsData | null>(null);
   const [qty, setQty] = useState<Record<string, number>>({});
@@ -101,13 +103,13 @@ export function Inteligencia() {
   }
 
   async function doSpy(agent: "P" | "M" | "T" | "D") {
-    setError(""); setSpy(null); setMsg("");
+    setError(""); setSpy(null); setSpyHash(null); setShareMsg(""); setMsg("");
     const gg = parseInt(g, 10), ss = parseInt(s, 10), sl = parseInt(slot, 10);
     if (!(gg >= 1) || !(ss >= 1) || !(sl >= 1)) { setError("Digite a coordenada completa (setor:paralelo:slot)."); return; }
     try {
       const r = await api.spy(gg, ss, sl, agent);
       if (r.failed || !r.intel) setError(r.error ?? "Espionagem falhou");
-      else setSpy(r.intel);
+      else { setSpy(r.intel); setSpyHash(r.hash ?? null); }
       await loadAgents(); // atualiza a contagem (gastou 1 agente)
     } catch (e: any) { setError(e.message ?? "Falha"); }
     // Rola até o resultado/erro (que aparece abaixo) pra não parecer que nada aconteceu.
@@ -229,6 +231,19 @@ export function Inteligencia() {
       {spy && (
         <div className="panel">
           <h2>🛰️ [{spy.agent}] {spy.name} (<CoordLink c={spy.coords} />)</h2>
+          {spyHash && (
+            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8, flexWrap: "wrap" }}>
+              <button
+                title="Compartilha este relatório direto com a sua aliança (Intel da Tag) — sem precisar copiar o código"
+                onClick={async () => {
+                  setShareMsg("");
+                  try { await api.allianceIntelShare(spyHash); setShareMsg("✅ Compartilhado com a aliança!"); }
+                  catch (e: any) { setShareMsg(`⚠️ ${e.message ?? "Falha ao compartilhar"}`); }
+                }}
+              >📡 Compartilhar com a aliança</button>
+              {shareMsg && <span className="roid-count">{shareMsg}</span>}
+            </div>
+          )}
           <IntelReport intel={spy} />
         </div>
       )}
