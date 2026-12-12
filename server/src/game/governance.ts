@@ -260,14 +260,37 @@ export async function setGalaxyFlag(cgPlanetId: string, dataUrl: string) {
   await prisma.galaxyState.update({ where: { galaxy: g }, data: { flag: dataUrl } });
 }
 
-// ME define o imposto (%).
+// Resolve a aliquota efetiva de um recurso: usa a aliquota propria se >= 0,
+// senao cai no taxRate unico (legado). Usado pelo motor de imposto.
+function effTax(st: { taxRate: number; taxMetalium: number; taxCarbonum: number; taxPlutonium: number }, res: "m" | "c" | "p"): number {
+  const own = res === "m" ? st.taxMetalium : res === "c" ? st.taxCarbonum : st.taxPlutonium;
+  return own >= 0 ? own : st.taxRate;
+}
+
+// ME define o imposto ÚNICO (%): mesma aliquota pros 3 recursos. Zera as aliquotas
+// por recurso (-1 = herdar o taxRate), voltando ao modo simples.
 export async function setTax(mePlanetId: string, rate: number) {
   const g = await planetGalaxy(mePlanetId);
   if (g == null) throw new Error("Planeta nao encontrado");
   const st = await ensureGalaxy(g);
   if (st.mePlanetId !== mePlanetId) throw new Error("Apenas o Ministro da Economia pode definir o imposto");
   const r = Math.max(0, Math.min(MAX_TAX, Math.floor(rate)));
-  await prisma.galaxyState.update({ where: { galaxy: g }, data: { taxRate: r } });
+  await prisma.galaxyState.update({ where: { galaxy: g }, data: { taxRate: r, taxMetalium: -1, taxCarbonum: -1, taxPlutonium: -1 } });
+}
+
+// ME define o imposto POR RECURSO (%): uma aliquota pra cada tipo. (sugestão Willian/Endless)
+export async function setTaxPerResource(mePlanetId: string, rates: { metalium: number; carbonum: number; plutonium: number }) {
+  const g = await planetGalaxy(mePlanetId);
+  if (g == null) throw new Error("Planeta nao encontrado");
+  const st = await ensureGalaxy(g);
+  if (st.mePlanetId !== mePlanetId) throw new Error("Apenas o Ministro da Economia pode definir o imposto");
+  const clamp = (x: number) => Math.max(0, Math.min(MAX_TAX, Math.floor(x)));
+  const m = clamp(rates.metalium), c = clamp(rates.carbonum), p = clamp(rates.plutonium);
+  // Mantém taxRate = maior aliquota (fallback coerente se algum campo voltar a -1 no futuro).
+  await prisma.galaxyState.update({
+    where: { galaxy: g },
+    data: { taxMetalium: m, taxCarbonum: c, taxPlutonium: p, taxRate: Math.max(m, c, p) },
+  });
 }
 
 // ME define a taxa de troca do mercado da galáxia (% que fica no fundo).
@@ -380,17 +403,22 @@ export async function donate(mePlanetId: string, toPlanetId: string, amounts: { 
 // Chamado pelo motor de tick (n = nº de ticks processados).
 export async function processTax(n: number) {
   if (n <= 0) return;
-  const states = await prisma.galaxyState.findMany({ where: { taxRate: { gt: 0 } } });
+  // Galáxias com imposto: taxRate único > 0 OU qualquer aliquota por recurso > 0.
+  const states = await prisma.galaxyState.findMany({
+    where: { OR: [{ taxRate: { gt: 0 } }, { taxMetalium: { gt: 0 } }, { taxCarbonum: { gt: 0 } }, { taxPlutonium: { gt: 0 } }] },
+  });
   for (const st of states) {
+    const rm = effTax(st, "m"), rc = effTax(st, "c"), rp = effTax(st, "p");
+    if (rm + rc + rp <= 0) continue;
     const planets = await prisma.planet.findMany({ where: galaxyWhere(st.galaxy) });
     let fm = 0, fc = 0, fp = 0;
     for (const pl of planets) {
       const prodM = Math.floor(pl.roidMetalium * ROID_PRODUCTION_PER_TICK * pl.prodMul / 100) * n;
       const prodC = Math.floor(pl.roidCarbonum * ROID_PRODUCTION_PER_TICK * pl.prodMul / 100) * n;
       const prodP = Math.floor(pl.roidPlutonium * ROID_PRODUCTION_PER_TICK * pl.prodMul / 100) * n;
-      const tm = Math.min(pl.metalium, Math.floor(prodM * st.taxRate / 100));
-      const tc = Math.min(pl.carbonum, Math.floor(prodC * st.taxRate / 100));
-      const tp = Math.min(pl.plutonium, Math.floor(prodP * st.taxRate / 100));
+      const tm = Math.min(pl.metalium, Math.floor(prodM * rm / 100));
+      const tc = Math.min(pl.carbonum, Math.floor(prodC * rc / 100));
+      const tp = Math.min(pl.plutonium, Math.floor(prodP * rp / 100));
       if (tm + tc + tp <= 0) continue;
       await prisma.planet.update({ where: { id: pl.id }, data: { metalium: { decrement: tm }, carbonum: { decrement: tc }, plutonium: { decrement: tp } } });
       fm += tm; fc += tc; fp += tp;
@@ -445,6 +473,9 @@ export async function govView(planetId: string) {
     mg: nameOf(st.mgPlanetId), mgId: st.mgPlanetId,
     md: nameOf(st.mdPlanetId), mdId: st.mdPlanetId,
     taxRate: st.taxRate,
+    // Aliquotas efetivas por recurso (resolvem -1 pro taxRate legado) + flag do modo.
+    taxPerResource: { metalium: effTax(st, "m"), carbonum: effTax(st, "c"), plutonium: effTax(st, "p") },
+    taxMode: (st.taxMetalium >= 0 || st.taxCarbonum >= 0 || st.taxPlutonium >= 0) ? "perResource" as const : "single" as const,
     marketFee: st.marketFee,
     marketLocked: st.marketLocked,
     fund: { metalium: st.fundMetalium, carbonum: st.fundCarbonum, plutonium: st.fundPlutonium },

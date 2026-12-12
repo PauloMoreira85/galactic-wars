@@ -192,6 +192,8 @@ export interface GovView {
   mg: string | null; mgId: string | null;
   md: string | null; mdId: string | null;
   taxRate: number;
+  taxPerResource: { metalium: number; carbonum: number; plutonium: number };
+  taxMode: "single" | "perResource";
   marketFee: number;
   marketLocked: boolean;
   fund: Record<Resource, number>;
@@ -570,6 +572,8 @@ export const api = {
     request<GovView>(`/game/galaxy/treaty/${action}`, { method: "POST", body: JSON.stringify({ otherGalaxy, ...opts }) }),
   govTax: (rate: number) =>
     request<GovView>("/game/galaxy/tax", { method: "POST", body: JSON.stringify({ rate }) }),
+  govTaxPerResource: (rates: { metalium: number; carbonum: number; plutonium: number }) =>
+    request<GovView>("/game/galaxy/tax-per-resource", { method: "POST", body: JSON.stringify(rates) }),
   govMarketFee: (rate: number) =>
     request<GovView>("/game/galaxy/market-fee", { method: "POST", body: JSON.stringify({ rate }) }),
   govMarketLock: (locked: boolean) =>

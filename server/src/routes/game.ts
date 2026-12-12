@@ -20,7 +20,7 @@ import { deleteOwnPlanet } from "../game/deleteplanet.js";
 import { randomBytes } from "node:crypto";
 import { createPrivateGalaxy, recreatePrivateGalaxy, invitePrivate, joinPrivate, declinePrivate, privateView } from "../game/privategalaxy.js";
 import { effectiveTec, galaxyPenalty, travelTime } from "../game/travel.js";
-import { vote, banVote, banUnvote, appoint, setTax, setMarketFee, setMarketLocked, donate, contributeToFund, govView, mgFleets, warInfo, economyInfo, setGalaxyName, setGalaxyFlag, proposeTreaty, acceptTreaty, cancelTreaty, hasActiveTreaty } from "../game/governance.js";
+import { vote, banVote, banUnvote, appoint, setTax, setTaxPerResource, setMarketFee, setMarketLocked, donate, contributeToFund, govView, mgFleets, warInfo, economyInfo, setGalaxyName, setGalaxyFlag, proposeTreaty, acceptTreaty, cancelTreaty, hasActiveTreaty } from "../game/governance.js";
 import { planetScore } from "../game/score.js";
 import { clampMorale, moraleMult } from "../game/morale.js";
 import { addNews, recentNews } from "../game/news.js";
@@ -867,6 +867,20 @@ gameRouter.post("/galaxy/tax", async (req: AuthedRequest, res) => {
   const planet = await myPlanet(req.userId!);
   if (!planet) return res.status(404).json({ error: "Planeta nao encontrado" });
   try { await setTax(planet.id, parsed.data.rate); }
+  catch (e: any) { return res.status(400).json({ error: e.message ?? "Falha" }); }
+  res.json(await govView(planet.id));
+});
+
+gameRouter.post("/galaxy/tax-per-resource", async (req: AuthedRequest, res) => {
+  const parsed = z.object({
+    metalium: z.number().int().min(0).max(25),
+    carbonum: z.number().int().min(0).max(25),
+    plutonium: z.number().int().min(0).max(25),
+  }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Aliquota invalida" });
+  const planet = await myPlanet(req.userId!);
+  if (!planet) return res.status(404).json({ error: "Planeta nao encontrado" });
+  try { await setTaxPerResource(planet.id, parsed.data); }
   catch (e: any) { return res.status(400).json({ error: e.message ?? "Falha" }); }
   res.json(await govView(planet.id));
 });

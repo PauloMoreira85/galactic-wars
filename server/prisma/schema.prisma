@@ -381,7 +381,10 @@ model GalaxyState {
   mePlanetId    String? // Ministro da Economia
   mgPlanetId    String? // Ministro de Guerra
   mdPlanetId    String? // Ministro da Diplomacia
-  taxRate       Int     @default(0) // % da producao desviada pro fundo
+  taxRate       Int     @default(0) // % da producao desviada pro fundo (legado: usado como padrao qdo as aliquotas por recurso sao -1)
+  taxMetalium   Int     @default(-1) // % imposto sobre producao de Metalium (-1 = usa taxRate)
+  taxCarbonum   Int     @default(-1) // % imposto sobre producao de Carbonum (-1 = usa taxRate)
+  taxPlutonium  Int     @default(-1) // % imposto sobre producao de Plutonium (-1 = usa taxRate)
   marketFee     Int     @default(20) // % cobrada nas trocas com o fundo (definido pelo ME)
   marketLocked  Boolean @default(false) // ME pode trancar o fundo (ninguém troca)
   fundMetalium  Int     @default(0)

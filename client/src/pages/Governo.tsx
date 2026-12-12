@@ -61,7 +61,9 @@ export function Votacao() {
         <div className="status-row"><span>💰 Min. da Economia</span><b>{gov.me ?? "— vago —"}</b></div>
         <div className="status-row"><span>⚔️ Min. da Guerra</span><b>{gov.mg ?? "— vago —"}</b></div>
         <div className="status-row"><span>🕊️ Min. da Diplomacia</span><b>{gov.md ?? "— vago —"}</b></div>
-        <div className="status-row"><span>Imposto</span><b>{gov.taxRate}%</b></div>
+        <div className="status-row"><span>Imposto</span><b>{gov.taxMode === "perResource"
+          ? <span><span style={{ color: "var(--metalium)" }}>{gov.taxPerResource.metalium}%</span> · <span style={{ color: "var(--carbonum)" }}>{gov.taxPerResource.carbonum}%</span> · <span style={{ color: "var(--plutonium)" }}>{gov.taxPerResource.plutonium}%</span></span>
+          : `${gov.taxRate}%`}</b></div>
         <div className="status-row"><span>Taxa do mercado</span><b>{gov.marketFee}%</b></div>
       </div>
 
@@ -160,7 +162,9 @@ export function FundoGalaxia() {
         </div>
       </div>
       <div className="cost" style={{ marginTop: 8 }}>
-        O <b>imposto</b> da galáxia ({gov.taxRate}% da produção) e as trocas no mercado abastecem este fundo. O <b>Ministro da Economia</b> distribui aos planetas.
+        O <b>imposto</b> da galáxia ({gov.taxMode === "perResource"
+          ? `${gov.taxPerResource.metalium}% M · ${gov.taxPerResource.carbonum}% C · ${gov.taxPerResource.plutonium}% P`
+          : `${gov.taxRate}% da produção`}) e as trocas no mercado abastecem este fundo. O <b>Ministro da Economia</b> distribui aos planetas.
       </div>
 
       {/* Doar PRA o fundo — qualquer planeta da galáxia pode contribuir. */}
@@ -297,6 +301,8 @@ export function CargoME() {
   const { gov, error, okMsg, act } = useGov();
   const [taxInput, setTaxInput] = useState<number | null>(null);
   const [feeInput, setFeeInput] = useState<number | null>(null);
+  const [perMode, setPerMode] = useState<boolean | null>(null);
+  const [perTax, setPerTax] = useState<{ metalium: number; carbonum: number; plutonium: number } | null>(null);
   const [donTo, setDonTo] = useState("");
   const [don, setDon] = useState({ metalium: 0, carbonum: 0, plutonium: 0 });
 
@@ -304,6 +310,9 @@ export function CargoME() {
   if (!gov.iAmME) return <div className="panel"><div className="roid-count">Você não é o Ministro da Economia. (Este menu só aparece pra quem ocupa o cargo.)</div></div>;
   const tax = taxInput ?? gov.taxRate;
   const fee = feeInput ?? gov.marketFee;
+  const perRes = perMode ?? (gov.taxMode === "perResource");
+  const per = perTax ?? gov.taxPerResource;
+  const clamp25 = (v: number) => Math.max(0, Math.min(25, Math.floor(Number(v) || 0)));
   const sel = gov.members.find((m) => m.id === donTo);
 
   return (
@@ -312,11 +321,43 @@ export function CargoME() {
         <h2>💰 Ministro da Economia</h2>
         <div className="roid-row">
           <div>Imposto da galáxia (% da produção → fundo)</div>
-          <div style={{ display: "flex", gap: 6 }}>
-            <input type="number" min={0} max={25} value={tax} onChange={(e) => setTaxInput(Math.max(0, Math.min(25, Math.floor(Number(e.target.value) || 0))))} style={{ width: 70, margin: 0, padding: "4px 6px" }} />
-            <button onClick={() => act(() => api.govTax(tax))}>aplicar</button>
+          <div style={{ display: "flex", gap: 10, fontSize: 12 }}>
+            <label style={{ display: "flex", gap: 4, alignItems: "center", cursor: "pointer" }}>
+              <input type="radio" checked={!perRes} onChange={() => setPerMode(false)} style={{ margin: 0 }} /> alíquota única
+            </label>
+            <label style={{ display: "flex", gap: 4, alignItems: "center", cursor: "pointer" }}>
+              <input type="radio" checked={perRes} onChange={() => setPerMode(true)} style={{ margin: 0 }} /> uma por recurso
+            </label>
           </div>
         </div>
+        {!perRes ? (
+          <div className="roid-row">
+            <div>Mesma alíquota pros 3 recursos</div>
+            <div style={{ display: "flex", gap: 6 }}>
+              <input type="number" min={0} max={25} value={tax} onChange={(e) => setTaxInput(clamp25(Number(e.target.value)))} style={{ width: 70, margin: 0, padding: "4px 6px" }} />
+              <button onClick={() => act(() => api.govTax(tax))}>aplicar</button>
+            </div>
+          </div>
+        ) : (
+          <div className="roid-row">
+            <div>Alíquota por recurso (%)</div>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+              <label style={{ display: "flex", gap: 3, alignItems: "center", fontSize: 12 }}>
+                <span style={{ color: "var(--metalium)" }}>M</span>
+                <input type="number" min={0} max={25} value={per.metalium} onChange={(e) => setPerTax({ ...per, metalium: clamp25(Number(e.target.value)) })} style={{ width: 56, margin: 0, padding: "4px 6px" }} />
+              </label>
+              <label style={{ display: "flex", gap: 3, alignItems: "center", fontSize: 12 }}>
+                <span style={{ color: "var(--carbonum)" }}>C</span>
+                <input type="number" min={0} max={25} value={per.carbonum} onChange={(e) => setPerTax({ ...per, carbonum: clamp25(Number(e.target.value)) })} style={{ width: 56, margin: 0, padding: "4px 6px" }} />
+              </label>
+              <label style={{ display: "flex", gap: 3, alignItems: "center", fontSize: 12 }}>
+                <span style={{ color: "var(--plutonium)" }}>P</span>
+                <input type="number" min={0} max={25} value={per.plutonium} onChange={(e) => setPerTax({ ...per, plutonium: clamp25(Number(e.target.value)) })} style={{ width: 56, margin: 0, padding: "4px 6px" }} />
+              </label>
+              <button onClick={() => act(() => api.govTaxPerResource(per))}>aplicar</button>
+            </div>
+          </div>
+        )}
         <div className="roid-row">
           <div>Taxa do mercado (% que fica no fundo nas trocas)</div>
           <div style={{ display: "flex", gap: 6 }}>
