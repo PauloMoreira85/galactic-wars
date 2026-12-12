@@ -871,7 +871,14 @@ function Espionagem() {
   const [code, setCode] = useState("");
   const [looked, setLooked] = useState<Awaited<ReturnType<typeof api.spyLookup>>[]>([]);
   const [err, setErr] = useState("");
+  const [shareMsg, setShareMsg] = useState<Record<string, string>>({}); // feedback de "compartilhar" por relatório (id → msg)
   useEffect(() => { api.spyReports().then((d) => setReports(d.reports)).catch(() => {}); }, []);
+
+  async function shareWithAlliance(id: string, hash: string) {
+    setShareMsg((m) => ({ ...m, [id]: "…" }));
+    try { await api.allianceIntelShare(hash); setShareMsg((m) => ({ ...m, [id]: "✅ compartilhado" })); }
+    catch (e: any) { setShareMsg((m) => ({ ...m, [id]: `⚠️ ${e.message ?? "falhou"}` })); }
+  }
   const AGENT: Record<string, string> = { P: "Padrão", M: "Militar", T: "Transmissão", D: "Duplo" };
 
   async function lookup() {
@@ -918,7 +925,12 @@ function Espionagem() {
                 <Fragment key={r.id}>
                   <tr>
                     <td className="rank-num">#{r.tick}</td><td><b>{r.targetName}</b></td><td><CoordLink c={r.targetCoords} /></td><td>{AGENT[r.agent] ?? r.agent}</td>
-                    <td><b style={{ color: "var(--accent)", letterSpacing: 1 }}>{r.hash}</b> <button className="link" onClick={() => navigator.clipboard?.writeText(r.hash)}>copiar</button></td>
+                    <td>
+                      <b style={{ color: "var(--accent)", letterSpacing: 1 }}>{r.hash}</b>{" "}
+                      <button className="link" onClick={() => navigator.clipboard?.writeText(r.hash)}>copiar</button>{" "}
+                      <button className="link" title="Compartilha este relatório direto com a sua aliança (Intel da Tag)" onClick={() => shareWithAlliance(r.id, r.hash)}>📡 compartilhar</button>
+                      {shareMsg[r.id] && <span className="roid-count" style={{ marginLeft: 6 }}>{shareMsg[r.id]}</span>}
+                    </td>
                     <td><button onClick={() => setOpen(open === r.id ? null : r.id)}>{open === r.id ? "fechar" : "ver"}</button></td>
                   </tr>
                   {open === r.id && (

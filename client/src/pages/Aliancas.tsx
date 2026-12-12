@@ -282,13 +282,22 @@ function IntelDaTag() {
   const [intel, setIntel] = useState<AllianceIntelItem[]>([]);
   const [hash, setHash] = useState("");
   const [err, setErr] = useState("");
+  // Minhas espionagens recentes (pra compartilhar com 1 clique, sem copiar/colar código).
+  const [mine, setMine] = useState<Awaited<ReturnType<typeof api.spyReports>>["reports"]>([]);
+  const [pick, setPick] = useState(""); // hash selecionada no dropdown
   async function load() { try { setIntel((await api.allianceIntel()).intel); setErr(""); } catch (e: any) { setErr(e.message ?? "Falha"); } }
-  useEffect(() => { load(); const t = setInterval(load, REFRESH_MS); return () => clearInterval(t); }, []);
-  async function share() {
-    if (!hash.trim()) return;
+  async function loadMine() { try { setMine((await api.spyReports()).reports); } catch {} }
+  useEffect(() => { load(); loadMine(); const t = setInterval(load, REFRESH_MS); return () => clearInterval(t); }, []);
+  const AGENT_SHORT: Record<string, string> = { P: "P", M: "M", T: "T", D: "D" };
+  // Já compartilhadas não aparecem no dropdown (evita duplicar).
+  const sharedHashes = new Set(intel.map((i) => i.spyHash));
+  const shareable = mine.filter((r) => !sharedHashes.has(r.hash));
+  async function shareHash(h: string) {
+    if (!h.trim()) return;
     setErr("");
-    try { setIntel((await api.allianceIntelShare(hash.trim().toUpperCase())).intel); setHash(""); } catch (e: any) { setErr(e.message ?? "Falha"); }
+    try { setIntel((await api.allianceIntelShare(h.trim().toUpperCase())).intel); setHash(""); setPick(""); } catch (e: any) { setErr(e.message ?? "Falha"); }
   }
+  async function share() { await shareHash(hash); }
   async function remove(id: string) { try { setIntel((await api.allianceIntelUnshare(id)).intel); } catch {} }
   const when = (s: string) => new Date(s).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
   const AGENT: Record<string, string> = { P: "Padrão", M: "Militar", T: "Transmissão", D: "Duplo" };
@@ -297,9 +306,22 @@ function IntelDaTag() {
     <div className="panel" style={{ borderColor: "var(--accent)" }}>
       <h2>🛰️ Intel da Tag</h2>
       <div className="cost" style={{ marginBottom: 8 }}>
-        Espionagens compartilhadas com a aliança. Pegue o <b>código</b> de um relatório seu (Ferramentas → Espionagens) e compartilhe pra tag ver.
+        Espionagens compartilhadas com a aliança. Escolha uma das <b>suas espionagens</b> abaixo e compartilhe com 1 clique — ou cole o <b>código</b> de um relatório.
       </div>
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
+      {/* 1 clique: escolhe uma espionagem sua recente e compartilha, sem copiar/colar. */}
+      {shareable.length > 0 && (
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8, alignItems: "center" }}>
+          <select value={pick} onChange={(e) => setPick(e.target.value)} style={{ minWidth: 260, margin: 0, padding: "6px 8px" }}>
+            <option value="">— escolha uma espionagem sua —</option>
+            {shareable.map((r) => (
+              <option key={r.id} value={r.hash}>{r.targetName} ({r.targetCoords}) · {AGENT_SHORT[r.agent] ?? r.agent} · tick #{r.tick}</option>
+            ))}
+          </select>
+          <button disabled={!pick} onClick={() => shareHash(pick)}>📡 compartilhar selecionada</button>
+        </div>
+      )}
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10, alignItems: "center" }}>
+        <span className="roid-count">ou código:</span>
         <input placeholder="código da espionagem (ex: A1B2C3)" value={hash} onChange={(e) => setHash(e.target.value.toUpperCase())}
           onKeyDown={(e) => { if (e.key === "Enter") share(); }} maxLength={16} style={{ width: 240, margin: 0, padding: "6px 8px" }} />
         <button disabled={!hash.trim()} onClick={share}>compartilhar</button>
