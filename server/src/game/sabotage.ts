@@ -270,10 +270,13 @@ async function applySabotageEffect(saboteurPlanetId: string, target: { galaxy: n
       detail = `roubou ${steal.m.toLocaleString("pt-BR")}M ${steal.c.toLocaleString("pt-BR")}C ${steal.p.toLocaleString("pt-BR")}P (e destruiu o mesmo tanto)`; break;
     }
     case "forjar_ordem": {
-      // Ordem falsa: faz TODAS as frotas do alvo recuarem — as em trânsito (indo/agendadas)
-      // E as que já estão guarnecendo/defendendo outro planeta (garrison). Sabotagem cara
-      // e devastadora: cancela ataques a caminho e desmancha a defesa que ele emprestou.
-      const fleets = await prisma.fleet.findMany({ where: { ownerPlanetId: tgt.id, status: { in: ["outbound", "scheduled", "garrison"] } } });
+      // Ordem falsa: faz TODAS as frotas do alvo recuarem — ataque E defesa, em qualquer
+      // estado: em trânsito (indo/agendadas), guarnecendo outro planeta (garrison) e
+      // TAMBÉM as já ENGAJADAS em combate (engaged) — uma defesa aliada no planeta sob
+      // ataque fica "engaged" no tick do combate, e antes escapava da ordem falsa.
+      // Sabotagem cara e devastadora: cancela ataques a caminho e desmancha toda a frota
+      // que o alvo tem fora da base, inclusive a que está lutando agora.
+      const fleets = await prisma.fleet.findMany({ where: { ownerPlanetId: tgt.id, status: { in: ["outbound", "scheduled", "garrison", "engaged"] } } });
       for (const f of fleets) await finalize(f.id, tick);
       detail = `${fleets.length} frota(s) forçada(s) a recuar`; break;
     }
@@ -341,9 +344,20 @@ async function applySabotageEffect(saboteurPlanetId: string, target: { galaxy: n
 }
 
 // Resolve as sabotagens cujo efeito venceu (chamado a cada tick pelo motor).
-export async function resolveSabotages(tick: number) {
+// Sabotagens que RECUAM frotas (Forjar Ordem). Precisam resolver ANTES do combate do
+// tick, senão a frota do alvo ainda defende/ataca no tick em que a ordem cai e só recua
+// depois (o alvo "apareceu defendendo" mesmo tendo levado a ordem). Separadas numa fase
+// própria pra não precisar mexer na ordem das OUTRAS sabotagens (que seguem pós-combate).
+const RECALL_SABOTAGES = new Set(["forjar_ordem"]);
+
+// `phase`: "recall" resolve só as que recuam frota (antes do combate);
+//          "rest" resolve todas as outras (depois do combate);
+//          undefined (default) resolve TODAS — compatível com chamadas antigas.
+export async function resolveSabotages(tick: number, phase?: "recall" | "rest") {
   const due = await prisma.sabotageOrder.findMany({ where: { resolveTick: { lte: tick } } });
   for (const o of due) {
+    if (phase === "recall" && !RECALL_SABOTAGES.has(o.key)) continue;
+    if (phase === "rest" && RECALL_SABOTAGES.has(o.key)) continue;
     try {
       await applySabotageEffect(o.saboteurPlanetId, { galaxy: o.targetGalaxy, system: o.targetSystem, slot: o.targetSlot }, o.key, tick);
     } catch (e) { console.error("[sabotage] falha ao resolver:", e); }

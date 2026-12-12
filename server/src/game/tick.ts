@@ -129,8 +129,12 @@ async function applyTicks(fromTick: number, toTick: number) {
   await processBuildOrders(toTick);
   const t4 = Date.now();
   for (let t = fromTick + 1; t <= toTick; t++) {
+    // Forjar Ordem resolve ANTES do combate: a frota recuada não defende/ataca neste tick
+    // (era o esperado — o alvo não deve lutar o tick em que leva a ordem falsa).
+    await resolveSabotages(t, "recall");
     await processFleets(t);
-    await resolveSabotages(t);
+    // Demais sabotagens (produção, roubo, moral, etc.) resolvem DEPOIS do combate, como antes.
+    await resolveSabotages(t, "rest");
     await finalizePendingDeletes(t); // remove planetas "abandonados" sem mais combate
     await runBotsTick(t); // RUR: bots ativos crescem (no-op fora do RUR)
     if (t % MORALE_DECAY_EVERY === 0) await decayAndClampMorale(); // moral decai -1 a cada 5 ticks
