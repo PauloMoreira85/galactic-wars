@@ -269,7 +269,7 @@ export function Combats() {
           )}
         </details>
 
-        <details className="battle-expand battle-matrix" open={window.matchMedia("(max-width: 960px)").matches}>
+        <details className="battle-expand battle-matrix">
           <summary>Comparar naves lado a lado</summary>
           <small className="battle-swipe">Deslize para ver defesa, ataque e suas naves.</small>
           <div className="battle-scroll" role="region" aria-label="Naves por lado do combate" tabIndex={0}>

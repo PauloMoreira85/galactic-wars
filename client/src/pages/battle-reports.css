@@ -69,9 +69,34 @@
 .battle-parties { border-top:1px solid var(--deck-line); padding-top:10px; margin-top:10px; font-size:13px; }
 .battle-manifest { margin:12px 0; }
 .battle-manifest h3 { margin:0; font:650 18px system-ui; }
-.battle-manifest label { display:flex; gap:6px; align-items:center; font-size:13px; cursor:pointer; }
-.battle-manifest input { width:17px; height:17px; margin:0; accent-color:var(--deck-accent); }
-.battle-manifest .battle-filters { margin-block:12px; }
+.battle-manifest .battle-toolbar { gap:6px; margin-block:12px; }
+.battle-ledger { overflow:auto; max-height:60dvh; margin-bottom:10px; }
+.sec-combates .battle-ledger table {
+  display:table; width:100%; min-width:0; border-collapse:separate; border-spacing:0;
+  table-layout:auto; font-variant-numeric:tabular-nums;
+}
+.sec-combates .battle-ledger :is(th,td) {
+  display:table-cell; white-space:nowrap; text-align:right; padding:7px 6px;
+  font:500 13px/1.35 system-ui; letter-spacing:0; text-transform:none;
+  border:0; border-bottom:1px solid var(--deck-line);
+}
+.sec-combates .battle-ledger th:first-child { text-align:left; position:sticky; left:0; background:var(--deck-panel); }
+.battle-ledger tbody th span { display:flex; gap:5px; align-items:center; }
+.sec-combates .battle-ledger :is(thead,tfoot) { background:var(--deck-bg); position:sticky; z-index:1; }
+.battle-ledger thead { top:0; }
+.battle-ledger tfoot { bottom:0; }
+.sec-combates .battle-ledger :is(thead,tfoot) :is(th,td),
+.sec-combates .battle-ledger :is(thead,tfoot) th:first-child { font-weight:700; background:var(--deck-bg); }
+.battle-assim { color:var(--deck-accent); }
+@container battle (max-width:540px) {
+  .sec-combates .battle-ledger :is(th,td) { padding:7px 3px; font-size:12px; }
+  .battle-assim { display:block; }
+  .battle-manifest header h3 { font-size:15px; }
+}
+@container battle (max-width:355px) {
+  .battle-ledger img { display:none; }
+  .sec-combates .battle-ledger :is(th,td) { padding-inline:2px; font-size:11px; }
+}
 .battle-models { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,268px),1fr)); gap:9px; }
 .battle-models article { background:var(--deck-bg); padding:12px; border:1px solid var(--deck-line); border-radius:8px; }
 .battle-models header { justify-content:start; margin-bottom:10px; }

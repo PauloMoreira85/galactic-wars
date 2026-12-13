@@ -26,6 +26,7 @@ export function BattleSummary({report}:{report:Report}) {
   ];
   const [side,select]=useState(d.yourSide ? 2 : attacking ? 0 : 1);
   const [onlyLost,filter]=useState(false);
+  const [compact,setCompact]=useState(()=>window.matchMedia("(max-width: 960px)").matches);
   const rows=side===2 ? d.yourSide??[] : sides[side].rows;
   const visible=rows.filter(r=>!onlyLost || r.lost>0).sort((a,b)=>b.before-a.before);
   const sum=totals(rows);
@@ -75,14 +76,39 @@ export function BattleSummary({report}:{report:Report}) {
     <section className="battle-manifest">
       <header>
         <h3>Naves participantes</h3>
-        <label><input type="checkbox" checked={onlyLost} onChange={e=>filter(e.target.checked)}/> Só modelos com perdas</label>
+        <div className="battle-filters" role="group" aria-label="Visualização das naves">
+          <button aria-pressed={compact} onClick={()=>setCompact(true)}>Tabela</button>
+          <button aria-pressed={!compact} onClick={()=>setCompact(false)}>Cartões</button>
+        </div>
       </header>
+      <div className="battle-toolbar">
       <div className="battle-filters" role="group" aria-label="Naves por participante">
         {[...sides.map(s=>s.name),...(d.yourSide?["Suas naves"]:[])].map((name,i)=>
           <button key={name} aria-pressed={side===i} onClick={()=>select(i)}>{name}</button>)}
       </div>
+      <div className="battle-filters">
+        <button aria-pressed={onlyLost} onClick={()=>filter(!onlyLost)}>Só com perdas</button>
+      </div>
+      </div>
       {!d.yourSide && <p>Este relatório não separa sua frota das demais naves do seu lado.</p>}
-      <div className="battle-models">
+      {compact ? visible.length>0 && <div className="battle-ledger" key={side} tabIndex={0} role="region" aria-label="Resultado por modelo">
+        <table aria-label={side===2?"Suas naves":sides[side].name}>
+          <thead><tr><th scope="col">Nave</th><th scope="col">Início</th><th scope="col">Perdas</th><th scope="col">PEM</th><th scope="col">Fim</th></tr></thead>
+          <tbody>{visible.map(r=><tr key={r.name}>
+            <th scope="row"><span><ShipIcon name={r.name} size={20}/>{shipLabel(r.name)}</span></th>
+            <td>{fmt(r.before)}</td>
+            <td className={r.lost?"loss":undefined}>{fmt(r.lost)}
+              {r.assim>0 && <span className="battle-assim"> ({fmt(r.assim)})</span>}
+            </td>
+            <td>{fmt(r.pem??0)}</td>
+            <td className="alive">{fmt(remaining(r))}</td>
+          </tr>)}</tbody>
+          <tfoot><tr><th scope="row">Total do grupo</th>
+            <td>{fmt(sum.initial)}</td><td className="loss">{fmt(sum.lost)}</td>
+            <td>{fmt(sum.pem)}</td><td className="alive">{fmt(sum.left)}</td>
+          </tr></tfoot>
+        </table>
+      </div> : <div className="battle-models">
         {visible.map(r=><article key={r.name}>
           <header><ShipIcon name={r.name} size={52}/><div><b>{shipLabel(r.name)}</b><small>{fmt(r.before)} no início</small></div></header>
           <dl>
@@ -92,9 +118,11 @@ export function BattleSummary({report}:{report:Report}) {
           </dl>
           {!!r.assim && <small>Assimiladas entre as perdas · {fmt(r.assim)}</small>}
         </article>)}
-      </div>
+      </div>}
       {!visible.length && <p>{onlyLost?"Nenhuma perda neste grupo.":"Nenhuma nave registrada."}</p>}
-      <p>Total do grupo · {fmt(sum.initial)} no início · {fmt(sum.lost)} perdidas · {fmt(sum.left)} sobreviventes · {fmt(sum.pem)} atingidas por PEM</p>
+      {(!compact || !visible.length) && <p>Total do grupo · {fmt(sum.initial)} no início · {fmt(sum.lost)} perdidas · {fmt(sum.left)} sobreviventes · {fmt(sum.pem)} atingidas por PEM</p>}
+      {compact && visible.some(r=>r.assim>0) && <small>As naves entre parênteses foram assimiladas pelo inimigo e já estão nas perdas.</small>}
+      {onlyLost && <small>O total inclui todos os modelos do grupo.</small>}
       <small>Sobreviventes incluem naves paralisadas que não foram perdidas. PEM indica quantas foram atingidas, inclusive as perdidas depois.</small>
     </section>
   </section>;
