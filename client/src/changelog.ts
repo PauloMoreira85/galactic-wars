@@ -14,6 +14,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.9.0",
+    date: "2026-12-13",
+    title: "PEM (Daharan) para de desperdiçar paralisia em quem já atirou",
+    changes: [
+      "Combate: as naves PEM (Daharan) agora priorizam paralisar quem AINDA VAI atirar no tick. Naves inimigas que já dispararam (iniciativa menor/empate) só são paralisadas se sobrar PEM — antes o PEM podia ser gasto em naves que já tinham atirado, sem efeito útil (report do JJIM).",
+    ],
+  },
+  {
     version: "1.8.0",
     date: "2026-12-13",
     title: "Fila de naves avisa quando a produção está sabotada",

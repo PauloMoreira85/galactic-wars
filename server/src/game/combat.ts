@@ -226,7 +226,7 @@ function assimiShareByContributor(
 // surtiram efeito). O excedente (count − usadas) são naves que "sobraram sem atirar":
 // ex.: 100 Osíris precisam só de poucas pra paralisar 2 Perseu — o resto sobra.
 // Retorna 0 se não havia arma ou alvo (nenhuma foi usada).
-function fireAt(typeName: string, count: number, enemyActive: UnitMap, enemyLost: UnitMap, enemyPem: UnitMap, log?: LogEvent[], side?: "a" | "d", assimOut?: UnitMap, selfActive?: UnitMap, selfLost?: UnitMap, fogoMult = 1, enemyPemHit?: UnitMap): number {
+function fireAt(typeName: string, count: number, enemyActive: UnitMap, enemyLost: UnitMap, enemyPem: UnitMap, log?: LogEvent[], side?: "a" | "d", assimOut?: UnitMap, selfActive?: UnitMap, selfLost?: UnitMap, fogoMult = 1, enemyPemHit?: UnitMap, attackerIni?: number): number {
   const A = unitByName(typeName);
   if (!A || A.qarm <= 0 || count <= 0) return 0;
   // Bônus da RAINHA (nave-mãe Insecta): +20% de poder de fogo pras naves Insecta
@@ -250,10 +250,29 @@ function fireAt(typeName: string, count: number, enemyActive: UnitMap, enemyLost
   // ex.: Abelha 1.582 absorvia tudo e a Formiga 711 ficava intacta). Agora Formiga,
   // Abelha e Vespa (todas Ca) levam dano juntas, proporcional ao tamanho de cada uma.
   const prioOf = (t: string) => { const c = unitByName(t)?.classe; const i = c ? A.alvos.indexOf(c) : -1; return i < 0 ? 999 : i; };
-  const targets = candidatos.sort((a, b) => prioOf(a) - prioOf(b) || pool(b) - pool(a));
-  // Agrupa os alvos por prioridade de classe, preservando a ordem já ordenada.
+  // PEM só paralisa quem AINDA VAI ATIRAR neste tick (pedido JJIM): paralisar uma nave
+  // que já disparou é desperdício — o tiro dela já saiu. Dentro da rodada a ordem é por
+  // INICIATIVA (menor primeiro; empate = defesa antes do ataque). Então, do ponto de
+  // vista deste PEM (lado `side`, iniciativa `attackerIni`), uma nave inimiga do tipo t
+  // (iniciativa Tini) JÁ atirou se vem antes dele nessa ordem. Priorizamos as que ainda
+  // não atiraram; as que já atiraram só levam PEM se SOBRAR tiro (viram 2º grupo).
+  const enemyIsDefense = side === "a"; // o PEM do atacante mira a defesa, e vice-versa
+  const jaAtirou = (t: string): boolean => {
+    if (!isPem || attackerIni == null) return false;
+    const Tini = unitByName(t)?.ini ?? 999;
+    if (Tini < attackerIni) return true;
+    if (Tini > attackerIni) return false;
+    return enemyIsDefense; // empate: a defesa atira antes do ataque
+  };
+  const fireOrderOf = (t: string) => (jaAtirou(t) ? 1 : 0); // 0 = ainda vai atirar (prioridade)
+  // Ordena: 1º quem ainda vai atirar, 2º prioridade de classe, 3º maior pool.
+  const targets = candidatos.sort((a, b) => fireOrderOf(a) - fireOrderOf(b) || prioOf(a) - prioOf(b) || pool(b) - pool(a));
+  // Agrupa os alvos preservando a ordem já ordenada. Para o PEM, a chave de grupo
+  // inclui "ainda vai atirar vs já atirou", pra esgotar o 1º grupo antes de gastar PEM
+  // no 2º. Pras demais naves, só a prioridade de classe (comportamento inalterado).
+  const groupKeyOf = (t: string) => (isPem ? `${fireOrderOf(t)}:${prioOf(t)}` : `${prioOf(t)}`);
   const classGroups: string[][] = [];
-  { let curPrio = -1; for (const t of targets) { const pr = prioOf(t); if (pr !== curPrio) { classGroups.push([]); curPrio = pr; } classGroups[classGroups.length - 1].push(t); } }
+  { let curKey = ""; let first = true; for (const t of targets) { const k = groupKeyOf(t); if (first || k !== curKey) { classGroups.push([]); curKey = k; first = false; } classGroups[classGroups.length - 1].push(t); } }
   // "useful" = tiros que o inimigo ABSORVEU (até esgotar os alvos). Uma nave só "sobra
   // sem atirar" quando os tiros da frota EXCEDEM o que era preciso pra lidar com todos
   // os alvos. Mede a CAPACIDADE do alvo, não quantos tiros mataram no RNG — senão uma
@@ -390,8 +409,8 @@ function oneRound(st: BattleState, firedA?: UnitMap, firedD?: UnitMap): { aAssim
     const me = f.side === "a" ? st.aActive : st.dActive;
     if ((me[f.type] || 0) <= 0) continue; // pode ter sido destruída/paralisada antes de atirar
     const usadas = f.side === "a"
-      ? fireAt(f.type, me[f.type], st.dActive, st.dLost, st.dPem, st.log, "a", aAssim, st.aActive, st.aLost, aFogo, (st.dPemHit ??= {}))
-      : fireAt(f.type, me[f.type], st.aActive, st.aLost, st.aPem, st.log, "d", dAssim, st.dActive, st.dLost, dFogo, (st.aPemHit ??= {}));
+      ? fireAt(f.type, me[f.type], st.dActive, st.dLost, st.dPem, st.log, "a", aAssim, st.aActive, st.aLost, aFogo, (st.dPemHit ??= {}), f.ini)
+      : fireAt(f.type, me[f.type], st.aActive, st.aLost, st.aPem, st.log, "d", dAssim, st.dActive, st.dLost, dFogo, (st.aPemHit ??= {}), f.ini);
     // Acumula quantas naves deste tipo FORAM USADAS (tiros surtiram efeito) neste tick.
     // O excedente (vivas − usadas) = "sobraram sem atirar".
     if (usadas > 0) { const acc = f.side === "a" ? firedA : firedD; if (acc) acc[f.type] = (acc[f.type] || 0) + usadas; }
