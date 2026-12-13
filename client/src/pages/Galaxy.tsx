@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, REFRESH_MS, type PlanetView } from "../api";
 import { CoordLink } from "../components/CoordLink";
 import { IntelReport } from "../components/IntelReport";
-import { LightGalaxy, MapGuard } from "../components/MapGuard";
+import { MapGuard } from "../components/MapGuard";
 
 import type { Planet3D, Fleet3D } from "../components/GalaxyMap3D";
 
-const GalaxyMap3D = lazy(() => import("../components/GalaxyMap3D"));
+import GalaxyMap3D from "../components/GalaxyMap3D";
+import UniverseMap3D from "../components/UniverseMap3D";
+import { SoftwareSector, SoftwareGalaxy } from "../components/SoftwareMaps";
 const views = [["universe", "Galáxia"], ["list", "Setor"], ["3d", "Setor 3D"]] as const;
 type GalaxyView = typeof views[number][0];
 
@@ -118,18 +120,9 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
   const [gview, setGalaxyView] = useState<GalaxyView>(() =>
     !gotoCoords ? "universe" : gotoCoords.includes("#3d#") ? "3d" : "list");
   const [mapError, setMapError] = useState(false);
-  const [lightMode, setLightMode] = useState(() => {
-    try { return sessionStorage.getItem("gw_light_galaxy") === "1"; } catch { return false; }
-  });
-  function rememberMap(light: boolean) {
-    try {
-      if (light) sessionStorage.setItem("gw_light_galaxy","1");
-      else sessionStorage.removeItem("gw_light_galaxy");
-    } catch {}
-  }
+  const [lightMode, setLightMode] = useState(false);
+  const [sectorAttempt, setSectorAttempt] = useState(0);
   const [mapAttempt, setMapAttempt] = useState(0);
-  // React.lazy mantém a rejeição anterior até criar uma nova instância.
-  const UniverseMap3D = useMemo(() => lazy(() => import("../components/UniverseMap3D")), [mapAttempt]);
   const [universe, setUniverse] = useState<Awaited<ReturnType<typeof api.universe>> | null>(null);
   useEffect(() => {
     if (gview !== "universe") return;
@@ -140,18 +133,18 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
     return () => { active = false; };
   }, [gview, view.game?.tickNumber, mapAttempt]);
   function retryMap() {
-    rememberMap(false);
     setLightMode(false);
     setMapAttempt(n=>n+1);
   }
+  function navigate(sector:number, parallel:number, coord?:string) {
+    setGalaxy(sector);
+    setSystem(parallel);
+    setFocus(coord);
+    setGalaxyView("3d");
+  }
   const lightMap = universe && <>
-    <div role="status">{lightMode ? "Modo leve ativo." : "O mapa 3D não abriu. Você pode continuar pelo mapa leve."}
-      <button className="link" onClick={retryMap}>Tentar 3D</button>
-      <button className="link" onClick={()=>window.location.reload()}>Recarregar jogo</button>
-    </div>
-    <LightGalaxy galaxies={universe.galaxies} select={g=>{
-      setGalaxy(g.setor); setSystem(g.paralelo); setFocus(undefined); setGalaxyView("list");
-    }}/>
+    <SoftwareGalaxy galaxies={universe.galaxies} myCoord={view.planet.coords} fleets={fleets} onNavigate={navigate}/>
+    <button className="link" onClick={retryMap}>Tentar WebGL</button>
   </>;
 
   const [traffic, setTraffic] = useState<Awaited<ReturnType<typeof api.trafficAt>>["fleets"]>([]);
@@ -316,18 +309,10 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
             <button className="link" onClick={retryMap}>Tentar novamente</button>
           </div>}
           {!universe && !mapError && <div role="status">Carregando a galáxia…</div>}
-          {universe && (lightMode ? lightMap : <MapGuard key={mapAttempt} fallback={lightMap} onFailure={()=>rememberMap(true)}>
-            <Suspense fallback={<div role="status">Carregando a galáxia 3D…</div>}>
-              <UniverseMap3D galaxies={universe.galaxies} myCoord={myCoords} fleets={fleets}
-                tick={view.game?.tickNumber}
-                onNavigate={(sector, parallel, coord) => {
-                  setGalaxy(sector);
-                  setSystem(parallel);
-                  setFocus(coord);
-                  setGalaxyView("3d");
-                }} />
-            </Suspense>
-            <button className="link" onClick={()=>{rememberMap(true);setLightMode(true);}}>Usar mapa leve</button>
+          {universe && (lightMode ? lightMap : <MapGuard key={mapAttempt} fallback={lightMap}>
+            <UniverseMap3D galaxies={universe.galaxies} myCoord={myCoords} fleets={fleets}
+              tick={view.game?.tickNumber} onNavigate={navigate}/>
+            <button className="link" onClick={()=>setLightMode(true)}>Usar renderização alternativa</button>
           </MapGuard>)}
         </>}
 
@@ -348,17 +333,17 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
                 origin: f.origin, ticks: f.ticks, ships: f.ships, stationed: f.status === "engaged" || f.status === "garrison" } as Fleet3D;
             });
           const title = "Setor " + galaxy + " · Paralelo " + system + (data.name ? " · " + data.name : "");
-          return (
-            <MapGuard key={title} fallback={<div role="alert">Não foi possível abrir o setor 3D. <button onClick={()=>setGalaxyView("list")}>Ver lista do setor</button></div>}>
-            <div className="g3d-wrap">
-              <button className="u3d-back" onClick={() => setGalaxyView("universe")}>‹ Voltar à galáxia</button>
-              <Suspense fallback={<div className="roid-count">Carregando o setor 3D…</div>}>
-                <GalaxyMap3D key={title + (focus ?? "") + gotoCoords} initialCoord={planets.find(p => p.coord === focus)?.coord}
-                  name={title + (stale ? " · radar desatualizado" : "")} planets={planets} fleets={fleets} />
-              </Suspense>
-            </div>
+          const scene = {
+            initialCoord: planets.find(p => p.coord === focus)?.coord,
+            name: title + (stale ? " · radar desatualizado" : ""), planets, fleets
+          };
+          return <div className="g3d-wrap">
+            <button className="u3d-back" onClick={() => setGalaxyView("universe")}>‹ Voltar à galáxia</button>
+            <MapGuard key={title + (focus ?? "") + gotoCoords + sectorAttempt}
+              fallback={<SoftwareSector {...scene} retry={()=>setSectorAttempt(n=>n+1)}/>}>
+              <GalaxyMap3D {...scene}/>
             </MapGuard>
-          );
+          </div>;
         })()}
         {gview !== "universe" && !data && !error && <div role="status">Carregando setor…</div>}
 

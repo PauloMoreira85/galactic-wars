@@ -1,0 +1,313 @@
+import { useEffect, useRef, useState } from "react";
+import type { Gal } from "./UniverseMap3D";
+import type { Fleet3D, Planet3D } from "./GalaxyMap3D";
+import { armPos, corridor } from "./universeGeometry";
+import { orbitFor, orbitPoint } from "./sectorGeometry";
+import { MissionPanel, systemOf, type Mission } from "./MissionPaths";
+import "./software-maps.css";
+
+type Pen=CanvasRenderingContext2D;
+function glow(c:Pen,x:number,y:number,r:number,color:string) {
+  const g=c.createRadialGradient(x,y,0,x,y,r);
+  g.addColorStop(0,color); g.addColorStop(.25,color+"77"); g.addColorStop(1,color+"00");
+  c.fillStyle=g; c.fillRect(x-r,y-r,r*2,r*2);
+}
+function surface(el:HTMLCanvasElement) {
+  const w=el.clientWidth,h=el.clientHeight,d=Math.min(2,window.devicePixelRatio);
+  el.width=Math.round(w*d); el.height=Math.round(h*d);
+  const c=el.getContext("2d")!;
+  c.scale(d,d);
+  return {w,h,c};
+}
+type Nav=(s:number,p:number,coord?:string)=>void;
+export function SoftwareGalaxy({galaxies,myCoord,fleets,onNavigate}:{
+  galaxies:Gal[];myCoord:string;fleets:Mission[];onNavigate:Nav;
+}) {
+  const canvas=useRef<HTMLCanvasElement>(null);
+  const [pin,setPin]=useState("");
+  const [chosen,choose]=useState("");
+  const [sector,setSector]=useState(0);
+  const [ms,mp]=myCoord.split(":").map(Number);
+  const sectors=Math.max(5,...galaxies.map(g=>g.setor));
+  const parallels=Math.max(6,...galaxies.map(g=>g.paralelo));
+  const target=galaxies.find(g=>g.coord===pin);
+  const missions=fleets.filter(f=>f.totalShips>0 && f.status!=="idle" && f.origin && f.target);
+  const selected=missions.find(f=>f.id===chosen)??missions[0];
+  const go=(coord:string)=>{const [s,p]=coord.split(":").map(Number);onNavigate(s,p,coord);};
+  const hits=useRef<{x:number;y:number;g:Gal}[]>([]);
+  useEffect(()=>{
+    const el=canvas.current!;
+    function draw(){
+      const {w,h,c}=surface(el);
+      if(!w||!h)return;
+      const small=w<680, ox=w/2,oy=h*(small?.53:.5);
+      const k=Math.min(w/(small?40:44),h/31);
+      const pos=(s:number,p:number)=>{
+        const a=armPos(s,p,sectors,parallels);
+        return {x:ox+a.x*k,y:oy-a.y*k};
+      };
+      let seed=173;
+      const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+      c.globalCompositeOperation="lighter";
+      for(let p=1;p<=parallels;p++){
+        const r=k*(3.1+8.55*(p-1)/(parallels-1));
+        c.beginPath(); c.ellipse(ox,oy,r*1.36,r,0,0,Math.PI*2);
+        c.strokeStyle=p===mp?"#91aaff77":"#92ade334"; c.stroke();
+      }
+      for(let s=1;s<=sectors;s++){
+        c.beginPath();
+        for(let i=0;i<=90;i++){
+          const a=pos(s,1+(parallels-1)*i/90);c.lineTo(a.x,a.y);
+        }
+        c.strokeStyle=s===ms || s===sector?"#8cfbea9f":"#78cbcc55";c.stroke();
+      }
+      for(let i=0;i<(small?5200:23000);i++){
+        const a=pos(i%sectors+1,1+rand()*(parallels-1));
+        const r=k*(.23+rand()**3*3.3);
+        c.fillStyle=i%6?"#c0dcff":"#fff1cb"; c.globalAlpha=rand()*.55;
+        const size=.35+rand()*.95;
+        c.fillRect(a.x+(rand()-rand())*r,a.y+(rand()-rand())*r,size,size);
+      }
+      c.globalAlpha=1;
+      c.save(); c.translate(ox,oy);c.scale(1.5,1);
+      glow(c,0,0,4*k,"#314586");glow(c,0,0,1.9*k,"#7f78df");glow(c,0,0,.72*k,"#ffc49c");
+      c.fillStyle="white";c.beginPath();c.arc(0,0,k*.25,0,Math.PI*2);c.fill();c.restore();
+      function path(from:string,to:string,color:string){
+        if(from===to||![from,to].every(coord=>galaxies.some(g=>g.coord===coord)))return;
+        c.beginPath();
+        for(const v of corridor(from,to,sectors,parallels))c.lineTo(ox+v.x*k,oy-v.y*k);
+        c.strokeStyle=color;c.lineWidth=2;c.stroke();c.lineWidth=1;
+      }
+      if(pin) path(systemOf(myCoord),pin,"#ffe0a9");
+      for(const f of fleets)if(f.status!=="idle" && f.origin && f.target && f.totalShips>0)
+        path(systemOf(f.origin),systemOf(f.target),f.mission==="attack"?"#ff755aaa":"#64f7ceaa");
+      c.globalCompositeOperation="source-over";
+      c.textAlign="center";c.font="bold "+(small?9:12)+"px monospace";
+      hits.current=galaxies.map(g=>{
+        const {x,y}=pos(g.setor,g.paralelo);
+        const color=g.isMine?"#ffdc72":g.hasAlly?"#54ffbe":"#afccff";
+        const r=(small?2.3:4)*(g.isMine?1.4:g.planets?1:.75);
+        glow(c,x,y,r*3.7,color);
+        c.fillStyle=g.planets?"#fff5d7":color;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();
+        if(pin===g.coord||sector===g.setor){c.strokeStyle=color;c.beginPath();c.arc(x,y,r+4,0,Math.PI*2);c.stroke();}
+        c.lineWidth=3;c.strokeStyle="#040a14";c.strokeText(g.coord,x,y+r+(small?9:14));
+        c.fillStyle=g.isMine||g.hasAlly?color:"#daeaff";c.fillText(g.coord,x,y+r+(small?9:14));
+        return {x,y,g};
+      });
+      el.parentElement!.querySelectorAll<HTMLElement>(".sector-tag").forEach((tag,i)=>{
+        const a=i*2*Math.PI/sectors;
+        tag.style.left=Math.min(w-14,Math.max(14,ox+18.4*k*Math.cos(a)))+"px";
+        tag.style.top=oy-13.65*k*Math.sin(a)+"px";
+      });
+    }
+    const resize=new ResizeObserver(draw);resize.observe(el);draw();
+    return ()=>resize.disconnect();
+  },[galaxies,sectors,parallels,ms,mp,myCoord,pin,sector,fleets]);
+  return <div className="g3d-wrap software-map">
+    <canvas ref={canvas} aria-label="Galáxia em espiral" onClick={e=>{
+      const {offsetX:x,offsetY:y}=e.nativeEvent;
+      const dist=(p:{x:number;y:number})=>Math.hypot(x-p.x,y-p.y);
+      const hit=hits.current.slice().sort((a,b)=>dist(a)-dist(b))[0];
+      if(hit && dist(hit)<23)onNavigate(hit.g.setor,hit.g.paralelo);
+    }}/>
+    {Array.from({length:sectors},(_,i)=><button className="sector-tag u3d-sector-btn" key={i} onClick={()=>{setSector(i+1);setPin("");}}><span>Setor </span>{i+1}</button>)}
+    <div className="u3d-panel">
+      <div className="u3d-panel-h">Galáxia</div>
+      {[["Sistemas",galaxies.length],["Setores",sectors],["Planetas",galaxies.reduce((n,g)=>n+g.planets,0)]].map(([label,n])=><div className="u3d-row" key={label}><span>{label}</span><b>{n}</b></div>)}
+      <div className="u3d-legend">
+        <div><i className="u3d-dot" style={{background:"#ffdc72"}}/>Seu sistema</div>
+        <div><i className="u3d-dot" style={{background:"#54ffbe"}}/>Tem aliado</div>
+        <div><i className="u3d-dot" style={{background:"#afccff"}}/>Neutro</div>
+        <div className="spiral-key"><div style={{color:"#74e7d2"}}>Braço · mesmo setor</div><div style={{color:"#b3c1ff"}}>Anel · mesmo paralelo</div><div>Mesmo braço ou anel +2 ticks</div><div>Troca dos dois +4 ticks</div></div>
+      </div>
+      <button className="system-home" onClick={()=>go(myCoord)}>Meu planeta · {myCoord}</button>
+      <select aria-label="Traçar rota" value={pin} onChange={e=>{setPin(e.target.value);setSector(0);}}>
+        <option value="">Traçar rota de {ms}:{mp}</option>
+        {galaxies.map(g=><option value={g.coord} key={g.coord}>{g.coord} · +{g.distanceTicks} ticks</option>)}
+      </select>
+    </div>
+    {target || sector ? <div className="u3d-sys-card">
+      <button aria-label="Fechar seleção" onClick={()=>{setPin("");setSector(0);}}>×</button>
+      {target ? <button onClick={()=>onNavigate(target.setor,target.paralelo)}>Entrar no sistema {target.coord} ›</button> :
+        galaxies.filter(g=>g.setor===sector).map(g=><button key={g.coord} onClick={()=>onNavigate(g.setor,g.paralelo)}>{g.coord} · {g.planets} planetas</button>)}
+    </div>:<div className="g3d-title" style={{left:"auto",right:16}}>selecione um setor ou sistema</div>}
+    <MissionPanel missions={missions} selected={selected?.id??""} choose={choose} go={go}/>
+  </div>;
+}
+
+// Projeção em perspectiva e amostragem esférica de textura sem depender de WebGL.
+type Atlas={pixels:Uint8ClampedArray; width:number; height:number};
+function globe(atlas:Atlas,angle:number,light:number,n:number) {
+  const el=document.createElement("canvas");el.width=el.height=n;
+  const c=el.getContext("2d")!, image=c.createImageData(n,n);
+  const {width,height,pixels}=atlas;
+  const lx=Math.cos(light),ly=Math.sin(light);
+  for(let i=0;i<n*n;i++){
+    const x=((i%n)+.5)*2/n-1,y=(Math.floor(i/n)+.5)*2/n-1;
+    const d=1-x*x-y*y;
+    if(d<0)continue;
+    const z=Math.sqrt(d);
+    const u=Math.floor(((Math.atan2(x,z)/(2*Math.PI)+angle+.5)%1)*width);
+    const v=Math.floor((Math.asin(y)/Math.PI+.5)*height);
+    const a=4*(u+v*width),b=i*4;
+    const lit=.12+1.18*Math.max(0,x*lx*.86+y*ly*.86+z*.52)**.68;
+    const rim=(1-z)**3;
+    for(let ch=0;ch<3;ch++)image.data[b+ch]=pixels[a+ch]*lit+rim*(65+ch*65);
+    image.data[b+3]=255;
+  }
+  c.putImageData(image,0,0);return el;
+}
+
+export function SoftwareSector({planets,fleets,name,initialCoord,retry}:{
+  planets:Planet3D[];fleets:Fleet3D[];name:string;initialCoord?:string;retry:()=>void;
+}){
+  const canvas=useRef<HTMLCanvasElement>(null);
+  const [focus,setFocus]=useState(initialCoord);
+  const selected=planets.find(p=>p.coord===focus);
+  const scene=useRef({planets,fleets,selected});
+  scene.current={planets,fleets,selected};
+  const hits=useRef<{x:number;y:number;coord:string}[]>([]);
+  const camera=useRef({yaw:0,pitch:.77,zoom:1});
+  const drag=useRef<{x:number;y:number;moved:boolean}|null>(null);
+  const skins=[...new Set(planets.map(p=>p.skin||"terra"))].sort().join(",");
+  useEffect(()=>{
+    const el=canvas.current!;
+    const atlases=new Map<string,Atlas>();
+    const cache=new Map<string,{frame:number;image:HTMLCanvasElement}>();
+    let stopped=false;
+    for(const skin of skins.split(",").filter(Boolean)){
+      const img=new Image();
+      img.onload=()=>{
+        if(stopped)return;
+        const buffer=document.createElement("canvas");buffer.width=1024;buffer.height=512;
+        const ctx=buffer.getContext("2d")!;
+        ctx.drawImage(img,0,0,1024,512);
+        atlases.set(skin,{pixels:ctx.getImageData(0,0,1024,512).data,width:1024,height:512});
+      };
+      img.src="/art/planets3d/uhd/"+skin+".webp";
+    }
+    let size=surface(el);
+    const resize=new ResizeObserver(()=>{size=surface(el);});resize.observe(el);
+    const reduce=matchMedia("(prefers-reduced-motion: reduce)");
+    let time=0,last=performance.now(),raf=0;
+    function frame(now:number){
+      raf=requestAnimationFrame(frame);
+      if(document.hidden||now-last<40)return;
+      if(!reduce.matches)time+=Math.min(.1,(now-last)/1000);
+      last=now;
+      const {c,w,h}=size;
+      if(!w||!h)return;
+      const {planets,fleets,selected}=scene.current;
+      const {yaw,pitch,zoom}=camera.current;
+      const radius=Math.max(25,...planets.map(p=>orbitFor(p.slot).radius));
+      const scale=Math.min(w*.415,h*.47)*zoom/radius;
+      const cx=w/2,cy=h*.53;
+      function project(x:number,y:number,z:number){
+        const depth=z*Math.cos(pitch)+y*Math.sin(pitch);
+        const k=scale/(1-depth/(radius*3.5));
+        return {x:cx+x*k,y:cy+(z*Math.sin(pitch)-y*Math.cos(pitch))*k,k,depth};
+      }
+      c.clearRect(0,0,w,h);
+      const bodies=planets.map(p=>{
+        const o=orbitFor(p.slot);
+        const a=o.phase+time*o.speed+yaw;
+        const v=orbitPoint(o,a);
+        return {p,o,...project(v.x,v.y,v.z)};
+      }).sort((a,b)=>a.depth-b.depth);
+      if(!selected){
+        c.lineWidth=1;
+        for(const {p,o} of bodies){
+          c.beginPath();
+          for(let i=0;i<=120;i++){
+            const v=orbitPoint(o,i*Math.PI/60);
+            const pt=project(v.x,v.y,v.z);c.lineTo(pt.x,pt.y);
+          }
+          c.strokeStyle=p.status==="self"?"#80bfff66":"#8daec535";c.stroke();
+        }
+        const sun=Math.min(w,h)*.041*zoom;
+        c.globalCompositeOperation="lighter";
+        glow(c,cx,cy,sun*5,"#e57c30");glow(c,cx,cy,sun*2,"#ffcd75");
+        c.globalCompositeOperation="source-over";
+        const fire=c.createRadialGradient(cx,cy,0,cx,cy,sun);
+        fire.addColorStop(0,"#fff");fire.addColorStop(.8,"#ffedc0");fire.addColorStop(1,"#ffae52");
+        c.beginPath();c.arc(cx,cy,sun,0,7);c.fillStyle=fire;c.fill();
+        for(const [i,f] of fleets.entries()){
+          const end=bodies.find(b=>b.p.slot===f.toSlot);
+          if(!end)continue;
+          const start=bodies.find(b=>b.p.slot===f.fromSlot)??{x:i%2?w:0,y:h*.25};
+          const color=f.mission==="attack"?"#ff825e":"#50edbd";
+          c.strokeStyle=color;c.beginPath();
+          if(f.stationed){c.arc(end.x,end.y,20,0,7);c.stroke();continue;}
+          const mx=(start.x+end.x)/2,my=(start.y+end.y)/2-h*.16;
+          c.moveTo(start.x,start.y);c.quadraticCurveTo(mx,my,end.x,end.y);c.stroke();
+          const t=(time*.095+i*.19)%1,u=1-t;
+          const x=u*u*start.x+2*u*t*mx+t*t*end.x,y=u*u*start.y+2*u*t*my+t*t*end.y;
+          c.save();c.translate(x,y);c.rotate(Math.atan2(u*(my-start.y)+t*(end.y-my),u*(mx-start.x)+t*(end.x-mx)));
+          glow(c,-5,0,13,color);c.fillStyle="#fff";c.beginPath();c.moveTo(8,0);c.lineTo(-6,4);c.lineTo(-4,0);c.lineTo(-6,-4);c.fill();c.restore();
+        }
+      }
+      hits.current=[];
+      for(const b of bodies){
+        const p=b.p;
+        if(selected && p!==selected)continue;
+        const x=selected?cx:b.x,y=selected?cy:b.y;
+        const r=selected?Math.min(w,h)*(p.skin==="anelado"?.2:.29):Math.max(8,b.o.size*b.k*1.5);
+        const color=p.status==="self"?"#83d1ff":p.status==="ally"?"#69f3bf":p.status==="enemy"?"#ffa183":"#d3e9ff";
+        const atlas=atlases.get(p.skin||"terra");
+        const ring=(start:number)=>{c.beginPath();c.ellipse(x,y,r*1.65,r*.49,-.28,start,start+Math.PI);c.strokeStyle="#eacda4bc";c.lineWidth=r*.31;c.stroke();};
+        if(p.skin==="anelado")ring(Math.PI);
+        c.save();c.shadowColor=color;c.shadowBlur=r*.33;
+        if(atlas){
+          const frame=Math.floor(time*(selected?8:2));
+          const n=selected?Math.min(640,Math.ceil(r*2)):64;
+          const key=p.coord;
+          const previous=cache.get(key);
+          if(previous?.frame!==frame || previous.image.width!==n)cache.set(key,{frame,image:globe(atlas,(time*.017)%1,selected?-2.5:Math.atan2(cy-y,cx-x),n)});
+          c.drawImage(cache.get(key)!.image,x-r,y-r,r*2,r*2);
+        }else{
+          const g=c.createRadialGradient(x-r*.4,y-r*.4,0,x,y,r);
+          g.addColorStop(0,color);g.addColorStop(1,"#061525");c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,7);c.fill();
+        }
+        c.restore();if(p.skin==="anelado")ring(0);
+        c.font="600 "+(w<600?11:14)+"px system-ui";c.textAlign="center";
+        const label=p.slot+" · "+p.name;
+        const pad=Math.min(w/2,c.measureText(label).width/2+5);
+        const tx=Math.max(pad,Math.min(w-pad,x)),ty=y-r-9;
+        c.lineWidth=3;c.strokeStyle="#030811";c.strokeText(label,tx,ty);c.fillStyle=color;c.fillText(label,tx,ty);
+        hits.current.push({x,y,coord:p.coord});
+      }
+    }
+    raf=requestAnimationFrame(frame);
+    return ()=>{stopped=true;cancelAnimationFrame(raf);resize.disconnect();};
+  },[skins]);
+  return <div className="g3d-wrap software-map">
+    <canvas ref={canvas} aria-label="Órbitas do setor" style={{touchAction:"none",cursor:"grab"}}
+      onPointerDown={e=>{drag.current={x:e.clientX,y:e.clientY,moved:false};e.currentTarget.setPointerCapture(e.pointerId);}}
+      onPointerMove={e=>{
+        const d=drag.current;if(!d)return;
+        const dx=e.clientX-d.x,dy=e.clientY-d.y;
+        if(!d.moved && Math.hypot(dx,dy)<4)return;
+        d.moved=true;d.x=e.clientX;d.y=e.clientY;
+        camera.current.yaw+=dx*.008;camera.current.pitch=Math.min(1.42,Math.max(.25,camera.current.pitch+dy*.006));
+      }}
+      onPointerCancel={()=>drag.current=null}
+      onPointerUp={e=>{
+        if(drag.current && !drag.current.moved){
+          const {offsetX:x,offsetY:y}=e.nativeEvent;
+          const hit=hits.current.find(p=>Math.hypot(x-p.x,y-p.y)<26);
+          setFocus(selected?undefined:hit?.coord);
+        }
+        drag.current=null;
+      }}/>
+    <div className="g3d-title">{name}</div>
+    <div className="sector-camera">
+      <button onClick={()=>camera.current.zoom=Math.max(.65,camera.current.zoom/1.2)} aria-label="Afastar">−</button>
+      <button onClick={()=>camera.current.zoom=Math.min(3,camera.current.zoom*1.2)} aria-label="Aproximar">+</button>
+      <button onClick={retry}>Tentar WebGL</button>
+    </div>
+    <div className="g3d-picker">
+      {selected?<button onClick={()=>setFocus(undefined)}>Ver órbitas</button>:planets.map(p=>
+        <button key={p.coord} title={p.name} aria-label={"Focar "+p.name} onClick={()=>setFocus(p.coord)}>{p.slot}</button>)}
+    </div>
+  </div>;
+}

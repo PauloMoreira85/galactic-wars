@@ -1,0 +1,21 @@
+.software-map>canvas { display:block; width:100%; height:100%; cursor:pointer; }
+.software-map .sector-tag { position:absolute; transform:translate(-50%,-50%); z-index:3; margin:0; }
+.software-map .sector-camera { position:absolute; right:10px; top:10px; display:flex; gap:4px; }
+.software-map .sector-camera button { margin:0; background:#051728db; color:#bfe9fa; border:1px solid #396179; padding:8px; font:12px system-ui; }
+.software-map .u3d-sys-card button { display:block; width:100%; margin:3px 0; }
+.g3d-wrap:has(> .u3d-panel) { container: stellar / inline-size; }
+@container stellar (min-width:900px) and (max-width:1350px) {
+ .g3d-wrap .u3d-panel { left:6px; top:6px; width:13.4cqw; padding:7px; }
+}
+@container stellar (width < 900px) {
+ .g3d-wrap .u3d-panel { left:5px; top:5px; width:145px; padding:6px; }
+ .u3d-panel .u3d-row, .u3d-panel .u3d-legend { display:none; }
+}
+@media(max-width:680px) {
+ .software-map .sector-tag span { display:none; }
+ .software-map .sector-tag { font-size:10px; padding:4px; min-width:24px; }
+ .software-map .sector-camera { right:4px; top:5px; }
+ .software-map .sector-camera button { padding:6px; font-size:10px; }
+ .software-map .u3d-sys-card { width:44%; }
+ .software-map .g3d-picker { width:96%; flex-wrap:wrap; justify-content:center; }
+}
