@@ -19,9 +19,9 @@ export function ResetPassword() {
   }
 
   return (
-    <div style={{ maxWidth: 380, margin: "60px auto", padding: "0 16px" }}>
+    <div className="reset-command">
       <div className="panel">
-        <h2>🔑 Redefinir senha</h2>
+        <h2>Redefinir senha</h2>
         {!token ? (
           <div className="error" style={{ marginTop: 10 }}>Link inválido (sem token). Peça outro na tela de login.</div>
         ) : done ? (
@@ -31,8 +31,8 @@ export function ResetPassword() {
           </div>
         ) : (
           <form onSubmit={submit} style={{ marginTop: 10 }}>
-            <input type="password" placeholder="nova senha (mín. 6)" value={pw} onChange={(e) => setPw(e.target.value)} />
-            <input type="password" placeholder="confirmar nova senha" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+            <input autoComplete="new-password" aria-label="Nova senha" type="password" placeholder="nova senha (mín. 6)" value={pw} onChange={(e) => setPw(e.target.value)} />
+            <input autoComplete="new-password" aria-label="Confirmar senha" type="password" placeholder="confirmar nova senha" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
             {err && <div className="error">{err}</div>}
             <button type="submit" disabled={!pw || !confirm} style={{ width: "100%" }}>Redefinir senha</button>
           </form>

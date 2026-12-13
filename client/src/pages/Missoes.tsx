@@ -21,13 +21,14 @@ export function Missoes() {
   async function load() { try { setMissions((await api.missions()).missions); } catch {} }
   useEffect(() => { load(); const t = setInterval(load, REFRESH_MS); return () => clearInterval(t); }, []);
 
+  const [pending,setPending]=useState(false);
   const doneCount = missions.filter((m) => m.done).length;
   const total = missions.length;
   const pct = total ? Math.round((doneCount / total) * 100) : 0;
 
   return (
     <div className="panel">
-      <h2>🎖️ Missões do Comandante</h2>
+      <div className="page-filters"><b>Missões do comandante</b><label><input type="checkbox" checked={pending} onChange={e=>setPending(e.target.checked)}/> Só pendentes</label></div>
       <div className="cost" style={{ marginBottom: 10 }}>
         Cumpra as tarefas pra <b>aprender o jogo</b> e ganhar recursos — a recompensa cai <b>automaticamente</b> quando você conclui. Dá pra fazer quase todas durante a proteção de novato.
       </div>
@@ -42,8 +43,8 @@ export function Missoes() {
         </div>
       </div>
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        {missions.map((m) => (
+      <div className="mission-board">
+        {missions.filter(m=>!pending || !m.done).map((m) => (
           <div key={m.key} style={{
             display: "flex", alignItems: "flex-start", gap: 10, padding: "10px 12px",
             border: "1px solid var(--border)", borderRadius: 10,
@@ -52,7 +53,7 @@ export function Missoes() {
           }}>
             <span style={{ fontSize: 18, lineHeight: 1 }}>{m.done ? "✅" : "⬜"}</span>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontWeight: 700, color: m.done ? "var(--carbonum)" : "#eafcff", textDecoration: m.done ? "line-through" : undefined }}>
+              <div style={{ fontWeight: 700, color: m.done ? "var(--carbonum)" : "var(--deck-ink)", textDecoration: m.done ? "line-through" : undefined }}>
                 {m.title}
               </div>
               <div className="roid-count" style={{ marginTop: 2 }}>{m.desc}</div>

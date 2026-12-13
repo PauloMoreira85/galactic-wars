@@ -263,12 +263,37 @@ export function SoftwareSector({planets,fleets,name,initialCoord,retry}:{
           c.strokeStyle=p.status==="self"?"#80bfff66":"#8daec535";c.stroke();
         }
         const sun=Math.min(w,h)*.041*zoom;
+        const heat=.5-.5*Math.cos(time*.49);
+        const tint="rgb(255,"+Math.round(206-130*heat)+",24)";
         c.globalCompositeOperation="lighter";
-        glow(c,cx,cy,sun*5,"#e57c30");glow(c,cx,cy,sun*2,"#ffcd75");
+        glow(c,cx,cy,sun*4,"#eb"+Math.round(145-76*heat).toString(16)+"19");
+        c.save();c.translate(cx,cy);
+        for(let i=0;i<13;i++){
+          const phase=(time*.155+(i*i*.1743)%1)%1;
+          const burst=Math.sin(Math.PI*Math.sqrt(phase))**3;
+          const h=sun*(1.08+burst**3*.83);
+          c.rotate(2.4);
+          c.globalAlpha=.22+.75*burst;
+          c.lineWidth=Math.max(1,sun*.035);
+          c.strokeStyle=tint;
+          c.beginPath();c.moveTo(sun*.88,-sun*.28);
+          c.bezierCurveTo(h,-sun*.45,h,sun*.45,sun*.88,sun*.28);c.stroke();
+          glow(c,sun,0,sun*.54,"#ff7e20");
+        }
+        c.restore();
         c.globalCompositeOperation="source-over";
         const fire=c.createRadialGradient(cx,cy,0,cx,cy,sun);
-        fire.addColorStop(0,"#fff");fire.addColorStop(.8,"#ffedc0");fire.addColorStop(1,"#ffae52");
+        fire.addColorStop(0,"rgb(255,"+Math.round(243-109*heat)+",86)");
+        fire.addColorStop(.8,tint);fire.addColorStop(1,"#ff5712");
         c.beginPath();c.arc(cx,cy,sun,0,7);c.fillStyle=fire;c.fill();
+        c.save();c.clip();
+        for(let i=0;i<420;i++){
+          const a=i*2.4+time*.08, d=sun*Math.sqrt(i/420);
+          c.fillStyle=i%3?"#fffaba":"#9e1806";
+          c.globalAlpha=.2+.17*Math.sin(time*1.8+i*3.1);
+          c.beginPath();c.arc(cx+d*Math.cos(a),cy+d*Math.sin(a),sun*(.045+.023*Math.cos(a*7+time)),0,7);c.fill();
+        }
+        c.restore();
         for(const [i,f] of fleets.entries()){
           const end=bodies.find(b=>b.p.slot===f.toSlot);
           if(!end)continue;

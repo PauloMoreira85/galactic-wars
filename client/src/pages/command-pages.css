@@ -1,0 +1,144 @@
+.command-globe .planet-backup { position:absolute; inset:0; }
+.command-globe .planet-backup.painted img { visibility:hidden; }
+.command-globe .planet-backup.with-rings.painted::before {
+  content:""; position:absolute; inset:39% 4%; border-radius:50%; transform:rotate(-14deg);
+  background:radial-gradient(ellipse closest-side, transparent 62%, #ba9062 64%,#ecd3a1 68%,#93704a 76%,transparent 78%,#e8c690 82%,#806342 87%,transparent 93%);
+}
+.command-globe .planet-backup canvas { position:absolute; inset:12%; width:76%; height:76%; opacity:0; }
+.command-globe .planet-backup.with-rings canvas { inset:25%; width:50%; height:50%; }
+.command-globe .planet-backup.with-rings.painted::after {
+  content:""; position:absolute; inset:39% 4%; border-radius:50%; transform:rotate(-14deg);
+  background:radial-gradient(ellipse closest-side, transparent 62%, #ba9062 64%,#ecd3a1 68%,#93704a 76%,transparent 78%,#e8c690 82%,#806342 87%,transparent 93%);
+  clip-path:inset(50% 0 0);
+}
+.command-ui .content .page-command {
+  display:flex; align-items:center; gap:14px; margin:18px 0;
+  --signal:var(--deck-accent); color:var(--signal);
+}
+.command-ui :is(.sec-tecnologia,.sec-recursos,.sec-naves) .page-command { --signal:#e8b975; }
+.command-ui :is(.sec-intel,.sec-sabotagem,.sec-combates,.sec-trafego) .page-command { --signal:#ff9e82; }
+.command-ui :is(.sec-chat,.sec-chatGalaxia,.sec-chatAlianca,.sec-chatAtaque,.sec-mensagens,.sec-forum,.sec-forumgalaxia) .page-command { --signal:#98bfff; }
+:root[data-theme=light] .command-ui .content .page-command { --signal:#166a76; }
+.page-command small { text-transform:uppercase; letter-spacing:.14em; font:650 10px system-ui; }
+.command-ui .content .page-command .section-title { display:block; margin:2px 0 0; font:700 clamp(22px,2vw,34px)/1.16 system-ui; overflow-wrap:anywhere; }
+.command-ui .content .page-command .command-icon { width:32px; height:32px; color:inherit; flex:none; }
+.command-ui .content .page-command select {
+  margin:0 0 0 auto; flex:none; width:112px; min-height:38px; font:600 14px system-ui;
+  background:var(--deck-panel); color:var(--deck-ink); border:1px solid var(--deck-line); padding:6px 10px;
+}
+.command-ui .content .page-command:focus-within select { border-color:var(--signal); }
+.command-ui .content .page-command ~ .panel:not(.stellar-page) { border-radius:12px; }
+.command-ui .content .page-command ~ .panel:not(.stellar-page)>h2,
+:is(.tools-main,.admin-command,.reset-command) .panel h2 {
+  font:650 18px/1.4 system-ui; text-transform:none; text-shadow:none; letter-spacing:0;
+  padding-bottom:10px; border-bottom:1px solid var(--border);
+}
+/* A linha luminosa dos painéis comuns não deve limitar a altura da moldura SVG. */
+.command-ui .sec-associados .gw-orbital-ui .panel {
+  padding:0; margin-bottom:0; border-radius:0; overflow:visible;
+}
+.command-ui .sec-associados .gw-orbital-ui .panel::before { inset:-1px; height:auto; background:none; }
+.command-ui .sec-associados .panel .panelhead {
+  min-height:52px; padding:12px 18px; box-sizing:border-box; flex-wrap:wrap; align-items:center;
+  background:linear-gradient(90deg,#399da122,transparent); gap:8px;
+}
+.command-ui .sec-associados .panel .panelhead h2 {
+  margin:0; font:650 16px/1.4 system-ui; text-transform:none; letter-spacing:0;
+  color:var(--deck-ink); text-shadow:none; min-width:0; overflow-wrap:anywhere;
+}
+.command-ui .sec-associados .panel .panelhead .tag { margin:0; max-width:100%; white-space:normal; }
+.command-ui .sec-associados .gw-orbital-ui { background:none; min-height:0; }
+.command-ui .sec-associados .gw-orbital-ui .panelbody { min-width:0; overflow-wrap:anywhere; }
+.command-ui .sec-associados .gw-orbital-ui .sectiongap { margin-top:16px; }
+.command-ui .sec-associados .gw-orbital-ui .layout.split { min-height:0; }
+.command-ui .sec-associados .gw-orbital-ui .inline { flex-wrap:wrap; }
+.command-ui .sec-associados .gw-orbital-ui input { max-width:100%; }
+.command-ui .mine-grid,.command-ui .research-branches {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr)); gap:12px; margin:16px 0;
+}
+.command-ui .mine-grid .roid-row { display:grid; gap:12px; padding:14px; border:1px solid var(--deck-line); background:var(--deck-bg); border-radius:9px; }
+.command-ui .mine-grid .roid-label { font-size:17px; font-weight:600; }
+.command-ui .mine-grid .roid-count { text-align:left; margin:4px 0 8px; font-size:13px; }
+.command-ui .mine-grid .roid-row button { flex:1; margin:0; min-height:38px; }
+.command-ui .research-branches { grid-template-columns:repeat(auto-fit,minmax(min(100%,136px),1fr)); gap:8px; }
+.command-ui .research-branches button {
+  display:grid; gap:5px; text-align:left; padding:12px; margin:0; border:1px solid var(--deck-line);
+  background:var(--deck-panel); color:var(--deck-muted); font:12px system-ui; border-radius:9px;
+}
+.command-ui .research-branches button b { color:var(--deck-ink); font-size:14px; }
+.command-ui .research-branches button:is(:hover,[aria-pressed=true]) { border-color:var(--deck-accent); color:var(--deck-accent); }
+.research-branches progress { accent-color:var(--deck-accent); width:100%; height:7px; }
+.command-ui .content .tech-stage { padding:14px; border-left:3px solid var(--deck-line); }
+.command-ui .content .tech-stage[data-stage=ready] { border-left-color:var(--deck-accent); }
+.command-ui .content .tech-stage[data-stage=complete] { border-left-color:#74cfa0; }
+.command-ui .content .tech-stage .roid-label>div { min-width:0; overflow-wrap:anywhere; }
+.command-ui .content .tech-stage .roid-count { font-size:13px; line-height:1.5; }
+.command-ui .content:not(:is(.sec-planeta,.sec-frotas,.sec-galaxia,.sec-naves,.sec-associados)) .panel,
+.tools-layout .tools-main .panel,.admin-command .panel {
+  --line-soft:color-mix(in srgb,var(--border) 70%,transparent);
+  max-width:100%; min-width:0; overflow-x:auto; scrollbar-width:thin;
+}
+:is(.command-ui .content:not(:is(.sec-frotas,.sec-galaxia,.sec-naves,.sec-planeta,.sec-associados)),.tools-main,.admin-command,.reset-command) .panel {
+  & :is(input:not([type=checkbox],[type=radio],[type=range]),textarea,select) {
+    font-family:system-ui; border-radius:7px; max-width:100%; min-width:0; min-height:36px;
+  }
+  & button:not(.link,.coord-link,.tech-cat-head,.agent-link,.lightbox-close) {
+    font-family:system-ui; font-weight:600; text-transform:none; letter-spacing:0;
+    border-radius:7px; box-shadow:none; min-height:34px;
+  }
+  & :is(button,input,textarea,select):focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  & :is(.cost,.roid-count) { line-height:1.5; }
+  & table:not(.fleet-grid) { font-variant-numeric:tabular-nums; font-family:system-ui; }
+  & table:not(.fleet-grid) th { font:650 11px/1.4 system-ui; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  & table:not(.fleet-grid) :is(th,td) { padding:10px 9px; border-color:var(--line-soft); }
+  & table:not(.fleet-grid) tbody tr:hover { background:color-mix(in srgb,var(--accent) 7%,transparent); }
+}
+.command-ui :is(.sec-mensagens,.sec-forum,.sec-forumgalaxia,.sec-noticias) .panel { line-height:1.55; overflow-wrap:anywhere; }
+.command-ui :is(.sec-chat,.sec-chatGalaxia,.sec-chatAlianca,.sec-chatAtaque,.sec-mensagens,.sec-forum,.sec-forumgalaxia) textarea { resize:vertical; font:15px/1.5 system-ui; }
+.command-ui :is(.sec-missoes,.sec-enquetes,.sec-preferencias,.sec-intel,.sec-sabotagem,.sec-aliancas,.sec-votacao) .roid-row { padding-block:14px; gap:10px; flex-wrap:wrap; }
+.command-ui .content .auth-tabs { display:flex; flex-wrap:wrap; gap:6px; }
+.command-ui .content .auth-tabs button { flex:1 1 auto; min-height:36px; color:var(--deck-muted); }
+.command-ui .content .auth-tabs button.active { background:var(--deck-accent); color:var(--deck-bg); }
+.app.admin-command { display:block; padding:clamp(12px,2vw,28px); max-width:1100px; margin:auto; }
+.reset-command { max-width:440px; margin:10vh auto; padding:16px; }
+.reset-command .panel { padding:24px; }
+.reset-command form { display:grid; gap:10px; }
+.tools-layout .tools-brand { font:700 21px system-ui; color:var(--text); text-align:left; text-shadow:none; letter-spacing:0; }
+.tools-layout .tools-side .menu-link { padding:10px 12px; text-align:left; font:500 14px system-ui; }
+.tools-layout .tool-picker { display:none; }
+.command-ui .page-filters {
+  display:flex; gap:12px; align-items:center; justify-content:space-between;
+  flex-wrap:wrap; padding-bottom:12px; margin-bottom:14px; border-bottom:1px solid var(--deck-line);
+}
+.command-ui .page-filters b { font:650 18px system-ui; }
+.command-ui .page-filters :is(label,span) { display:flex; align-items:center; gap:7px; color:var(--deck-muted); font:14px system-ui; }
+.command-ui .page-filters input[type=checkbox] { width:18px; height:18px; accent-color:var(--deck-accent); margin:0; }
+.command-ui .page-filters input[type=search] { width:min(100%,440px); margin:0; }
+.command-ui .event-log td:first-child { color:var(--deck-accent); white-space:nowrap; width:80px; }
+.command-ui .mission-board { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); gap:10px; }
+.command-ui .conversations { display:flex; flex-direction:column; gap:6px; max-height:440px; overflow-y:auto; }
+.command-ui .conversations button { flex:none; overflow:hidden; }
+.command-ui .conversations button>div { max-width:100%; }
+.command-ui .sec-preferencias .panel { scroll-margin-top:125px; }
+.command-ui .preference-index { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 16px; }
+.command-ui .preference-index button { margin:0; padding:8px 12px; color:var(--deck-accent); background:var(--deck-panel); border:1px solid var(--deck-line); font:600 13px system-ui; }
+@media(max-width:760px) {
+  .command-ui .conversations { max-height:175px; }
+  .command-ui .content .page-command { gap:9px; margin:10px 0; }
+  .command-ui .content .page-command .command-icon { width:23px; height:23px; }
+  .command-ui .content .page-command .section-title { font-size:18px; }
+  .command-ui .content .page-command select { width:90px; padding:4px; }
+  .command-ui .sec-associados .panel .panelhead { padding:10px 13px; }
+  .command-ui .sec-associados .panel .panelhead h2 { font-size:14px; }
+  .command-ui .content .research-branches { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .command-ui .content .research-branches button { padding:8px; gap:3px; }
+  .command-ui .content .tech-stage { flex-wrap:wrap; gap:10px; padding:12px 8px; }
+  .command-ui .content .tech-stage .roid-label { width:100%; min-width:0; }
+  .command-ui .mine-grid .roid-row { padding:8px; }
+  .tools-layout { flex-direction:column; }
+  .tools-layout .tools-side { position:static; width:100%; height:auto; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .tools-layout .tools-side .tools-brand { margin:0; font-size:16px; }
+  .tools-layout .tools-side .menu-link { display:none; }
+  .tools-layout .tools-side .tool-picker { display:block; flex:1; min-width:0; margin:0; }
+  .tools-layout .tools-main { width:100%; padding:12px 10px 80px; }
+}

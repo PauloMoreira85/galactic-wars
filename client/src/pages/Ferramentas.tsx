@@ -76,7 +76,11 @@ export function Ferramentas({ onClose }: { onClose: () => void }) {
     <CoordNavContext.Provider value={navToCoord}>
     <div className="tools-layout">
       <aside className="tools-side">
-        <div className="tools-brand">🛠️ KIT DE<br />FERRAMENTAS</div>
+        <div className="tools-brand">Ferramentas</div>
+        <select className="tool-picker" aria-label="Ferramenta" value={tool}
+          onChange={e=>e.target.value==="voltar" ? onClose() : setTool(e.target.value as Tool)}>
+          {MENU.map(m=><option key={m.key} value={m.key}>{m.label}</option>)}
+        </select>
         {MENU.map((m) => (
           <button
             key={m.key}

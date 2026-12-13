@@ -191,9 +191,12 @@ export function Preferencias({ view, onChanged }: { view: PlanetView; onChanged:
 
   return (
     <>
-      {/* ===== Notificações (Web Push) ===== */}
-      <div className="panel">
-        <h2>🔔 Notificações</h2>
+      <nav className="preference-index" aria-label="Seções de preferências">
+        {["Notificações","Raça","Meu perfil","E-mail","Alterar senha","Auto-exílio","Modo férias"].map((name,i)=>
+          <button key={name} onClick={()=>document.getElementById("pref-"+i)?.scrollIntoView({block:"start"})}>{name}</button>)}
+      </nav>
+      <div id="pref-0" className="panel">
+        <h2>Notificações</h2>
         <div className="cost" style={{ marginBottom: 10 }}>
           Receba um aviso no celular/computador quando <b>chegar um ataque</b> ou uma <b>mensagem</b> — mesmo com o jogo fechado. Ative abaixo e <b>escolha quais tipos</b> quer receber. Pra funcionar melhor no celular, <b>instale o app</b> na tela inicial antes (veja a página inicial).
         </div>
@@ -246,8 +249,8 @@ export function Preferencias({ view, onChanged }: { view: PlanetView; onChanged:
       </div>
 
       {/* ===== Raça do round (trocável só na proteção de novato) ===== */}
-      <div className="panel">
-        <h2>🧬 Raça</h2>
+      <div id="pref-1" className="panel">
+        <h2>Raça</h2>
         <div className="cost" style={{ marginBottom: 8 }}>
           Sua raça atual é <b>{view.race.name}</b>.{" "}
           {canChangeRace
@@ -274,8 +277,8 @@ export function Preferencias({ view, onChanged }: { view: PlanetView; onChanged:
       </div>
 
       {/* ===== Perfil: avatar + contato ===== */}
-      <div className="panel">
-        <h2>👤 Meu perfil</h2>
+      <div id="pref-2" className="panel">
+        <h2>Meu perfil</h2>
         <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "flex-start" }}>
           <div style={{ textAlign: "center" }}>
             <div style={{ width: 96, height: 96, borderRadius: "50%", overflow: "hidden", border: "1px solid var(--border)", background: "var(--inset-strong)", display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -307,8 +310,8 @@ export function Preferencias({ view, onChanged }: { view: PlanetView; onChanged:
       </div>
 
       {/* ===== E-mail ===== */}
-      <div className="panel">
-        <h2>✉️ E-mail</h2>
+      <div id="pref-3" className="panel">
+        <h2>E-mail</h2>
         <div className="cost" style={{ marginBottom: 8 }}>Usado para recuperar a senha. Confirme com a senha atual para trocar.</div>
         <div style={{ display: "flex", flexDirection: "column", gap: 8, maxWidth: 320 }}>
           <input type="email" placeholder="seu e-mail" value={email} onChange={(e) => setEmail(e.target.value)} style={inp} />
@@ -320,8 +323,8 @@ export function Preferencias({ view, onChanged }: { view: PlanetView; onChanged:
       </div>
 
       {/* ===== Senha ===== */}
-      <div className="panel">
-        <h2>🔑 Alterar senha</h2>
+      <div id="pref-4" className="panel">
+        <h2>Alterar senha</h2>
         <div className="cost" style={{ marginBottom: 8 }}>Troque sua senha de acesso ao jogo.</div>
         <div style={{ display: "flex", flexDirection: "column", gap: 8, maxWidth: 320 }}>
           <input type="password" placeholder="senha atual" value={cur} onChange={(e) => setCur(e.target.value)} style={inp} />
@@ -334,8 +337,8 @@ export function Preferencias({ view, onChanged }: { view: PlanetView; onChanged:
       </div>
 
       {/* ===== Auto-exílio ===== */}
-      <div className="panel">
-        <h2>🪂 Auto-exílio</h2>
+      <div id="pref-5" className="panel">
+        <h2>Auto-exílio</h2>
         <div className="cost">
           Faz o seu planeta cair numa <b>galáxia aleatória</b> (não-privada). Útil pra fugir de uma vizinhança ruim. Você perde os cargos de governo da galáxia atual.
         </div>
@@ -352,8 +355,8 @@ export function Preferencias({ view, onChanged }: { view: PlanetView; onChanged:
       </div>
 
       {/* ===== Modo férias ===== */}
-      <div className="panel">
-        <h2>🏖️ Modo férias</h2>
+      <div id="pref-6" className="panel">
+        <h2>Modo férias</h2>
         <div className="cost">
           Congela o planeta: <b>não produz recursos, não minera, não evolui tecnologias</b> e <b>não pode atacar, ser atacado, espionar nem sabotar</b>. Fica assim até você tirar das férias. Pra entrar, não pode haver ataque contra você nem frotas suas fora da base.
         </div>

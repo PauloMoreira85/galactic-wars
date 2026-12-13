@@ -63,17 +63,18 @@ export function Mensagens({ initialTo }: { initialTo?: string }) {
     finally { setBusy(false); }
   }
 
+  const [search,setSearch]=useState("");
   return (
     <div className="panel">
-      <h2>✉️ Mensagens</h2>
       <div style={{ display: "flex", gap: 14, flexWrap: "wrap", alignItems: "flex-start" }}>
         {/* Lista de conversas */}
         <div style={{ flex: "1 1 240px", minWidth: 220, maxWidth: 340 }}>
           <button onClick={() => { setNewMode(true); setOpenId(null); setNewTo(""); }}
             style={{ width: "100%", marginBottom: 8 }}>✍️ Nova conversa</button>
-          <div style={{ display: "flex", flexDirection: "column", gap: 4, maxHeight: 440, overflowY: "auto" }}>
+          <input aria-label="Filtrar conversas" placeholder="Nome ou coordenada" type="search" value={search} onChange={e=>setSearch(e.target.value)}/>
+          <div className="conversations">
             {convs.length === 0 && <div className="roid-count">Nenhuma conversa ainda.</div>}
-            {convs.map((c) => (
+            {convs.filter(c=>(c.name+" "+(c.coords??"")).toLowerCase().includes(search.trim().toLowerCase())).map((c) => (
               <button key={c.otherId} onClick={() => openConv(c.otherId, c.name)}
                 className={openId === c.otherId ? "active" : ""}
                 style={{
@@ -82,7 +83,7 @@ export function Mensagens({ initialTo }: { initialTo?: string }) {
                   display: "flex", flexDirection: "column", gap: 2, width: "100%",
                 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", gap: 6 }}>
-                  <b style={{ color: "#eafcff" }}>{c.name}</b>
+                  <b style={{ color: "var(--deck-ink)" }}>{c.name}</b>
                   <span className="roid-count" style={{ fontSize: 10 }}>{hhmm(c.lastAt)}</span>
                 </div>
                 <div className="roid-count" style={{ fontSize: 12, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
@@ -95,14 +96,14 @@ export function Mensagens({ initialTo }: { initialTo?: string }) {
         </div>
 
         {/* Conversa aberta OU nova */}
-        <div style={{ flex: "2 1 360px", minWidth: 280 }}>
+        <div style={{ flex: "2 1 360px", minWidth: 0 }}>
           {newMode ? (
             <div>
               <div className="cost" style={{ marginBottom: 8 }}>Nova mensagem — digite a coordenada <b>setor:paralelo:slot</b> (ou o nome do comandante) do destino:</div>
               <input placeholder="ex: 2:1:3" value={newTo} onChange={(e) => setNewTo(e.target.value)} style={{ width: "100%", marginBottom: 8 }} />
             </div>
           ) : openId ? (
-            <div style={{ fontFamily: "Orbitron, sans-serif", fontSize: 15, color: "#eafcff", marginBottom: 8 }}>
+            <div style={{ fontFamily: "Orbitron, sans-serif", fontSize: 15, color: "var(--deck-ink)", marginBottom: 8 }}>
               {openName} {convs.find((c) => c.otherId === openId)?.coords && <span className="roid-count" style={{ fontSize: 12 }}>(<CoordLink c={convs.find((c) => c.otherId === openId)!.coords!} />)</span>}
             </div>
           ) : (

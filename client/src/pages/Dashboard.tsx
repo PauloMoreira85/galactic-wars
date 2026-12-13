@@ -1,6 +1,8 @@
 import { BUILDING_ART } from "../buildingArt";
 import { shipModels } from "../shipModels";
 import { ShipComparison } from "../components/ShipComparison";
+import { RotatingPlanet } from "../components/RotatingPlanet";
+import "./command-pages.css";
 import { MapGuard } from "../components/MapGuard";
 import { OrbitSummary, type Radar } from "../components/OrbitSummary";
 import { useEffect, useRef, useState, Fragment, lazy, Suspense } from "react";
@@ -272,6 +274,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
   const [shipFilter,setShipFilter]=useState("all");
   const [shipModel,setShipModel]=useState("");
   const [shipClasses,setShipClasses]=useState<string[]>([]);
+  const [branch,setBranch]=useState("");
   const [techFilter,setTechFilter]=useState("all");
   const [qty, setQty] = useState<Record<string, number>>({});
   const [shipBusy, setShipBusy] = useState<string | null>(null);
@@ -516,6 +519,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
     // (limpa a coord de um link anterior). Links de coordenada passam por fora daqui.
     if (it.key === "galaxia") setGalaxyGoto("");
     setSection(it.key as Section);
+    window.scrollTo({top:0,behavior:"instant"});
     setMenuOpen(false); // fecha o menu retrátil ao escolher uma seção (celular)
   }
 
@@ -540,7 +544,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
   const { planet, game } = view;
   const shipyard = view.tech.find(t=>t.key==="estaleirosOrbitais")?.level ?? 0;
   const producing = view.queue.some(q=>q.kind==="ship") && !view.sabotageEffects?.some(s=>s.kind==="prodfreeze");
-  const thumbnail = <img src={`/art/planets3d/thumbs/${planet.skin || "terra"}.webp`} alt=""/>;
+  const thumbnail = <RotatingPlanet skin={planet.skin || "terra"}/>;
 
   // Menu dinâmico: injeta os itens de CARGO (só pra quem ocupa) logo depois de
   // "Votação". Assim quem é CG vê "👑 Comandante", o ME vê "💰 Economia", etc.
@@ -587,8 +591,11 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
   // categoria (mesmo esquema da referência). Construção só libera depois da sua
   // pesquisa (reqsMet) — exceto a 1ª construção das trilhas que começam construindo.
   const available=(t:TechItem)=>t.canStart && !t.maxed && !view.queue.some(q=>q.kind==="tech" && (q.key===t.key || q.techKind===t.kind));
+  const branches=CAT_ORDER.filter(cat=>view.tech.some(t=>t.category===cat));
+  const groupIndex=menuGroups.findIndex(group=>group.some(item=>item.key===section));
+  const chosenTech=view.tech.filter(t=>!branch || t.category===branch);
   function renderTechTree() {
-    const cats = CAT_ORDER.filter((c) => view!.tech.some((t) => t.category === c));
+    const cats = branches.filter(c=>!branch || c===branch);
     return cats.map((cat) => {
       const items = view!.tech.filter((t) => t.category === cat);
       const shown = items.filter(t=>techFilter==="all" || (techFilter==="ready" ? available(t) : !t.maxed));
@@ -629,7 +636,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
             border: `1px solid ${isR ? "#7aa2ff55" : "#ffb24d55"}`, whiteSpace: "nowrap",
           };
           return (
-            <div className="roid-row tech-stage" key={t.key}
+            <div className="roid-row tech-stage" key={t.key} data-stage={t.maxed?"complete":inQueue?"running":available(t)?"ready":"pending"}
               style={inQueue ? { background: "rgba(255,150,40,0.14)", borderLeft: "3px solid #ff9628", borderRadius: 6 } : undefined}>
               <div className="roid-label">
                 {BUILDING_ART.has(t.key) && <img className="stage-img" src={`/art/buildings/${t.key}.webp`} alt="" loading="lazy"/>}
@@ -864,7 +871,22 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
           ))}
         </div>
 
-        {section!=="planeta" && <h1 className="section-title">{TITLES[section]}</h1>}
+        {section!=="planeta" && <header className="page-command">
+          <SymbolIcon name={symbols[section] ?? "government"}/>
+          <div>
+            <small>{groupTitles[groupIndex] ?? "Governo"}</small>
+            <h1 className="section-title">{TITLES[section]}</h1>
+          </div>
+          <select aria-label="Ir para outra página" value="" onChange={event=>{
+            const target=menuGroups.flat().find(item=>item.key===event.target.value);
+            if(target)go(target);
+          }}>
+            <option disabled value="">Ir para…</option>
+            {menuGroups.map((items,i)=><optgroup label={groupTitles[i]} key={i}>
+              {items.map(item=><option key={item.key} value={item.key} disabled={item.key===section}>{labelText(item.label)}</option>)}
+            </optgroup>)}
+          </select>
+        </header>}
 
         {section === "planeta" && (
           <>
@@ -995,10 +1017,11 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
         {section === "recursos" && (
           <>
           <div className="panel">
-            <h2>Asteroides (roids) — {planet.roids.total} no total</h2>
+            <h2>Mineração · {fmt(planet.roids.total)} roids</h2>
             <div className="cost">
               Inicie a mineração de roids — cada roid é pago <b>no próprio recurso</b> (roid de Plutonium gasta Plutonium). Digite a <b>quantidade</b> pra iniciar vários de uma vez (o jogo soma o custo progressivo). O custo sobe <b>+1.000</b> a cada roid daquele recurso. Cada roid produz <b>250</b>/tick. Teto: <b>{fmt(30000000)}</b> por recurso (o que passar é perdido).
             </div>
+            <div className="mine-grid">
             {RES_META.map(({ key, label }) => (
               <div className="roid-row" key={key}>
                 <div className="roid-label">
@@ -1011,7 +1034,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
                 <div style={{ textAlign: "right" }}>
                   <div className="roid-count" style={!canAffordRoid(key) ? { color: "var(--danger)" } : undefined}>próximo: {fmt(roidCost(key))} {label}{(roidQty[key] || 0) > 1 ? ` · ${roidQty[key]}x = ${fmt(roidTotalCost(key, roidQty[key]))}` : ""}{!canAffordRoid(key) && ` ⚠️ falta ${label}`}</div>
                   <div style={{ display: "flex", gap: 6, justifyContent: "flex-end", alignItems: "center" }}>
-                    <input type="number" min={1} placeholder="1" value={roidQty[key] || ""}
+                    <input aria-label={"Quantidade de roids de "+label} type="number" min={1} placeholder="1" value={roidQty[key] || ""}
                       onChange={(e) => setRoidQty((q) => ({ ...q, [key]: e.target.value === "" ? 0 : Math.max(1, Math.floor(Number(e.target.value))) }))}
                       style={{ width: 64, margin: 0, padding: "4px 6px", textAlign: "center" }} />
                     <button disabled={!canAffordRoid(key) || busy !== null} onClick={() => build(key, Math.max(1, roidQty[key] || 1))}
@@ -1022,11 +1045,12 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
                 </div>
               </div>
             ))}
+            </div>
             {error && <div className="error" style={{ marginTop: 12 }}>{error}</div>}
           </div>
 
           <div className="panel">
-            <h2>🏦 Fundo da Galáxia</h2>
+            <h2>Fundo da Galáxia</h2>
             <div className="cost" style={{ marginBottom: 10 }}>
               O <b>imposto</b> da galáxia ({view.galaxyFund.taxRate}% da produção) e as trocas abastecem este fundo — o <b>Ministro da Economia</b> doa recursos aos planetas e define a taxa do mercado.
             </div>
@@ -1160,6 +1184,21 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
               Você pode manter uma pesquisa e uma construção em andamento ao mesmo tempo.
               <br />Minas: <span>+{fmt(view.planet.miningBonus.metalium)} M</span> · <span>+{fmt(view.planet.miningBonus.carbonum)} C</span> · <span>+{fmt(view.planet.miningBonus.plutonium)} P</span> por tick · viagem: <span>−{view.planet.travelReduction} tick(s)</span>.
             </div>
+            <div className="research-branches" role="group" aria-label="Áreas de tecnologia">
+              {["",...branches].map(cat=>{
+                const entries=view.tech.filter(t=>!cat || t.category===cat);
+                const done=entries.filter(t=>t.maxed).length;
+                return <button key={cat} aria-pressed={branch===cat} onClick={()=>{
+                  setBranch(cat);
+                  if(cat) setTechCollapsed(prev=>({...prev,[cat]:false}));
+                }}>
+                  <b>{CAT_LABELS[cat] ?? "Visão geral"}</b>
+                  <span>Progresso · {done}/{entries.length}</span>
+                  <progress max={entries.length || 1} value={done}/>
+                  <span>Disponíveis · {entries.filter(available).length}</span>
+                </button>;
+              })}
+            </div>
             <div className="ops-head tech-tools">
               <div className="ops-switch">
                 {["all","pending","ready"].map((value,i)=><button key={value} aria-pressed={techFilter===value}
@@ -1170,8 +1209,8 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
               <button className="link" onClick={() => setTechCat(true)}>▸ recolher tudo</button>
               <button className="link" onClick={() => setTechCat(false)}>▾ expandir tudo</button>
             </div>
-            {techFilter==="ready" && !view.tech.some(available) && <p>Nenhuma tecnologia pode ser iniciada agora.</p>}
-            {techFilter==="pending" && view.tech.every(t=>t.maxed) && <p>Todas as tecnologias estão no nível máximo.</p>}
+            {techFilter==="ready" && !chosenTech.some(available) && <p>Nenhuma tecnologia pode ser iniciada agora.</p>}
+            {techFilter==="pending" && chosenTech.every(t=>t.maxed) && <p>Todas as tecnologias estão no nível máximo.</p>}
             {renderTechTree()}
             {error && <div className="error">{error}</div>}
           </>

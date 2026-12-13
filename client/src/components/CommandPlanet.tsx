@@ -9,6 +9,7 @@ import { Ship } from "./OrbitalWorld";
 import { shipModels } from "../shipModels";
 import { shipSlug } from "./ShipIcon";
 import { PlanetUltra } from "./PlanetUltra";
+import { RotatingPlanet } from "./RotatingPlanet";
 
 type Props = {skin:string; shipyard:boolean; producing:boolean; units:UnitItem[]};
 
@@ -66,7 +67,8 @@ export default function CommandPlanet(props:Props) {
       document.removeEventListener("visibilitychange",update);
     };
   },[]);
-  const thumbnail=<img src={`/art/planets3d/thumbs/${skin}.webp`} alt=""/>;
+  const thumbnail=<RotatingPlanet skin={skin}/>;
+  if(ready===null) return thumbnail;
   return <SceneBoundary fallback={thumbnail}>
     {!ready && thumbnail}
     <div className="command-render" style={{opacity:ready?1:0}}>

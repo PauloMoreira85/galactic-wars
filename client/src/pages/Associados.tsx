@@ -3,7 +3,7 @@ import { api, type AssociadoView, type PrivateView } from "../api";
 import { CoordLink } from "../components/CoordLink";
 import { PlanetGLB } from "../components/PlanetGLB";
 import { PlanetScene } from "../components/PlanetScene";
-import { OrbitalScope, Panel, PageHead, OrbitalButton, Tag, Notice, Icon } from "../components/orbital";
+import { OrbitalScope, Panel, OrbitalButton, Tag, Notice, Icon } from "../components/orbital";
 
 // Associados: status premium (grátis no início). Benefícios: trocar nome 3x,
 // escolher aparência do planeta (cosmética neutra), escudo, galáxia privada.
@@ -33,7 +33,7 @@ export function Associados({ onChanged }: { onChanged: () => void }) {
 
   if (!view) return (
     <OrbitalScope>
-      <Panel><div className="smallnote">Carregando...</div></Panel>
+      <Panel>{error ? <div role="alert">{error} <button onClick={load}>Tentar novamente</button></div> : <div className="smallnote">Carregando...</div>}</Panel>
     </OrbitalScope>
   );
 
@@ -42,10 +42,10 @@ export function Associados({ onChanged }: { onChanged: () => void }) {
 
   return (
     <OrbitalScope>
-      <PageHead eyebrow="Interface / Premium" title="Associados" desc="Benefícios e personalização visual." />
+
 
       {/* ---- Status do associado ---- */}
-      <Panel title="Associados" icon="premium" headExtra={<Tag tone={view.associado ? "cyan" : undefined}>{view.associado ? "⭐ Associado" : "comum"}</Tag>}>
+      <Panel title="Benefícios" icon="premium" headExtra={<Tag tone={view.associado ? "cyan" : undefined}>{view.associado ? "⭐ Associado" : "comum"}</Tag>}>
         <p style={{ marginBottom: 12 }}>
           No início do jogo qualquer comandante pode se tornar Associado (grátis). Benefícios: <b>escolher a aparência do seu planeta</b>, trocar de nome até 3×, criar galáxia privada e escolher quem participa.
         </p>

@@ -18,9 +18,10 @@ export function Trafego({ onGoto }: { onGoto?: (coords: string) => void }) {
       ? <button className="coord-link" title={`Ver a galáxia ${c}`} onClick={() => onGoto(c)}>{c}</button>
       : <span className="roid-count">{c}</span>;
 
+  const [onlyMine,setOnlyMine]=useState(false);
   async function load() {
     try {
-      setData(await api.traffic());
+      setData(await api.traffic()); setError("");
     } catch (e: any) {
       setError(e.message ?? "Falha");
     }
@@ -37,20 +38,24 @@ export function Trafego({ onGoto }: { onGoto?: (coords: string) => void }) {
   return (
     <>
     <div className="panel">
-      <h2>Tráfego — frotas chegando na galáxia {data.galaxy}</h2>
+      <div className="page-filters">
+        <b>Chegadas · {data.galaxy}</b>
+        <label><input type="checkbox" checked={onlyMine} onChange={e=>setOnlyMine(e.target.checked)}/> Só meu planeta</label>
+      </div>
       <div className="cost" style={{ marginBottom: 10 }}>
         Separado por planeta (slot): <span style={{ color: "var(--danger)" }}>− ataques</span> em cima, <span style={{ color: "var(--carbonum)" }}>+ defesas</span> embaixo — cada um por TEC.
         {data.incomingToMe > 0 && (
           <span style={{ color: "var(--danger)", marginLeft: 8 }}>⚠ {data.incomingToMe} ataque(s) vindo para você!</span>
         )}
       </div>
-      {data.fleets.length === 0 ? (
-        <div className="roid-count">Nenhuma frota em trânsito para a sua galáxia.</div>
+      {!data.fleets.some(f=>!onlyMine || f.toMe) ? (
+        <div className="roid-count">Nenhuma frota em trânsito para {onlyMine ? "seu planeta" : "sua galáxia"}.</div>
       ) : (() => {
         // Estilo GW original: SEPARADO POR SLOT. Cada planeta-alvo é um bloco, com
         // seus ATAQUES (vermelho) em cima e DEFESAS (verde) embaixo, cada um por TEC.
         const byTarget = new Map<string, { coord: string; name: string | null; toMe: boolean; fleets: typeof data.fleets }>();
         for (const f of data.fleets) {
+          if (onlyMine && !f.toMe) continue;
           if (!byTarget.has(f.target)) byTarget.set(f.target, { coord: f.target, name: f.targetName, toMe: f.toMe, fleets: [] });
           byTarget.get(f.target)!.fleets.push(f);
         }

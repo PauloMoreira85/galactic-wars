@@ -140,9 +140,9 @@ export function Admin() {
   );
 
   return (
-    <div className="app" style={{ display: "block", padding: 24, maxWidth: 900, margin: "0 auto" }}>
+    <div className="app admin-command">
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <h1 style={{ margin: 0 }}>🛠️ Admin</h1>
+        <h1 style={{ margin: 0 }}>Administração</h1>
         <a className="link" href="/">← voltar ao jogo</a>
       </div>
 

@@ -2,7 +2,7 @@
 import { Suspense, type ComponentRef, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls, Stars, Html, Line, Instances, Instance } from "@react-three/drei";
-import { noiseVolume } from "./worldSurface";
+import { SolarStar } from "./SolarStar";
 import { OrbitalDock } from "./OrbitalDock";
 import { Vessel, SceneBoundary } from "./ShipScene";
 import { PlanetUltra } from "./PlanetUltra";
@@ -45,59 +45,6 @@ function makeHaloTexture(): THREE.Texture {
   grd.addColorStop(1.0, "rgba(255,255,255,0)");
   g.fillStyle = grd; g.fillRect(0, 0, 256, 256);
   return new THREE.CanvasTexture(c);
-}
-
-// ============ ESTRELA CENTRAL OFUSCANTE ============
-function makeGlowTexture(): THREE.Texture {
-  const c = document.createElement("canvas"); c.width = c.height = 256;
-  const g = c.getContext("2d")!;
-  const grd = g.createRadialGradient(128, 128, 0, 128, 128, 128);
-  grd.addColorStop(0.0, "rgba(255,255,255,1)");
-  grd.addColorStop(0.14, "rgba(255,240,200,1)");
-  grd.addColorStop(0.32, "rgba(255,180,80,0.8)");
-  grd.addColorStop(0.6, "rgba(255,110,30,0.28)");
-  grd.addColorStop(1.0, "rgba(255,80,0,0)");
-  g.fillStyle = grd; g.fillRect(0, 0, 256, 256);
-  return new THREE.CanvasTexture(c);
-}
-
-function Sun() {
-  const glow = useMemo(makeGlowTexture, []);
-  const uniforms = useMemo(()=>({ field:{value:noiseVolume()}, time:{value:0} }),[]);
-  useFrame(({clock})=>{ uniforms.time.value=clock.elapsedTime; });
-  return <group>
-    <pointLight intensity={5} distance={90} decay={.25} color="#fff0ce" />
-    {[16,9,6].map((s,i)=><sprite key={s} scale={[s,s,1]}>
-      <spriteMaterial map={glow} transparent blending={THREE.AdditiveBlending} depthWrite={false} opacity={[.34,.65,.94][i]} />
-    </sprite>)}
-    <mesh>
-      <sphereGeometry args={[1.7,96,64]} />
-      <shaderMaterial uniforms={uniforms} vertexShader={`
-        varying vec3 p; varying float rim;
-        void main(){
-          vec4 v=modelViewMatrix*vec4(position,1.);
-          rim=1.-max(0.,dot(normalMatrix*normal,normalize(-v.xyz)));
-          p=normal;
-          gl_Position=projectionMatrix*v;
-        }`} fragmentShader={`
-        precision highp sampler3D;
-        uniform sampler3D field;
-        uniform float time;
-        varying vec3 p; varying float rim;
-        void main(){
-          vec3 q=p*.12+vec3(time*.002,0.,0.);
-          float n=0.,w=.54;
-          for(int i=0;i<5;i++){
-            n+=w*texture(field,q).r;
-            q=q*2.13+vec3(.01*n,time*.004,0.);
-            w*=.53;
-          }
-          vec3 c=mix(vec3(1.,.19,.012),vec3(1.,.96,.62),smoothstep(.16,.76,n+.12-rim*.33));
-          gl_FragColor=vec4(c,1.);
-          #include <colorspace_fragment>
-        }`} />
-    </mesh>
-  </group>;
 }
 
 function LocalOrbit({ planet }: { planet: Planet3D }) {
@@ -459,7 +406,7 @@ export default function GalaxyMap3D({ name = "Sistema 4:1", planets = DEMO_SYSTE
         <hemisphereLight args={["#badfff", "#697498", 1.15]} />
         <Stars radius={160} depth={70} count={1200} factor={4} saturation={0} fade speed={0.3} />
         <Nebula />
-        <Sun />
+        <SolarStar />
         {!sel && <AsteroidBelt count={580} radius={36} />}
         {(sel ? [sel] : planets).map((p) => (
           <PlanetNode key={p.slot} p={p} focused={!!sel} selected={sel?.slot === p.slot}
