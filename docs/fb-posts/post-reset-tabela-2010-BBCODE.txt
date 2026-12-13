@@ -1,0 +1,52 @@
+[size=150][b]🚀 Novo round chegando: tabela "clássica 2010" e abertura mais rápida[/b][/size]
+
+Comandantes, o próximo round vai ser [b]diferente[/b] — e melhor. Vou explicar o que muda e [b]por quê[/b].
+
+[hr][/hr]
+
+[size=125][b]⚔️ A tabela de unidades volta pra versão de 2010 (a melhor de todas)[/b][/size]
+
+O Galactic Wars original teve [b]várias tabelas de naves[/b] ao longo dos anos. Fui atrás das versões arquivadas (2007, 2008, 2009 e 2010) e comparei uma a uma. A conclusão é clara: [b]a de 2010 é a mais equilibrada[/b] — e não por acaso. Ela é a [b]última[/b] que o jogo original usou, ou seja, é aonde os devs chegaram [b]depois de anos ajustando[/b]. É a tabela mais madura que existe.
+
+E a que rodamos até agora (base 2008) é justamente a [b]mais desbalanceada[/b] das versões maduras. Nela:
+
+[list]
+[*]A [b]Insecta[/b] domina eficiência de dano por recurso — chega a ser [b]7× mais eficiente[/b] que a média. Barata e numerosa demais.
+[*]O [b]Zeus[/b] (nave-mãe Humana) é praticamente [b]imbatível[/b] — a maior fuselagem do jogo, destrói qualquer capital inimiga sem perder nada.
+[*]A [b]Daharan[/b] não tem [b]contrajogo[/b]: o PEM paralisa o inimigo inteiro e quase ninguém resiste.
+[/list]
+
+[b]O que a tabela de 2010 corrige:[/b]
+
+[list=1]
+[*][b]RP (Resistência ao PEM) em quase todas as naves.[/b] Pela 1ª vez o PEM da Daharan encontra resistência de verdade. Paralisar deixa de ser "apertar um botão e ganhar" — vira [b]jogada estratégica[/b] com contragolpe.
+[*][b]Fuselagens maiores — naves mais "tanque".[/b] O combate deixa de se decidir em quem atira primeiro. Dá tempo de reagir, reforçar, revidar. [b]Guerra de verdade, não execução.[/b]
+[*][b]Uma nave-mãe por raça.[/b] Acaba a dependência de 1-2 naves decisivas (o problema do Zeus). As capitais ficam [b]comparáveis[/b] entre as raças — ninguém tem a "nave que ganha sozinha".
+[*][b]Mais equilíbrio entre as 5 raças.[/b] A distância de poder entre a raça mais forte e a mais fraca [b]encolhe[/b]. Toda raça vira uma escolha viável.
+[/list]
+
+[b]Resumindo:[/b] round mais estratégico, combate mais longo e justo, nenhuma raça dominando. É a tabela que o jogo mereceu desde sempre.
+
+[hr][/hr]
+
+[size=125][b]🔄 Reset do universo + abertura turbinada[/b][/size]
+
+Junto com a tabela nova, vem um [b]reset[/b] com regras pensadas pra todo mundo [b]brigar desde o começo[/b], sem aquele mês inicial lento só minerando:
+
+[list]
+[*][b]Planetas por galáxia:[/b] menos que hoje — galáxias mais enxutas, mais fronteira pra conflito.
+[*][b]Tecnologias iniciais:[/b] 60% já pesquisadas — ninguém começa do zero.
+[*][b]Roids iniciais:[/b] 300 por planeta — produção decente desde o tick 1.
+[*][b]Recursos iniciais:[/b] 5.000.000 de cada (Metalium / Carbonum / Plutônium) — caixa pra agir já na largada.
+[*][b]Proteção de novato:[/b] só 24 ticks — o universo "esquenta" rápido.
+[/list]
+
+A ideia é simples: [b]cortar o tédio do início[/b]. Em vez de passar dias só acumulando, você já abre com tecnologia, roids, recurso e uma frota possível. A diversão (atacar, defender, roubar roid, sabotar) começa [b]quase imediatamente[/b].
+
+[hr][/hr]
+
+[size=125][b]📅 Quando?[/b][/size]
+
+Em breve. Fiquem de olho no anúncio da data e [b]preparem a estratégia[/b] — com a tabela de 2010 e a abertura turbinada, quem souber jogar vai largar na frente.
+
+Nos vemos no campo de batalha. 🌌
