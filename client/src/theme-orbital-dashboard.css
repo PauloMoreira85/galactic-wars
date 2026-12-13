@@ -458,30 +458,30 @@
 
 /* Navegação principal */
 .command-ui .stellar-nav {
-  --nav-gold:#ffd18b; --nav-rule:#a2c2e32b;
+  --nav-accent:#bdb4ff; --nav-rule:#a2c2e32b;
   display:flex; flex-direction:column; width:248px; padding:0 14px 12px;
-  background:linear-gradient(180deg,#0b1929 0%,#060e19 39%,#040b14);
+  background:linear-gradient(180deg,#14172a 0%,#0c1020 39%,#080b14);
   border-right:1px solid var(--nav-rule); color:#f4f8ff; overscroll-behavior:contain;
 }
 .stellar-nav nav { padding-bottom:20px; }
 .stellar-nav .nav-brand {
   display:flex; align-items:center; gap:10px; padding:19px 7px;
-  font:700 14px "Segoe UI",system-ui; letter-spacing:.14em; text-transform:uppercase;
+  font:650 13px "Segoe UI",system-ui; letter-spacing:.14em; text-transform:uppercase;
   border-bottom:1px solid var(--nav-rule); margin-bottom:14px;
 }
-.nav-mark { width:38px; flex:none; color:#ffd18b; }
+.nav-mark { width:34px; flex:none; color:#bdb4ff; }
 .stellar-nav .nav-shortcuts { padding-bottom:14px; margin-bottom:14px; border-bottom:1px solid var(--nav-rule); }
 .command-ui .stellar-nav .menu-link {
   display:flex; align-items:center; background:none; border:0; border-left:2px solid transparent;
-  color:#d4e0ee; font:500 15px/1.35 "Segoe UI",system-ui; gap:11px; padding:10px;
-  min-height:44px; margin:2px 0; text-decoration:none; letter-spacing:normal; text-transform:none;
+  color:#bec6d8; font:400 14px/1.35 "Segoe UI",system-ui; gap:11px; padding:10px;
+  min-height:41px; margin:2px 0; text-decoration:none; letter-spacing:normal; text-transform:none;
 }
-.stellar-nav .command-icon { color:#a2b9cf; }
+.stellar-nav .command-icon { width:17px; height:17px; color:#939fba; }
 .command-ui .stellar-nav .menu-link:is(:hover,:focus-visible,[aria-expanded=true],[data-current=true]) {
-  color:var(--nav-gold); background:#f9c9750a; border-color:transparent; box-shadow:none;
+  color:var(--nav-accent); background:#aa9cff0d; border-color:transparent; box-shadow:none;
 }
 .command-ui .stellar-nav .menu-link.active {
-  border-color:var(--nav-gold); color:var(--nav-gold); background:linear-gradient(90deg,#ffc47424,#ffc47408);
+  border-color:var(--nav-accent); color:var(--nav-accent); background:linear-gradient(90deg,#aa9cff21,#aa9cff07);
 }
 .stellar-nav .menu-link:is(:hover,.active,[aria-expanded=true],[data-current=true]) .command-icon { color:inherit; }
 .stellar-nav .nav-trigger i:last-child {
@@ -490,12 +490,12 @@
 }
 .stellar-nav .nav-trigger[aria-expanded=true] i:last-child { transform:rotate(225deg); margin-bottom:-3px; }
 .command-ui .nav-count {
-  font:700 12px/1.5 "Segoe UI",sans-serif; min-width:20px; padding:0 5px; text-align:center;
-  color:#101823; background:#ffd18b; border-radius:10px; margin-left:auto;
+  font:600 11px/1.5 "Segoe UI",sans-serif; min-width:20px; padding:0 5px; text-align:center;
+  color:#101823; background:#bdb4ff; border-radius:10px; margin-left:auto;
 }
 .stellar-nav .nav-children { margin:2px 0 8px 21px; border-left:1px solid var(--nav-rule); }
 .command-ui .stellar-nav .nav-children .menu-link {
-  font-size:14px; min-height:36px; padding:8px 8px 8px 19px; margin:0 0 0 -1px; border-radius:0 4px 4px 0;
+  font-size:13px; min-height:36px; padding:8px 8px 8px 19px; margin:0 0 0 -1px; border-radius:0 4px 4px 0;
 }
 .stellar-nav .nav-children .command-icon { display:none; }
 .command-ui .stellar-nav .nav-exit {
@@ -503,12 +503,19 @@
 }
 .stellar-nav .nav-close { display:none; }
 .command-ui .bottom-nav .bn-item { position:relative; }
-.command-ui .bottom-nav .bn-item.active { color:var(--deck-gold); }
+.command-ui .bottom-nav .bn-item.active { color:#bdb4ff; }
 .command-ui .bottom-nav .nav-count { position:absolute; top:1px; left:calc(50% + 7px); }
+@media(min-width:761px) {
+  .command-ui .stellar-nav { width:228px; padding-inline:11px; }
+  .stellar-nav .nav-brand { padding-block:14px; margin-bottom:10px; }
+  .stellar-nav .nav-shortcuts { padding-bottom:10px; margin-bottom:10px; }
+  .command-ui .stellar-nav .menu-link { min-height:36px; padding:7px 9px; }
+  .command-ui .stellar-nav .nav-children .menu-link { min-height:32px; padding-block:6px; }
+  .command-ui .stellar-nav .nav-exit { padding-top:12px; }
+}
 @media(min-width:761px) and (max-height:670px) {
   .stellar-nav .nav-brand { padding-block:8px; margin-bottom:6px; }
   .stellar-nav .nav-shortcuts { padding-bottom:6px; margin-bottom:6px; }
-  .command-ui .stellar-nav .menu-link { min-height:36px; padding-block:6px; }
 }
 @media(max-width:760px) {
   body:has(.stellar-nav.open) { overflow:hidden; }
@@ -519,15 +526,18 @@
   }
   .command-ui .stellar-nav.open { visibility:visible; }
   .stellar-nav .nav-brand { padding:9px 3px; margin-bottom:7px; }
-  .command-ui .stellar-nav .nav-children .menu-link { min-height:44px; font-size:15px; }
+  .command-ui .stellar-nav .menu-link { min-height:44px; }
+  .command-ui .stellar-nav .nav-children .menu-link { min-height:44px; font-size:13px; }
   .command-ui .stellar-nav .nav-close,.command-ui .mobile-bar :is(.nav-home,.mobile-bar-menu) {
     display:grid; place-items:center; margin:0; padding:0; border:0; background:none; box-shadow:none;
     color:var(--deck-ink); width:40px; height:40px; font:24px/1 system-ui;
   }
   .command-ui .stellar-nav .nav-close { margin-left:auto; font-size:28px; }
-  .mobile-bar .nav-mark { width:32px; color:var(--deck-gold); }
+  .mobile-bar .nav-mark { width:32px; color:#bdb4ff; }
   .command-ui .mobile-bar-title { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 }
 @media(prefers-reduced-motion:reduce) {
   .command-ui .stellar-nav,.command-ui .stellar-nav .menu-link { transition:none; }
 }
+
+:root[data-theme=light] .command-ui :is(.bottom-nav .bn-item.active,.mobile-bar .nav-mark) { color:#57459f; }
