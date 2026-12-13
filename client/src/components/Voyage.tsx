@@ -5,7 +5,7 @@ import { Line, OrbitControls, Stars } from "@react-three/drei";
 import { AdditiveBlending, CanvasTexture, Group, CubicBezierCurve3, MathUtils, Vector3 } from "three";
 import { api } from "../api";
 import { shipModels } from "../shipModels";
-import { shipClassOf } from "../shipClass";
+import { flightFormation } from "./flightFormation";
 import { ReliefShip } from "./ReliefShip";
 import { PlanetUltra } from "./PlanetUltra";
 import { WorldBoundary, RockyWorld, Ship } from "./OrbitalWorld";
@@ -54,12 +54,7 @@ function Formation({ route, playing, follow, playback }: {
 }) {
   const group = useRef<Group>(null);
   const color = route.returning ? "#83ceff" : route.attack ? "#ff6a49" : "#38ffcd";
-  const ships = useMemo(() => {
-    const names = route.models?.filter(name => shipClassOf(name)) ?? [];
-    const classes = ["Ca","Co","Fr","De","Cr","Na"];
-    return names.sort((a,b) => classes.indexOf(shipClassOf(b)) - classes.indexOf(shipClassOf(a))
-      || Number(shipModels.has(b)) - Number(shipModels.has(a)));
-  }, [route.models]);
+  const ships = useMemo(() => flightFormation(route), [route.units,route.models,route.count]);
   const points = useMemo(() => Array.from({length:121},(_,i)=>flightPoint(i/120,new Vector3())), []);
   const next = useMemo(() => new Vector3(), []);
   const last = useRef(-1);
@@ -90,11 +85,9 @@ function Formation({ route, playing, follow, playback }: {
   return <>
     {!follow && <Line points={points} color={color} dashed dashSize={0.12} gapSize={0.09} transparent opacity={0.65} />}
     <group ref={group}>
-      <Flagship name={ships[0]} color={color} />
-      {Array.from({length: Math.min(4, Math.max(0, (route.count ?? 3)-1))}, (_, i) => {
-        const row = 1 + Math.floor(i/2);
-        const name = ships[(i+1) % Math.max(1, ships.length)];
-        return <group key={i} position={[(i%2 ? 1 : -1)*0.53*row,0.16*row,-0.48*row]} scale={shipClassOf(name) === "Ca" ? .4 : .55}>
+      {ships.map(({name,scale}, i) => {
+        const row = Math.ceil(i/2);
+        return <group key={i} position={[(i%2 ? -1 : 1)*0.53*row,(i%2 ? 0 : .16)*row,-0.48*row]} scale={scale}>
           <Flagship name={name} color={color} />
         </group>;
       })}

@@ -326,7 +326,7 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
           {!f.idle && <button className="track-fleet" aria-pressed={tracked?.id===f.id} onClick={()=>showMap(f.id)}>Ver no mapa</button>}
           {f.idle ? <button disabled={!f.totalShips || busy} onClick={()=>{setDFleet(f.id);jumpTo("fg-enviar");}}>Preparar envio</button> :
             <Route3D from={f.origin} to={f.target} returning={f.status==="returning"} attack={f.mission==="attack"}
-              count={f.totalShips} label={f.name} missionInfo={missionInfo(f)} models={Object.keys(f.units).filter(k=>f.units[k]>0)}/>}
+              count={f.totalShips} label={f.name} missionInfo={missionInfo(f)} units={f.units}/>}
         </article>)}
       </div>
       {tracked && <FleetMap fleet={tracked} fleets={fleets} home={view.planet.coords}
@@ -468,7 +468,7 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
                       {!f.idle && <button className="track-fleet" onClick={()=>showMap(f.id)}>Ver no mapa</button>}
                       {!f.idle && <Route3D from={f.origin} to={f.target} attack={f.mission === "attack"}
                         returning={f.status === "returning"} label={f.name} missionInfo={missionInfo(f)}
-                        count={f.totalShips} models={Object.keys(f.units).filter(k => f.units[k] > 0)} />}
+                        count={f.totalShips} units={f.units} />}
                     </td>
                   ))}
                 </tr>
@@ -628,7 +628,7 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
             <span className="roid-count"> (tick atual #{envioPreview.tick})</span>
             {envioPreview.sel.totalShips > 0 && <Route3D from={view.planet.coords} to={envioPreview.target}
               attack={dMission === "attack"} label={`Prévia${dFake ? " de finta" : ""} · chegada #${envioPreview.chegada}`}
-              count={envioPreview.sel.totalShips} models={Object.keys(envioPreview.sel.units).filter(k => envioPreview.sel.units[k] > 0)} />}
+              count={envioPreview.sel.totalShips} units={envioPreview.sel.units} />}
           </div>
         )}
       </div>

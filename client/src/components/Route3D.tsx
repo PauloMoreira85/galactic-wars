@@ -10,6 +10,7 @@ export interface RouteProps {
   attack: boolean;
   label: string;
   models?: string[];
+  units?: Record<string, number>;
   count?: number;
   returning?: boolean;
   missionInfo?: string;
