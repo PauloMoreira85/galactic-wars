@@ -148,15 +148,20 @@ function useRoundStatus(view: PlanetView | null) {
 
 type Section = "planeta" | "missoes" | "galaxia" | "frotas" | "trafego" | "tecnologia" | "naves" | "recursos" | "combates" | "votacao" | "cargoCG" | "cargoME" | "cargoMG" | "cargoMD" | "economia" | "noticias" | "aliancas" | "ranking" | "associados" | "preferencias" | "forum" | "forumgalaxia" | "chat" | "chatGalaxia" | "chatAlianca" | "chatAtaque" | "mensagens" | "sabotagem" | "intel" | "enquetes" | "museu";
 
-interface MenuItem {
-  key: string;
-  label: string;
-  soon?: boolean;
+type MenuItem = { key: Section | "ferramentas" | "whatsapp"; label: string };
+const shortcuts: MenuItem[] = [
+  { key:"planeta", label:"Planeta" }, { key:"galaxia", label:"Galáxia" },
+  { key:"frotas", label:"Frotas" }, { key:"tecnologia", label:"Tecnologia" }
+];
+function BrandMark() {
+  return <svg className="nav-mark" aria-hidden="true" viewBox="0 0 52 52">
+    <path d="M21 7 7 15v20l9 5M31 7l14 8v20l-9 5M19 43l7 4 7-4" fill="none" stroke="currentColor" strokeWidth="1.6"/>
+    <path fill="currentColor" d="M26 1 12 36l14-10 14 10-14-35Zm0 13 4 11-4-3-4 3Zm0 16 6 7-6 5-6-5Z" fillRule="evenodd"/>
+  </svg>;
 }
-// Estrutura espelhada do menu original (versão "mais atual"): grupos separados
-// por linhas, só texto. Itens ainda não implementados ficam marcados "soon".
+
 const CommandPlanet = lazy(()=>import("../components/CommandPlanet"));
-const groupTitles = ["Comando","Desenvolvimento","Operações","Comunicações","Comunidade","Governo","Perfil e alianças","Ferramentas"];
+
 const symbols:Record<string,string> = {
   planeta:"dashboard", noticias:"news", missoes:"mission", galaxia:"galaxy", combates:"combat", trafego:"traffic",
   frotas:"fleet", recursos:"trees/mineracao", tecnologia:"trees/deslocamento", naves:"trees/naves", intel:"intel",
@@ -168,67 +173,7 @@ function SymbolIcon({name}:{name:string}){
   return <i aria-hidden="true" className="command-icon" style={{maskImage:`url(/art/ui/orbital/icons/${name}.svg)`}}/>;
 }
 
-const MENU: MenuItem[][] = [
-  [
-    { key: "planeta", label: "🪐 Página Principal" },
-    { key: "noticias", label: "📰 Notícias" },
-    { key: "missoes", label: "🎖️ Missões" },
-    { key: "galaxia", label: "🌌 Galáxia" },
-    { key: "combates", label: "⚔️ Combates" },
-    { key: "trafego", label: "📡 Tráfego" },
-    { key: "frotas", label: "🚀 Frotas" },
-  ],
-  [
-    { key: "recursos", label: "💎 Recursos" },
-    { key: "tecnologia", label: "🔬 Tecnologia" },
-    { key: "naves", label: "🛠️ Naves" },
-  ],
-  [
-    { key: "intel", label: "🛰️ Inteligência" },
-    { key: "sabotagem", label: "🕵️ Sabotagem" },
-  ],
-  [
-    { key: "forumgalaxia", label: "💬 Fórum da Galáxia" },
-    { key: "mensagens", label: "✉️ Mensagem Privada" },
-    { key: "forum", label: "🗣️ Fórum do Universo" },
-    { key: "chat", label: "💬 Chat do Universo" },
-    { key: "chatGalaxia", label: "🌠 Chat da Galáxia" },
-    // 🤝 Chat da Aliança e ⚔️ Sala de Ataque são injetados aqui no render,
-    // só pra quem está numa aliança (marcados com as keys chatAlianca/chatAtaque).
-  ],
-  [
-    { key: "anotacoes", label: "📝 Anotações", soon: true },
-    { key: "enquetes", label: "📊 Enquetes" },
-    { key: "amigos", label: "👥 Lista de Amigos", soon: true },
-    { key: "indique", label: "🎁 Indique a um amigo", soon: true },
-  ],
-  [
-    { key: "votacao", label: "🏛️ Votação / Governo" },
-    // Itens de CARGO (👑 CG, 💰 ME, ⚔️ MG, 🕊️ MD) são injetados dinamicamente
-    // no render, só pra quem ocupa o cargo (marcados com a key cargo*).
-  ],
-  [
-    { key: "aliancas", label: "🤝 Alianças" },
-    { key: "ranking", label: "🏆 Rankings" },
-    { key: "associados", label: "⭐ Associados" },
-    { key: "museu", label: "🏛️ Museu GW" },
-    { key: "preferencias", label: "⚙️ Preferências" },
-  ],
-  [
-    { key: "ferramentas", label: "🧰 Ferramentas" },
-    { key: "whatsapp", label: "💬 Grupo do WhatsApp" },
-    { key: "equipe", label: "👔 Equipe Galactic War", soon: true },
-  ],
-];
-
-// Link do grupo de WhatsApp da comunidade (aberto pelo item do menu).
 const WHATSAPP_GROUP_URL = "https://chat.whatsapp.com/Jsk9vvRbLHs41oSG8YWSkT";
-
-// Separa o emoji inicial do texto do label (labels são "🪐 Texto").
-function labelText(label: string) {
-  const i = label.indexOf(" ");
-  return i >= 0 ? label.slice(i + 1) : label;
-}
 
 const TITLES: Record<Section, string> = {
   planeta: "Visão geral",
@@ -241,11 +186,11 @@ const TITLES: Record<Section, string> = {
   recursos: "Recursos",
   combates: "Combates",
   votacao: "Votação / Governo",
-  cargoCG: "👑 Comandante da Galáxia",
-  cargoME: "💰 Ministro da Economia",
-  cargoMG: "⚔️ Ministério da Guerra",
-  cargoMD: "🕊️ Ministro da Diplomacia",
-  economia: "💰 Informação de Economia",
+  cargoCG: "Comandante da Galáxia",
+  cargoME: "Ministro da Economia",
+  cargoMG: "Ministério da Guerra",
+  cargoMD: "Ministro da Diplomacia",
+  economia: "Informação de Economia",
   noticias: "Notícias",
   aliancas: "Alianças",
   ranking: "Rankings",
@@ -279,7 +224,44 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
   const [qty, setQty] = useState<Record<string, number>>({});
   const [shipBusy, setShipBusy] = useState<string | null>(null);
   const [section, setSection] = useState<Section>("planeta");
-  const [menuOpen, setMenuOpen] = useState(false); // menu retrátil no celular
+  const [menuOpen,setMenuOpen] = useState(false);
+  const [expanded,setExpanded] = useState<string | null>(null);
+  const drawer = useRef<HTMLElement>(null);
+  useEffect(()=>setExpanded(null),[section]);
+  useEffect(()=>{
+    const nav = drawer.current;
+    const group = nav?.querySelector(".nav-trigger[aria-expanded=true]")?.parentElement;
+    if (!nav || !group || !nav.clientHeight) return;
+    // Desloca só o menu, mantendo o título do grupo e as opções juntos.
+    const top = group.offsetTop;
+    const bottom = top + group.offsetHeight;
+    if (top < nav.scrollTop || bottom > nav.scrollTop + nav.clientHeight) {
+      nav.scrollTop = Math.min(top, bottom - nav.clientHeight + 10);
+    }
+  },[expanded,section,menuOpen]);
+  useEffect(()=>{
+    if (!menuOpen) return;
+    const previous = document.activeElement;
+    const mobile = matchMedia("(max-width:760px)");
+    const close = ()=>setMenuOpen(false);
+    function onKey(event: KeyboardEvent) {
+      if (event.key==="Escape") close();
+      if (event.key!=="Tab") return;
+      const links = Array.from(drawer.current?.querySelectorAll<HTMLElement>("a,button") ?? [])
+        .filter(link=>link.getClientRects().length);
+      const first = links[0], last = links[links.length-1];
+      if (event.shiftKey && document.activeElement===first) { event.preventDefault(); last?.focus(); }
+      if (!event.shiftKey && document.activeElement===last) { event.preventDefault(); first?.focus(); }
+    }
+    drawer.current?.querySelector<HTMLElement>(".nav-close")?.focus({preventScroll:true});
+    document.addEventListener("keydown",onKey);
+    mobile.addEventListener("change",close);
+    return ()=>{
+      document.removeEventListener("keydown",onKey);
+      mobile.removeEventListener("change",close);
+      if (previous instanceof HTMLElement) previous.focus({preventScroll:true});
+    };
+  },[menuOpen]);
   // Categorias de Tecnologia recolhidas (por nome). Guarda a escolha do jogador
   // no navegador pra não reabrir tudo a cada visita. Default: tudo recolhido.
   const [techCollapsed, setTechCollapsed] = useState<Record<string, boolean>>(() => {
@@ -511,16 +493,16 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
   }
 
   function go(it: MenuItem) {
-    if (it.soon) return;
+    setMenuOpen(false);
     if (it.key === "ferramentas") { window.open("/ferramentas", "_blank", "noopener"); return; }
     if (it.key === "forum") { window.open("https://forum.galacticwar.com.br", "_blank", "noopener"); return; }
-    if (it.key === "whatsapp") { window.open(WHATSAPP_GROUP_URL, "_blank", "noopener"); setMenuOpen(false); return; }
+    if (it.key === "whatsapp") { window.open(WHATSAPP_GROUP_URL, "_blank", "noopener"); return; }
     // Abrir a Galáxia pelo MENU sempre começa na galáxia do próprio jogador
     // (limpa a coord de um link anterior). Links de coordenada passam por fora daqui.
     if (it.key === "galaxia") setGalaxyGoto("");
-    setSection(it.key as Section);
+    setSection(it.key);
     window.scrollTo({top:0,behavior:"instant"});
-    setMenuOpen(false); // fecha o menu retrátil ao escolher uma seção (celular)
+
   }
 
   if (!view) {
@@ -546,41 +528,46 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
   const producing = view.queue.some(q=>q.kind==="ship") && !view.sabotageEffects?.some(s=>s.kind==="prodfreeze");
   const thumbnail = <RotatingPlanet skin={planet.skin || "terra"}/>;
 
-  // Menu dinâmico: injeta os itens de CARGO (só pra quem ocupa) logo depois de
-  // "Votação". Assim quem é CG vê "👑 Comandante", o ME vê "💰 Economia", etc.
   const gf = view.galaxyFund;
-  const cargoItems: MenuItem[] = [
-    ...(gf.iAmCG ? [{ key: "cargoCG", label: "👑 Comandante" }] : []),
-    ...(gf.iAmME ? [{ key: "cargoME", label: "💰 Ministro Economia" }] : []),
-    ...(gf.iAmMD ? [{ key: "cargoMD", label: "🕊️ Ministro Diplomacia" }] : []),
-    // Ministério da Guerra (aba única: força militar + ataques/defesas/produção/combates
-    // por planeta). MG vê tudo; CG vê a Informação de Guerra. (juntado — pedido Lythorf)
-    ...((gf.iAmMG || gf.iAmCG) ? [{ key: "cargoMG", label: "⚔️ Ministério da Guerra" }] : []),
-    // Informação de Economia: recursos e roids de cada planeta (ME + CG).
-    ...((gf.iAmME || gf.iAmCG) ? [{ key: "economia", label: "💰 Informação de Economia" }] : []),
+  const offices: Section[] = [];
+  if (gf.iAmCG) offices.push("cargoCG");
+  if (gf.iAmME) offices.push("cargoME");
+  if (gf.iAmMD) offices.push("cargoMD");
+  if (gf.iAmMG || gf.iAmCG) offices.push("cargoMG");
+  if (gf.iAmME || gf.iAmCG) offices.push("economia");
+  // A API só inclui as salas de aliança para membros.
+  const rooms: Section[] = "alianca" in chatByRoom ? ["chatAlianca","chatAtaque"] : [];
+  const unread: Record<string,number> = {
+    noticias:newsUnread, mensagens:unreadMsgs, chat:chatByRoom.universo ?? 0,
+    chatGalaxia:chatByRoom.galaxia ?? 0, chatAlianca:chatByRoom.alianca ?? 0,
+    chatAtaque:chatByRoom.ataque ?? 0
+  };
+  const items = (...keys: Section[]): MenuItem[] => keys.map(key=>({key,label:TITLES[key]}));
+  const groups: {title:string; icon:string; links:MenuItem[]}[] = [
+    {title:"Comando", icon:"dashboard", links:shortcuts},
+    {title:"Desenvolvimento", icon:"trees/mineracao", links:items("recursos","naves","missoes")},
+    {title:"Operações", icon:"combat", links:items("trafego","combates","intel","sabotagem")},
+    {title:"Comunicações", icon:"message", links:items("noticias","mensagens","chat","chatGalaxia",...rooms)},
+    {title:"Governo", icon:"government", links:items("aliancas","votacao",...offices)},
+    {title:"Comunidade", icon:"forum", links:[
+      ...items("forumgalaxia","forum","enquetes","ranking","museu"), {key:"whatsapp",label:"Grupo do WhatsApp"}
+    ]},
+    {title:"Conta e extras", icon:"settings", links:[
+      ...items("preferencias","associados"), {key:"ferramentas",label:"Ferramentas"}
+    ]}
   ];
-  // Chats de aliança só pra quem está numa aliança. O endpoint /chat/unread só inclui
-  // as salas "alianca"/"ataque" no byRoom quando o jogador é membro — usamos isso como sinal.
-  const inAlliance = "alianca" in chatByRoom;
-  const chatAllyItems: MenuItem[] = inAlliance
-    ? [{ key: "chatAlianca", label: "🤝 Chat da Aliança" }, { key: "chatAtaque", label: "⚔️ Sala de Ataque" }]
-    : [];
-  const menuGroups: MenuItem[][] = MENU.map((group) => {
-    // Esconde itens ainda não implementados ("soon") — pesavam o menu à toa,
-    // principalmente no celular (foco do RUR).
-    let g = group.filter((it) => !it.soon);
-    if (g.some((it) => it.key === "votacao")) g = [...g, ...cargoItems];
-    if (g.some((it) => it.key === "chatGalaxia")) g = [...g, ...chatAllyItems];
-    return g;
-  }).filter((g) => g.length > 0);
+  const notifications = unreadMsgs + newsUnread + chatUnread;
 
-  // Atalhos da barra inferior no celular (os 4 mais usados + o Menu).
-  const bottomNav: { key: Section; label: string }[] = [
-    { key: "planeta", label: "Planeta" },
-    { key: "galaxia", label: "Galáxia" },
-    { key: "frotas", label: "Frotas" },
-    { key: "tecnologia", label: "Tecnologia" },
-  ];
+  function menuLink(it: MenuItem) {
+    const external = ["whatsapp","forum","ferramentas"].includes(it.key);
+    return <button key={it.key} className={`menu-link ${section===it.key?"active":""}`}
+      aria-current={section===it.key?"page":undefined} onClick={()=>go(it)}>
+      <SymbolIcon name={symbols[it.key] ?? "government"}/>
+      <span>{it.label}{external && " ↗"}</span>
+      {unread[it.key]>0 && <span className="nav-count">{unread[it.key]}</span>}
+    </button>;
+  }
+
 
   // Cada roid é pago no PRÓPRIO recurso (canon original): roid de Plutonium gasta
   // Plutonium, etc. planet.nextRoidCost[r] = custo (no recurso r) do próximo roid de r.
@@ -592,7 +579,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
   // pesquisa (reqsMet) — exceto a 1ª construção das trilhas que começam construindo.
   const available=(t:TechItem)=>t.canStart && !t.maxed && !view.queue.some(q=>q.kind==="tech" && (q.key===t.key || q.techKind===t.kind));
   const branches=CAT_ORDER.filter(cat=>view.tech.some(t=>t.category===cat));
-  const groupIndex=menuGroups.findIndex(group=>group.some(item=>item.key===section));
+  const currentGroup = groups.find(group=>group.links.some(item=>item.key===section));
   const chosenTech=view.tech.filter(t=>!branch || t.category===branch);
   function renderTechTree() {
     const cats = branches.filter(c=>!branch || c===branch);
@@ -680,93 +667,70 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
   return (
     <CoordNavContext.Provider value={(c, focus3D) => { setGalaxyGoto(c + (focus3D ? "#3d#" : "#") + Date.now()); setSection("galaxia"); }}>
     <div className="layout gw-dash-orbital command-ui">
-      {/* ===== Barra mobile: só aparece no celular — logo + ☰ + seção atual ===== */}
       <div className="mobile-bar">
-        <button aria-expanded={menuOpen} className="mobile-bar-menu" onClick={() => setMenuOpen((o) => !o)} aria-label="Menu">
-          {menuOpen ? "✕" : "☰"}
-        </button>
-        <img src="/art/ui/orbital/icons/mark.svg" alt="GW" className="mobile-bar-logo" onClick={() => { setSection("planeta"); setMenuOpen(false); }} />
+        <button aria-expanded={menuOpen} aria-controls="main-menu" className="mobile-bar-menu" onClick={()=>setMenuOpen(true)} aria-label="Abrir menu">☰</button>
+        <button className="nav-home" onClick={()=>go(shortcuts[0])} aria-label="Meu planeta"><BrandMark/></button>
         <span className="mobile-bar-title">{TITLES[section]}</span>
       </div>
-      {/* Fundo escuro ao abrir o menu no celular (toca fora pra fechar) */}
-      {menuOpen && <div className="menu-backdrop" onClick={() => setMenuOpen(false)} />}
-
-      {/* ===== Barra lateral ===== */}
-      <aside className={`sidebar ${menuOpen ? "open" : ""}`}>
-        <div className="sidebar-brand">
-          <img src="/art/ui/orbital/icons/mark.svg" alt="" width="43" height="43" /> <strong>GALACTIC <b>WAR</b></strong>
+      {menuOpen && <div className="menu-backdrop" onClick={()=>setMenuOpen(false)}/>}
+      <aside id="main-menu" ref={drawer} className={`sidebar stellar-nav ${menuOpen?"open":""}`}
+        role={menuOpen?"dialog":undefined} aria-modal={menuOpen||undefined} aria-label="Menu principal">
+        <div className="nav-brand">
+          <BrandMark/> Galactic War
+          <button className="nav-close" aria-label="Fechar menu" onClick={()=>setMenuOpen(false)}>×</button>
         </div>
-
-        <nav className="menu">
-          {menuGroups.map((group, gi) => (
-            <div key={gi}>
-              <div className="command-group">{groupTitles[gi]}</div>
-              {group.map((it) => {
-                // Não-lidas por sala de chat (cada item tem seu próprio alerta amarelo).
-                const CHAT_ROOM: Record<string, string> = { chat: "universo", chatGalaxia: "galaxia", chatAlianca: "alianca", chatAtaque: "ataque" };
-                const chatN = CHAT_ROOM[it.key] ? (chatByRoom[CHAT_ROOM[it.key]] ?? 0) : 0;
-                return (
-                <button
-                  key={it.key}
-                  className={`menu-link ${section === it.key ? "active" : ""} ${it.soon ? "soon" : ""} ${it.key === "mensagens" && unreadMsgs > 0 ? "alert-msg" : ""} ${it.key === "noticias" && newsUnread > 0 ? "alert-news" : ""} ${chatN > 0 ? "alert-msg" : ""}`}
-                  aria-current={section===it.key?"page":undefined}
-                  disabled={it.soon}
-                  title={it.soon ? "Em breve" : ""}
-                  onClick={() => go(it)}
-                >
-                  <SymbolIcon name={symbols[it.key] ?? "government"} />
-                  <span>{it.key==="planeta"?"Visão geral":labelText(it.label)}</span>
-                  {it.key === "mensagens" && unreadMsgs > 0 ? ` (${unreadMsgs})` : ""}{it.key === "noticias" && newsUnread > 0 ? ` (${newsUnread})` : ""}{chatN > 0 ? ` (${chatN})` : ""}
-                </button>
-                );
-              })}
-            </div>
-          ))}
-          <div className="menu-sep" />
-          <a className="menu-link" href={IS_RUR ? MAIN_URL : RUR_URL} target="_blank" rel="noopener noreferrer"
-            style={{ color: "var(--accent)", fontWeight: 700, lineHeight: 1.25 }}>
-            {IS_RUR ? "🌍 Jogo principal ↗" : "⚡ Jogar o RUR ↗"}
-            <div style={{ fontSize: 11, fontWeight: 400, opacity: 0.75 }}>
-              {IS_RUR ? "modo clássico · nova janela" : "round ultra-rápido · nova janela"}
-            </div>
-          </a>
-          <a className="menu-link" href={CAMPANHA_URL} target="_blank" rel="noopener noreferrer"
-            style={{ color: "var(--accent)", fontWeight: 700, lineHeight: 1.25 }}>
-            🎯 Campanha Solo ↗
-            <div style={{ fontSize: 11, fontWeight: 400, opacity: 0.75 }}>
-              treinar sozinho · nova janela
-            </div>
-          </a>
-          {view.admin && (
-            <a className="menu-link" href="/admin" target="_blank" rel="noopener noreferrer" style={{ color: "#ffb020", fontWeight: 700 }}>
-              🛠️ Admin (anúncios) ↗
-            </a>
-          )}
-          <div className="menu-sep" />
-          <button className="menu-link logout" onClick={() => { clearToken(); onLogout(); }}>
-            Logout
-          </button>
+        <nav aria-label="Navegação principal">
+          <div className="nav-shortcuts">{shortcuts.map(menuLink)}</div>
+          {groups.slice(1).map(({title,icon,links},index)=>{
+            const current = links.some(it=>it.key===section);
+            const open = expanded===null ? current : expanded===title;
+            const count = links.some(it=>it.key==="mensagens") ? notifications : 0;
+            const id = "nav-group-"+index;
+            return <div key={title} className="nav-group">
+              <button className="menu-link nav-trigger" aria-expanded={open} aria-controls={id}
+                data-current={current} onClick={()=>setExpanded(open?"":title)}>
+                <SymbolIcon name={icon}/><span>{title}</span>
+                {count>0 && !open && <span className="nav-count">{count}</span>}
+                <i aria-hidden="true"/>
+              </button>
+              <div id={id} hidden={!open} className="nav-children">
+                {links.map(menuLink)}
+                {title==="Conta e extras" && <>
+                  <a className="menu-link" href={IS_RUR?MAIN_URL:RUR_URL} target="_blank" rel="noopener noreferrer">
+                    {IS_RUR?"Modo clássico":"Partida rápida (RUR)"} ↗
+                  </a>
+                  <a className="menu-link" href={CAMPANHA_URL} target="_blank" rel="noopener noreferrer">Campanha solo ↗</a>
+                  {view.admin && <a className="menu-link" href="/admin" target="_blank" rel="noopener noreferrer">Admin (anúncios) ↗</a>}
+                </>}
+              </div>
+            </div>;
+          })}
         </nav>
+        <button className="menu-link nav-exit" onClick={()=>{clearToken();onLogout();}}>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+            <path d="M10 3H4v18h6M9 12h12m-5-5 5 5-5 5"/>
+          </svg>Sair da conta
+        </button>
       </aside>
 
       {/* ===== Barra inferior (só celular): atalhos rápidos + Menu ===== */}
       <nav className="bottom-nav" aria-label="Atalhos">
-        {bottomNav.map((b) => (
+        {shortcuts.map((b) => (
           <button
             key={b.key}
             className={`bn-item ${section === b.key ? "active" : ""}`}
-            onClick={() => { setSection(b.key); setMenuOpen(false); }}
+            aria-current={section===b.key?"page":undefined} onClick={()=>go(b)}
           >
             <SymbolIcon name={symbols[b.key]}/>
             <span className="bn-label">{b.label}</span>
           </button>
         ))}
         <button
-          className={`bn-item ${menuOpen ? "active" : ""}`}
+          aria-expanded={menuOpen} aria-controls="main-menu" className={`bn-item ${menuOpen ? "active" : ""}`}
           onClick={() => setMenuOpen((o) => !o)}
         >
           <span className="bn-icon">{menuOpen ? "✕" : "☰"}</span>
-          <span className="bn-label">Menu</span>
+          <span className="bn-label">Menu</span>{notifications>0 && <span className="nav-count">{notifications}</span>}
         </button>
       </nav>
 
@@ -874,16 +838,16 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
         {section!=="planeta" && <header className="page-command">
           <SymbolIcon name={symbols[section] ?? "government"}/>
           <div>
-            <small>{groupTitles[groupIndex] ?? "Governo"}</small>
+            <small>{currentGroup?.title}</small>
             <h1 className="section-title">{TITLES[section]}</h1>
           </div>
           <select aria-label="Ir para outra página" value="" onChange={event=>{
-            const target=menuGroups.flat().find(item=>item.key===event.target.value);
+            const target=groups.flatMap(group=>group.links).find(item=>item.key===event.target.value);
             if(target)go(target);
           }}>
             <option disabled value="">Ir para…</option>
-            {menuGroups.map((items,i)=><optgroup label={groupTitles[i]} key={i}>
-              {items.map(item=><option key={item.key} value={item.key} disabled={item.key===section}>{labelText(item.label)}</option>)}
+            {groups.map(group=><optgroup label={group.title} key={group.title}>
+              {group.links.map(item=><option key={item.key} value={item.key} disabled={item.key===section}>{item.label}</option>)}
             </optgroup>)}
           </select>
         </header>}
