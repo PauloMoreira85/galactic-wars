@@ -1422,9 +1422,9 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
 
         {section === "mensagens" && <Mensagens initialTo={pmTo} />}
 
-        {section === "sabotagem" && <Sabotagem />}
+        {section === "sabotagem" && <Sabotagem view={view} onChanged={refresh} />}
 
-        {section === "intel" && <Inteligencia />}
+        {section === "intel" && <Inteligencia onChanged={refresh} />}
 
         <AdBanner variant="partners" placement="game" />
         <VersionBadge />

@@ -1,131 +1,104 @@
-import { useEffect, useState } from "react";
-import { api } from "../api";
+import { useState } from "react";
+import { api, type PlanetView } from "../api";
+import { BUILDING_ART } from "../buildingArt";
 import { CoordLink } from "../components/CoordLink";
 import { PlanetTag } from "../components/PlanetTag";
+import { OperationsBar, Target, useOperations, valid, type Coords } from "./Operations";
 
-type Sab = Awaited<ReturnType<typeof api.sabotage>>;
+export function Sabotagem({view,onChanged}:{view:PlanetView;onChanged:()=>void}) {
+  const {data,refresh,warning}=useOperations(api.sabotage);
+  const [coords,setCoords]=useState<Coords>(["","",""]);
+  const [tab,setTab]=useState(0);
+  const [availableOnly,setAvailableOnly]=useState(false);
+  const [chosen,setChosen]=useState("");
+  const [query,setQuery]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [msg,setMsg]=useState("");
+  const [error,setError]=useState("");
 
-export function Sabotagem() {
-  const [data, setData] = useState<Sab | null>(null);
-  // Coordenadas como texto (apagáveis no celular). Validadas no envio.
-  const [g, setG] = useState("");
-  const [s, setS] = useState("");
-  const [slot, setSlot] = useState("");
-  const [msg, setMsg] = useState("");
-  const [error, setError] = useState("");
-
-  const reload = () => api.sabotage().then(setData).catch((e) => setError(e.message));
-  useEffect(() => { reload(); }, []);
-
-  async function run(key: string) {
-    setError(""); setMsg("");
-    const gg = parseInt(g, 10), ss = parseInt(s, 10), sl = parseInt(slot, 10);
-    if (!(gg >= 1) || !(ss >= 1) || !(sl >= 1)) { setError("Digite a coordenada completa (setor:paralelo:slot)."); return; }
+  async function act(fn:()=>Promise<string>){
+    if(busy)return;
+    setError("");setMsg("");setBusy(true);
     try {
-      const r = await api.sabotageRun(gg, ss, sl, key);
-      setMsg(r.message ?? (r.success ? "Sabotagem aplicada!" : "Sabotagem falhou."));
-      reload(); // atualiza "em andamento" e histórico
-    } catch (e: any) { setError(e.message ?? "Falha"); }
+      setMsg(await fn());
+      onChanged();
+      await refresh();
+    } catch(e){setError(e instanceof Error?e.message:"Falha na operação.");}
+    finally{setBusy(false);}
   }
 
-  async function cancel(orderId: string, nome: string) {
-    setError(""); setMsg("");
-    if (!window.confirm(`Abortar a sabotagem "${nome}"? O reembolso do plutônio é proporcional ao tempo que ainda falta.`)) return;
-    try {
-      const r = await api.sabotageCancel(orderId);
-      setMsg(r.message ?? "Sabotagem abortada.");
-      reload();
-    } catch (e: any) { setError(e.message ?? "Falha"); }
-  }
+  if(!data)return <div className="op-room">{warning}</div>;
+  const occupied=(key:string)=>data.busyKeys?.includes(key) || data.pending.some(p=>p.key===key);
+  const ready=(key:string)=>data.available.includes(key) && !occupied(key);
+  const options=data.all.filter(s=>!availableOnly || ready(s.key));
+  const selected=data.all.find(s=>s.key===chosen && ready(s.key));
+  const stock=view.planet.resources.plutonium;
+  const history=data.history.filter(h=>[h.target,h.commander,h.name,h.coords,"#"+h.tick].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
+  const clear=()=>{setError("");setMsg("");};
 
-  if (!data) return <div className="panel"><div className="roid-count">Carregando...</div></div>;
-
-  return (
-    <div className="panel">
-      <h2>Sabotagem</h2>
-
-      {/* Fila EM ANDAMENTO no topo (igual à produção de agentes na Inteligência). */}
-      {data.pending.length > 0 && (
-        <div className="panel" style={{ borderColor: "var(--accent)", margin: "0 0 14px" }}>
-          <h3 style={{ margin: "0 0 6px" }}>🕓 Em andamento</h3>
-          <div style={{ overflowX: "auto" }}>
-            <table>
-              <thead><tr><th>Sabotagem</th><th>Alvo</th><th title="Tempo Estimado de Chegada — ticks até o efeito">TEC</th><th></th></tr></thead>
-              <tbody>
-                {data.pending.map((p) => (
-                  <tr key={p.id}>
-                    <td><b>{p.name}</b></td>
-                    <td><PlanetTag planet={p.commander} commander={null} /> <span className="roid-count">(<CoordLink c={p.coords} />)</span></td>
-                    <td><b style={{ color: "var(--accent)" }}>{p.tec}t</b></td>
-                    <td><button className="link" style={{ color: "var(--danger)" }} title="Abortar esta sabotagem (reembolso proporcional do plutônio)" onClick={() => cancel(p.id, p.name)}>🚫 abortar</button></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      <div className="cost">Escolha o alvo (outra galáxia) e a sabotagem que você desbloqueou. Pode ser repelida pela contra-espionagem do alvo. <b>Sem Agente de Espionagem (AE) a sabotagem não funciona.</b> Pode usar qualquer sabotagem disponível a qualquer momento — só não dá pra repetir a <b>mesma</b> sabotagem no mesmo alvo enquanto a anterior não concluir.</div>
-      <div style={{ display: "flex", gap: 6, alignItems: "center", margin: "8px 0", flexWrap: "wrap" }}>
-        <span className="roid-count">Alvo</span>
-        <input type="text" inputMode="numeric" maxLength={3} placeholder="set" title="Setor" value={g} onChange={(e) => setG(e.target.value.replace(/\D/g, ""))} style={{ width: 60, margin: 0, padding: "6px 8px" }} />
-        <span className="roid-count">:</span>
-        <input type="text" inputMode="numeric" maxLength={3} placeholder="par" title="Paralelo" value={s} onChange={(e) => setS(e.target.value.replace(/\D/g, ""))} style={{ width: 60, margin: 0, padding: "6px 8px" }} />
-        <span className="roid-count">:</span>
-        <input type="text" inputMode="numeric" maxLength={2} placeholder="slot" value={slot} onChange={(e) => setSlot(e.target.value.replace(/\D/g, ""))} style={{ width: 60, margin: 0, padding: "6px 8px" }} />
+  return <div className="op-room op-sabotage">
+    <OperationsBar stats={[["Liberadas",data.available.length],["Em curso",data.pending.length],["Plutonium",stock]]}
+      tabs={["Operações","Em curso","Histórico"]} active={tab} disabled={busy} select={i=>{clear();setTab(i);}}/>
+    {warning}
+    {error && <div role="alert" className="op-message">{error}</div>}
+    {msg && <div role="status" className="op-message">{msg}</div>}
+    {tab===0 && <>
+      <section className="op-block">
+        <header><h2>Nova operação</h2><span>Tick #{data.tick}</span></header>
+        <Target coords={coords} disabled={busy} change={next=>{setCoords(next);clear();}}/>
+        <p>Escolha um planeta de outro sistema. A operação exige agentes de espionagem (AE) e pode ser repelida pela defesa do alvo. Cada tipo só pode ter uma operação em curso.</p>
+        {selected ? <div className="op-submit">
+          <div><b>{selected.name}</b><small>{selected.plut.toLocaleString("pt-BR")} P · {selected.ticks} ticks
+            {stock<selected.plut && " · Plutonium insuficiente"}</small></div>
+          <button className="op-primary" disabled={busy || !valid(coords) || stock<selected.plut}
+            onClick={()=>act(async()=>{
+              const [g,s,slot]=coords.map(Number);
+              const r=await api.sabotageRun(g,s,slot,selected.key);
+              setChosen("");
+              return r.message ?? (r.success===false ? "Sabotagem falhou." : "Operação enviada.");
+            })}>{busy?"Aguarde…":"Executar"+(valid(coords)?" em "+coords.join(":"):"")}</button>
+        </div> : <small>Selecione uma operação abaixo para revisar o envio.</small>}
+      </section>
+      <div className="op-filter">
+        <b>Catálogo · {options.length}</b>
+        <label><input type="checkbox" checked={availableOnly} onChange={e=>setAvailableOnly(e.target.checked)}/> Só liberadas e livres</label>
       </div>
-      {msg && <div className="cost" style={{ color: "var(--carbonum)" }}>{msg}</div>}
-      {error && <div className="error">{error}</div>}
-      <table>
-        <thead><tr><th>Sabotagem</th><th>Efeito</th><th>Custo</th><th>Tempo</th><th></th></tr></thead>
-        <tbody>
-          {data.all.map((s) => {
-            const unlocked = data.available.includes(s.key);
-            const busy = (data.busyKeys ?? []).includes(s.key); // já tem uma desse tipo rodando
-            return (
-              <tr key={s.key} style={{ opacity: unlocked && !busy ? 1 : 0.45 }}>
-                <td><b>{s.name}</b></td>
-                <td className="roid-count">{s.desc}</td>
-                <td className="roid-count">{s.plut.toLocaleString("pt-BR")} P</td>
-                <td className="roid-count">{s.ticks}t</td>
-                <td>
-                  {!unlocked
-                    ? <span className="roid-count">🔒 pesquisar</span>
-                    : busy
-                      ? <span className="roid-count" title="Só uma de cada tipo por vez — espere a atual concluir.">⏳ em andamento</span>
-                      : <button onClick={() => run(s.key)}>executar</button>}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-
-      {/* Histórico: sabotagens concluídas (sucesso ou barradas). */}
-      {data.history.length > 0 && (
-        <div style={{ marginTop: 18 }}>
-          <h3 style={{ margin: "0 0 6px" }}>📜 Histórico</h3>
-          <div style={{ overflowX: "auto" }}>
-            <table>
-              <thead><tr><th>Sabotagem</th><th>Alvo</th><th>Resultado</th><th className="hide-sm">Tick</th></tr></thead>
-              <tbody>
-                {data.history.map((h) => (
-                  <tr key={h.id} style={{ opacity: h.success ? 1 : 0.6 }}>
-                    <td><b>{h.name}</b></td>
-                    <td><PlanetTag planet={h.target} commander={h.commander} bold /> <span className="roid-count">(<CoordLink c={h.coords} />)</span></td>
-                    <td className="roid-count">
-                      {h.success ? <span style={{ color: "#37e07a" }}>✅ </span> : <span style={{ color: "#ff6b6b" }}>🛡️ </span>}
-                      {h.detail}
-                    </td>
-                    <td className="hide-sm roid-count">#{h.tick}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-    </div>
-  );
+      {!options.length && <p>Nenhuma operação livre. Consulte a fila ou avance em Tecnologia.</p>}
+      <div className="op-grid">
+        {options.map(s=><article className="op-block" key={s.key} data-selected={chosen===s.key && ready(s.key)}>
+          <header>
+            {BUILDING_ART.has(s.building) && <img className="op-illustration" src={"/art/buildings/"+s.building+".webp"} alt="" loading="lazy"/>}
+            <div><small>{s.ticks} ticks · {s.plut.toLocaleString("pt-BR")} P</small><h3>{s.name}</h3></div>
+          </header>
+          <p>{s.desc}</p>
+          {ready(s.key) ? <button disabled={busy} aria-pressed={chosen===s.key} onClick={e=>{
+            setChosen(s.key);clear();
+            e.currentTarget.closest(".op-room")?.scrollIntoView({block:"start"});
+          }}>{chosen===s.key?"Selecionada":"Selecionar"}</button> :
+            <small>{occupied(s.key)?"Em andamento":"Bloqueada · Requer tecnologia"}</small>}
+        </article>)}
+      </div>
+    </>}
+    {tab===1 && <section className="op-block">
+      <h2>Operações em andamento</h2>
+      {!data.pending.length && <p>Nenhuma operação em curso.</p>}
+      {data.pending.map(p=><div className="op-row" key={p.id}>
+        <b>{p.name}</b><span>{p.commander} <CoordLink c={p.coords}/></span>
+        <span>TEC · {p.tec} ticks</span>
+        <button className="op-stop" disabled={busy} onClick={()=>{
+          if(window.confirm("Abortar "+p.name+" em "+p.coords+"? O reembolso do plutônio é proporcional ao tempo restante."))
+            void act(async()=> (await api.sabotageCancel(p.id)).message ?? "Sabotagem abortada.");
+        }}>Abortar</button>
+      </div>)}
+    </section>}
+    {tab===2 && <section className="op-block">
+      <header><h2>Histórico de operações</h2><input type="search" aria-label="Filtrar histórico" placeholder="Operação, alvo ou tick" value={query} onChange={e=>setQuery(e.target.value)}/></header>
+      {!history.length && <p>Nenhuma operação encontrada.</p>}
+      {history.map(h=><div className="op-row" key={h.id}>
+        <b>{h.name}</b><span><PlanetTag planet={h.target} commander={h.commander} bold/> <CoordLink c={h.coords}/></span>
+        <span>Tick #{h.tick}</span><strong className={h.success?"":"op-failure"}>{h.success?"Sucesso":"Falha"}</strong>
+        <small>{h.detail}</small>
+      </div>)}
+    </section>}
+  </div>;
 }
