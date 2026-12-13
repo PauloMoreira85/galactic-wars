@@ -1266,7 +1266,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
                       {grp.units.map((u) => (
                     <tr key={u.name} className={u.unlocked || u.captured ? "" : "dock-locked"}>
                       <td>
-                        <div className="ship-cell">
+                        <div className="ship-cell" data-class={u.classe}>
                           <ArtImg src={u.img} alt={u.name} className="ship-thumb" placeholder="◇" onZoom={(s, a) => setZoom({ src: s, alt: a })} />
                           <span><b>{u.name}</b>{shipModels.has(u.name) && <small className="dock-model">3D</small>}{u.roider && <span style={{ color: "var(--carbonum)" }}> ⛏️</span>}</span>
                         </div>

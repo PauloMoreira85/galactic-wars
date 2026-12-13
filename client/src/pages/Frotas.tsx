@@ -183,6 +183,14 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
   // Raça da nave — pra agrupar com cabeçalho igual ao Hangar.
   const raceOf = (name: string) => view.units.find((x) => x.name === name)?.race ?? "";
   const [distributionId, setDistributionId] = useState("");
+  const [singleFleet, setSingleFleet] = useState(() => {
+    try { return localStorage.getItem("gw_fleet_layout") === "single"; } catch { return false; }
+  });
+  function changeLayout(single: boolean, id?: string) {
+    if (id) setDistributionId(id);
+    setSingleFleet(single);
+    try { localStorage.setItem("gw_fleet_layout", single ? "single" : "compare"); } catch {}
+  }
   const selectedFleet = fleets.find(f => f.id === distributionId) ?? fleets[0];
   const [showAllBase, setShowAllBase] = useState(false);
   const baseShips = view.units.filter(u => u.count > 0).sort((a, b) => b.count - a.count);
@@ -269,7 +277,43 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
         {fleets.length === 0 ? (
           <div className="roid-count">Nenhuma frota ainda. Crie uma abaixo.</div>
         ) : (
-          <div className="fleet-distribution">
+          <div className="fleet-distribution" data-layout={singleFleet ? "single" : "compare"}>
+            <div className="ops-switch" role="group" aria-label="Visualização das frotas">
+              <button aria-pressed={!singleFleet} onClick={()=>changeLayout(false)}>Lado a lado</button>
+              <button aria-pressed={singleFleet} onClick={()=>changeLayout(true)}>Uma por vez</button>
+            </div>
+            {!singleFleet && <div className="fleet-comparison">
+              <p className="roid-count">Toque no nome da frota para ver detalhes e mover naves.</p>
+              <div className="fleet-scroll">
+                <table aria-label="Comparar naves da base e das frotas">
+                  <caption>Total de naves</caption>
+                  <thead><tr>
+                    <th scope="col">Base</th>
+                    {fleets.map(f=><th scope="col" key={f.id}>
+                      <button onClick={()=>changeLayout(true, f.id)}>{f.name}</button>
+                    </th>)}
+                  </tr></thead>
+                  <tbody>
+                    <tr className="fleet-sum">
+                      <td aria-label="Total na base">{fmt(baseTotal)}</td>
+                      {fleets.map(f=><td key={f.id} aria-label={`Total da ${f.name}`}>{fmt(f.totalShips)}</td>)}
+                    </tr>
+                    {shipNames.map(name=><Fragment key={name}>
+                      <tr><th colSpan={fleets.length+1}>
+                        <div className="fleet-model">
+                          <ShipIcon name={name} size={26}/>
+                          <span>{name} <small>{classeOf(name)}</small><small>Alvos · {alvosOf(name)}</small></span>
+                        </div>
+                      </th></tr>
+                      <tr>
+                        <td>{fmt(baseOf(name))}</td>
+                        {fleets.map(f=><td key={f.id}>{fmt(f.units[name] ?? 0)}</td>)}
+                      </tr>
+                    </Fragment>)}
+                  </tbody>
+                </table>
+              </div>
+            </div>}
             <label className="fleet-choose">Frota em exibição
               <select value={selectedFleet.id} onChange={e => setDistributionId(e.target.value)}>
                 {fleets.map(f => <option key={f.id} value={f.id}>{f.name} · {fmt(f.totalShips)} naves</option>)}

@@ -351,7 +351,14 @@
 .dock-gallery td:nth-child(8)::before { content:"Total"; }
 .command-ui .dock-gallery td:last-child { border-top:1px solid var(--deck-line); padding-top:12px; align-self:end; }
 .command-ui .dock-gallery .ship-cell { display:flex; flex-direction:column; align-items:stretch; gap:12px; font:600 18px system-ui; }
-.command-ui .dock-gallery .ship-thumb { width:100%; height:152px; max-width:none; object-fit:contain; background:radial-gradient(ellipse,#183445,#060d17); border:0; border-radius:6px; }
+.command-ui .dock-gallery .ship-thumb { width:100%; height:180px; box-sizing:border-box; padding-block:var(--ship-inset,20px); max-width:none; object-fit:contain; background:radial-gradient(ellipse,#183445,#060d17); border:0; border-radius:6px; }
+.dock-gallery [data-class="Ca"] { --ship-inset:51px; }
+.dock-gallery [data-class="Co"] { --ship-inset:41px; }
+.dock-gallery [data-class="Fr"] { --ship-inset:31px; }
+.dock-gallery [data-class="De"] { --ship-inset:20px; }
+.dock-gallery [data-class="Cr"] { --ship-inset:10px; }
+.dock-gallery [data-class="Na"] { --ship-inset:0px; }
+.dock-gallery [data-class="Ro"] { --ship-inset:34px; }
 .dock-model { color:var(--deck-accent); margin-left:9px; padding:2px 6px; border:1px solid #43c8d866; border-radius:4px; font:600 11px system-ui; }
 .dock-locked .ship-thumb { filter:saturate(.4); opacity:.65; }
 .dock-gallery td:last-child button { flex:1; }
@@ -401,11 +408,26 @@
 }
 .fleet-distribution { width:100%; min-width:0; }
 .fleet-scroll { overflow-x:auto; }
-.fleet-choose,.fleet-caption { display:none; }
+.fleet-choose,.fleet-caption,.fleet-comparison { display:none; }
+.fleet-distribution>.ops-switch { width:fit-content; margin-bottom:12px; }
+.fleet-distribution[data-layout=single] .fleet-choose { display:grid; gap:6px; color:var(--deck-muted); font-size:13px; margin-bottom:12px; }
+.fleet-choose select { min-height:44px; width:100%; min-width:0; margin:0; }
+.fleet-distribution[data-layout=single] .fleet-grid [data-current=false] { display:none; }
 .fleet-grid .fg-name { min-width:180px; }
 @media (max-width: 1150px) {
- .fleet-choose { display:grid; gap:6px; color:var(--deck-muted); font-size:13px; margin-bottom:12px; }
- .fleet-choose select { min-height:44px; width:100%; min-width:0; margin:0; }
+ .fleet-distribution[data-layout=compare]>.fleet-scroll { display:none; }
+ .fleet-comparison { display:block; }
+ .fleet-comparison table { width:100%; border-collapse:separate; border-spacing:0; font:600 13px system-ui; font-variant-numeric:tabular-nums; }
+ .fleet-comparison caption { padding:6px 0; text-align:left; color:var(--deck-muted); }
+ .command-ui .fleet-comparison :is(td,th) { padding:8px 3px; text-align:center; white-space:nowrap; font:inherit; letter-spacing:0; text-transform:none; }
+ .command-ui .fleet-comparison thead th { padding:0 1px; background:var(--deck-bg); }
+ .command-ui .fleet-comparison th button { padding:4px 2px; min-height:42px; max-width:100px; width:100%; white-space:normal; overflow-wrap:break-word; font:600 12px system-ui; margin:0; color:var(--deck-accent); background:transparent; border:0; }
+ .fleet-comparison .fleet-sum { color:var(--deck-gold); }
+ .command-ui .fleet-comparison tr>:first-child:not([colspan]) { position:sticky; left:0; z-index:1; background:var(--deck-bg); color:var(--deck-accent); border-right:1px solid var(--deck-line); }
+ .command-ui .fleet-comparison th[colspan] { background:var(--deck-bg); padding:0; text-align:left; }
+ .fleet-model { display:flex; gap:8px; align-items:center; padding:8px; position:sticky; left:0; width:fit-content; max-width:calc(100vw - 64px); white-space:normal; font-size:15px; }
+ .fleet-model small { color:var(--deck-muted); font:12px system-ui; }
+ .fleet-model small:last-child { display:block; }
  .fleet-grid,.fleet-grid thead,.fleet-grid tbody { display:block; }
  .fleet-grid tr { display:grid; grid-template-columns:minmax(0,1fr) minmax(155px,1.7fr); align-items:stretch; }
  .fleet-grid [data-current=false],.fleet-grid th:nth-child(-n+2),.fleet-grid .fg-meta:not(.fleet-totals) td:nth-child(2) { display:none; }
