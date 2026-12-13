@@ -388,7 +388,8 @@
  .fleet-choose select { min-height:44px; width:100%; min-width:0; margin:0; }
  .fleet-grid,.fleet-grid thead,.fleet-grid tbody { display:block; }
  .fleet-grid tr { display:grid; grid-template-columns:minmax(0,1fr) minmax(155px,1.7fr); align-items:stretch; }
- .fleet-grid [data-current=false],.fleet-grid th:nth-child(-n+2),.fleet-grid .fg-meta td:nth-child(2) { display:none; }
+ .fleet-grid [data-current=false],.fleet-grid th:nth-child(-n+2),.fleet-grid .fg-meta:not(.fleet-totals) td:nth-child(2) { display:none; }
+ .fleet-grid .fleet-totals td:first-child { grid-column:1/-1; }
  .fleet-grid th[data-current=true],.fleet-grid .fg-name,.fleet-grid td[colspan] { grid-column:1/-1; }
  .command-ui .sec-frotas .fleet-grid td:first-child:not([colspan]) {
    position:static; border-right:0; min-width:0; max-width:none; text-align:left; white-space:normal; word-break:normal; overflow-wrap:break-word;

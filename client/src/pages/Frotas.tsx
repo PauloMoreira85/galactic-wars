@@ -184,6 +184,7 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
   const raceOf = (name: string) => view.units.find((x) => x.name === name)?.race ?? "";
   const [distributionId, setDistributionId] = useState("");
   const selectedFleet = fleets.find(f => f.id === distributionId) ?? fleets[0];
+  const baseTotal = view.units.reduce((total, unit) => total + unit.count, 0);
   const totalCols = 2 + fleets.length; // Naves + Base + 1 por frota (colSpan do cabeçalho de raça)
   const nextCost = view.planet.nextFleetSlotCost;
 
@@ -210,7 +211,7 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
   return (
     <>
       <div className="ops-head fleet-navigation">
-        <span>{view.planet.fleetSlots} de 5 frotas · {fmt(view.units.reduce((n,u)=>n+u.count,0))} naves na base</span>
+        <span>{view.planet.fleetSlots} de 5 frotas · {fmt(baseTotal)} naves na base</span>
         <div className="ops-switch">
           {fleets.length>0 && <button onClick={()=>jumpTo("fg-transferir")}>Transferir</button>}
           <button onClick={()=>jumpTo("fg-criar")}>Criar frota</button>
@@ -325,10 +326,13 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
                     </td>
                   ))}
                 </tr>
-                <tr className="fg-meta">
-                  <td title="Total de naves nesta frota">Naves (total)</td><td>—</td>
+                <tr className="fg-meta fleet-totals">
+                  <td>Naves (total)</td>
+                  <td className="fleet-base-col"><span className="fleet-caption">Base</span><strong>{fmt(baseTotal)}</strong></td>
                   {fleets.map((f) => (
-                    <td key={f.id} data-current={f.id === selectedFleet.id} className="roid-count" style={{ fontWeight: 600, color: f.totalShips > 0 ? "var(--fg)" : "var(--muted)" }}>{fmt(f.totalShips)}</td>
+                    <td key={f.id} data-current={f.id === selectedFleet.id} className="roid-count" style={{ fontWeight: 600, color: f.totalShips > 0 ? "var(--fg)" : "var(--muted)" }}>
+                      <span className="fleet-caption">{f.name}</span>{fmt(f.totalShips)}
+                    </td>
                   ))}
                 </tr>
                 <tr className="fg-meta">
