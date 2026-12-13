@@ -21,6 +21,7 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
   const [busy, setBusy] = useState(false);
   const [tracking, track] = useState("");
   const [stale, setStale] = useState(false);
+  const [unloadNotice,setUnloadNotice] = useState("");
   const tracked = fleets.find(f=>f.id===tracking && !f.idle);
   function showMap(id:string) {
     track(id);
@@ -193,6 +194,7 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
   // Raça da nave — pra agrupar com cabeçalho igual ao Hangar.
   const raceOf = (name: string) => view.units.find((x) => x.name === name)?.race ?? "";
   const [distributionId, setDistributionId] = useState("");
+  const [showArrows,setShowArrows] = useState(false);
   const [singleFleet, setSingleFleet] = useState(() => {
     try { return localStorage.getItem("gw_fleet_layout") === "single"; } catch { return false; }
   });
@@ -205,6 +207,48 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
   const [showAllBase, setShowAllBase] = useState(false);
   const baseShips = view.units.filter(u => u.count > 0).sort((a, b) => b.count - a.count);
   const baseTotal = baseShips.reduce((total, unit) => total + unit.count, 0);
+  const docked = fleets.filter(f=>f.idle && f.totalShips>0);
+  function comparisonCell(f:typeof selectedFleet, model?:string) {
+    const count=model ? f.units[model] ?? 0 : f.totalShips;
+    const atBase=model ? baseOf(model) : baseTotal;
+    const label=model || "todas as naves";
+    function move(dir:"base"|"frota") {
+      setUnloadNotice("");
+      if(!model) return quickMoveAll(f.id,dir);
+      return quickMove(f.id,dir,model,dir==="base"?count:atBase,f.id);
+    }
+    return <td key={f.id}>
+      {showArrows && f.idle ? <div className="fleet-arrows">
+        <button disabled={busy || stale || !count} aria-label={`Mover ${label} de ${f.name} para a base`} onClick={()=>move("base")}>«</button>
+        <span>{fmt(count)}</span>
+        <button disabled={busy || stale || !atBase} aria-label={`Mover ${label} da base para ${f.name}`} onClick={()=>move("frota")}>»</button>
+      </div> : fmt(count)}
+    </td>;
+  }
+  const unloadCount = docked.reduce((n,f)=>n+f.totalShips,0);
+  async function unloadAll() {
+    if(busy || stale || !unloadCount) return;
+    const summary=fmt(unloadCount)+" "+(unloadCount===1?"nave":"naves")+" de "+docked.length+" "+(docked.length===1?"frota":"frotas");
+    if(!window.confirm("Devolver "+summary+" à base?\n\n"+docked.map(f=>f.name+" · "+fmt(f.totalShips)).join("\n")+"\n\nFrotas em missão continuam na rota.")) return;
+    setBusy(true);
+    setError("");
+    setUnloadNotice("Transferindo naves…");
+    const failed:string[]=[];
+    let moved=0;
+    try {
+      for(const f of docked) {
+        const units=Object.fromEntries(Object.entries(f.units).filter(([,n])=>n>0));
+        try {
+          await api.transferFleet(f.id,"base",units);
+          moved+=f.totalShips;
+        } catch { failed.push(f.name); }
+      }
+      await load();
+      onChanged();
+      setUnloadNotice((moved ? fmt(moved)+(moved===1?" nave devolvida":" naves devolvidas")+" à base. " : "")+
+        (failed.length?"Confira as frotas sem confirmação de transferência — "+failed.join(", ")+".":""));
+    } finally { setBusy(false); }
+  }
   const totalCols = 2 + fleets.length; // Naves + Base + 1 por frota (colSpan do cabeçalho de raça)
   const nextCost = view.planet.nextFleetSlotCost;
 
@@ -292,12 +336,25 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
           <div className="roid-count">Nenhuma frota ainda. Crie uma abaixo.</div>
         ) : (
           <div className="fleet-distribution" data-layout={singleFleet ? "single" : "compare"}>
+            <div className="fleet-unload">
+              <button type="button" disabled={busy || stale || !unloadCount} onClick={unloadAll}>Voltar tudo para a base</button>
+              <span>{fmt(unloadCount)} {unloadCount===1?"nave disponível":"naves disponíveis"} · só frotas paradas</span>
+            </div>
+            {unloadNotice && <p role="status">{unloadNotice}</p>}
             <div className="ops-switch" role="group" aria-label="Visualização das frotas">
               <button aria-pressed={!singleFleet} onClick={()=>changeLayout(false)}>Lado a lado</button>
               <button aria-pressed={singleFleet} onClick={()=>changeLayout(true)}>Uma por vez</button>
             </div>
             {!singleFleet && <div className="fleet-comparison">
-              <p className="roid-count">Toque no nome da frota para ver detalhes e mover naves.</p>
+              <div className="fleet-move-mode">
+                <button aria-pressed={showArrows} onClick={()=>setShowArrows(!showArrows)}>
+                  {showArrows?"Ocultar setas":"« Mover naves »"}
+                </button>
+                <button onClick={()=>jumpTo("fg-transferir")}>Escolher quantidade</button>
+              </div>
+              <p className="roid-count">{showArrows
+                ? "« Devolver à base · » Carregar na frota. A linha Total move tudo na hora. As demais movem só o modelo da linha."
+                : "Toque no nome da frota para ver detalhes ou em Mover naves para usar as setas."}</p>
               <div className="fleet-scroll">
                 <table aria-label="Comparar naves da base e das frotas">
                   <thead><tr>
@@ -311,7 +368,7 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
                     <tr className="fleet-sum">
                       <th scope="row">Total de naves</th>
                       <td aria-label="Total na base">{fmt(baseTotal)}</td>
-                      {fleets.map(f=><td key={f.id} aria-label={`Total da ${f.name}`}>{fmt(f.totalShips)}</td>)}
+                      {fleets.map(f=>comparisonCell(f))}
                     </tr>
                     {shipNames.map(name=><tr key={name}>
                       <th scope="row">
@@ -321,7 +378,7 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
                         </div>
                       </th>
                       <td>{fmt(baseOf(name))}</td>
-                      {fleets.map(f=><td key={f.id}>{fmt(f.units[name] ?? 0)}</td>)}
+                        {fleets.map(f=>comparisonCell(f,name))}
                     </tr>)}
                   </tbody>
                 </table>

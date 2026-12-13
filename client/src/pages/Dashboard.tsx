@@ -213,6 +213,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
   const [loadError, setLoadError] = useState(""); // falha ao carregar o /me (fora loading eterno)
   const [busy, setBusy] = useState<Resource | null>(null);
   const [compact,setCompact]=useState(false);
+  const [shipSpecs,setShipSpecs]=useState(false);
   const [shipFilter,setShipFilter]=useState("all");
   const [shipModel,setShipModel]=useState("");
   const [shipClasses,setShipClasses]=useState<string[]>([]);
@@ -1262,12 +1263,15 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
                   ))}
                 </div>
                 <span aria-live="polite">{visibleUnits.length} de {view.units.length} modelos</span>
+                {!compact && <button type="button" className="dock-specs" aria-pressed={shipSpecs} onClick={()=>setShipSpecs(!shipSpecs)}>
+                  {shipSpecs?"Ocultar ficha técnica":"Mostrar ficha técnica"}
+                </button>}
                 {(shipClasses.length > 0 || shipModel || shipFilter !== "all") &&
                   <button type="button" className="link" onClick={()=>{setShipClasses([]);setShipModel("");setShipFilter("all");}}>Limpar filtros</button>}
               </div>
               {!visibleUnits.length && <p>Nenhum modelo encontrado.</p>}
               <div className="dock-scroll">
-              <table className={compact?"dock-list":"dock-gallery"}>
+              <table className={compact?"dock-list":"dock-gallery"} data-specs={shipSpecs}>
                 <thead>
                   <tr>
                     <th>Nave</th><th>Classe</th><th>Alvos</th><th>⚔️ Tiros</th><th>🛡️ Fusel</th><th>Ini</th><th title="custo e tempo de produção de 1 nave">Custo (M/C/P) · ⏱️</th><th title="total que você tem: base + todas as frotas">Total</th><th>Construir</th>
@@ -1289,6 +1293,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
                         <div className="ship-cell" data-class={u.classe}>
                           <ArtImg src={u.img} alt={u.name} className="ship-thumb" placeholder="◇" onZoom={(s, a) => setZoom({ src: s, alt: a })} />
                           <span><b>{u.name}</b>{shipModels.has(u.name) && <small className="dock-model">3D</small>}{u.roider && <span style={{ color: "var(--carbonum)" }}> ⛏️</span>}</span>
+                          {!compact && <small className="dock-stock">Base {fmt(u.count)} · Em frotas {fmt(u.total-u.count)}</small>}
                         </div>
                       </td>
                       <td>{u.classeLabel}</td>

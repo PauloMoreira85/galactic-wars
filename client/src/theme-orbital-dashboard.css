@@ -361,6 +361,26 @@
 .dock-gallery [data-class="Ro"] { --ship-inset:34px; }
 .dock-model { color:var(--deck-accent); margin-left:9px; padding:2px 6px; border:1px solid #43c8d866; border-radius:4px; font:600 11px system-ui; }
 .dock-locked .ship-thumb { filter:saturate(.4); opacity:.65; }
+.command-ui .dock-panel .ship-compare { max-width:none; margin:6px 0 12px; }
+.command-ui .dock-panel .ship-compare>button,.command-ui .dock-panel .dock-specs {
+  min-height:32px; padding:5px 10px; font:600 13px system-ui; color:var(--deck-accent);
+  margin:0; background:var(--deck-bg); border:1px solid var(--deck-line); box-shadow:none;
+}
+.command-ui .dock-panel .dock-specs[aria-pressed=true] { border-color:var(--deck-accent); }
+.command-ui .dock-panel .dock-gallery tbody { gap:10px; grid-template-columns:repeat(auto-fill,minmax(min(238px,100%),1fr)); }
+.command-ui .dock-panel .dock-gallery tr:not(.ship-race-head) { padding:11px; gap:7px; }
+.command-ui .dock-panel .dock-gallery .ship-cell { gap:5px; font-size:16px; }
+.command-ui .dock-panel .dock-stock { color:var(--deck-muted); font:12px system-ui; }
+.command-ui .dock-panel .dock-gallery .ship-thumb {
+  height:150px; padding-block:calc(var(--ship-inset,20px)*.83);
+  background:radial-gradient(ellipse at 50% 46%,#333a40,#121518 76%);
+}
+.command-ui .dock-panel .dock-gallery[data-specs=false] tr:not(.ship-race-head) td:is(:nth-child(4),:nth-child(5),:nth-child(6),:nth-child(8)) { display:none; }
+.command-ui .dock-panel .dock-gallery td:last-child { padding-top:7px; }
+.command-ui .dock-panel .dock-gallery td:last-child button { color:var(--deck-bg); background:var(--deck-accent); }
+.fleet-unload { display:flex; align-items:center; gap:6px 12px; flex-wrap:wrap; margin:10px 0 14px; color:var(--deck-muted); font-size:13px; }
+.command-ui .fleet-unload button { margin:0; min-height:38px; padding:7px 12px; background:var(--deck-bg); border:1px solid var(--deck-accent); color:var(--deck-accent); font:600 13px system-ui; }
+.command-ui .fleet-unload button:disabled { opacity:.5; border-color:var(--deck-line); }
 .dock-gallery td:last-child button { flex:1; }
 .command-ui .dock-list { min-width:950px; }
 .command-ui .tech-cat .tech-cat-head { display:flex; flex-wrap:wrap; padding:0; color:var(--deck-ink); }
@@ -417,6 +437,17 @@
 @media (max-width: 1150px) {
  .fleet-distribution[data-layout=compare]>.fleet-scroll { display:none; }
  .fleet-comparison { display:block; }
+ .fleet-move-mode,.fleet-arrows { display:flex; align-items:center; gap:4px; }
+ .fleet-move-mode { flex-wrap:wrap; }
+ .command-ui .fleet-move-mode button,.command-ui .fleet-comparison .fleet-arrows button {
+   margin:0; background:var(--deck-bg); color:var(--deck-accent); border:1px solid var(--deck-line);
+   font:600 12px system-ui; min-height:38px; padding:4px 7px; box-shadow:none;
+ }
+ .command-ui .sec-frotas .fleet-move-mode button[aria-pressed=true] { background:var(--deck-accent); color:var(--deck-bg); text-shadow:none; }
+ .command-ui .fleet-comparison .fleet-arrows button { width:36px; padding:0; font-size:18px; }
+ .fleet-arrows button:disabled { opacity:.3; }
+ .fleet-arrows { justify-content:space-between; }
+ .fleet-arrows span { min-width:36px; }
  .fleet-comparison table { width:100%; border-collapse:separate; border-spacing:0; font:600 13px system-ui; font-variant-numeric:tabular-nums; }
  .command-ui .fleet-comparison :is(td,th) { padding:8px 3px; text-align:center; white-space:nowrap; font:inherit; letter-spacing:0; text-transform:none; }
  .command-ui .fleet-comparison thead th { padding:0 1px; background:var(--deck-bg); }
@@ -428,7 +459,9 @@
  .fleet-model img { flex:none; }
  .fleet-model small { color:var(--deck-muted); font:11px/1.25 system-ui; }
  .fleet-model small:last-child { display:block; }
- .fleet-comparison .fleet-scroll { max-height:62dvh; }
+ .fleet-comparison .fleet-scroll { max-height:62dvh; scroll-padding:48px 0 0 clamp(138px,calc(35vw + 12px),222px); }
+ .fleet-comparison .fleet-scroll:has(.fleet-arrows) { scroll-snap-type:x proximity; }
+ .fleet-comparison .fleet-scroll:has(.fleet-arrows) thead th:nth-child(n+4) { scroll-snap-align:start; }
  .fleet-comparison thead { position:sticky; top:0; z-index:2; background:var(--deck-bg); }
  @media(max-width:520px) {
    .command-ui .fleet-comparison :is(td,th) { padding:4px 2px; font-size:12px; }
