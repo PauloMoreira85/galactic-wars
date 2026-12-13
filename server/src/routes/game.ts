@@ -1395,8 +1395,18 @@ gameRouter.delete("/forum/topic/:id", async (req: AuthedRequest, res) => {
 gameRouter.get("/combats", async (req: AuthedRequest, res) => {
   const planet = await prisma.planet.findUnique({ where: { userId: req.userId! } });
   if (!planet) return res.status(404).json({ error: "Planeta nao encontrado" });
+  // No relatório ally-defense (aliado que veio defender) gravamos attackerPlanetId = planeta
+  // DEFENDIDO (a base) e defenderPlanetId = o ALIADO. Esse relatório é do aliado — o dono da
+  // base NÃO deve vê-lo (ele já tem o relatório "engaged" dele). Então um ally-defense só
+  // aparece pra quem é o defenderPlanetId (o aliado), nunca pra quem é o attackerPlanetId (a base).
+  // Bug JJIM: a base via 1 relatório por defensor aliado, além do seu. (winner="ally-defense")
   const reports = await prisma.battleReport.findMany({
-    where: { OR: [{ attackerPlanetId: planet.id }, { defenderPlanetId: planet.id }] },
+    where: {
+      OR: [
+        { defenderPlanetId: planet.id },
+        { attackerPlanetId: planet.id, winner: { not: "ally-defense" } },
+      ],
+    },
     orderBy: { tick: "desc" }, take: 50,
   });
   // Comandante de cada planeta oponente (pra UI mostrar "Planeta (Comandante)").

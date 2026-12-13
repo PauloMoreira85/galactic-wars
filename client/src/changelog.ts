@@ -14,6 +14,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.6.2",
+    date: "2026-12-13",
+    title: "Correção: relatórios duplicados ao ser defendido",
+    changes: [
+      "Combates: quando seu planeta é atacado e aliados mandam defesa, você vê só o SEU relatório — não mais um relatório separado por defensor aliado. O relatório de defesa de cada aliado aparece só pra ele.",
+    ],
+  },
+  {
     version: "1.6.1",
     date: "2026-12-12",
     title: "Correção: roiders paralisados + destruídos",
