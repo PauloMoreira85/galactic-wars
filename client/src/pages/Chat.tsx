@@ -13,7 +13,7 @@ function nickColor(name: string) {
 
 const ROOMS: { key: string; label: string }[] = [
   { key: "universo", label: "🌌 Universal" },
-  { key: "galaxia", label: "🪐 Galáxia" },
+  { key: "galaxia", label: "🪐 Sistema" },
   { key: "alianca", label: "🤝 Aliança" },
   { key: "ataque", label: "⚔️ Ataque" },
 ];
@@ -61,7 +61,7 @@ export function Chat({ myName = "", initialRoom = "universo" }: { myName?: strin
         if (prev.length > r.messages.length && last === prevLast) return prev; // já tenho isso + histórico antigo
         return r.messages;
       });
-      setLabel(r.label); setError("");
+      setLabel(room === "galaxia" ? r.label.replace(/^Galáxia/, "Sistema") : r.label); setError("");
     }
     catch (e: any) { setMsgs([]); setError(e.message ?? "Falha"); }
   }

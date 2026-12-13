@@ -5,7 +5,7 @@ import { CoordLink } from "../components/CoordLink";
 function fmt(n: number) { return n.toLocaleString("pt-BR"); }
 type Tab = "planetas" | "galaxias" | "setores" | "aliancas";
 
-// Símbolos de relação (cumulativos). Estáticos: 🔵 mesma galáxia, 🟢 aliado.
+// Símbolos de relação (cumulativos). Estáticos: 🔵 mesmo sistema, 🟢 aliado.
 // Combate (só o VIEWER vê, não vaza — mesma info do Tráfego dele):
 // ⚔️ eu ataco · 🔴 me ataca · 🟠 ataca minha galáxia · ⚠️ ataca um aliado.
 export type RelacoesProps = {
@@ -14,11 +14,11 @@ export type RelacoesProps = {
 };
 export function Relacoes({ sameGalaxy, ally, iAttack, attacksMe, attacksMyGalaxy, attacksAlly }: RelacoesProps) {
   const sym: { e: string; t: string }[] = [];
-  if (sameGalaxy) sym.push({ e: "🔵", t: "Mesma galáxia" });
+  if (sameGalaxy) sym.push({ e: "🔵", t: "Mesmo sistema" });
   if (ally) sym.push({ e: "🟢", t: "Aliado" });
   if (iAttack) sym.push({ e: "⚔️", t: "Você está atacando este planeta" });
   if (attacksMe) sym.push({ e: "🔴", t: "Este planeta está atacando VOCÊ" });
-  if (attacksMyGalaxy) sym.push({ e: "🟠", t: "Está atacando um planeta da sua galáxia" });
+  if (attacksMyGalaxy) sym.push({ e: "🟠", t: "Está atacando um planeta do seu sistema" });
   if (attacksAlly) sym.push({ e: "⚠️", t: "Está atacando um aliado seu" });
   if (sym.length === 0) return <span className="roid-count">–</span>;
   return (
@@ -66,7 +66,7 @@ export function Ranking() {
       <RaceDistribution />
       <div className="auth-tabs" style={{ maxWidth: 640, marginBottom: 14 }}>
         <button className={tab === "planetas" ? "active" : ""} onClick={() => setTab("planetas")}>🪐 Planetas</button>
-        <button className={tab === "galaxias" ? "active" : ""} onClick={() => setTab("galaxias")}>🌌 Galáxias</button>
+        <button className={tab === "galaxias" ? "active" : ""} onClick={() => setTab("galaxias")}>Sistemas</button>
         <button className={tab === "setores" ? "active" : ""} onClick={() => setTab("setores")}>🗺️ Setores</button>
         <button className={tab === "aliancas" ? "active" : ""} onClick={() => setTab("aliancas")}>🤝 Alianças</button>
       </div>
@@ -186,11 +186,11 @@ function RankPlanetas() {
       {/* Legenda dos símbolos (pedido do Kxsto). */}
       <div className="cost rank-legend" style={{ marginBottom: 10, display: "flex", gap: 14, flexWrap: "wrap", alignItems: "center" }}>
         <span><b>Relações:</b></span>
-        <span>🔵 mesma galáxia</span>
+        <span>🔵 mesmo sistema</span>
         <span>🟢 aliado</span>
         <span>⚔️ você ataca</span>
         <span>🔴 te ataca</span>
-        <span>🟠 ataca sua galáxia</span>
+        <span>🟠 ataca seu sistema</span>
         <span>⚠️ ataca aliado</span>
         <span style={{ opacity: 0.6 }}>–  nenhuma</span>
         <span style={{ marginLeft: 8 }}><b>Alvo:</b></span>
@@ -202,7 +202,7 @@ function RankPlanetas() {
           <thead><tr>
             <th className="rank-num" title="posição dentro do filtro">Rank</th>
             <th>Planeta</th>
-            <th title="🔵 mesma galáxia · 🟢 aliado">Relações</th>
+            <th title="🔵 mesmo sistema · 🟢 aliado">Relações</th>
             <th>Pontuação</th>
             <th>Asteroides</th>
             <th className="rank-num" title="posição no universo inteiro">Rank Geral</th>
@@ -255,12 +255,12 @@ function RankGalaxias() {
     <div style={{ overflowX: "auto" }}>
       <div className="cost" style={{ marginBottom: 8, fontSize: 12 }}>Clique no cabeçalho pra ordenar por pontuação, roids ou planetas. 📊</div>
       <table>
-        <thead><tr><th className="rank-num">#</th><th>Galáxia</th><th style={thSort} onClick={() => clickSort("planets")}>Planetas{arrow("planets")}</th><th style={thSort} onClick={() => clickSort("score")}>Pontuação{arrow("score")}</th><th style={thSort} onClick={() => clickSort("roids")} title="total de roids da galáxia">Roids{arrow("roids")}</th></tr></thead>
+        <thead><tr><th className="rank-num">#</th><th>Sistema</th><th style={thSort} onClick={() => clickSort("planets")}>Planetas{arrow("planets")}</th><th style={thSort} onClick={() => clickSort("score")}>Pontuação{arrow("score")}</th><th style={thSort} onClick={() => clickSort("roids")} title="total de roids do sistema">Roids{arrow("roids")}</th></tr></thead>
         <tbody>
           {sorted.map((g, i) => (
             <tr key={g.galaxy}>
               <td className="rank-num">{i + 1}º</td>
-              <td><b>{g.name ?? `Galáxia ${g.coord}`}</b> <span className="roid-count">(<CoordLink c={g.coord} />)</span></td>
+              <td><b>{g.name ?? `Sistema ${g.coord}`}</b> <span className="roid-count">(<CoordLink c={g.coord} />)</span></td>
               <td>{g.planets}</td>
               <td>{fmt(g.score)}</td>
               <td className="roid-count">{fmt(g.roids)}</td>
@@ -299,7 +299,7 @@ function RankSetores() {
   });
   return (
     <div style={{ overflowX: "auto" }}>
-      <div className="cost" style={{ marginBottom: 8, fontSize: 12 }}>Soma de cada setor (todas as galáxias dele). Clique no cabeçalho pra ordenar. 🗺️</div>
+      <div className="cost" style={{ marginBottom: 8, fontSize: 12 }}>Soma de cada setor (todos os sistemas dele). Clique no cabeçalho pra ordenar. 🗺️</div>
       <table>
         <thead><tr><th className="rank-num">#</th><th>Setor</th><th style={thSort} onClick={() => clickSort("planets")}>Planetas{arrow("planets")}</th><th style={thSort} onClick={() => clickSort("score")}>Pontuação{arrow("score")}</th><th style={thSort} onClick={() => clickSort("roids")}>Asteroides{arrow("roids")}</th></tr></thead>
         <tbody>

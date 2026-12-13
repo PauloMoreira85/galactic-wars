@@ -392,7 +392,7 @@ export default function UniverseMap3D({ galaxies, myCoord, initialCoord, tick, f
       <div className="g3d-wrap" style={{ position: "relative" }}>
         <button className="u3d-back" onClick={() => { request.current++; setLoading(false); setOpen(null); }}>‹ {sector ? "voltar ao setor "+sector : "voltar à galáxia"}</button>
         <Suspense fallback={<div className="roid-count" style={{ padding: 24 }}>Carregando o sistema…</div>}>
-          <GalaxyMap3D key={focus ?? open.name} initialCoord={focus} name={`Sistema ${open.setor}:${open.paralelo}${open.name && open.name !== open.setor+":"+open.paralelo ? " · "+open.name : ""}${stale ? " · radar desatualizado" : ""}`} planets={open.planets} fleets={open.fleets} />
+          <GalaxyMap3D key={focus ?? open.name} initialCoord={focus} name={`Sistema estelar ${open.setor}:${open.paralelo}${open.name && open.name !== open.setor+":"+open.paralelo ? " · "+open.name : ""}${stale ? " · radar desatualizado" : ""}`} planets={open.planets} fleets={open.fleets} />
         </Suspense>
       </div>
     );
@@ -447,7 +447,7 @@ export default function UniverseMap3D({ galaxies, myCoord, initialCoord, tick, f
       {selGal && (
         <div className="u3d-sys-card">
           <div className="u3d-sys-h">⭐ {selGal.name ?? `Sistema ${selGal.setor}:${selGal.paralelo}`}</div>
-          <div className="u3d-row"><span>Setor {selGal.setor}</span><b>Paralelo {selGal.paralelo}</b></div>
+          <div className="u3d-row"><span>Sistema estelar</span><b>{selGal.setor}:{selGal.paralelo}</b></div>
           <div className="u3d-row"><span>Planetas</span><b>{selGal.planets}</b></div>
           <div className="spiral-key">
             {selGal.isMine ? "Seu sistema" : selGal.setor===mySetor ? "Mesmo setor" :

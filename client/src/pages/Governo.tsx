@@ -48,7 +48,7 @@ const LOADING = <div className="panel"><div className="roid-count">Carregando go
 
 // ===================================================================
 // VOTAÇÃO — item próprio do menu (todos veem): quem são os ministros +
-// votar para Comandante da Galáxia.
+// votar para Comandante Geral.
 // ===================================================================
 export function Votacao() {
   const { gov, error, act } = useGov();
@@ -56,8 +56,8 @@ export function Votacao() {
   return (
     <>
       <div className="panel">
-        <h2>Governo da Galáxia {gov.galaxyCoord ?? gov.galaxy}</h2>
-        <div className="status-row"><span>👑 Comandante (CG)</span><b>{gov.cg ?? "— vago —"}</b></div>
+        <h2>Governo do Sistema {gov.galaxyCoord ?? gov.galaxy}</h2>
+        <div className="status-row"><span>👑 Comandante Geral (CG)</span><b>{gov.cg ?? "— vago —"}</b></div>
         <div className="status-row"><span>💰 Min. da Economia</span><b>{gov.me ?? "— vago —"}</b></div>
         <div className="status-row"><span>⚔️ Min. da Guerra</span><b>{gov.mg ?? "— vago —"}</b></div>
         <div className="status-row"><span>🕊️ Min. da Diplomacia</span><b>{gov.md ?? "— vago —"}</b></div>
@@ -70,19 +70,19 @@ export function Votacao() {
       <div className="panel">
         <h2>📜 O que cada cargo faz</h2>
         <div className="cost" style={{ lineHeight: 1.8 }}>
-          <div><b style={{ color: "#ffd23f" }}>👑 Comandante (CG)</b> — o mais votado da galáxia. Nomeia e troca os ministros e define o nome e a bandeira da galáxia.</div>
-          <div><b style={{ color: "#3aa0ff" }}>💰 Ministro da Economia (ME)</b> — define o <b>imposto</b> (% da produção que vai pro fundo), a <b>taxa do mercado</b> da galáxia e <b>doa</b> recursos do fundo aos planetas.</div>
-          <div><b style={{ color: "#ff5050" }}>⚔️ Ministro da Guerra (MG)</b> — enxerga a <b>força militar</b> de todos os planetas da galáxia: naves na base e em frotas (até as invisíveis).</div>
-          <div><b style={{ color: "#ff9a2b" }}>🕊️ Ministro da Diplomacia (MD)</b> — propõe e aceita <b>tratados</b> de não-agressão com outras galáxias.</div>
+          <div><b style={{ color: "#ffd23f" }}>👑 Comandante Geral (CG)</b> — o mais votado do sistema. Nomeia e troca os ministros e define o nome e a bandeira do sistema.</div>
+          <div><b style={{ color: "#3aa0ff" }}>💰 Ministro da Economia (ME)</b> — define o <b>imposto</b> (% da produção que vai pro fundo), a <b>taxa do mercado</b> do sistema e <b>doa</b> recursos do fundo aos planetas.</div>
+          <div><b style={{ color: "#ff5050" }}>⚔️ Ministro da Guerra (MG)</b> — enxerga a <b>força militar</b> de todos os planetas do sistema: naves na base e em frotas (até as invisíveis).</div>
+          <div><b style={{ color: "#ff9a2b" }}>🕊️ Ministro da Diplomacia (MD)</b> — propõe e aceita <b>tratados</b> de não-agressão com outros sistemas.</div>
         </div>
         <div className="cost" style={{ marginTop: 8, opacity: 0.85 }}>
-          Quando você for eleito ou nomeado, aparece um item próprio no menu (👑 Comandante, 💰 Economia, ⚔️ Guerra, 🕊️ Diplomacia) com as ações do seu cargo.
+          Quando você for eleito ou nomeado, aparece um item próprio no menu (👑 Comandante Geral, 💰 Economia, ⚔️ Guerra, 🕊️ Diplomacia) com as ações do seu cargo.
         </div>
       </div>
 
       <div className="panel">
-        <h2>Votação para Comandante</h2>
-        <div className="cost">Vote em um planeta da sua galáxia. O mais votado vira CG.</div>
+        <h2>Votação para Comandante Geral (CG)</h2>
+        <div className="cost">Vote em um planeta do seu sistema. O mais votado vira CG.</div>
         <table>
           <thead><tr><th>Planeta</th><th>Comandante</th><th>Coord.</th><th>Votos</th><th></th></tr></thead>
           <tbody>
@@ -107,9 +107,9 @@ export function Votacao() {
       <div className="panel">
         <h2>🚫 Votação de Banimento</h2>
         <div className="cost">
-          Vote para <b>expulsar</b> um membro da galáxia. Quando um planeta junta <b>mais da metade</b> dos votos dos outros membros
-          {typeof gov.banNeeded === "number" && <> (<b style={{ color: "var(--danger)" }}>{gov.banNeeded}</b> voto(s) agora)</>}, ele é <b>banido</b> e realocado para uma galáxia pública aleatória.
-          {gov.banEnabled === false && <div style={{ marginTop: 4, color: "var(--muted)" }}>⚠️ A galáxia precisa de pelo menos {gov.banMinMembers ?? 3} membros para banir alguém.</div>}
+          Vote para <b>expulsar</b> um membro do sistema. Quando um planeta junta <b>mais da metade</b> dos votos dos outros membros
+          {typeof gov.banNeeded === "number" && <> (<b style={{ color: "var(--danger)" }}>{gov.banNeeded}</b> voto(s) agora)</>}, ele é <b>banido</b> e realocado para um sistema público aleatório.
+          {gov.banEnabled === false && <div style={{ marginTop: 4, color: "var(--muted)" }}>⚠️ O sistema precisa de pelo menos {gov.banMinMembers ?? 3} membros para banir alguém.</div>}
         </div>
         <table style={{ marginTop: 8 }}>
           <thead><tr><th>Planeta</th><th>Comandante</th><th>Coord.</th><th>Votos p/ banir</th><th></th></tr></thead>
@@ -153,7 +153,7 @@ export function FundoGalaxia() {
   if (!gov) return LOADING;
   return (
     <div className="panel">
-      <h2>🏦 Fundo da Galáxia {gov.galaxyCoord ?? gov.galaxy}</h2>
+      <h2>🏦 Fundo do Sistema {gov.galaxyCoord ?? gov.galaxy}</h2>
       <div style={{ padding: "10px 14px", border: "1px solid var(--border-strong)", borderRadius: 8, background: "rgba(37,211,255,0.06)" }}>
         <div style={{ display: "flex", gap: 18, flexWrap: "wrap", fontFamily: "var(--mono)" }}>
           <span><span className="dot metalium" /> <b>{fmt(gov.fund.metalium)}</b> M</span>
@@ -162,12 +162,12 @@ export function FundoGalaxia() {
         </div>
       </div>
       <div className="cost" style={{ marginTop: 8 }}>
-        O <b>imposto</b> da galáxia ({gov.taxMode === "perResource"
+        O <b>imposto</b> do sistema ({gov.taxMode === "perResource"
           ? `${gov.taxPerResource.metalium}% M · ${gov.taxPerResource.carbonum}% C · ${gov.taxPerResource.plutonium}% P`
           : `${gov.taxRate}% da produção`}) e as trocas no mercado abastecem este fundo. O <b>Ministro da Economia</b> distribui aos planetas.
       </div>
 
-      {/* Doar PRA o fundo — qualquer planeta da galáxia pode contribuir. */}
+      {/* Doar PRA o fundo — qualquer planeta do sistema pode contribuir. */}
       <div style={{ marginTop: 10 }}>
         <div className="cost" style={{ marginBottom: 4 }}>🤝 Doar recursos PARA o fundo (o ME distribui depois):</div>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
@@ -213,7 +213,7 @@ export function FundoGalaxia() {
 }
 
 // ===================================================================
-// 👑 COMANDANTE (CG) — nome/bandeira da galáxia + nomear ministros.
+// 👑 COMANDANTE (CG) — nome/bandeira do sistema + nomear ministros.
 // ===================================================================
 export function CargoCG() {
   const { gov, error, act } = useGov();
@@ -248,15 +248,15 @@ export function CargoCG() {
   }
 
   if (!gov) return LOADING;
-  if (!gov.iAmCG) return <div className="panel"><div className="roid-count">Você não é o Comandante da Galáxia. (Este menu só aparece pra quem ocupa o cargo.)</div></div>;
+  if (!gov.iAmCG) return <div className="panel"><div className="roid-count">Você não é o Comandante Geral. (Este menu só aparece pra quem ocupa o cargo.)</div></div>;
 
   return (
     <>
       <div className="panel">
-        <h2>👑 Comandante da Galáxia</h2>
-        <div className="cost" style={{ marginBottom: 8 }}>Você é o CG de <b>{gov.galaxyName || gov.galaxyCoord}</b>. Defina a identidade da galáxia e nomeie seus ministros.</div>
+        <h2>👑 Comandante Geral (CG)</h2>
+        <div className="cost" style={{ marginBottom: 8 }}>Você é o CG de <b>{gov.galaxyName || gov.galaxyCoord}</b>. Defina a identidade do sistema e nomeie seus ministros.</div>
         <div className="roid-row">
-          <div>Nome da galáxia</div>
+          <div>Nome do sistema</div>
           <div style={{ display: "flex", gap: 6 }}>
             <input value={galName} onChange={(e) => setGalName(e.target.value)} placeholder={gov.galaxyName || "nome..."} style={{ width: 160, margin: 0, padding: "4px 8px" }} />
             <button disabled={!galName.trim()} onClick={() => act(() => api.govName(galName.trim()))}>definir</button>
@@ -264,7 +264,7 @@ export function CargoCG() {
         </div>
         <div className="roid-row">
           <div>
-            Bandeira da galáxia <span className="roid-count">(qualquer imagem — redimensiono automaticamente)</span>
+            Bandeira do sistema <span className="roid-count">(qualquer imagem — redimensiono automaticamente)</span>
             {gov.flag && <div style={{ marginTop: 6 }}><img src={gov.flag} alt="bandeira" style={{ height: 48, borderRadius: 4, border: "1px solid var(--border)" }} /></div>}
           </div>
           <input type="file" accept="image/*" onChange={onFlagFile} style={{ maxWidth: 200 }} />
@@ -320,7 +320,7 @@ export function CargoME() {
       <div className="panel">
         <h2>💰 Ministro da Economia</h2>
         <div className="roid-row">
-          <div>Imposto da galáxia (% da produção → fundo)</div>
+          <div>Imposto do sistema (% da produção → fundo)</div>
           <div style={{ display: "flex", gap: 10, fontSize: 12 }}>
             <label style={{ display: "flex", gap: 4, alignItems: "center", cursor: "pointer" }}>
               <input type="radio" checked={!perRes} onChange={() => setPerMode(false)} style={{ margin: 0 }} /> alíquota única
@@ -366,7 +366,7 @@ export function CargoME() {
           </div>
         </div>
         <div className="roid-row">
-          <div>Mercado da galáxia: <b style={{ color: gov.marketLocked ? "#ff6b6b" : "#37e07a" }}>{gov.marketLocked ? "🔒 trancado" : "🔓 aberto"}</b></div>
+          <div>Mercado do sistema: <b style={{ color: gov.marketLocked ? "#ff6b6b" : "#37e07a" }}>{gov.marketLocked ? "🔒 trancado" : "🔓 aberto"}</b></div>
           <button onClick={() => act(() => api.govMarketLock(!gov.marketLocked))}>{gov.marketLocked ? "destrancar" : "trancar"}</button>
         </div>
       </div>
@@ -433,17 +433,17 @@ export function CargoMG() {
   // Aba única "Ministério da Guerra" (pedido do Lythorf: juntar tudo num lugar só).
   // MG + CG veem a Informação de Guerra (ataques/defesas/produção/combates por planeta);
   // só o MG vê a força militar completa (naves de cada planeta, inclusive invisíveis).
-  if (!gov.iAmMG && !gov.iAmCG) return <div className="panel"><div className="roid-count">Só o Ministro da Guerra ou o Comandante da Galáxia veem este menu.</div></div>;
+  if (!gov.iAmMG && !gov.iAmCG) return <div className="panel"><div className="roid-count">Só o Ministro da Guerra ou o Comandante Geral veem este menu.</div></div>;
   return (
     <>
     <InfoGuerra />
     {gov.iAmMG && (
     <div className="panel">
-      <h2>⚔️ Força militar da galáxia</h2>
+      <h2>⚔️ Força militar do sistema</h2>
       <div className="cost" style={{ marginBottom: 10 }}>Naves de cada planeta — na base (hangar) e em frotas. Inteligência interna: mostra até as naves invisíveis.</div>
       {error && <div className="error" style={{ marginBottom: 8 }}>{error}</div>}
       {mgFleets.length === 0 ? (
-        <div className="roid-count">Nenhum planeta na galáxia.</div>
+        <div className="roid-count">Nenhum planeta no sistema.</div>
       ) : mgFleets.map((p, i) => (
         <div key={i} className="roid-row" style={{ display: "block" }}>
           <div><b>{p.planet}</b> <span className="roid-count">({p.commander}) · <b style={{ color: "var(--accent)" }}>{p.race}</b> · <CoordLink c={p.coords} /></span></div>
@@ -492,21 +492,21 @@ export function InfoGuerra() {
     load(); const t = setInterval(load, REFRESH_MS); return () => { alive = false; clearInterval(t); };
   }, []);
   if (!gov) return LOADING;
-  if (!gov.iAmMG && !gov.iAmCG) return <div className="panel"><div className="roid-count">Só o Ministro da Guerra ou o Comandante da Galáxia veem a Informação de Guerra.</div></div>;
+  if (!gov.iAmMG && !gov.iAmCG) return <div className="panel"><div className="roid-count">Só o Ministro da Guerra ou o Comandante Geral veem a Informação de Guerra.</div></div>;
   // Mostra o planeta se tem movimento, produção de naves (MG) ou combate recente (MG).
   const comInfo = planets.filter((p) => p.attacks.length > 0 || p.defenses.length > 0 || (p.production?.length ?? 0) > 0 || (p.combats?.length ?? 0) > 0);
   return (
     <div className="panel">
       <h2>🗺️ Informação de Guerra</h2>
       <div className="cost" style={{ marginBottom: 10 }}>
-        Por planeta da galáxia: os <b style={{ color: "var(--danger)" }}>⚔️ ataques</b> chegando (ordem de TEC) e, embaixo, as <b style={{ color: "var(--carbonum)" }}>🛡️ defesas</b> (reforços) — também por TEC.
+        Por planeta do sistema: os <b style={{ color: "var(--danger)" }}>⚔️ ataques</b> chegando (ordem de TEC) e, embaixo, as <b style={{ color: "var(--carbonum)" }}>🛡️ defesas</b> (reforços) — também por TEC.
         {canSeeShips
           ? <> O MG também vê a <b>🏭 produção de naves</b> e os <b>⚔️ combates recentes</b> de cada planeta.</>
           : <> <span className="roid-count">A <b>força (nº de naves)</b>, a <b>produção</b> e os <b>combates</b> são inteligência do <b>Ministro da Guerra</b> — como CG você vê os movimentos e o TEC, mas não a quantidade.</span></>}
       </div>
       {error && <div className="error" style={{ marginBottom: 8 }}>{error}</div>}
       {comInfo.length === 0 ? (
-        <div className="roid-count">Nenhum movimento, produção ou combate na galáxia agora. ✌️</div>
+        <div className="roid-count">Nenhum movimento, produção ou combate no sistema agora. ✌️</div>
       ) : comInfo.map((p) => (
         <div key={p.coords} className="roid-row" style={{ display: "block", borderTop: "1px solid var(--border)", paddingTop: 8 }}>
           <div style={{ marginBottom: 2 }}><b>{p.planet}</b> <span className="roid-count">({p.commander}) · <CoordLink c={p.coords} /></span></div>
@@ -552,12 +552,12 @@ export function InfoEconomia() {
     load(); const t = setInterval(load, REFRESH_MS); return () => { alive = false; clearInterval(t); };
   }, []);
   if (!gov) return LOADING;
-  if (!gov.iAmME && !gov.iAmCG) return <div className="panel"><div className="roid-count">Só o Ministro da Economia ou o Comandante da Galáxia veem a Informação de Economia.</div></div>;
+  if (!gov.iAmME && !gov.iAmCG) return <div className="panel"><div className="roid-count">Só o Ministro da Economia ou o Comandante Geral veem a Informação de Economia.</div></div>;
   return (
     <div className="panel">
       <h2>💰 Informação de Economia</h2>
       <div className="cost" style={{ marginBottom: 10 }}>
-        Recursos em estoque e <b>roids</b> de cada recurso, por planeta da galáxia — pra planejar imposto e doações.
+        Recursos em estoque e <b>roids</b> de cada recurso, por planeta do sistema — pra planejar imposto e doações.
       </div>
       {error && <div className="error" style={{ marginBottom: 8 }}>{error}</div>}
       {!data ? LOADING : (
@@ -574,7 +574,7 @@ export function InfoEconomia() {
                 </tr>
               ))}
               <tr className="fg-meta">
-                <td><b>Total da galáxia</b></td>
+                <td><b>Total do sistema</b></td>
                 <td className="roid-count">{fmt(data.totals.metalium)} / {fmt(data.totals.carbonum)} / {fmt(data.totals.plutonium)}</td>
                 <td className="roid-count">—</td>
                 <td><b style={{ color: "var(--accent)" }}>{fmt(data.totals.roids)}</b></td>
@@ -620,7 +620,7 @@ export function CargoMD() {
 
   // Rótulo de status + prazo pra cada tratado na lista.
   function statusLabel(t: NonNullable<typeof gov>["treaties"][number]): string {
-    if (t.status !== "active") return t.proposedByMe ? "⏳ aguardando a outra galáxia assinar" : "📨 proposta recebida — assine pra fechar";
+    if (t.status !== "active") return t.proposedByMe ? "⏳ aguardando o outro sistema assinar" : "📨 proposta recebida — assine pra fechar";
     if (t.phase === "scheduled") return "🗓️ assinado — começa " + fmtDT(t.startISO);
     if (t.phase === "ended") return "⌛ encerrado (prazo acabou)";
     return "✅ vigente" + (t.indefinite ? " (indefinido)" : " até " + fmtDT(t.endISO));
@@ -629,10 +629,10 @@ export function CargoMD() {
   return (
     <div className="panel">
       <h2>🕊️ Ministro da Diplomacia</h2>
-      <div className="cost">Pactos de não-agressão (NAP) entre galáxias. Os <b>dois</b> Ministros da Diplomacia precisam assinar pra fechar. Enquanto o pacto estiver <b>vigente</b>, ninguém pode atacar a outra galáxia. Dá pra definir <b>início e fim</b> (data/hora) ou deixar por tempo <b>indefinido</b>.</div>
+      <div className="cost">Pactos de não-agressão (NAP) entre sistemas. Os <b>dois</b> Ministros da Diplomacia precisam assinar pra fechar. Enquanto o pacto estiver <b>vigente</b>, ninguém pode atacar o outro sistema. Dá pra definir <b>início e fim</b> (data/hora) ou deixar por tempo <b>indefinido</b>.</div>
 
       <div style={{ display: "flex", gap: 6, alignItems: "center", margin: "10px 0 6px" }}>
-        <span className="roid-count">Galáxia (setor:paralelo)</span>
+        <span className="roid-count">Sistema (setor:paralelo)</span>
         <input type="number" min={1} max={5} value={treatySetor} title="Setor (1-5)"
           onChange={(e) => setTreatySetor(e.target.value)}
           onBlur={() => setTreatySetor(String(setorNum))}
@@ -662,11 +662,11 @@ export function CargoMD() {
 
       {(gov.treaties?.length ?? 0) === 0 ? <div className="roid-count">Nenhum pacto.</div> : (
         <table>
-          <thead><tr><th>Galáxia</th><th>Situação</th><th>Prazo</th><th></th></tr></thead>
+          <thead><tr><th>Sistema</th><th>Situação</th><th>Prazo</th><th></th></tr></thead>
           <tbody>
             {gov.treaties!.map((t) => (
               <tr key={t.other}>
-                <td>Galáxia {t.otherCoord ?? t.other}</td>
+                <td>Sistema {t.otherCoord ?? t.other}</td>
                 <td className="roid-count">{statusLabel(t)}</td>
                 <td className="roid-count">{t.startISO || t.endISO ? `${fmtDT(t.startISO)} → ${t.indefinite ? "∞" : fmtDT(t.endISO)}` : (t.indefinite ? "∞ indefinido" : "—")}</td>
                 <td>

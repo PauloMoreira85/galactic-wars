@@ -54,9 +54,9 @@ export function Missoes() {
             <span style={{ fontSize: 18, lineHeight: 1 }}>{m.done ? "✅" : "⬜"}</span>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontWeight: 700, color: m.done ? "var(--carbonum)" : "var(--deck-ink)", textDecoration: m.done ? "line-through" : undefined }}>
-                {m.title}
+                {m.key==="m_voto" ? "Vote no seu sistema" : m.title}
               </div>
-              <div className="roid-count" style={{ marginTop: 2 }}>{m.desc}</div>
+              <div className="roid-count" style={{ marginTop: 2 }}>{m.key==="m_voto" ? "No menu Governo, vote para Comandante Geral (CG). O CG gerencia o fundo do sistema e organiza a defesa dos aliados." : m.key==="m_alianca" ? m.desc.replace("cruzam galáxias","reúnem planetas de vários sistemas") : m.desc}</div>
               <div style={{ marginTop: 4, fontSize: 12 }}>
                 🎁 Recompensa: <b style={{ color: "var(--accent)" }}>{rewardLabel(m.reward)}</b>
               </div>

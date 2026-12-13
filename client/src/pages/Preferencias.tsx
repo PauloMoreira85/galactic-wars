@@ -163,7 +163,7 @@ export function Preferencias({ view, onChanged }: { view: PlanetView; onChanged:
   }
 
   async function doAutoExile() {
-    if (!window.confirm(`Auto-exílio: seu planeta vai cair numa galáxia aleatória (não-privada). Restam ${view.planet.autoExiles}. Confirmar?`)) return;
+    if (!window.confirm(`Auto-exílio: seu planeta vai cair num sistema público aleatório. Restam ${view.planet.autoExiles}. Confirmar?`)) return;
     setError("");
     try { await api.autoExile(); onChanged(); }
     catch (e: any) { setError(e.message ?? "Falha"); }
@@ -340,7 +340,7 @@ export function Preferencias({ view, onChanged }: { view: PlanetView; onChanged:
       <div id="pref-5" className="panel">
         <h2>Auto-exílio</h2>
         <div className="cost">
-          Faz o seu planeta cair numa <b>galáxia aleatória</b> (não-privada). Útil pra fugir de uma vizinhança ruim. Você perde os cargos de governo da galáxia atual.
+          Faz o seu planeta cair num <b>sistema público aleatório</b>. Útil pra fugir de uma vizinhança ruim. Você perde os cargos de governo do sistema atual.
         </div>
         <div className="roid-row">
           <div className="roid-label"><div>

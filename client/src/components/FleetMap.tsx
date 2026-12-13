@@ -58,7 +58,7 @@ export function FleetMap({fleet,fleets,home,tick,select,close}:Props) {
           skin:sl.skin??"terra",roids:sl.roids??0,score:sl.score,online:sl.online===true,
           status:coord===home?"self":"ally"};
       });
-      if(![from,to].every(c=>planets.some(p=>p.coord===c))) return <p>Um dos planetas já não está disponível no setor.</p>;
+      if(![from,to].every(c=>planets.some(p=>p.coord===c))) return <p>Um dos planetas já não está disponível no sistema.</p>;
       const routes:Fleet3D[] = fleet.scheduled ? [] : [{
         origin:from, fromSlot:Number(from.split(":")[2]),toSlot:Number(to.split(":")[2]),
         ticks:fleet.ticksRemaining,ships:fleet.totalShips,stationed,
@@ -83,6 +83,6 @@ export function FleetMap({fleet,fleets,home,tick,select,close}:Props) {
       <button onClick={close}>Fechar mapa</button>
     </header>
     {scene()}
-    <small>Trajeto ilustrativo · {local?"Setor 3D":"Galáxia 3D"} · {fleet.mission==="attack"?"Ataque":"Defesa"}</small>
+    <small>Trajeto ilustrativo · {local?"Sistema 3D":"Galáxia 3D"} · {fleet.mission==="attack"?"Ataque":"Defesa"}</small>
   </section>;
 }

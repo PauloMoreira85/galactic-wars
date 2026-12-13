@@ -219,7 +219,7 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
     // Classe de distância: mesmo sistema (setor+paralelo) · mesmo setor OU paralelo · resto.
     let tt: number, dist: string;
     if (g === og && s === os) { tt = sel.travel.galaxia; dist = "mesmo sistema"; }
-    else if (g === og || s === os) { tt = sel.travel.setor; dist = "mesmo setor/paralelo"; }
+    else if (g === og || s === os) { tt = sel.travel.setor; dist = "mesmo setor ou paralelo"; }
     else { tt = sel.travel.universo; dist = "outro setor e outro paralelo"; }
     const tick = view.game.tickNumber;
     const partida = tick + dDelay;        // sai agora, ou daqui a dDelay ticks

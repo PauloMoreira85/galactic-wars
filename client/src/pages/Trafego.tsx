@@ -7,15 +7,15 @@ function fmt(n: number) {
 
 const STATUS: Record<string, string> = { outbound: "indo", engaged: "em combate", returning: "voltando", garrison: "defendendo" };
 
-// Tráfego: frotas chegando na sua galáxia. Ataque = ⚔️, defesa/transporte = 🛡️.
-export function Trafego({ onGoto }: { onGoto?: (coords: string) => void }) {
+// Tráfego: frotas chegando na seu sistema. Ataque = ⚔️, defesa/transporte = 🛡️.
+export function Trafego({ onGoto, systemCoord }: { systemCoord: string; onGoto?: (coords: string) => void }) {
   const [data, setData] = useState<Awaited<ReturnType<typeof api.traffic>> | null>(null);
   const [error, setError] = useState("");
 
   // Coordenada clicável → abre a galáxia daquele planeta (quando onGoto existe).
   const Coord = ({ c }: { c: string }) =>
     onGoto
-      ? <button className="coord-link" title={`Ver a galáxia ${c}`} onClick={() => onGoto(c)}>{c}</button>
+      ? <button className="coord-link" title={`Ver o sistema ${c.split(":").slice(0,2).join(":")}`} onClick={() => onGoto(c)}>{c}</button>
       : <span className="roid-count">{c}</span>;
 
   const [onlyMine,setOnlyMine]=useState(false);
@@ -49,7 +49,7 @@ export function Trafego({ onGoto }: { onGoto?: (coords: string) => void }) {
         )}
       </div>
       {!data.fleets.some(f=>!onlyMine || f.toMe) ? (
-        <div className="roid-count">Nenhuma frota em trânsito para {onlyMine ? "seu planeta" : "sua galáxia"}.</div>
+        <div className="roid-count">Nenhuma frota em trânsito para {onlyMine ? "seu planeta" : "seu sistema"}.</div>
       ) : (() => {
         // Estilo GW original: SEPARADO POR SLOT. Cada planeta-alvo é um bloco, com
         // seus ATAQUES (vermelho) em cima e DEFESAS (verde) embaixo, cada um por TEC.
@@ -101,10 +101,10 @@ export function Trafego({ onGoto }: { onGoto?: (coords: string) => void }) {
     </div>
 
     <div className="panel">
-      <h2>Movimentação da galáxia {data.galaxy}</h2>
-      <div className="cost" style={{ marginBottom: 10 }}>Todas as frotas em movimento dos planetas da sua galáxia (ataque ou defesa).</div>
+      <h2>Movimentação do sistema {systemCoord}</h2>
+      <div className="cost" style={{ marginBottom: 10 }}>Todas as frotas em movimento dos planetas do seu sistema (ataque ou defesa).</div>
       {data.movements.length === 0 ? (
-        <div className="roid-count">Nenhuma frota em movimento na galáxia.</div>
+        <div className="roid-count">Nenhuma frota em movimento no sistema.</div>
       ) : data.movements.map((m, i) => (
         <div key={i} style={{ marginBottom: 14 }}>
           <div className="combat-ini"><b>{m.planet}</b> <span className="roid-count">({m.owner}) · <Coord c={m.coords} /></span></div>

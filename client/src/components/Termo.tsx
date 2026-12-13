@@ -11,7 +11,7 @@ export const GLOSSARIO: Record<string, string> = {
   CMA: "Capacidade Máxima de Assimilação — quanto de naves inimigas suas assimiladoras conseguem converter.",
   roid: "Asteroide — cada roid produz 1 recurso por tick. É sua renda passiva; roiders roubam os roids do alvo.",
   roids: "Asteroides — cada um produz 1 recurso por tick. Roiders roubam os roids do alvo no ataque.",
-  CG: "Comandante da Galáxia — líder eleito da galáxia; gerencia o fundo de recursos e a defesa.",
+  CG: "Comandante Geral — líder eleito pelos planetas do sistema. Gerencia o fundo de recursos e a defesa.",
   roider: "Nave que, em vez de atirar, rouba roids do alvo. Cada uma rouba Qarm roids por tick de ataque.",
 };
 

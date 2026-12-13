@@ -10,7 +10,7 @@ import GalaxyMap3D from "../components/GalaxyMap3D";
 import UniverseMap3D from "../components/UniverseMap3D";
 import { SoftwareSector, SoftwareGalaxy } from "../components/SoftwareMaps";
 import "./galaxy.css";
-const views = [["universe", "Galáxia 3D"], ["3d", "Setor 3D"], ["list", "Setor"]] as const;
+const views = [["universe", "Galáxia 3D"], ["3d", "Sistema 3D"], ["list", "Sistema"]] as const;
 type GalaxyView = typeof views[number][0];
 
 // Converte os slots de um sistema (api.galaxy) nos planetas/frotas do mapa 3D.
@@ -36,7 +36,7 @@ function fmt(n: number) {
 // Cores dos cargos de governo (igual ao original): CG amarelo, MG vermelho, ME azul, MD laranja.
 const ROLE_COLOR: Record<string, string> = { cg: "#ffd23f", mg: "#ff5050", me: "#3aa0ff", md: "#ff9a2b" };
 const ROLE_TAG: Record<string, string> = { cg: "(CG)", mg: "(MG)", me: "(ME)", md: "(MD)" };
-const ROLE_LABEL: Record<string, string> = { cg: "Comandante da Galáxia", mg: "Ministro da Guerra", me: "Ministro da Economia", md: "Ministro da Diplomacia" };
+const ROLE_LABEL: Record<string, string> = { cg: "Comandante Geral", mg: "Ministro da Guerra", me: "Ministro da Economia", md: "Ministro da Diplomacia" };
 
 export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: PlanetView; onChanged: () => void; onMessage?: (coords: string) => void; gotoCoords?: string }) {
   // Coordenadas do proprio planeta como ponto de partida da navegacao.
@@ -284,8 +284,8 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
         </div>
         {gview !== "universe" && <div className="stellar-summary">
           <div className="stellar-name">
-            <small>Setor {galaxy} · Paralelo {system}{galaxy > 5 && " · Privado por convite"}</small>
             <strong>{data?.name || (data ? "Sem nome" : "…")}</strong>
+            <small>Sistema estelar {galaxy}:{system} · Setor {galaxy} · Paralelo {system}{galaxy > 5 && " · Privado por convite"}</small>
           </div>
           <div className="stellar-stats">
             <span><small>Pontuação</small>{data ? fmt(data.score ?? 0) : "—"}</span>
@@ -307,7 +307,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
                 </div>
               </div>;
             })}
-            <button title="Atualizar setor" aria-label="Atualizar setor" onClick={()=>void loadSystem()}>↻</button>
+            <button title="Atualizar sistema" aria-label="Atualizar sistema" onClick={()=>void loadSystem()}>↻</button>
           </div>
         </div>}
 
@@ -339,7 +339,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
               return { fromSlot, toSlot, mission: f.mission === "attack" ? "attack" : "defense",
                 origin: f.origin, ticks: f.ticks, ships: f.ships, stationed: f.status === "engaged" || f.status === "garrison" } as Fleet3D;
             });
-          const title = "Setor " + galaxy + " · Paralelo " + system + (data.name ? " · " + data.name : "");
+          const title = "Sistema " + galaxy + ":" + system + (data.name ? " · " + data.name : "");
           const scene = {
             initialCoord: planets.find(p => p.coord === focus)?.coord,
             name: title + (stale ? " · radar desatualizado" : ""), planets, fleets
@@ -352,7 +352,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
             </MapGuard>
           </div>;
         })()}
-        {gview !== "universe" && !data && !error && <div role="status">Carregando setor…</div>}
+        {gview !== "universe" && !data && !error && <div role="status">Carregando sistema…</div>}
 
         {gview === "list" && data && (
           <div className="stellar-roster">
@@ -403,8 +403,8 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
         {/* Bandeira da galáxia — embaixo da lista, como no GW original. */}
         {gview !== "universe" && data?.flag && (
           <div style={{ textAlign: "center", marginTop: 14, borderTop: "1px solid var(--border)", paddingTop: 12 }}>
-            <div className="roid-count" style={{ marginBottom: 6 }}>Bandeira da Galáxia</div>
-            <img src={data.flag} alt="Bandeira da Galáxia" style={{ maxWidth: "100%", maxHeight: 220, borderRadius: 8, border: "1px solid var(--border)" }} />
+            <div className="roid-count" style={{ marginBottom: 6 }}>Bandeira do Sistema</div>
+            <img src={data.flag} alt="Bandeira do Sistema" style={{ maxWidth: "100%", maxHeight: 220, borderRadius: 8, border: "1px solid var(--border)" }} />
           </div>
         )}
       </div>

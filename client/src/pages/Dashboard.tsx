@@ -183,7 +183,7 @@ const TITLES: Record<Section, string> = {
   recursos: "Recursos",
   combates: "Combates",
   votacao: "Votação / Governo",
-  cargoCG: "Comandante da Galáxia",
+  cargoCG: "Comandante Geral (CG)",
   cargoME: "Ministro da Economia",
   cargoMG: "Ministério da Guerra",
   cargoMD: "Ministro da Diplomacia",
@@ -194,9 +194,9 @@ const TITLES: Record<Section, string> = {
   associados: "Associados",
   preferencias: "Preferências",
   forum: "Fórum do Universo",
-  forumgalaxia: "Fórum da Galáxia",
+  forumgalaxia: "Fórum do Sistema",
   chat: "Chat do Universo",
-  chatGalaxia: "Chat da Galáxia",
+  chatGalaxia: "Chat do Sistema",
   chatAlianca: "Chat da Aliança",
   chatAtaque: "Sala de Ataque",
   mensagens: "Mensagem Privada",
@@ -452,7 +452,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
     const lFrom = RES_META.find((r) => r.key === fgFrom)?.label ?? fgFrom;
     const lTo = RES_META.find((r) => r.key === fgTo)?.label ?? fgTo;
     const recebe = Math.floor(fgAmt * (1 - view.galaxyFund.marketFee / 100));
-    if (!IS_RUR && !window.confirm(`Trocar com o FUNDO da galáxia (taxa ${view.galaxyFund.marketFee}%):\n\nVocê DÁ ${fmt(fgAmt)} de ${lFrom}\nVocê RECEBE ${fmt(recebe)} de ${lTo}\n\nConfirmar a troca?`)) return;
+    if (!IS_RUR && !window.confirm(`Trocar com o FUNDO do sistema (taxa ${view.galaxyFund.marketFee}%):\n\nVocê DÁ ${fmt(fgAmt)} de ${lFrom}\nVocê RECEBE ${fmt(recebe)} de ${lTo}\n\nConfirmar a troca?`)) return;
     setFgBusy(true);
     try { setView(await api.marketFundTrade(fgFrom, fgTo, fgAmt)); setFgAmt(0); }
     catch (e: any) { setFgErr(e.message ?? "Falha na troca"); }
@@ -781,7 +781,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
                   </span>
                 )}
               </div>
-              <div className="sh-cargo">{planet.cargo ?? "Comandante"}</div>
+              <div className="sh-cargo">{gf.iAmCG ? "Comandante Geral (CG)" : planet.cargo ?? "Comandante"}</div>
             </div>
           </div>
           <details ref={statsPanel} className="command-details" key={section} onKeyDown={e=>{if(e.key==="Escape") e.currentTarget.open=false;}}><summary>Estatísticas</summary>
@@ -1064,9 +1064,9 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
               const received=Math.floor(amount*(1-fee/100));
               const message=fund?fgErr:mktErr;
               return <details className="exchange" key={channel}>
-                <summary>{fund?"Fundo da Galáxia":"Mercado Negro"}<span>{locked?"Trocas bloqueadas":"Taxa de "+fee+"%"}</span></summary>
+                <summary>{fund?"Fundo do Sistema":"Mercado Negro"}<span>{locked?"Trocas bloqueadas":"Taxa de "+fee+"%"}</span></summary>
                 {fund ? <>
-                  <p>O fundo recebe {view.galaxyFund.taxRate}% da produção da galáxia e as taxas de troca. O Ministro da Economia distribui os recursos aos planetas.</p>
+                  <p>O fundo recebe {view.galaxyFund.taxRate}% da produção do sistema e as taxas de troca. O Ministro da Economia distribui os recursos aos planetas.</p>
                   <div className="fund-stock">{RES_META.map(({key,label})=>
                     <span key={key} data-ore={key}><SymbolIcon name={"resources/"+key}/>{label} <b>{fmt(view.galaxyFund[key])}</b></span>)}</div>
                 </> : <p>Troca direta com taxa fixa de 25%, independente do saldo do fundo.</p>}
@@ -1350,7 +1350,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
 
         {section === "frotas" && <Frotas view={view} onChanged={refresh} />}
 
-        {section === "trafego" && <Trafego onGoto={(c) => { setGalaxyGoto(c + "#" + Date.now()); setSection("galaxia"); }} />}
+        {section === "trafego" && <Trafego systemCoord={planet.coords.split(":").slice(0,2).join(":")} onGoto={(c) => { setGalaxyGoto(c + "#" + Date.now()); setSection("galaxia"); }} />}
 
         {section === "combates" && <Combats />}
 
@@ -1377,7 +1377,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
           // Antes usava só o setor (gal-7), dava "Fórum de outra galáxia" e misturava galáxias.
           const [setor, paralelo] = planet.coords.split(":").map(Number);
           const galId = (setor - 1) * 6 + paralelo;
-          return <Forum board={{ key: `gal-${galId}`, name: `Fórum da Galáxia ${setor}:${paralelo}` }} />;
+          return <Forum board={{ key: `gal-${galId}`, name: `Fórum do Sistema ${setor}:${paralelo}` }} />;
         })()}
 
         {section === "chat" && <Chat myName={view.commander} initialRoom="universo" />}

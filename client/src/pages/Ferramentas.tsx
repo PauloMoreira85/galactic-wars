@@ -60,7 +60,7 @@ export function Ferramentas({ onClose }: { onClose: () => void }) {
     { key: "calculadora", label: "Calculadora de Combate" },
     { key: "sabocalc", label: "Calculadora de Sabotagem" },
     { key: "procura", label: "Procura de Planetas" },
-    { key: "rankings", label: "Rankings (Galáxias)" },
+    { key: "rankings", label: "Rankings (Sistemas)" },
     { key: "graficos", label: "Gráficos Comparativos" },
     { key: "espionagem", label: "Visualizar Espionagem" },
     { key: "glossario", label: "Glossário (siglas)" },
@@ -161,14 +161,14 @@ function RankingGalaxias() {
   const max = ranking[0]?.score || 1;
   return (
     <div className="panel">
-      <h2>Top 25 Galáxias</h2>
+      <h2>Top 25 Sistemas</h2>
       <table>
-        <thead><tr><th className="rank-num">#</th><th>Galáxia</th><th>Planetas</th><th>Pontuação</th></tr></thead>
+        <thead><tr><th className="rank-num">#</th><th>Sistema</th><th>Planetas</th><th>Pontuação</th></tr></thead>
         <tbody>
           {ranking.map((g, i) => (
             <tr key={g.galaxy}>
               <td className="rank-num">{i + 1}º</td>
-              <td><b>{g.name ?? `Galáxia ${g.coord}`}</b> <span className="roid-count">(<CoordLink c={g.coord} />)</span></td>
+              <td><b>{g.name ?? `Sistema ${g.coord}`}</b> <span className="roid-count">(<CoordLink c={g.coord} />)</span></td>
               <td>{g.planets}</td>
               <td>
                 {fmt(g.score)}
@@ -779,7 +779,7 @@ function Universo() {
       <div className="grid3" style={{ marginBottom: 14 }}>
         <div className="res-card"><div className="name">Planetas</div><div className="amount">{fmt(data.planets.length)}</div></div>
         <div className="res-card"><div className="name">Comandantes</div><div className="amount">{fmt(data.totalUsers)}</div></div>
-        <div className="res-card"><div className="name">Galáxias com vida</div><div className="amount">{populated}</div></div>
+        <div className="res-card"><div className="name">Sistemas habitados</div><div className="amount">{populated}</div></div>
       </div>
       <div className="cost">Pontuação total do universo: <b>{fmt(totalScore)}</b></div>
       <h2 style={{ marginTop: 16 }}>Top 10 comandantes</h2>
@@ -791,7 +791,7 @@ function Universo() {
           ))}
         </tbody>
       </table>
-      {gal.length > 0 && <div className="cost" style={{ marginTop: 10 }}>Maior galáxia: <b>{gal[0].name ?? `Galáxia ${gal[0].coord}`}</b> ({fmt(gal[0].score)} pts)</div>}
+      {gal.length > 0 && <div className="cost" style={{ marginTop: 10 }}>Maior sistema: <b>{gal[0].name ?? `Sistema ${gal[0].coord}`}</b> ({fmt(gal[0].score)} pts)</div>}
     </div>
   );
 }
@@ -999,7 +999,7 @@ function Glossario() {
   const GROUPS: { title: string; keys: string[] }[] = [
     { title: "Inteligência & Sabotagem", keys: ["AE", "CE", "AC", "AM", "AD"] },
     { title: "Combate & Frotas", keys: ["TEC", "PEM", "CMA", "roider"] },
-    { title: "Economia & Galáxia", keys: ["roid", "CG"] },
+    { title: "Economia e sistema", keys: ["roid", "CG"] },
   ];
   return (
     <div className="panel">

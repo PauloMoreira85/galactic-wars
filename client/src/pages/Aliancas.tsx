@@ -176,7 +176,7 @@ function MuralOrdens({ a, act }: { a: AllianceView; act: (fn: () => Promise<Alli
       {editing ? (
         <div>
           <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={500} rows={3}
-            placeholder="Ex: Alvo da semana: galáxia 4. Defender 3:2:1 às 20h. Juntar frota pra MASS sexta."
+            placeholder="Ex: Alvo da semana: sistema 4:1. Defender 3:2:1 às 20h. Juntar frota pra MASS sexta."
             style={{ width: "100%", margin: "6px 0", resize: "vertical", fontFamily: "inherit" }} />
           <div style={{ display: "flex", gap: 8 }}>
             <button onClick={() => act(async () => { const r = await api.allianceOrders(text); setEditing(false); return r; })}>salvar</button>

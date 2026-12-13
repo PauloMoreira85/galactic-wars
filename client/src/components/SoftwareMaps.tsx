@@ -349,7 +349,7 @@ export function SoftwareSector({planets,fleets,name,initialCoord,retry}:{
     return ()=>{stopped=true;cancelAnimationFrame(raf);resize.disconnect();};
   },[skins]);
   return <div className="g3d-wrap software-map">
-    <canvas ref={canvas} aria-label="Órbitas do setor" style={{touchAction:"none",cursor:"grab"}}
+    <canvas ref={canvas} aria-label="Órbitas do sistema" style={{touchAction:"none",cursor:"grab"}}
       onPointerDown={e=>{drag.current={x:e.clientX,y:e.clientY,moved:false};e.currentTarget.setPointerCapture(e.pointerId);}}
       onPointerMove={e=>{
         const d=drag.current;if(!d)return;

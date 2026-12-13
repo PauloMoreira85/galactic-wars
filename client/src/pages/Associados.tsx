@@ -6,7 +6,7 @@ import { PlanetScene } from "../components/PlanetScene";
 import { OrbitalScope, Panel, OrbitalButton, Tag, Notice, Icon } from "../components/orbital";
 
 // Associados: status premium (grátis no início). Benefícios: trocar nome 3x,
-// escolher aparência do planeta (cosmética neutra), escudo, galáxia privada.
+// escolher aparência do planeta (cosmética neutra), escudo, sistema privado.
 // A escolha é local até o jogador aplicar a aparência.
 export function Associados({ onChanged }: { onChanged: () => void }) {
   const [view, setView] = useState<AssociadoView | null>(null);
@@ -47,7 +47,7 @@ export function Associados({ onChanged }: { onChanged: () => void }) {
       {/* ---- Status do associado ---- */}
       <Panel title="Benefícios" icon="premium" headExtra={<Tag tone={view.associado ? "cyan" : undefined}>{view.associado ? "⭐ Associado" : "comum"}</Tag>}>
         <p style={{ marginBottom: 12 }}>
-          No início do jogo qualquer comandante pode se tornar Associado (grátis). Benefícios: <b>escolher a aparência do seu planeta</b>, trocar de nome até 3×, criar galáxia privada e escolher quem participa.
+          No início do jogo qualquer comandante pode se tornar Associado (grátis). Benefícios: <b>escolher a aparência do seu planeta</b>, trocar de nome até 3×, criar sistema privado e escolher quem participa.
         </p>
         <div className="item"><div style={{ flex: 1 }}>Comandante</div><b>{view.username}</b></div>
         {view.associado && <div className="item"><div style={{ flex: 1 }}>Trocas de nome</div><b>{view.nameChanges}/{view.maxNameChanges} usadas</b></div>}
@@ -172,7 +172,7 @@ export function Associados({ onChanged }: { onChanged: () => void }) {
         </Panel>
       )}
 
-      {/* Galáxia privada liberada pra TODOS (não só Associados). */}
+      {/* Sistema privado liberada pra TODOS (não só Associados). */}
       <GalaxiaPrivada onChanged={onChanged} />
     </OrbitalScope>
   );
@@ -196,24 +196,24 @@ function GalaxiaPrivada({ onChanged }: { onChanged: () => void }) {
   if (!pv) return null;
 
   return (
-    <Panel title="Galáxia privada" icon="lock" className="sectiongap">
-      <p style={{ marginBottom: 10 }}>Crie uma galáxia fechada e convide quem pode entrar. O auto-exílio nunca cai numa galáxia privada.</p>
+    <Panel title="Sistema privado" icon="lock" className="sectiongap">
+      <p style={{ marginBottom: 10 }}>Crie um sistema fechado e convide quem pode entrar. O auto-exílio nunca cai num sistema privado.</p>
 
       {!pv.owned ? (
         <div className="inline" style={{ justifyContent: "flex-start", flexWrap: "wrap" }}>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="nome da galáxia..." maxLength={40} style={{ maxWidth: 220 }} />
-          <OrbitalButton disabled={busy} onClick={() => act(() => api.privateCreate(name.trim()))}>{busy ? "..." : "Criar galáxia privada"}</OrbitalButton>
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="nome do sistema..." maxLength={40} style={{ maxWidth: 220 }} />
+          <OrbitalButton disabled={busy} onClick={() => act(() => api.privateCreate(name.trim()))}>{busy ? "..." : "Criar sistema privado"}</OrbitalButton>
         </div>
       ) : (
         <>
-          <div className="item"><div style={{ flex: 1 }}>Sua galáxia</div><b>{pv.owned.name} (galáxia {pv.owned.galaxy})</b></div>
+          <div className="item"><div style={{ flex: 1 }}>Seu sistema</div><b>{pv.owned.name} (ID {pv.owned.galaxy})</b></div>
           {pv.canRecreate && (
             <Notice>
               <div style={{ marginBottom: 6 }}>
-                Sua galáxia privada é de uma versão antiga do jogo. Você pode <b>recriá-la no universo novo</b> — <b>só você</b> muda de lugar (sorteado); os membros atuais continuam onde estão.
+                Seu sistema privado é de uma versão antiga do jogo. Você pode <b>recriá-lo no universo novo</b> — <b>só você</b> muda de lugar (sorteado); os membros atuais continuam onde estão.
               </div>
               <OrbitalButton disabled={busy} onClick={() => {
-                if (!window.confirm("Recriar sua galáxia privada no universo novo? Só VOCÊ será movido (sorteado); os outros membros ficam onde estão.")) return;
+                if (!window.confirm("Recriar seu sistema privado no universo novo? Só VOCÊ será movido (sorteado); os outros membros ficam onde estão.")) return;
                 act(() => api.privateRecreate());
               }}>{busy ? "..." : "🔄 Recriar no universo novo"}</OrbitalButton>
             </Notice>
@@ -238,7 +238,7 @@ function GalaxiaPrivada({ onChanged }: { onChanged: () => void }) {
           <p className="smallnote">Convites recebidos:</p>
           {pv.invites.map((i) => (
             <div className="item" key={i.galaxy}>
-              <div style={{ flex: 1 }}><Icon name="lock" size={14} /> {i.name} <span className="smallnote">(galáxia {i.galaxy})</span></div>
+              <div style={{ flex: 1 }}><Icon name="lock" size={14} /> {i.name} <span className="smallnote">(ID {i.galaxy})</span></div>
               <div className="inline">
                 <OrbitalButton disabled={busy} onClick={() => act(() => api.privateJoin(i.galaxy))}>Entrar</OrbitalButton>
                 <OrbitalButton variant="danger" disabled={busy} onClick={() => act(() => api.privateDecline(i.galaxy))}>Recusar</OrbitalButton>
