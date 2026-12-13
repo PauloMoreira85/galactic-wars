@@ -1,0 +1,52 @@
+.planet-sky,.command-world .approach,.command-world .command-race img { display:none; }
+.orbit-backup-object { position:absolute; aspect-ratio:1; pointer-events:none; }
+.orbit-backup-object svg { width:100%; }
+@media(min-width:761px) {
+  .command-ui.planet-overview .command-world::before,
+  .command-ui.planet-overview .command-globe::before,
+  .command-ui.planet-overview .command-globe::after { content:none; }
+  .planet-sky {
+    --mist:#73bbff; --cloud:url('/art/galaxies/azul.jpg');
+    position:absolute; inset:0; z-index:-3; display:block; overflow:hidden;
+    background:radial-gradient(ellipse 36% 63% at 74% 49%,color-mix(in srgb,var(--mist) 33%,transparent),transparent),
+      #040609 url('/art/galaxies/deep-field.webp') center/cover;
+    mask-image:linear-gradient(90deg,transparent 0%,#0002 25%,black 63%);
+  }
+  .planet-sky[data-climate=ember] { --mist:#ff7330; --cloud:url('/art/galaxies/ambar.jpg'); }
+  .planet-sky[data-climate=sand] { --mist:#ffc186; --cloud:url('/art/galaxies/ambar.jpg'); }
+  .planet-sky[data-climate=jade] { --mist:#9ee883; --cloud:url('/art/galaxies/verde.jpg'); }
+  .planet-sky[data-climate=violet] { --mist:#c193ff; --cloud:url('/art/galaxies/violeta.jpg'); }
+  .planet-sky[data-climate=ice] { --mist:#d5e6f6; --cloud:url('/art/galaxies/branca.jpg'); }
+  .planet-sky::before {
+    content:""; position:absolute; inset:0; background:var(--cloud) 140% 50% / 90% auto no-repeat;
+    opacity:.32; mix-blend-mode:screen;
+  }
+  .planet-sky canvas {
+    position:absolute; inset:-5%; width:110%; height:110%; opacity:.85;
+    animation:stellar-drift 110s linear infinite alternate;
+  }
+  @keyframes stellar-drift { to {transform:translate(-4%,3%)} }
+  .command-ui.planet-overview .command-world .command-globe {
+    right:min(9%,165px); width:min(45%,clamp(340px,32vw,580px));
+  }
+  .command-globe .command-render { left:-24%; width:148%; }
+  .command-ui.planet-overview .command-world .command-info {
+    position:relative; z-index:1; width:47%; pointer-events:none;
+  }
+  .command-ui.planet-overview .command-info>* { pointer-events:auto; }
+  .command-ui.planet-overview .command-race { display:flex; align-items:center; }
+  .command-world .command-race img { display:block; width:33px; height:36px; margin-right:9px; object-fit:contain; }
+  .command-ui.planet-overview .command-world .approach {
+    position:absolute; right:13px; bottom:14px; z-index:2; display:flex; align-items:center; gap:10px;
+    margin:0; padding:9px 12px; font:500 13px "Segoe UI",system-ui; color:#e5f5ff;
+    background:#050a11bf; border:1px solid #e7f1ff40; border-radius:3px; box-shadow:none;
+    letter-spacing:0; text-transform:none; text-shadow:none;
+  }
+  .command-ui.planet-overview .command-world .approach:hover { border-color:currentColor; }
+  .command-world .approach i { width:7px; height:7px; border-radius:50%; background:#9be2d5; box-shadow:0 0 9px #7ee4cf; }
+  .command-world .approach[data-hostile=true] i { background:#ff8c76; box-shadow:0 0 9px #ff5f53; }
+  [data-theme=light] .planet-overview .planet-sky { mask-image:linear-gradient(90deg,transparent 20%,#0001 39%,black 65%); }
+}
+@media(prefers-reduced-motion:reduce) {
+  .planet-sky canvas { animation:none; }
+}

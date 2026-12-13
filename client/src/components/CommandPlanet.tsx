@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
-import type { Group } from "three";
+import { DoubleSide, type Group } from "three";
 import type { UnitItem } from "../api";
 import { SceneBoundary, Vessel } from "./ShipScene";
 import { OrbitalDock } from "./OrbitalDock";
@@ -8,70 +8,81 @@ import { ReliefShip } from "./ReliefShip";
 import { Ship } from "./OrbitalWorld";
 import { shipModels } from "../shipModels";
 import { shipSlug } from "./ShipIcon";
+import { OrbitBackup, patrol, phases, shipSize } from "./OrbitBackup";
 import { PlanetUltra } from "./PlanetUltra";
 import { RotatingPlanet } from "./RotatingPlanet";
 
 type Props = {skin:string; shipyard:boolean; producing:boolean; units:UnitItem[]};
 
+
+
 function Formation({skin,shipyard,producing,units,moving}:Props & {moving:boolean}) {
   const orbit=useRef<Group>(null);
-  const dock=useRef<Group>(null);
-  const ships=units.filter(u=>u.count>0).sort((a,b)=>b.count-a.count).slice(0,3);
+  const ships=patrol(units);
+  const radius=skin==="anelado"?2.33:1.42;
   useFrame((_,dt)=>{
-    if(!moving) return;
-    const step=Math.min(dt,.05);
-    if(orbit.current) orbit.current.rotation.y+=step*.075;
-    if(dock.current) dock.current.rotation.y+=step*.045;
+    if(moving && orbit.current) orbit.current.rotation.y+=Math.min(dt,.08)*.13*(1.42/radius)**1.5;
   });
-  const radius=skin==="anelado"?1.88:1.27;
-  return <>
-    {shipyard && <group rotation={[.27,0,-.12]}>
-      <group ref={dock} rotation={[0,-.95,0]}>
-        <group position={[radius+.16,0,0]} scale={.88}><OrbitalDock active={producing}/></group>
-      </group>
-    </group>}
-    <group rotation={[-.16,0,-.18]}>
-      <group ref={orbit} rotation={[0,-2.04,0]}>
-        {ships.map((u,i)=>{
-          const model=shipModels.get(u.name);
-          const size=({Ca:.12,Co:.15,Fr:.18,De:.21,Cr:.23,Na:.26} as Record<string,number>)[u.classe] ?? .16;
-          const fallback=<Ship color="#63dcff"/>;
-          return <group key={u.name} rotation={[0,-i*.18,0]}>
-            <group position={[radius,i===1 ? .14 : i===2 ? -.12 : 0,0]} rotation={[.96,Math.PI,0]} scale={size}>
-              <SceneBoundary fallback={fallback}>
-                <Suspense fallback={fallback}>
-                  {model ? <group scale={.34}><Vessel model={model} moving={false}/></group> :
-                    <ReliefShip slug={shipSlug(u.name)}/>}
-                </Suspense>
-              </SceneBoundary>
-            </group>
-          </group>;
-        })}
-      </group>
+  if(!ships.length && !shipyard) return null;
+  return <group rotation={[.43,0,.29,"ZXY"]}>
+    <mesh rotation={[-Math.PI/2,0,0]}>
+      <ringGeometry args={[radius-.003,radius+.003,240]}/>
+      <meshBasicMaterial transparent opacity={.29} color="#d8e6fb" depthWrite={false} side={DoubleSide}/>
+    </mesh>
+    <group ref={orbit}>
+      {shipyard && <group rotation={[0,-.33,0]}>
+        <group position={[radius,0,0]} scale={skin==="anelado"?1.28:.93}>
+          <OrbitalDock active={producing}/>
+        </group>
+      </group>}
+      {ships.map((u,i)=>{
+        const model=shipModels.get(u.name);
+        const size=(shipSize[u.classe]??.21)*(skin==="anelado"?1.35:1);
+        const fallback=<Ship color="#b2ebff"/>;
+        return <group key={u.name} rotation={[0,phases[i],0]}>
+          <group position={[radius,i===1 ? -.10 : i===2 ? .06 : 0,0]} rotation={[0,Math.PI,-.12]} scale={size}>
+            <SceneBoundary fallback={fallback}>
+              <Suspense fallback={fallback}>
+                {model ? <group scale={.34}><Vessel model={model} moving={false}/></group> :
+                  <ReliefShip slug={shipSlug(u.name)}/>}
+              </Suspense>
+            </SceneBoundary>
+            <mesh position={[0,0,-.45]}>
+              <sphereGeometry args={[.044,10,8]}/>
+              <meshBasicMaterial color="#d8faff" toneMapped={false}/>
+            </mesh>
+          </group>
+        </group>;
+      })}
     </group>
-  </>;
+  </group>;
 }
 
 export default function CommandPlanet(props:Props) {
   const {skin}=props;
   const [ready,setReady]=useState<boolean|null>(false);
   const [moving,setMoving]=useState(false);
+  const viewport=useRef<HTMLDivElement>(null);
   useEffect(()=>{
     const reduce=window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update=()=>setMoving(!reduce.matches && !document.hidden);
+    let visible=true;
+    const update=()=>setMoving(visible && !reduce.matches && !document.hidden);
+    const observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;update();});
+    if(viewport.current) observer.observe(viewport.current);
     update();
     reduce.addEventListener("change",update);
     document.addEventListener("visibilitychange",update);
     return ()=>{
+      observer.disconnect();
       reduce.removeEventListener("change",update);
       document.removeEventListener("visibilitychange",update);
     };
   },[]);
   const thumbnail=<RotatingPlanet skin={skin}/>;
-  if(ready===null) return thumbnail;
-  return <SceneBoundary fallback={thumbnail}>
+  if(ready===null) return <OrbitBackup {...props}/>;
+  return <SceneBoundary fallback={<OrbitBackup {...props}/>}>
     {!ready && thumbnail}
-    <div className="command-render" style={{opacity:ready?1:0}}>
+    <div ref={viewport} className="command-render" style={{opacity:ready?1:0}}>
       <Canvas camera={{position:[0,.12,skin==="anelado"?6.15:4.45],fov:41}} dpr={[1,2]}
         frameloop={moving?"always":"demand"} gl={{alpha:true,antialias:true}}>
         <hemisphereLight intensity={1.1}/>

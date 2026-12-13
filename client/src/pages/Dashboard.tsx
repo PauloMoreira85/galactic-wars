@@ -4,6 +4,8 @@ import { ShipComparison } from "../components/ShipComparison";
 import { RotatingPlanet } from "../components/RotatingPlanet";
 import "./command-pages.css";
 import { MapGuard } from "../components/MapGuard";
+import { OrbitBackup } from "../components/OrbitBackup";
+import { PlanetSky, Approach } from "../components/PlanetSky";
 import { OrbitSummary, type Radar } from "../components/OrbitSummary";
 import { useEffect, useRef, useState, Fragment, lazy, Suspense } from "react";
 import { api, clearToken, IS_RUR, MAIN_URL, RUR_URL, CAMPANHA_URL, REFRESH_MS, type PlanetView, type Resource, type TechItem, type UnitItem } from "../api";
@@ -867,8 +869,10 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
               </div>
             )}
             <section className="command-world" aria-label="Visão geral do planeta">
+              <PlanetSky skin={planet.skin||"terra"} coords={planet.coords}/>
+              <Approach radar={radar} home={planet.coords} onOpen={()=>setSection("trafego")}/>
               <div className="command-globe" aria-hidden="true">
-                <MapGuard key={planet.skin} fallback={thumbnail}>
+                <MapGuard key={planet.skin} fallback={<OrbitBackup skin={planet.skin||"terra"} units={view.units} shipyard={shipyard>0} producing={producing}/>}>
                   <Suspense fallback={thumbnail}>
                     <CommandPlanet skin={planet.skin || "terra"} shipyard={shipyard>0} producing={producing} units={view.units}/>
                   </Suspense>
@@ -877,7 +881,10 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
               <div className="command-info">
                 <div className="command-location"><SymbolIcon name="galaxy"/> Setor {planet.coords.split(":")[0]} · Paralelo {planet.coords.split(":")[1]} · Slot {planet.coords.split(":")[2]}</div>
                 <h1>{planet.name}</h1>
-                <div className="command-race">{view.race.name} <span> / </span> {view.commander}</div>
+                <div className="command-race">
+                  {view.race.key && <img src={`/art/races/${view.race.key}.png`} alt=""/>}
+                  {view.race.name} <span> / </span> {view.commander}
+                </div>
                 <dl>
                   <div><dt>Pontuação</dt><dd>{fmt(planet.score)}</dd></div>
                   <div><dt>Ranking</dt><dd>#{planet.rank}</dd></div>
