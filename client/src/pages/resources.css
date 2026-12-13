@@ -1,0 +1,78 @@
+.economy {
+  container-type:inline-size;
+  color:var(--deck-ink);
+  font:14px/1.45 "Segoe UI",system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;
+  --surface:var(--deck-panel);
+  --rule:var(--deck-line);
+  --dim:var(--deck-muted);
+}
+.economy [data-ore=metalium] { --ore:var(--metalium,#90baff); }
+.economy [data-ore=carbonum] { --ore:var(--carbonum,#65ddd4); }
+.economy [data-ore=plutonium] { --ore:var(--plutonium,#be9af1); }
+.command-ui .economy :is(h2,h3) {
+  font:600 16px/1.3 system-ui;
+  color:inherit;
+  text-transform:none;
+  letter-spacing:0;
+  margin:0;
+}
+.economy .mine-head,.economy article header,.economy dl div,.economy .fund-stock span {
+  display:flex; align-items:center; gap:9px;
+}
+.economy .mine-head { justify-content:space-between; margin-top:22px; }
+.economy .mine-head span,.economy header span,.economy small,.economy summary span {
+  font:400 13px/1.45 system-ui; color:var(--dim);
+}
+.mine-share { display:flex; height:4px; gap:3px; margin:14px 0; }
+.mine-share i { background:var(--ore); }
+.mine-columns,.fund-stock { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
+.mine-columns article,.economy .exchange {
+  border:1px solid var(--rule); background:var(--surface); border-radius:10px;
+}
+.mine-columns article { padding:clamp(14px,1.65cqi,26px); }
+.command-ui .economy .command-icon { width:24px; height:24px; color:var(--ore); }
+.economy header span { margin-left:auto; }
+.mine-rate { margin:17px 0; font:600 clamp(23px,2.25cqi,34px)/1.25 system-ui; letter-spacing:-.03em; }
+.mine-rate small { letter-spacing:0; }
+.economy dl { border-top:1px solid var(--rule); padding-top:10px; margin:0 0 16px; }
+.economy dl div { justify-content:space-between; padding:3px 0; }
+.economy dt,.economy p,.economy label { color:var(--dim); }
+.economy dd { margin:0; font-weight:600; }
+.mine-order,.exchange-fields { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(106px,1.6fr); gap:6px; align-items:end; }
+.command-ui .economy :is(button,input,select) {
+  width:100%; min-width:0; height:39px; padding:0 9px; margin:0;
+  background:var(--deck-bg); color:var(--deck-ink); border:1px solid var(--rule);
+  font:500 14px system-ui; border-radius:6px; letter-spacing:0; text-transform:none;
+}
+.command-ui .economy button:is(.mine-buy,.exchange-fields button) {
+  background:var(--deck-accent); color:var(--deck-bg); font-weight:650;
+}
+.command-ui .economy button:hover:enabled { filter:brightness(1.13); border-color:var(--deck-accent); }
+.command-ui .economy button:disabled { opacity:.5; }
+.mine-columns article>small { display:block; margin-top:9px; }
+.economy summary { cursor:pointer; padding:15px 0; font-weight:600; }
+.economy summary::marker { color:var(--deck-accent); }
+.economy .mine-help { color:var(--dim); margin-bottom:14px; font-size:13px; }
+.economy .exchange { margin-top:10px; padding:0 18px; }
+.economy summary span { float:right; }
+.economy p { margin:0 0 15px; max-width:82ch; }
+.economy .give { border-top:1px solid var(--rule); }
+.economy .fund-stock { padding:10px 0; border-block:1px solid var(--rule); }
+.exchange-fields { grid-template-columns:1.4fr 1fr 1fr .7fr; gap:12px; margin:14px 0; }
+.economy label { display:grid; gap:5px; font-size:13px; min-width:0; }
+.mine-ledger { overflow:auto; max-height:320px; margin-bottom:16px; }
+.mine-ledger table { width:100%; white-space:nowrap; }
+@container (max-width:890px) {
+  .mine-columns,.fund-stock { grid-template-columns:1fr; gap:8px; }
+  .economy .mine-rate { margin:8px 0; }
+  .economy dl { margin-bottom:9px; padding-top:5px; }
+  .economy .exchange { padding:0 10px; }
+  .exchange-fields { grid-template-columns:1.45fr 1fr; gap:8px; }
+}
+@container (max-width:420px) {
+  .economy summary span { display:block; float:none; padding-left:15px; }
+  .exchange-fields { grid-template-columns:1fr; }
+  .command-ui .economy :is(input,select) { font-size:16px; }
+  .economy .mine-head span { font-size:12px; }
+}

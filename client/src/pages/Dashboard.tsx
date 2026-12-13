@@ -2,6 +2,7 @@ import { BUILDING_ART } from "../buildingArt";
 import { shipModels } from "../shipModels";
 import { ShipComparison } from "../components/ShipComparison";
 import { RotatingPlanet } from "../components/RotatingPlanet";
+import "./resources.css";
 import "./command-pages.css";
 import { MapGuard } from "../components/MapGuard";
 import { PlanetSky, Approach } from "../components/PlanetSky";
@@ -305,6 +306,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
   const [meGov, setMeGov] = useState<Awaited<ReturnType<typeof api.gov>> | null>(null);
   // Contribuir PRA o fundo (qualquer planeta).
   const [contrib, setContrib] = useState({ metalium: 0, carbonum: 0, plutonium: 0 });
+  const [giving, setGiving] = useState(false);
   const [contribErr, setContribErr] = useState("");
   const [zoom, setZoom] = useState<{ src: string; alt: string } | null>(null);
   const [alerts, setAlerts] = useState({ underAttack: false, incomingDefense: false, galaxyUnderAttack: false });
@@ -427,9 +429,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
   // Custo total de iniciar `n` roids de `resource` (progressivo: cada um +1000).
   // O 1º custa roidCost(resource) e cada seguinte +1000 sobre o anterior.
   function roidTotalCost(resource: Resource, n: number) {
-    let base = roidCost(resource), total = 0;
-    for (let i = 0; i < n; i++) { total += base; base += 1000; }
-    return total;
+    return n * roidCost(resource) + 1000 * n * (n - 1) / 2;
   }
 
   async function doTradeMN() {
@@ -573,7 +573,6 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
   // Cada roid é pago no PRÓPRIO recurso (canon original): roid de Plutonium gasta
   // Plutonium, etc. planet.nextRoidCost[r] = custo (no recurso r) do próximo roid de r.
   const roidCost = (r: Resource) => planet.nextRoidCost[r];
-  const canAffordRoid = (r: Resource) => planet.resources[r] >= roidCost(r);
 
   // Árvore de Tecnologia: Pesquisa + Construção JUNTAS, na ordem do canon, por
   // categoria (mesmo esquema da referência). Construção só libera depois da sua
@@ -667,7 +666,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
 
   return (
     <CoordNavContext.Provider value={(c, focus3D) => { setGalaxyGoto(c + (focus3D ? "#3d#" : "#") + Date.now()); setSection("galaxia"); }}>
-    <div className={`layout gw-dash-orbital command-ui ${section==="planeta"?"planet-overview":""}`}>
+    <div className={`layout gw-dash-orbital command-ui ${section==="planeta" || section==="recursos" ? "planet-overview":""}`}>
       <div className="mobile-bar">
         <button aria-expanded={menuOpen} aria-controls="main-menu" className="mobile-bar-menu" onClick={()=>setMenuOpen(true)} aria-label="Abrir menu">☰</button>
         <button className="nav-home" onClick={()=>go(shortcuts[0])} aria-label="Meu planeta"><BrandMark/></button>
@@ -931,7 +930,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
                   <button className="link" onClick={() => { localStorage.setItem("gw_intro_hidden", "1"); setShowIntro(false); }}>ocultar</button>
                 </div>
                 <ol className="intro-steps">
-                  <li><b>Minere roids</b> em <b>Recursos</b> (botão "⛏️ minerar …") — você paga pra abrir cada roid. Mais roids = mais recursos por tick.</li>
+                  <li>Em <b>Recursos</b>, escolha a quantidade de roids e clique em <b>Minerar</b>. Mais roids aumentam sua produção por tick.</li>
                   <li><b>Pesquise</b> (🔬) pra desbloquear e depois <b>construa</b> (🛠️). Em <b>Naves, Inteligência e Sabotagem</b> a cadeia é: pesquisa → construção → libera a próxima.</li>
                   <li>Construa <b>naves</b> (em Naves) e monte uma <b>frota</b> em <b>Frotas</b>, com as coordenadas do alvo.</li>
                   <li>Você pode <b>atacar</b> por até 3 ticks ou <b>defender</b> por até 6: no <b>seu sistema</b> só dá pra <b>defender</b> (aliados); em <b>outros sistemas</b> dá pra <b>atacar e defender</b>. Cada nave <b>roider</b> (⛏️) rouba <b>Qarm roids por tick</b> (ex.: Netuno 2/tick); o total por tick é limitado pelo <b>roidcap</b> (fórmula clássica): <b>cap% = 15% × √(pontuação do alvo ÷ pontuação da sua frota de combate)</b>. Ou seja: atacar com frota de valor <b>igual ou menor</b> que o alvo pega o <b>máximo (15%)</b>; quanto <b>mais você esmaga</b> (frota muito maior que o alvo), <b>menos</b> rouba — cai suave até o piso de <b>2%</b>. A <b>pontuação do alvo</b> é a dele <b>inteira</b> (roids, estoque, pesquisa, naves) + as <b>defesas aliadas</b>. Frota <b>só de roiders</b> (sem naves de combate) pega sempre os <b>15%</b>.</li>
@@ -988,144 +987,118 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
         )}
 
         {section === "recursos" && (
-          <>
-          <div className="panel">
-            <h2>Mineração · {fmt(planet.roids.total)} roids</h2>
-            <div className="cost">
-              Inicie a mineração de roids — cada roid é pago <b>no próprio recurso</b> (roid de Plutonium gasta Plutonium). Digite a <b>quantidade</b> pra iniciar vários de uma vez (o jogo soma o custo progressivo). O custo sobe <b>+1.000</b> a cada roid daquele recurso. Cada roid produz <b>250</b>/tick. Teto: <b>{fmt(30000000)}</b> por recurso (o que passar é perdido).
+          <section className="economy">
+            <div className="mine-head">
+              <h2>Mineração</h2>
+              <span>{fmt(planet.roids.total)} roids em atividade</span>
             </div>
-            <div className="mine-grid">
-            {RES_META.map(({ key, label }) => (
-              <div className="roid-row" key={key}>
-                <div className="roid-label">
-                  <span className={`dot ${key}`} />
-                  <div>
-                    <div>{label}</div>
-                    <div className="roid-count">{planet.roids[key]} roids · +{fmt(planet.productionPerTick[key])}/tick</div>
-                  </div>
-                </div>
-                <div style={{ textAlign: "right" }}>
-                  <div className="roid-count" style={!canAffordRoid(key) ? { color: "var(--danger)" } : undefined}>próximo: {fmt(roidCost(key))} {label}{(roidQty[key] || 0) > 1 ? ` · ${roidQty[key]}x = ${fmt(roidTotalCost(key, roidQty[key]))}` : ""}{!canAffordRoid(key) && ` ⚠️ falta ${label}`}</div>
-                  <div style={{ display: "flex", gap: 6, justifyContent: "flex-end", alignItems: "center" }}>
-                    <input aria-label={"Quantidade de roids de "+label} type="number" min={1} placeholder="1" value={roidQty[key] || ""}
-                      onChange={(e) => setRoidQty((q) => ({ ...q, [key]: e.target.value === "" ? 0 : Math.max(1, Math.floor(Number(e.target.value))) }))}
-                      style={{ width: 64, margin: 0, padding: "4px 6px", textAlign: "center" }} />
-                    <button disabled={!canAffordRoid(key) || busy !== null} onClick={() => build(key, Math.max(1, roidQty[key] || 1))}
-                      style={{ minWidth: 150, whiteSpace: "nowrap" }}>
-                      {busy === key ? "..." : `⛏️ minerar ${(roidQty[key] || 0) > 1 ? roidQty[key] + "x" : label}`}
+            <div className="mine-share" aria-hidden="true">
+              {RES_META.map(({key})=><i key={key} data-ore={key} style={{flex:planet.roids[key]}}/>)}
+            </div>
+            <div className="mine-columns">
+              {RES_META.map(({key,label})=>{
+                const balance=planet.resources[key];
+                const requested=roidQty[key] || 1;
+                let limit=0;
+                while(limit<1000 && roidTotalCost(key,limit+1)<=balance) limit++;
+                const count=Math.min(requested,limit);
+                const cost=roidTotalCost(key,count);
+                const change=(n:number)=>setRoidQty(q=>({...q,[key]:Math.max(0,Math.min(1000,Math.floor(n)||0))}));
+                return <article key={key} data-ore={key}>
+                  <header><SymbolIcon name={"resources/"+key}/><h3>{label}</h3>
+                    <span>{fmt(planet.roids[key])} roids</span>
+                  </header>
+                  <div className="mine-rate">+{fmt(planet.productionPerTick[key])} <small>por tick</small></div>
+                  <dl>
+                    <div><dt>Em estoque</dt><dd>{fmt(balance)}</dd></div>
+                    <div><dt>Próximo roid</dt><dd>{fmt(roidCost(key))}</dd></div>
+                  </dl>
+                  {balance>=30000000 && <small role="status">Estoque cheio. A produção excedente será perdida.</small>}
+                  <div className="mine-order">
+                    <input aria-label={"Quantidade de roids de "+label} type="number" min={1} max={1000} placeholder="1"
+                      value={roidQty[key] || ""} onChange={e=>change(e.currentTarget.valueAsNumber)}/>
+                    <button disabled={!limit} onClick={()=>change(limit)} aria-label={"Máximo de roids de "+label}>Máx.</button>
+                    <button className="mine-buy" disabled={!count || busy!==null} onClick={()=>build(key,count)}>
+                      {busy===key?"Minerando…":count>1?"Minerar ×"+count:"Minerar"}
                     </button>
                   </div>
+                  <small aria-live="polite">{!limit ? "Faltam "+fmt(roidCost(key)-balance)+" de "+label :
+                    <>{count<requested && <strong>Saldo para {count} de {requested}. </strong>}Custo {fmt(cost)} · Restam {fmt(balance-cost)}</>}</small>
+                </article>;
+              })}
+            </div>
+            {error && <div role="alert" className="error">{error}</div>}
+            <details className="mine-help">
+              <summary>Como funciona a mineração?</summary>
+              <p>Cada roid produz 250 unidades por tick antes dos bônus. Você paga com o próprio recurso e cada novo roid desse tipo custa mais 1.000 unidades. O estoque máximo é de 30 milhões por recurso. O excedente é perdido.</p>
+            </details>
+            <h2>Trocas e doações</h2>
+            {(["fund","market"] as const).map(channel=>{
+              const fund=channel==="fund";
+              const from=fund?fgFrom:mktFrom, to=fund?fgTo:mktTo;
+              const setFrom=fund?setFgFrom:setMktFrom, setTo=fund?setFgTo:setMktTo;
+              const amount=fund?fgAmt:mktAmt;
+              const fee=fund?view.galaxyFund.marketFee:25;
+              const locked=fund && view.galaxyFund.marketLocked;
+              const received=Math.floor(amount*(1-fee/100));
+              const message=fund?fgErr:mktErr;
+              return <details className="exchange" key={channel}>
+                <summary>{fund?"Fundo da Galáxia":"Mercado Negro"}<span>{locked?"Trocas bloqueadas":"Taxa de "+fee+"%"}</span></summary>
+                {fund ? <>
+                  <p>O fundo recebe {view.galaxyFund.taxRate}% da produção da galáxia e as taxas de troca. O Ministro da Economia distribui os recursos aos planetas.</p>
+                  <div className="fund-stock">{RES_META.map(({key,label})=>
+                    <span key={key} data-ore={key}><SymbolIcon name={"resources/"+key}/>{label} <b>{fmt(view.galaxyFund[key])}</b></span>)}</div>
+                </> : <p>Troca direta com taxa fixa de 25%, independente do saldo do fundo.</p>}
+                <div className="exchange-fields">
+                  <label>Entregar<select value={from} onChange={e=>{
+                    const next=e.target.value as Resource;
+                    setFrom(next);
+                    if(next===to)setTo(from);
+                  }}>{RES_META.map(r=><option key={r.key} value={r.key}>{r.label} ({fmt(planet.resources[r.key])})</option>)}</select></label>
+                  <label>Quantidade<input type="number" min={1} placeholder="0" value={amount||""}
+                    onChange={e=>(fund?setFgAmt:setMktAmt)(Math.max(0,Math.floor(e.currentTarget.valueAsNumber)||0))}/></label>
+                  <label>Receber<select value={to} onChange={e=>setTo(e.target.value as Resource)}>
+                    {RES_META.filter(r=>r.key!==from).map(r=><option key={r.key} value={r.key}>{r.label}</option>)}
+                  </select></label>
+                  <button disabled={locked || (fund?fgBusy:mktBusy) || amount<=0 || from===to} onClick={fund?doTradeFundo:doTradeMN}>
+                    {(fund?fgBusy:mktBusy)?"Trocando…":"Trocar"}</button>
                 </div>
-              </div>
-            ))}
-            </div>
-            {error && <div className="error" style={{ marginTop: 12 }}>{error}</div>}
-          </div>
-
-          <div className="panel">
-            <h2>Fundo da Galáxia</h2>
-            <div className="cost" style={{ marginBottom: 10 }}>
-              O <b>imposto</b> da galáxia ({view.galaxyFund.taxRate}% da produção) e as trocas abastecem este fundo — o <b>Ministro da Economia</b> doa recursos aos planetas e define a taxa do mercado.
-            </div>
-            <div style={{ display: "flex", gap: 22, flexWrap: "wrap" }}>
-              <div><span className="dot metalium" /> Metalium: <b>{fmt(view.galaxyFund.metalium)}</b></div>
-              <div><span className="dot carbonum" /> Carbonum: <b>{fmt(view.galaxyFund.carbonum)}</b></div>
-              <div><span className="dot plutonium" /> Plutonium: <b>{fmt(view.galaxyFund.plutonium)}</b></div>
-            </div>
-
-            <div style={{ borderTop: "1px solid var(--border)", margin: "12px 0 10px" }} />
-            <div className="cost" style={{ marginBottom: 8 }}>
-              Trocar <b>com o fundo</b>: o que você dá entra no fundo, o que recebe sai dele. Taxa <b>{view.galaxyFund.marketFee}%</b> (do ME) fica de lucro pro fundo. {view.galaxyFund.marketLocked && <b style={{ color: "#ff6b6b" }}>🔒 trancado pelo ME</b>}
-            </div>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-              <select value={fgFrom} onChange={(e) => { const v = e.target.value as Resource; setFgFrom(v); if (fgTo === v) setFgTo(RES_META.find((r) => r.key !== v)!.key); }}
-                style={{ background: "var(--inset-strong)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6, padding: "6px 8px" }}>
-                {RES_META.map((r) => <option key={r.key} value={r.key}>{r.label} (tem {fmt(planet.resources[r.key])})</option>)}
-              </select>
-              <span>→</span>
-              <select value={fgTo} onChange={(e) => setFgTo(e.target.value as Resource)}
-                style={{ background: "var(--inset-strong)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6, padding: "6px 8px" }}>
-                {RES_META.filter((r) => r.key !== fgFrom).map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}
-              </select>
-              <input type="number" min={1} value={fgAmt || ""} placeholder="quantidade"
-                onChange={(e) => setFgAmt(Math.max(0, Math.floor(Number(e.target.value))))}
-                style={{ width: 140, margin: 0, padding: "6px 10px" }} />
-              <button disabled={fgBusy || fgAmt <= 0 || fgFrom === fgTo || view.galaxyFund.marketLocked} onClick={doTradeFundo}>{fgBusy ? "..." : view.galaxyFund.marketLocked ? "🔒 trancado" : "🏦 trocar"}</button>
-            </div>
-            <div className="roid-count" style={{ marginTop: 8 }}>
-              Você recebe: <b style={{ color: "var(--text)" }}>{fmt(Math.floor(fgAmt * (1 - view.galaxyFund.marketFee / 100)))}</b> de {RES_META.find((r) => r.key === fgTo)?.label} · fundo tem <b>{fmt(view.galaxyFund[fgTo])}</b>
-            </div>
-            {fgErr && <div className="error" style={{ marginTop: 10 }}>{fgErr}</div>}
-
-            {/* Doar PRA o fundo — qualquer planeta da galáxia pode contribuir. */}
-            <div style={{ borderTop: "1px solid var(--border)", margin: "12px 0 10px" }} />
-            <div className="cost" style={{ marginBottom: 8 }}>
-              🤝 <b>Doar recursos PRA o fundo</b> (o ME distribui depois aos planetas):
-            </div>
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-              <input type="number" min={0} placeholder="M" value={contrib.metalium || ""} onChange={(e) => setContrib({ ...contrib, metalium: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} style={{ width: 100, margin: 0, padding: "6px 8px" }} />
-              <input type="number" min={0} placeholder="C" value={contrib.carbonum || ""} onChange={(e) => setContrib({ ...contrib, carbonum: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} style={{ width: 100, margin: 0, padding: "6px 8px" }} />
-              <input type="number" min={0} placeholder="P" value={contrib.plutonium || ""} onChange={(e) => setContrib({ ...contrib, plutonium: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} style={{ width: 100, margin: 0, padding: "6px 8px" }} />
-              <button disabled={contrib.metalium + contrib.carbonum + contrib.plutonium <= 0} onClick={async () => {
-                setContribErr("");
-                try { await api.govContribute(contrib.metalium, contrib.carbonum, contrib.plutonium); setContrib({ metalium: 0, carbonum: 0, plutonium: 0 }); await refresh(); }
-                catch (e: any) { setContribErr(e.message ?? "Falha ao doar ao fundo"); }
-              }}>🤝 doar ao fundo</button>
-            </div>
-            {contribErr && <div className="error" style={{ marginTop: 10 }}>{contribErr}</div>}
-          </div>
-
-          {/* Doação do fundo (ME) migrou pro item de menu 💰 Ministro Economia. */}
-
-          {/* Livro caixa do fundo — transparência pra galáxia (quem doou o quê). */}
-          {(meGov?.donations?.length ?? 0) > 0 && (
-            <div className="panel">
-              <h2>📒 Livro caixa do fundo</h2>
-              <div className="cost" style={{ marginBottom: 6 }}>Últimas doações do fundo da galáxia (quem deu, pra quem).</div>
-              <div style={{ maxHeight: 200, overflowY: "auto", border: "1px solid var(--border)", borderRadius: 6 }}>
-                <table style={{ width: "100%", fontSize: 12 }}>
-                  <thead><tr><th>Tick</th><th>De</th><th>Para</th><th>M / C / P</th></tr></thead>
-                  <tbody>
-                    {meGov!.donations!.map((d, i) => (
-                      <tr key={i}>
-                        <td className="roid-count">#{d.tick}</td>
-                        <td>{d.from}</td>
-                        <td><b>{d.to}</b></td>
-                        <td className="roid-count">{fmt(d.metalium)} / {fmt(d.carbonum)} / {fmt(d.plutonium)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
+                <p aria-live="polite">Você recebe <b>{fmt(received)} de {RES_META.find(r=>r.key===to)?.label}</b> após a taxa.</p>
+                {message && <div className="error" role="alert">{message}</div>}
+                {fund && <details className="give">
+                  <summary>Doar ao fundo</summary>
+                  <div className="exchange-fields">
+                    {RES_META.map(({key,label})=><label key={key}>{label}<input type="number" min={0} placeholder="0" value={contrib[key]||""}
+                      onChange={e=>setContrib({...contrib,[key]:Math.max(0,Math.floor(e.currentTarget.valueAsNumber)||0)})}/></label>)}
+                    <button disabled={giving || !Object.values(contrib).some(n=>n>0)} onClick={async()=>{
+                      setGiving(true);
+                      setContribErr("");
+                      try {
+                        await api.govContribute(contrib.metalium,contrib.carbonum,contrib.plutonium);
+                        setContrib({metalium:0,carbonum:0,plutonium:0});
+                        await refresh();
+                        setMeGov(await api.gov().catch(()=>null));
+                      } catch(e:any){setContribErr(e.message ?? "Falha ao doar ao fundo");}
+                      finally {setGiving(false);}
+                    }}>{giving?"Doando…":"Doar"}</button>
+                  </div>
+                  {contribErr && <div className="error" role="alert">{contribErr}</div>}
+                </details>}
+              </details>;
+            })}
+            {!!meGov?.donations?.length && <details className="exchange">
+              <summary>Livro-caixa do fundo<span>Últimas doações</span></summary>
+              <div className="mine-ledger">
+                <table>
+                  <thead><tr><th>Tick</th><th>De</th><th>Para</th>{RES_META.map(r=><th key={r.key}>{r.label}</th>)}</tr></thead>
+                  <tbody>{meGov.donations.map((d,i)=><tr key={i}>
+                    <td>#{d.tick}</td><td>{d.from}</td><td>{d.to}</td>
+                    {RES_META.map(({key})=><td key={key}>{fmt(d[key])}</td>)}
+                  </tr>)}</tbody>
                 </table>
               </div>
-            </div>
-          )}
-
-          <div className="panel">
-            <h2>🕳️ Mercado Negro</h2>
-            <div className="cost" style={{ marginBottom: 10 }}>
-              Troca com taxa <b>fixa de 25%</b>, <b>sempre disponível</b> (não passa pelo fundo — o recurso trocado é consumido).
-            </div>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-              <select value={mktFrom} onChange={(e) => { const v = e.target.value as Resource; setMktFrom(v); if (mktTo === v) setMktTo(RES_META.find((r) => r.key !== v)!.key); }}
-                style={{ background: "var(--inset-strong)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6, padding: "6px 8px" }}>
-                {RES_META.map((r) => <option key={r.key} value={r.key}>{r.label} (tem {fmt(planet.resources[r.key])})</option>)}
-              </select>
-              <span>→</span>
-              <select value={mktTo} onChange={(e) => setMktTo(e.target.value as Resource)}
-                style={{ background: "var(--inset-strong)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6, padding: "6px 8px" }}>
-                {RES_META.filter((r) => r.key !== mktFrom).map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}
-              </select>
-              <input type="number" min={1} value={mktAmt || ""} placeholder="quantidade"
-                onChange={(e) => setMktAmt(Math.max(0, Math.floor(Number(e.target.value))))}
-                style={{ width: 140, margin: 0, padding: "6px 10px" }} />
-              <button disabled={mktBusy || mktAmt <= 0 || mktFrom === mktTo} onClick={doTradeMN}>{mktBusy ? "..." : "🕳️ trocar"}</button>
-            </div>
-            <div className="roid-count" style={{ marginTop: 8 }}>
-              Você recebe: <b style={{ color: "var(--text)" }}>{fmt(Math.floor(mktAmt * 0.75))}</b> de {RES_META.find((r) => r.key === mktTo)?.label}
-            </div>
-            {mktErr && <div className="error" style={{ marginTop: 10 }}>{mktErr}</div>}
-          </div>
-          </>
+            </details>}
+          </section>
         )}
 
         {section === "tecnologia" && (
