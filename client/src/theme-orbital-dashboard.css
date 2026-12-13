@@ -322,8 +322,15 @@
 .command-ui .ops-switch button[aria-pressed=true],.command-ui .fleet-overview article>button,.command-ui .tech-stage button,.command-ui .dock-scroll button { background:#43c8d81a; color:var(--deck-accent); border-color:#43c8d847; }
 .command-ui .ops-switch .ops-primary { background:#76e2da; color:#071825; }
 .command-ui :is(.ops-switch,.fleet-overview,.tech-stage,.dock-scroll) button:not(:disabled):hover { background:var(--deck-accent); color:var(--deck-bg); }
-.command-ui .dock-tools :is(input,select) { padding:10px 13px; margin:0; width:auto; max-width:100%; }
-.command-ui .dock-tools input { flex:1; min-width:170px; }
+.command-ui .dock-tools select { padding:10px 6px; margin:0; flex:1 1 128px; min-width:0; max-width:100%; }
+.dock-classes { display:flex; flex:0 0 100%; flex-wrap:wrap; gap:6px; }
+.command-ui .dock-classes label {
+ display:flex; align-items:center; gap:6px; padding:6px 9px; margin:0; min-height:38px;
+ font:500 14px system-ui; cursor:pointer; border:1px solid var(--deck-line); border-radius:7px; color:var(--deck-ink);
+}
+.command-ui .dock-classes label:has(:checked) { background:#43c8d81a; color:var(--deck-accent); border-color:var(--deck-accent); }
+.command-ui .dock-classes input[type=checkbox] { width:16px; height:16px; padding:0; margin:0; accent-color:var(--deck-accent); cursor:pointer; }
+.command-ui .dock-tools button.link { margin:0 0 0 auto; color:var(--deck-accent); }
 .dock-tools span,.fleet-navigation>span,.fleet-help { font-size:14px; color:var(--deck-muted); }
 .dock-scroll { overflow-x:auto; }
 .dock-gallery,.dock-gallery tbody { display:block; }

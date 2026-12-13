@@ -267,7 +267,8 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
   const [busy, setBusy] = useState<Resource | null>(null);
   const [compact,setCompact]=useState(false);
   const [shipFilter,setShipFilter]=useState("all");
-  const [shipQuery,setShipQuery]=useState("");
+  const [shipModel,setShipModel]=useState("");
+  const [shipClasses,setShipClasses]=useState<string[]>([]);
   const [techFilter,setTechFilter]=useState("all");
   const [qty, setQty] = useState<Record<string, number>>({});
   const [shipBusy, setShipBusy] = useState<string | null>(null);
@@ -1165,8 +1166,11 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
           // Linha de produção paralisada por sabotagem (Blackout/Vírus Industrial):
           // as naves na fila só retomam quando o congelamento acabar, e as novas que
           // o jogador mandar construir também só começam depois. Mostramos isso aqui.
-          const normalize=(v:string)=>v.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
-          const visibleUnits=view.units.filter(u=>normalize(u.name+" "+u.classeLabel).includes(normalize(shipQuery.trim())) &&
+          const classes = [...new Map(view.units.map(u => [u.classe, u.classeLabel])).entries()]
+            .sort(([a], [b]) => (CLASS_ORDER[a] ?? 9) - (CLASS_ORDER[b] ?? 9));
+          const models = view.units.filter(u => (!shipClasses.length || shipClasses.includes(u.classe)))
+            .sort((a,b) => a.name.localeCompare(b.name,"pt-BR"));
+          const visibleUnits=models.filter(u=>(!shipModel || u.name === shipModel) &&
             (shipFilter==="all" || (shipFilter==="open" && u.unlocked) || (shipFilter==="owned" && u.total>0) ||
              (shipFilter==="locked" && !u.unlocked && !u.captured) || (shipFilter==="captured" && u.captured)));
           const freeze = view.sabotageEffects?.find((s) => s.kind === "prodfreeze");
@@ -1214,7 +1218,10 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
                 </div>
               </div>
               <div className="dock-tools">
-                <input type="search" aria-label="Buscar nave" placeholder="Buscar nave ou classe" value={shipQuery} onChange={e=>setShipQuery(e.target.value)}/>
+                <select aria-label="Modelo de nave" value={shipModel} onChange={e=>setShipModel(e.target.value)}>
+                  <option value="">Todos os modelos</option>
+                  {models.map(u => <option key={u.name} value={u.name}>{u.name}</option>)}
+                </select>
                 <select aria-label="Filtrar naves" value={shipFilter} onChange={e=>setShipFilter(e.target.value)}>
                   <option value="all">Todas as naves</option>
                   <option value="open">Desbloqueadas</option>
@@ -1222,9 +1229,23 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
                   <option value="locked">Bloqueadas</option>
                   <option value="captured">Capturadas</option>
                 </select>
+                <div className="dock-classes" role="group" aria-label="Classes de nave">
+                  {classes.map(([code,label]) => (
+                    <label key={code}>
+                      <input type="checkbox" checked={shipClasses.includes(code)} onChange={e=>{
+                        const next = e.target.checked ? [...shipClasses,code] : shipClasses.filter(c=>c!==code);
+                        setShipClasses(next);
+                        if (next.length && !view.units.some(u=>u.name===shipModel && next.includes(u.classe))) setShipModel("");
+                      }}/>
+                      {label}
+                    </label>
+                  ))}
+                </div>
                 <span aria-live="polite">{visibleUnits.length} de {view.units.length} modelos</span>
+                {(shipClasses.length > 0 || shipModel || shipFilter !== "all") &&
+                  <button type="button" className="link" onClick={()=>{setShipClasses([]);setShipModel("");setShipFilter("all");}}>Limpar filtros</button>}
               </div>
-              {!visibleUnits.length && <p>Nenhum modelo encontrado. <button className="link" onClick={()=>{setShipFilter("all");setShipQuery("");}}>Limpar filtros</button></p>}
+              {!visibleUnits.length && <p>Nenhum modelo encontrado.</p>}
               <div className="dock-scroll">
               <table className={compact?"dock-list":"dock-gallery"}>
                 <thead>
