@@ -666,7 +666,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
 
   return (
     <CoordNavContext.Provider value={(c, focus3D) => { setGalaxyGoto(c + (focus3D ? "#3d#" : "#") + Date.now()); setSection("galaxia"); }}>
-    <div className="layout gw-dash-orbital command-ui">
+    <div className={`layout gw-dash-orbital command-ui ${section==="planeta"?"planet-overview":""}`}>
       <div className="mobile-bar">
         <button aria-expanded={menuOpen} aria-controls="main-menu" className="mobile-bar-menu" onClick={()=>setMenuOpen(true)} aria-label="Abrir menu">☰</button>
         <button className="nav-home" onClick={()=>go(shortcuts[0])} aria-label="Meu planeta"><BrandMark/></button>
@@ -753,7 +753,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
               : <span className="sh-planet-icon">🪐</span>}
             <div>
               <div className="sh-name">
-                {view.commanderTitle}
+                {view.commanderTitle || view.commander}
                 {planet.protection?.active && (
                   <span className="prot-badge has-text" title={`Proteção de novato — ninguém pode te atacar (faltam ${planet.protection.ticksLeft} ticks)`}>
                     🛡️ {planet.protection.ticksLeft}t
@@ -877,7 +877,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
               <div className="command-info">
                 <div className="command-location"><SymbolIcon name="galaxy"/> Setor {planet.coords.split(":")[0]} · Paralelo {planet.coords.split(":")[1]} · Slot {planet.coords.split(":")[2]}</div>
                 <h1>{planet.name}</h1>
-                <div className="command-race">{view.race.name} <span> / </span> {planet.coords}</div>
+                <div className="command-race">{view.race.name} <span> / </span> {view.commander}</div>
                 <dl>
                   <div><dt>Pontuação</dt><dd>{fmt(planet.score)}</dd></div>
                   <div><dt>Ranking</dt><dd>#{planet.rank}</dd></div>
@@ -938,19 +938,21 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
             ) : (
               <button className="link" style={{ marginBottom: 12 }} onClick={() => { localStorage.removeItem("gw_intro_hidden"); setShowIntro(true); }}>Mostrar guia</button>
             )}
-            <div className="panel race-banner">
+            <details className="planet-more">
+              <summary>Raça · {view.race.name}</summary>
+              <div className="race-banner">
               {view.race.img && (
                 <ArtImg src={view.race.img} alt={view.race.name} className="race-portrait" placeholder="🛸" onZoom={(s, a) => setZoom({ src: s, alt: a })} />
               )}
               <div>
-                <h2 style={{ marginBottom: 4 }}>Raça: {view.race.name}</h2>
                 <div className="sub" style={{ marginBottom: 8 }}>{view.race.tagline}</div>
                 <div className="race-lore">{view.race.lore}</div>
               </div>
-            </div>
-
-            <div className="panel">
-              <h2>Ranking — comandantes do universo ({ranking.length})</h2>
+              </div>
+            </details>
+            <details className="planet-more">
+              <summary>Ranking dos comandantes ({ranking.length})</summary>
+              <div style={{overflowX:"auto"}}>
               <table>
                 <thead>
                   <tr><th className="rank-num">#</th><th>Comandante</th><th>Planeta</th><th>Coord.</th><th title="🔵 mesmo sistema · 🟢 aliado">Relações</th><th>Pontuação</th><th>Roids</th></tr>
@@ -974,7 +976,8 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
                   ))}
                 </tbody>
               </table>
-            </div>
+              </div>
+            </details>
           </>
         )}
 

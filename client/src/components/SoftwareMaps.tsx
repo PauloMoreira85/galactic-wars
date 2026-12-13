@@ -5,6 +5,7 @@ import { armPos, corridor } from "./universeGeometry";
 import { orbitFor, orbitPoint } from "./sectorGeometry";
 import { MissionPanel, systemOf, type Mission } from "./MissionPaths";
 import "./software-maps.css";
+import { diskFraction, solarImage } from "./solarImage";
 
 type Pen=CanvasRenderingContext2D;
 function glow(c:Pen,x:number,y:number,r:number,color:string) {
@@ -211,6 +212,10 @@ export function SoftwareSector({planets,fleets,name,initialCoord,retry}:{
   useEffect(()=>{
     const el=canvas.current!;
     const atlases=new Map<string,Atlas>();
+    const photo=new Image();
+    photo.src=solarImage;
+    const diskCache=document.createElement("canvas");
+    diskCache.width=0;
     const cache=new Map<string,{frame:number;image:HTMLCanvasElement}>();
     let stopped=false;
     for(const skin of skins.split(",").filter(Boolean)){
@@ -263,37 +268,37 @@ export function SoftwareSector({planets,fleets,name,initialCoord,retry}:{
           c.strokeStyle=p.status==="self"?"#80bfff66":"#8daec535";c.stroke();
         }
         const sun=Math.min(w,h)*.041*zoom;
-        const heat=.5-.5*Math.cos(time*.49);
-        const tint="rgb(255,"+Math.round(206-130*heat)+",24)";
-        c.globalCompositeOperation="lighter";
-        glow(c,cx,cy,sun*4,"#eb"+Math.round(145-76*heat).toString(16)+"19");
-        c.save();c.translate(cx,cy);
-        for(let i=0;i<13;i++){
-          const phase=(time*.155+(i*i*.1743)%1)%1;
-          const burst=Math.sin(Math.PI*Math.sqrt(phase))**3;
-          const h=sun*(1.08+burst**3*.83);
-          c.rotate(2.4);
-          c.globalAlpha=.22+.75*burst;
-          c.lineWidth=Math.max(1,sun*.035);
-          c.strokeStyle=tint;
-          c.beginPath();c.moveTo(sun*.88,-sun*.28);
-          c.bezierCurveTo(h,-sun*.45,h,sun*.45,sun*.88,sun*.28);c.stroke();
-          glow(c,sun,0,sun*.54,"#ff7e20");
+        // Luz contínua com queda rápida junto à borda e uma coroa difusa.
+        const halo=c.createRadialGradient(cx,cy,sun,cx,cy,sun*3.6);
+        halo.addColorStop(0,"#ffce83cb");
+        halo.addColorStop(.045,"#ffbf685f");
+        halo.addColorStop(.16,"#ffac5126");
+        halo.addColorStop(.42,"#ff9c430b");
+        halo.addColorStop(1,"#ff9c4300");
+        c.fillStyle=halo;
+        c.fillRect(cx-4*sun,cy-4*sun,sun*8,sun*8);
+        c.save();
+        c.beginPath();c.arc(cx,cy,sun,0,Math.PI*2);c.clip();
+        if(photo.naturalWidth && photo.complete){
+          // Só reamostra a foto de 4096 px quando a escala do mapa muda.
+          const pixels=Math.ceil(2*sun*c.getTransform().a);
+          if(diskCache.width!==pixels){
+            diskCache.width=diskCache.height=pixels;
+            const ctx=diskCache.getContext("2d")!;
+            const side=photo.naturalWidth*diskFraction, start=(photo.naturalWidth-side)/2;
+            ctx.imageSmoothingQuality="high";
+            ctx.filter="brightness(153%)";
+            ctx.drawImage(photo,start,start,side,side,0,0,pixels,pixels);
+          }
+          c.drawImage(diskCache,cx-sun,cy-sun,sun*2,sun*2);
         }
-        c.restore();
-        c.globalCompositeOperation="source-over";
-        const fire=c.createRadialGradient(cx,cy,0,cx,cy,sun);
-        fire.addColorStop(0,"rgb(255,"+Math.round(243-109*heat)+",86)");
-        fire.addColorStop(.8,tint);fire.addColorStop(1,"#ff5712");
-        c.beginPath();c.arc(cx,cy,sun,0,7);c.fillStyle=fire;c.fill();
-        c.save();c.clip();
-        for(let i=0;i<420;i++){
-          const a=i*2.4+time*.08, d=sun*Math.sqrt(i/420);
-          c.fillStyle=i%3?"#fffaba":"#9e1806";
-          c.globalAlpha=.2+.17*Math.sin(time*1.8+i*3.1);
-          c.beginPath();c.arc(cx+d*Math.cos(a),cy+d*Math.sin(a),sun*(.045+.023*Math.cos(a*7+time)),0,7);c.fill();
-        }
-        c.restore();
+        const disk=c.createRadialGradient(cx,cy,0,cx,cy,sun);
+        disk.addColorStop(0,"#fff6c590");
+        disk.addColorStop(.8,"#ffdc8075");
+        disk.addColorStop(1,"#ffac4655");
+        if(!photo.naturalWidth){c.fillStyle="#ffab32";c.fill();}
+        c.fillStyle=disk;c.fill();c.restore();
+
         for(const [i,f] of fleets.entries()){
           const end=bodies.find(b=>b.p.slot===f.toSlot);
           if(!end)continue;

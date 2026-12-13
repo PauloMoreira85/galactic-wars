@@ -541,3 +541,91 @@
 }
 
 :root[data-theme=light] .command-ui :is(.bottom-nav .bn-item.active,.mobile-bar .nav-mark) { color:#57459f; }
+
+
+body:has(.g3d-wrap)::after { content:none; }
+
+/* Visão do planeta no computador */
+@media(min-width:761px) {
+  .command-ui.planet-overview {
+    position:relative; z-index:1;
+    --deck-bg:#101112; --deck-panel:#1a1b1d; --deck-line:#ffffff23;
+    --deck-muted:#adb0af; --deck-ink:#f1f0e9; --deck-accent:#ded6bf; --deck-gold:#efc994;
+  }
+  [data-theme=light] .command-ui.planet-overview {
+    --deck-bg:#f4f2ec; --deck-panel:#fcfbf7; --deck-line:#30281e33;
+    --deck-muted:#635f57; --deck-ink:#231f18; --deck-accent:#6c4f24; --deck-gold:#814718;
+  }
+  .command-ui .stellar-nav {
+    --nav-accent:#eddbb6; --nav-rule:#ffffff21;
+    background:#141516; border-right:1px solid var(--nav-rule);
+  }
+  .command-ui .stellar-nav .nav-mark { color:var(--nav-accent); }
+  .command-ui .stellar-nav .nav-count { background:var(--nav-accent); }
+  .command-ui .stellar-nav .menu-link,.command-ui .stellar-nav .command-icon { color:#bebfbd; }
+  .command-ui .stellar-nav .menu-link:is(.active,:hover,[aria-expanded=true],[data-current=true]) {
+    background:#ffffff09; color:var(--nav-accent); border-radius:0;
+  }
+  .planet-overview .command-top { min-height:64px; padding-block:10px; }
+  .planet-overview .command-top .sh-avatar { border:0!important; }
+  .planet-overview .resource-bar {
+    margin:0; background:var(--deck-bg); border-width:1px 0; border-radius:0; padding:12px 0;
+  }
+  .planet-overview .resbar-item .command-icon { width:21px; height:21px; color:var(--deck-muted); }
+  .planet-overview .resbar-item .resbar-prod { font-size:11px; color:var(--deck-muted); }
+  .planet-overview .resbar-item:first-child { padding-left:0; }
+  .planet-overview .command-world {
+    border:none; border-radius:0; background:transparent; color:var(--deck-ink);
+  }
+  .planet-overview .command-world:before {
+    background:url('/art/galaxies/deep-field.webp') center/cover;
+    filter:grayscale(1); opacity:.28; mask-image:radial-gradient(ellipse 60% 60% at 73% 50%,black,transparent);
+    z-index:-3;
+  }
+  .planet-overview .command-world .command-globe {
+    width:min(49%,clamp(340px,32vw,570px)); right:6%; top:50%;
+  }
+  .planet-overview .command-globe:before,.planet-overview .command-globe:after {
+    content:""; position:absolute; inset:7%; border-radius:50%; border:1px solid var(--deck-line);
+  }
+  .planet-overview .command-globe:after { inset:19% -14%; transform:rotate(-21deg); z-index:-1; }
+  .planet-overview .command-world .command-info { padding:36px 0; min-height:clamp(380px,31vw,570px); width:52%; }
+  .planet-overview .command-location { color:var(--deck-muted); font:12px/1.5 Consolas,monospace; letter-spacing:.055em; text-transform:uppercase; }
+  .planet-overview .command-world h1 {
+    font:400 clamp(44px,4.3vw,80px)/1.06 Georgia,serif; color:var(--deck-ink);
+    letter-spacing:-.035em; margin:18px 0 8px;
+  }
+  .planet-overview .command-race,.planet-overview .command-race span { color:var(--deck-muted); font-size:14px; }
+  .planet-overview .command-world dl { gap:15px clamp(14px,2.4vw,44px); margin:30px 0; text-shadow:none; }
+  .planet-overview .command-world dt,.planet-overview .orbit-stats small {
+    font:400 13px "Segoe UI",sans-serif; text-transform:none; letter-spacing:0; color:var(--deck-muted);
+  }
+  .planet-overview .command-world dl dd { color:var(--deck-ink); font:400 19px "Segoe UI",sans-serif; }
+  .planet-overview .command-buttons button {
+    padding:10px 12px; color:var(--deck-ink); background:none; border:0;
+    border-radius:2px; font:500 14px "Segoe UI",sans-serif; box-shadow:none; text-shadow:none;
+  }
+  .planet-overview .command-buttons button:first-child { background:var(--deck-ink); color:var(--deck-bg); padding-inline:18px; }
+  .planet-overview .command-buttons button:hover { text-decoration:underline; text-underline-offset:4px; }
+  .planet-overview .orbit-summary { margin:0; border-width:1px 0; border-radius:0; background:transparent; }
+  .planet-overview .orbit-stats { background:none; }
+  .planet-overview .orbit-summary button,.planet-overview .command-queues button {
+    border:0; border-radius:0; background:none; padding:15px 18px; text-shadow:none; box-shadow:none;
+  }
+  .planet-overview .orbit-stats button { display:flex; flex-wrap:wrap; align-items:baseline; gap:8px 14px; }
+  .planet-overview .orbit-stats button:first-child,.planet-overview .command-queues button:first-child { padding-left:0; }
+  .planet-overview .orbit-stats button+button,.planet-overview .command-queues button+button { border-left:1px solid var(--deck-line); }
+  .planet-overview .orbit-summary button:hover,.planet-overview .command-queues button:hover { background:var(--deck-panel); }
+  .planet-overview .command-heading h2 { font:400 25px Georgia,serif; letter-spacing:0; }
+  .planet-overview .command-queues { gap:0; }
+  .planet-overview .command-queues button>div { gap:12px; overflow-wrap:anywhere; }
+  .planet-overview .orbit-routes button { border-top:1px solid var(--deck-line); }
+  .planet-overview .orbit-routes button[data-alert=true] { border-left:2px solid var(--danger); }
+  .planet-overview .command-queues strong { font:600 14px "Segoe UI",sans-serif; margin:0; }
+}
+
+.planet-more { border-top:1px solid var(--deck-line); }
+.planet-more summary { cursor:pointer; color:var(--deck-ink); padding:16px 0; font-size:14px; }
+.planet-more summary::marker { color:var(--deck-muted); }
+.planet-more .race-banner { margin-bottom:20px; }
+.planet-more .race-lore { color:var(--deck-muted); }

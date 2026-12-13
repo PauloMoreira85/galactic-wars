@@ -63,7 +63,7 @@ select{background:#0c1c2c;border:1px solid #496680;width:100%;border-radius:6px;
 #art{width:100%;height:min(30svh,250px);object-fit:contain;min-width:0}
 dialog p{margin:6px 0 18px}
 #story{padding:10px 16px;border:1px solid;border-radius:5px}
-video{width:100%;max-height:47svh}
+#gallery video{display:block;margin-top:16px;width:100%;aspect-ratio:16/9;max-height:47svh}
 @media(max-aspect-ratio:5/4){
  .scene{height:76%;object-position:64% center;mask-image:linear-gradient(black 66%,transparent)}
  .intro{width:50vw}
