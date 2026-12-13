@@ -2,21 +2,13 @@ import { useEffect, useRef, useState, lazy, Suspense } from "react";
 import { api, REFRESH_MS, type PlanetView } from "../api";
 import { CoordLink } from "../components/CoordLink";
 import { IntelReport } from "../components/IntelReport";
-import { UniverseMap } from "../components/UniverseMap";
+
 import type { Planet3D, Fleet3D } from "../components/GalaxyMap3D";
 
+const UniverseMap3D = lazy(() => import("../components/UniverseMap3D"));
 const GalaxyMap3D = lazy(() => import("../components/GalaxyMap3D"));
 const views = [["universe", "Galáxia"], ["list", "Setor"], ["3d", "Setor 3D"]] as const;
 type GalaxyView = typeof views[number][0];
-
-function savedView(): GalaxyView {
-  try {
-    const saved = localStorage.getItem("gw_galaxy_view");
-    if (saved === "3d") return "3d";
-    if (saved === "list" || saved === "map") return "list";
-  } catch {}
-  return "universe";
-}
 
 // Converte os slots de um sistema (api.galaxy) nos planetas/frotas do mapa 3D.
 function slotsToPlanets3D(d: Awaited<ReturnType<typeof api.galaxy>>, myCoords: string, sameGalaxy: boolean, myAllianceTag: string | null, canAttack: (sl: any) => boolean): Planet3D[] {
@@ -92,9 +84,10 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
   // galáxia. Vazio (aberto pelo menu) → volta pra galáxia do próprio jogador.
   // O #ts garante re-navegar mesmo clicando na mesma coord.
   useEffect(() => {
-    if (!gotoCoords) { setGalaxy(g || 1); setSystem(s || 1); return; }
+    if (!gotoCoords) { setFocus(undefined); setGalaxyView("universe"); setGalaxy(g || 1); setSystem(s || 1); return; }
     const [gg, ss] = gotoCoords.split("#")[0].split(":").map(Number);
-    setGview(gotoCoords.includes("#3d#") ? "3d" : "list");
+    setFocus(gotoCoords.includes("#3d#") ? gotoCoords.split("#")[0] : undefined);
+    setGalaxyView(gotoCoords.includes("#3d#") ? "3d" : "list");
     // Aceita qualquer coord numérica (inclusive galáxias privadas/exílio com número
     // alto); o backend valida. O teto fixo 1..10/1..6 travava o pulo pra essas coords,
     // deixando na galáxia antiga ("não carrega a galáxia selecionada"). Só ignora NaN.
@@ -118,15 +111,18 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
     return () => clearInterval(t);
   }, []);
   useEffect(() => { api.markSeen("galaxy"); }, []); // missão tutorial
-  const [gview, setGview] = useState<GalaxyView>(savedView);
-  function setGalaxyView(v: GalaxyView) {
-    setGview(v);
-    try { localStorage.setItem("gw_galaxy_view", v); } catch {}
-  }
+  const [focus, setFocus] = useState<string>();
+  const [gview, setGalaxyView] = useState<GalaxyView>("universe");
+  const [mapError, setMapError] = useState(false);
   const [universe, setUniverse] = useState<Awaited<ReturnType<typeof api.universe>> | null>(null);
   useEffect(() => {
-    if (gview === "universe" && !universe) api.universe().then(setUniverse).catch(() => setError("Falha ao carregar a galáxia."));
-  }, [gview, universe]);
+    if (gview !== "universe") return;
+    let active = true;
+    setMapError(false);
+    api.universe().then(result => { if (active) setUniverse(result); })
+      .catch(() => { if (active) setMapError(true); });
+    return () => { active = false; };
+  }, [gview, view.game?.tickNumber]);
 
   const [traffic, setTraffic] = useState<Awaited<ReturnType<typeof api.trafficAt>>["fleets"]>([]);
   const [stale, setStale] = useState(false);
@@ -248,7 +244,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
         </div>
       ))}
       <div className="panel">
-        {/* Cabeçalho do sistema: nome e navegação CENTRALIZADOS (como o GW original) */}
+        {gview !== "universe" && (
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
           <div style={{ textAlign: "center" }}>
             <h2 style={{ marginBottom: 2 }}>
@@ -269,12 +265,13 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
             </div>
             <div className="galnav-row">
               <button title="Paralelo anterior" onClick={() => setSystem((v) => Math.max(1, v - 1))}>‹</button>
-              <button className="galnav-go" onClick={() => { if (gview === "universe") setGalaxyView("list"); void loadSystem(); }}>Visualizar</button>
+              <button className="galnav-go" onClick={() => { void loadSystem(); }}>Visualizar</button>
               <button title="Próximo paralelo" onClick={() => setSystem((v) => Math.min(6, v + 1))}>›</button>
             </div>
             <button className="galnav-vert" title="Setor -1" onClick={() => setGalaxy((v) => Math.max(1, v - 1))}>∨</button>
           </div>
         </div>
+        )}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, margin: "8px 0" }}>
           <div className="roid-count">Seu planeta {myCoords} · setor {myGalaxy} · paralelo {mySystem} · slot {myCoords.split(":")[2]} · agentes que você tem: {(["P","M","T","D"] as const).filter(a=>agentsIHave[a]).join(" ") || "nenhum"}</div>
           <div className="auth-tabs" role="group" aria-label="Visualização da galáxia" style={{ margin: 0 }}>
@@ -284,25 +281,22 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
           </div>
         </div>
 
-        {gview === "universe" && (
-          <div>
-            <div className="gmap-legend" style={{ marginBottom: 8 }}>
-              <span><i className="dot" style={{ background: "#4ea8ff" }} />você</span>
-              <span><i className="dot" style={{ background: "#38d6a0" }} />tem aliado</span>
-              <span><i className="dot" style={{ background: "#cfe3f5" }} />ocupado</span>
-              <span>· distância no TEC: <b>+0</b> mesmo setor e paralelo · <b>+2</b> seu setor/paralelo · <b>+4</b> cruzado</span>
-            </div>
-            {!universe ? <div className="roid-count">Carregando a galáxia…</div> : (
-              <div className="universe-map-wrap">
-                <UniverseMap data={universe} mySetor={myGalaxy} mySystem={mySystem} mode="full"
-                  onOpen={(s, p) => { setGalaxy(s); setSystem(p); setGalaxyView("list"); }} />
-              </div>
-            )}
-            <div className="roid-count" style={{ marginTop: 8, fontSize: 11 }}>
-              Clique em uma estrela para ver a lista de planetas do setor. Destinos no mesmo setor ou paralelo acrescentam 2 ticks ao TEC. Mudar os dois acrescenta 4 ticks.
-            </div>
-          </div>
-        )}
+        {gview === "universe" && <>
+          {mapError && <div role="alert">{universe ? "Mapa desatualizado." : "Falha ao carregar a galáxia."}</div>}
+          {!universe && !mapError && <div role="status">Carregando a galáxia…</div>}
+          {universe && (
+            <Suspense fallback={<div role="status">Carregando a galáxia 3D…</div>}>
+              <UniverseMap3D galaxies={universe.galaxies} myCoord={myCoords} fleets={fleets}
+                tick={view.game?.tickNumber}
+                onNavigate={(sector, parallel, coord) => {
+                  setGalaxy(sector);
+                  setSystem(parallel);
+                  setFocus(coord);
+                  setGalaxyView("3d");
+                }} />
+            </Suspense>
+          )}
+        </>}
 
         {gview === "3d" && data && (() => {
           const planets = slotsToPlanets3D(data, myCoords, sameGalaxy, myAllianceTag, sl => !!attackRange(sl)?.ok);
@@ -320,13 +314,12 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
               return { fromSlot, toSlot, mission: f.mission === "attack" ? "attack" : "defense",
                 origin: f.origin, ticks: f.ticks, ships: f.ships, stationed: f.status === "engaged" || f.status === "garrison" } as Fleet3D;
             });
-          const focus = gotoCoords?.includes("#3d#") ? gotoCoords.split("#")[0] : undefined;
           const title = "Setor " + galaxy + " · Paralelo " + system + (data.name ? " · " + data.name : "");
           return (
             <div className="g3d-wrap">
               <button className="u3d-back" onClick={() => setGalaxyView("universe")}>‹ Voltar à galáxia</button>
               <Suspense fallback={<div className="roid-count">Carregando o setor 3D…</div>}>
-                <GalaxyMap3D key={title + gotoCoords} initialCoord={planets.find(p => p.coord === focus)?.coord}
+                <GalaxyMap3D key={title + (focus ?? "") + gotoCoords} initialCoord={planets.find(p => p.coord === focus)?.coord}
                   name={title + (stale ? " · radar desatualizado" : "")} planets={planets} fleets={fleets} />
               </Suspense>
             </div>
@@ -473,7 +466,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
         </div>
         </>)}
         {/* Bandeira da galáxia — embaixo da lista, como no GW original. */}
-        {data?.flag && (
+        {gview !== "universe" && data?.flag && (
           <div style={{ textAlign: "center", marginTop: 14, borderTop: "1px solid var(--border)", paddingTop: 12 }}>
             <div className="roid-count" style={{ marginBottom: 6 }}>Bandeira da Galáxia</div>
             <img src={data.flag} alt="Bandeira da Galáxia" style={{ maxWidth: "100%", maxHeight: 220, borderRadius: 8, border: "1px solid var(--border)" }} />

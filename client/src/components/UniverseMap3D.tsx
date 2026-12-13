@@ -20,7 +20,8 @@ interface Props {
   myCoord: string;                 // "setor:paralelo:slot"
   tick?: number;
   fleets?: Mission[];
-  onOpenGalaxy: (setor: number, paralelo: number) => Promise<{ planets: Planet3D[]; fleets: Fleet3D[]; name: string }>;
+  onNavigate?: (setor: number, paralelo: number, coord?: string) => void;
+  onOpenGalaxy?: (setor: number, paralelo: number) => Promise<{ planets: Planet3D[]; fleets: Fleet3D[]; name: string }>;
 }
 
 const DOT: Record<"mine" | "ally" | "neutral", string> = {
@@ -48,6 +49,7 @@ function Spiral({ sectors, parallels, home, target,pickSector }: {
   pickSector:(n:number)=>void; sectors:number; parallels:number; home:Gal|undefined; target:Gal|undefined;
 }) {
   const glow=useMemo(glowTexture,[]);
+  const narrow = useThree(s => s.size.width < 600);
   const guides=useMemo(()=>{
     const arms=Array.from({length:sectors},(_,i)=>Array.from({length:65},(_,j)=>
       armPos(i+1,1+(parallels-1)*j/64,sectors,parallels)));
@@ -59,14 +61,14 @@ function Spiral({ sectors, parallels, home, target,pickSector }: {
     let seed=173;
     const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
     const points=[];
-    for(let i=0;i<19000;i++) {
+    for(let i=0;i<(narrow ? 2800 : 19000);i++) {
       const t=rand();
       const v=armPos(1+i%sectors,1+t*(parallels-1),sectors,parallels);
       const spread=.25+rand()**3*3.2;
       points.push(v.x+(rand()-rand())*spread,v.y+(rand()-rand())*spread,-.8-rand()*1.5);
     }
     return new Float32Array(points);
-  },[sectors,parallels]);
+  },[sectors,parallels,narrow]);
   const path=useMemo(()=>target && home && target.coord!==home.coord ?
     corridor(home.coord,target.coord,sectors,parallels):null,[home,target,sectors,parallels]);
   return <>
@@ -90,7 +92,8 @@ function Spiral({ sectors, parallels, home, target,pickSector }: {
     {guides.arms.map((_,i)=>{
       const a=i*2*Math.PI/sectors;
       return <Html key={i} center position={[18.4*Math.cos(a),13.55*Math.sin(a),0]} zIndexRange={[4,2]}>
-        <button className="u3d-sector-btn" onClick={()=>pickSector(i+1)}>Setor {i+1}</button>
+        <button className="u3d-sector-btn" aria-label={`Setor ${i+1}`} style={narrow ? {padding:"4px",fontSize:10} : undefined}
+          onClick={()=>pickSector(i+1)}>{narrow ? "S" : "Setor "}{i+1}</button>
       </Html>;
     })}
   </>;
@@ -315,7 +318,8 @@ function Starfield() {
   return <points geometry={geom}><pointsMaterial size={0.45} color="#9fb6e0" transparent opacity={0.55} sizeAttenuation /></points>;
 }
 
-export default function UniverseMap3D({ galaxies, myCoord, initialCoord, tick, fleets=[], onOpenGalaxy }: Props) {
+export default function UniverseMap3D({ galaxies, myCoord, initialCoord, tick, fleets=[], onOpenGalaxy, onNavigate }: Props) {
+  const [compactGPU] = useState(() => window.matchMedia("(max-width: 760px), (pointer: coarse)").matches);
   const [lost, setLost] = useState(false);
   const [sel, setSel] = useState<string | null>(null);
   const [pinned,pin]=useState("");
@@ -341,7 +345,7 @@ export default function UniverseMap3D({ galaxies, myCoord, initialCoord, tick, f
   const lastTick = useRef(tick);
   const [stale, setStale] = useState(false);
   useEffect(() => {
-    if (!open || tick === lastTick.current) return;
+    if (!onOpenGalaxy || !open || tick === lastTick.current) return;
     let active = true;
     onOpenGalaxy(open.setor, open.paralelo).then(data => {
       if (!active) return;
@@ -353,6 +357,8 @@ export default function UniverseMap3D({ galaxies, myCoord, initialCoord, tick, f
   }, [tick, open]);
 
   async function openGalaxy(setor: number, paralelo: number, coord?:string) {
+    if (onNavigate) return onNavigate(setor, paralelo, coord);
+    if (!onOpenGalaxy) return;
     const id = ++request.current;
     setFailed(false);
     setLoading(true);
@@ -452,7 +458,7 @@ export default function UniverseMap3D({ galaxies, myCoord, initialCoord, tick, f
         </div>
       )}
 
-      <Canvas camera={{ position: [0, 0, 34], fov: 50 }} dpr={[1,2]} gl={{ antialias: true, powerPreference: "high-performance" }} onCreated={onCreated}>
+      <Canvas frameloop={sector || missions.length ? "always" : "demand"} camera={{ position: [0, 0, 34], fov: 50 }} dpr={[1,compactGPU ? 1.5 : 2]} gl={{ antialias: !compactGPU, powerPreference: "high-performance" }} onCreated={onCreated}>
         {sector ? (
           <SectorScene missions={missions} selected={selected} galaxies={galaxies} setor={sector} mySetor={mySetor} myParalelo={myParalelo}
             sel={sel} setSel={setSel} openGalaxy={openGalaxy} />
