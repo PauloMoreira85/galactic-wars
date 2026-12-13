@@ -4,6 +4,8 @@ import { ShipComparison } from "../components/ShipComparison";
 import { RotatingPlanet } from "../components/RotatingPlanet";
 import "./resources.css";
 import "./command-pages.css";
+import "./game-pages.css";
+import { TechnologyMap } from "./TechnologyMap";
 import { MapGuard } from "../components/MapGuard";
 import { PlanetSky, Approach } from "../components/PlanetSky";
 import { OrbitSummary, type Radar } from "../components/OrbitSummary";
@@ -97,13 +99,6 @@ const CAT_LABELS: Record<string, string> = {
   mineracao: "Mineração", tec: "Deslocamento", espionagem: "Inteligência", sabotagem: "Sabotagem", naves: "Naves",
 };
 const CAT_ORDER = ["mineracao", "tec", "espionagem", "sabotagem", "naves"];
-
-// Ícone + rótulo do item na fila: distingue Pesquisa / Construção / Nave.
-function queueTag(q: { kind: string; techKind: string | null }) {
-  if (q.kind === "ship") return { icon: "🚀", tag: "Nave", color: "var(--accent)" };
-  if (q.techKind === "research") return { icon: "🔬", tag: "Pesquisa", color: "#37e07a" };
-  return { icon: "🛠️", tag: "Construção", color: "var(--carbonum)" };
-}
 
 function useCountdown(view: PlanetView | null) {
   const [now, setNow] = useState(Date.now());
@@ -222,6 +217,9 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
   const [shipModel,setShipModel]=useState("");
   const [shipClasses,setShipClasses]=useState<string[]>([]);
   const [branch,setBranch]=useState("");
+  const [treeMode,setTreeMode]=useState(true);
+  const [pageQuery,setPageQuery]=useState("");
+  const [wide,setWide]=useState(false);
   const [techFilter,setTechFilter]=useState("all");
   const [qty, setQty] = useState<Record<string, number>>({});
   const [shipBusy, setShipBusy] = useState<string | null>(null);
@@ -249,7 +247,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
     function onKey(event: KeyboardEvent) {
       if (event.key==="Escape") close();
       if (event.key!=="Tab") return;
-      const links = Array.from(drawer.current?.querySelectorAll<HTMLElement>("a,button") ?? [])
+      const links = Array.from(drawer.current?.querySelectorAll<HTMLElement>("a,button,input") ?? [])
         .filter(link=>link.getClientRects().length);
       const first = links[0], last = links[links.length-1];
       if (event.shiftKey && document.activeElement===first) { event.preventDefault(); last?.focus(); }
@@ -494,6 +492,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
   }
 
   function go(it: MenuItem) {
+    setPageQuery("");
     setMenuOpen(false);
     if (it.key === "ferramentas") { window.open("/ferramentas", "_blank", "noopener"); return; }
     if (it.key === "forum") { window.open("https://forum.galacticwar.com.br", "_blank", "noopener"); return; }
@@ -558,6 +557,9 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
     ]}
   ];
   const notifications = unreadMsgs + newsUnread + chatUnread;
+  const fold=(s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+  const query=fold(pageQuery.trim());
+  const found=groups.flatMap(g=>g.links.filter(item=>fold(item.label+" "+g.title).includes(query)));
 
   function menuLink(it: MenuItem) {
     const external = ["whatsapp","forum","ferramentas"].includes(it.key);
@@ -666,7 +668,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
 
   return (
     <CoordNavContext.Provider value={(c, focus3D) => { setGalaxyGoto(c + (focus3D ? "#3d#" : "#") + Date.now()); setSection("galaxia"); }}>
-    <div className={`layout gw-dash-orbital command-ui ${section==="planeta" || section==="recursos" ? "planet-overview":""}`}>
+    <div className="layout gw-dash-orbital command-ui planet-overview" data-wide={wide}>
       <div className="mobile-bar">
         <button aria-expanded={menuOpen} aria-controls="main-menu" className="mobile-bar-menu" onClick={()=>setMenuOpen(true)} aria-label="Abrir menu">☰</button>
         <button className="nav-home" onClick={()=>go(shortcuts[0])} aria-label="Meu planeta"><BrandMark/></button>
@@ -680,6 +682,16 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
           <button className="nav-close" aria-label="Fechar menu" onClick={()=>setMenuOpen(false)}>×</button>
         </div>
         <nav aria-label="Navegação principal">
+          <input className="page-search" type="search" placeholder="Buscar página" aria-label="Buscar página"
+            value={pageQuery} onChange={e=>setPageQuery(e.target.value)}
+            onKeyDown={e=>{
+              if(e.key==="Escape" && pageQuery){e.stopPropagation();setPageQuery("");}
+              if(e.key==="Enter" && query && found.length===1){e.preventDefault();go(found[0]);}
+            }}/>
+          {query ? <div className="nav-shortcuts">
+            {found.map(menuLink)}
+            {!found.length && <p role="status">Nenhuma página encontrada.</p>}
+          </div> : <>
           <div className="nav-shortcuts">{shortcuts.map(menuLink)}</div>
           {groups.slice(1).map(({title,icon,links},index)=>{
             const current = links.some(it=>it.key===section);
@@ -705,6 +717,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
               </div>
             </div>;
           })}
+          </>}
         </nav>
         <button className="menu-link nav-exit" onClick={()=>{clearToken();onLogout();}}>
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
@@ -745,6 +758,14 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
         {/* Cabeçalho de status no topo, como no print da época */}
         <div className="command-top">
         <div className="status-header">
+          <button className="toggle-sidebar" aria-controls="main-menu" aria-expanded={!wide}
+            title={wide?"Mostrar menu":"Recolher menu"} aria-label={wide?"Mostrar menu":"Recolher menu"}
+            onClick={()=>setWide(!wide)}>
+            <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
+              <rect x="1.5" y="3" width="17" height="14" rx="2"/>
+              <path d="M7 3V17"/><path d={wide?"M11 7l3 3-3 3":"M14 7l-3 3 3 3"}/>
+            </svg>
+          </button>
           <div className="sh-commander">
             {/* Emblema = a aparência (skin) de planeta escolhida em Associados,
                 recortada em círculo. Fallback pro ícone 🪐 se não houver skin. */}
@@ -1103,33 +1124,31 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
 
         {section === "tecnologia" && (
           <>
-            {view.queue.some((q) => q.kind === "tech") && (
-              <div className="panel">
-                <h2>Em andamento</h2>
-                {view.queue.filter((q) => q.kind === "tech").map((q) => {
-                  const t = queueTag(q);
-                  // Descobre a ÁRVORE (categoria) do item pela chave — só pelo nome às
-                  // vezes não dá pra saber a qual trilha pertence (pedido do jogador).
-                  const cat = view.tech.find((x) => x.key === q.key)?.category;
-                  const arvore = cat ? CAT_LABELS[cat] ?? cat : null;
-                  return (
-                  <div className="roid-row" key={q.id}>
-                    <div>
-                      {t.icon} <span className="roid-count" style={{ color: t.color }}>{t.tag}:</span> {q.label}
-                      {arvore && <span className="roid-count" style={{ marginLeft: 6, padding: "1px 7px", borderRadius: 10, background: "rgba(37,211,255,0.14)", color: "var(--accent)", fontSize: 11, fontWeight: 700 }}>🌳 {arvore}</span>}
-                    </div>
-                    <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                      <span className="roid-count">{q.ticksRemaining} tick(s)</span>
-                      <button onClick={() => doCancel(q.id, q.label)} title="Cancelar — reembolso proporcional ao tempo que falta" style={{ padding: "2px 8px", fontSize: 11 }}>cancelar</button>
-                    </div>
-                  </div>
-                ); })}
-              </div>
-            )}
-            <div className="cost" style={{ marginBottom: 12 }}>
-              Você pode manter uma pesquisa e uma construção em andamento ao mesmo tempo.
-              <br />Minas: <span>+{fmt(view.planet.miningBonus.metalium)} M</span> · <span>+{fmt(view.planet.miningBonus.carbonum)} C</span> · <span>+{fmt(view.planet.miningBonus.plutonium)} P</span> por tick · viagem: <span>−{view.planet.travelReduction} tick(s)</span>.
+            <div className="study-queue">
+              {view.queue.filter(q=>q.kind==="tech").map(q=>{
+                const cat=view.tech.find(t=>t.key===q.key)?.category;
+                return <div key={q.id}>
+                  <span>{q.techKind==="research"?"Pesquisa":"Construção"}{cat && " · "+CAT_LABELS[cat]}</span>
+                  <b>{q.label}</b>
+                  <time>{q.ticksRemaining} {q.ticksRemaining===1?"tick":"ticks"}</time>
+                  <button onClick={()=>doCancel(q.id,q.label)} aria-label={"Cancelar "+q.label}
+                    title="Reembolso proporcional ao tempo restante">Cancelar</button>
+                </div>;
+              })}
             </div>
+            <div className="study-modes">
+              <div className="ops-switch" role="group" aria-label="Exibição de tecnologias">
+                <button aria-pressed={treeMode} onClick={()=>setTreeMode(true)}>Árvore</button>
+                <button aria-pressed={!treeMode} onClick={()=>setTreeMode(false)}>Lista</button>
+              </div>
+              <span>Uma pesquisa e uma construção podem avançar ao mesmo tempo.</span>
+              <details><summary>Bônus ativos</summary>
+                <p>{RES_META.map(({key,label})=><span key={key}>{label} +{fmt(planet.miningBonus[key])} por tick</span>)}
+                <span>Viagem −{planet.travelReduction} ticks</span></p>
+              </details>
+            </div>
+            {error && <div className="error" role="alert">{error}</div>}
+            {treeMode ? <TechnologyMap view={view} labels={CAT_LABELS} branches={branches} available={available} busy={shipBusy} upgrade={doUpgrade}/> : <>
             <div className="research-branches" role="group" aria-label="Áreas de tecnologia">
               {["",...branches].map(cat=>{
                 const entries=view.tech.filter(t=>!cat || t.category===cat);
@@ -1158,7 +1177,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
             {techFilter==="ready" && !chosenTech.some(available) && <p>Nenhuma tecnologia pode ser iniciada agora.</p>}
             {techFilter==="pending" && chosenTech.every(t=>t.maxed) && <p>Todas as tecnologias estão no nível máximo.</p>}
             {renderTechTree()}
-            {error && <div className="error">{error}</div>}
+            </>}
           </>
         )}
 

@@ -1,0 +1,89 @@
+import { useState } from "react";
+import type { PlanetView, TechItem } from "../api";
+import { BUILDING_ART } from "../buildingArt";
+import { TECH_ICON } from "../techIcons";
+
+type Props = {
+  view: PlanetView;
+  labels: Record<string,string>;
+  branches: string[];
+  available: (t:TechItem)=>boolean;
+  busy: string|null;
+  upgrade: (key:string)=>void;
+};
+
+const fmt=(v:number)=>v.toLocaleString("pt-BR");
+const normalize=(s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+
+export function TechnologyMap({view,labels,branches,available,busy,upgrade}:Props) {
+  const [selected,select]=useState("");
+  const [query,search]=useState("");
+  const {tech,queue,planet}=view;
+  const running=(t:TechItem)=>queue.find(q=>q.kind==="tech" && q.key===t.key);
+  const matches=(t:TechItem)=>normalize(t.name+" "+labels[t.category]+" "+t.desc).includes(normalize(query.trim()));
+  const results=tech.filter(matches);
+  const current=results.find(t=>t.key===selected) ?? results.find(available) ??
+    results.find(running) ?? results.find(t=>!t.maxed) ?? results[0];
+  const stage=(t:TechItem)=>t.maxed?"done":running(t)?"active":available(t)?"ready":"locked";
+  const status={done:"Concluída",active:"Em andamento",ready:"Disponível",locked:"Indisponível"};
+  function inspect(t:TechItem) {
+    const track=tech.filter(x=>x.category===t.category);
+    const index=track.indexOf(t);
+    const task=running(t);
+    const building=t.kind==="building";
+    const occupied=queue.some(q=>q.kind==="tech" && q.techKind===t.kind);
+    const previous=track[index-1], next=track[index+1];
+    const cost=t.cost;
+    return <article className="study-detail" aria-live="polite">
+      {BUILDING_ART.has(t.key) && <img src={"/art/buildings/"+t.key+".webp"} alt=""/>}
+      <div className="study-copy">
+        <small>{building?"Construção":"Pesquisa"} · Etapa {index+1} de {track.length}{t.max>1 && " · Nível "+t.level+"/"+t.max}</small>
+        <h3>{t.name}</h3>
+        <p>{t.desc}</p>
+        {!t.reqsMet && <p>Requer {t.requires.map(r=>r.name+(r.level>1?" nível "+r.level:"")).join(", ")}.</p>}
+        <div className="study-links">
+          {previous && <button onClick={()=>{search("");select(previous.key)}}>← {previous.name}</button>}
+          {next && <button onClick={()=>{search("");select(next.key)}}>{next.name} →</button>}
+        </div>
+      </div>
+      <div className="study-order">
+        {t.maxed ? <strong>✓ Concluída</strong> : task ? <strong>Em andamento · {task.ticksRemaining} ticks</strong> : <>
+          {cost && (["metalium","carbonum","plutonium"] as const).map(key=>cost[key]>0 &&
+            <div key={key}><span>{key}</span><b>{fmt(cost[key])}</b>
+              {cost[key]>planet.resources[key] && <small>Faltam {fmt(cost[key]-planet.resources[key])}</small>}
+            </div>)}
+          {occupied && t.reqsMet && <small>{building?"Construção":"Pesquisa"} em andamento na fila</small>}
+          <button disabled={!available(t) || busy!==null} onClick={()=>upgrade(t.key)}>
+            {busy===t.key?"Iniciando…":building?"Construir":"Pesquisar"} · {t.ticks} {t.ticks===1?"tick":"ticks"}
+          </button>
+        </>}
+      </div>
+    </article>;
+  }
+  return <section className="study-map" aria-label="Árvore de tecnologia">
+    <div className="study-toolbar">
+      <input type="search" aria-label="Buscar tecnologia" placeholder="Buscar tecnologia ou efeito" value={query} onChange={e=>search(e.target.value)}/>
+      <div className="study-legend">{Object.entries(status).map(([key,text])=><span key={key} data-step={key}>{text}</span>)}</div>
+    </div>
+    {!current && <p>Nenhuma tecnologia encontrada. <button onClick={()=>search("")}>Limpar busca</button></p>}
+    {branches.map(cat=>{
+      const items=tech.filter(t=>t.category===cat);
+      if(!items.some(matches)) return null;
+      return <section className="study-track" key={cat}>
+        <div className="study-line">
+          <h2>{labels[cat]} <small>{items.filter(t=>t.maxed).length} / {items.length}</small></h2>
+          <div className="study-nodes" role="group" aria-label={labels[cat]}>
+            {items.map((t,i)=>{
+              const label=(i+1)+". "+t.name+" · "+status[stage(t)];
+              return <button key={t.key} data-step={stage(t)} aria-label={label} title={label}
+                aria-pressed={current?.key===t.key} disabled={!matches(t)} onClick={()=>select(t.key)}>
+                {TECH_ICON[t.key]?<i style={{maskImage:"url("+TECH_ICON[t.key]+")"}}/>:i+1}
+              </button>;
+            })}
+          </div>
+        </div>
+        {current?.category===cat && inspect(current)}
+      </section>;
+    })}
+  </section>;
+}
