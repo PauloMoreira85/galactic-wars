@@ -1,0 +1,101 @@
+import { useState } from "react";
+import type { api } from "../api";
+import { CoordLink } from "../components/CoordLink";
+import { ShipIcon } from "../components/ShipIcon";
+import { shipLabel } from "../shipClass";
+import "./battle-reports.css";
+
+type Report = Awaited<ReturnType<typeof api.combat>>;
+type Rows = Report["detail"]["attacker"];
+const fmt = (n:number)=>n.toLocaleString("pt-BR");
+const remaining = (r:Rows[number])=>Math.max(0,r.before-r.lost);
+
+function totals(rows:Rows) {
+  return rows.reduce((total,r)=>({
+    initial:total.initial+r.before, lost:total.lost+r.lost,
+    left:total.left+remaining(r), pem:total.pem+(r.pem??0),
+  }),{initial:0,lost:0,left:0,pem:0});
+}
+
+export function BattleSummary({report}:{report:Report}) {
+  const d=report.detail;
+  const attacking=report.iAmAttacker && !d.allyDefense;
+  const sides=[
+    {name:"Ataque",rows:d.attacker,own:attacking},
+    {name:"Defesa",rows:d.defender,own:!attacking},
+  ];
+  const [side,select]=useState(d.yourSide ? 2 : attacking ? 0 : 1);
+  const [onlyLost,filter]=useState(false);
+  const rows=side===2 ? d.yourSide??[] : sides[side].rows;
+  const visible=rows.filter(r=>!onlyLost || r.lost>0).sort((a,b)=>b.before-a.before);
+  const sum=totals(rows);
+  const planet=d.allyDefense?d.defendedName:report.defenderName;
+  const coord=d.allyDefense?d.defendedCoords:report.defenderCoords;
+  const loot=attacking?d.captured:d.capturedByRes??d.captured;
+  return <section className="battle-summary">
+    <header className="battle-banner">
+      <div>
+        <small>Tick #{report.tick} · {d.allyDefense?"Defesa aliada":attacking?"Ataque":"Defesa"}</small>
+        <h2>Órbita de {planet || "planeta aliado"}</h2>
+        {coord && <CoordLink c={coord}/>}
+      </div>
+      {loot && <div className="battle-loot">
+        <small>{attacking?"Sua captura":d.capturedByRes?"Roids retirados do planeta":"Captura registrada"}</small>
+        <strong>{fmt(loot.metalium+loot.carbonum+loot.plutonium)} roids</strong>
+        <div><span>Metalium <b>{fmt(loot.metalium)}</b></span><span>Carbonum <b>{fmt(loot.carbonum)}</b></span><span>Plutonium <b>{fmt(loot.plutonium)}</b></span></div>
+      </div>}
+    </header>
+    <div className="battle-comparison">
+      {sides.map(({name,rows,own},i)=>{
+        const n=totals(rows);
+        const lead=[...rows].sort((a,b)=>b.before-a.before)[0];
+        return <article key={name}>
+          <header>
+            <div><small>{name}{own?" · Seu lado":""}</small>
+              <strong>{fmt(n.initial)} naves</strong></div>
+            {lead && <ShipIcon name={lead.name} size={60}/>}
+          </header>
+          <div className="battle-bar" aria-hidden="true">
+            <i style={{width:(n.initial?100*n.left/n.initial:0)+"%"}}/>
+            <i style={{width:(n.initial?100*n.lost/n.initial:0)+"%"}}/>
+          </div>
+          <dl><div><dt>Perdidas</dt><dd className="loss">{fmt(n.lost)}</dd></div>
+            <div><dt>Sobreviventes</dt><dd className="alive">{fmt(n.left)}</dd></div></dl>
+          <div className="battle-parties">
+            {i===0 ? d.attackers?.length ? d.attackers.map((a,j)=>
+              <div key={j}>{a.name} {a.coords && <CoordLink c={a.coords}/>} · {fmt(a.ships)}</div>)
+              : d.allyDefense ? "Atacante não informado" : report.attackerName :
+              d.defenders?.length ? d.defenders.map((a,j)=>
+                <div key={j}>{a.name} {a.coords && <CoordLink c={a.coords}/>} · {fmt(a.ships)}</div>)
+                : planet}
+          </div>
+        </article>;
+      })}
+    </div>
+    <section className="battle-manifest">
+      <header>
+        <h3>Naves participantes</h3>
+        <label><input type="checkbox" checked={onlyLost} onChange={e=>filter(e.target.checked)}/> Só modelos com perdas</label>
+      </header>
+      <div className="battle-filters" role="group" aria-label="Naves por participante">
+        {[...sides.map(s=>s.name),...(d.yourSide?["Suas naves"]:[])].map((name,i)=>
+          <button key={name} aria-pressed={side===i} onClick={()=>select(i)}>{name}</button>)}
+      </div>
+      {!d.yourSide && <p>Este relatório não separa sua frota das demais naves do seu lado.</p>}
+      <div className="battle-models">
+        {visible.map(r=><article key={r.name}>
+          <header><ShipIcon name={r.name} size={52}/><div><b>{shipLabel(r.name)}</b><small>{fmt(r.before)} no início</small></div></header>
+          <dl>
+            <div><dt>Perdidas</dt><dd className="loss">{fmt(r.lost)}</dd></div>
+            <div><dt>Sobreviventes</dt><dd className="alive">{fmt(remaining(r))}</dd></div>
+            <div><dt>PEM</dt><dd>{fmt(r.pem??0)}</dd></div>
+          </dl>
+          {!!r.assim && <small>Assimiladas entre as perdas · {fmt(r.assim)}</small>}
+        </article>)}
+      </div>
+      {!visible.length && <p>{onlyLost?"Nenhuma perda neste grupo.":"Nenhuma nave registrada."}</p>}
+      <p>Total do grupo · {fmt(sum.initial)} no início · {fmt(sum.lost)} perdidas · {fmt(sum.left)} sobreviventes · {fmt(sum.pem)} atingidas por PEM</p>
+      <small>Sobreviventes incluem naves paralisadas que não foram perdidas. PEM indica quantas foram atingidas, inclusive as perdidas depois.</small>
+    </section>
+  </section>;
+}

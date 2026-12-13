@@ -9,6 +9,9 @@ import { CombatChart } from "../components/CombatChart";
 import { CombatStats } from "../components/CombatStats";
 import { pickCombatVideo } from "../components/combatVideo";
 
+import { BattleSummary } from "./BattleSummary";
+
+const roles={all:"Todos",attacker:"Ataque",defender:"Defesa","defense-sent":"Defendi","defense-received":"Recebi defesa"};
 const BattleReplay = lazy(()=>import("../components/BattleReplay"));
 
 function fmt(n: number) {
@@ -22,10 +25,22 @@ export function Combats() {
   const [replay,setReplay] = useState(false);
   const [loading, setLoading] = useState(false);
 
+  const [loaded,setLoaded]=useState(false);
+  const [listError,setListError]=useState(false);
+  const [failure,setFailure]=useState("");
+  const [role,setRole]=useState("all");
+  const [query,setQuery]=useState("");
+  const offset=useRef(0);
+  function back(){
+    setDetail(null);
+    requestAnimationFrame(()=>window.scrollTo(0,offset.current));
+  }
+
   async function load() {
     try {
       setList((await api.combats()).combats);
-    } catch {}
+      setLoaded(true);setListError(false);
+    } catch {setListError(true);}
   }
   useEffect(() => {
     load();
@@ -34,10 +49,12 @@ export function Combats() {
   }, []);
 
   async function open(id: string) {
-    setLoading(true);
+    setLoading(true);setFailure("");
+    offset.current=window.scrollY;
     try {
       setDetail(await api.combat(id));
-    } catch {} finally {
+      window.scrollTo(0,0);
+    } catch {setFailure("Não foi possível abrir o relatório. Selecione o registro para tentar novamente.");} finally {
       setLoading(false);
     }
   }
@@ -51,9 +68,9 @@ export function Combats() {
       const iAmSender = detail.iAmAttacker; // "atacante" aqui = quem mandou a defesa
       return (
         <>
-          <button className="link" onClick={() => setDetail(null)}>← voltar aos combates</button>
+          <button className="battle-back" onClick={back}>‹ Voltar aos combates</button>
           <div className="panel" style={{ marginTop: 10 }}>
-            <h2>🛡️ Relatório de Defesa</h2>
+            <h2>Guarnição · Tick #{detail.tick}</h2>
             <Route3D from={detail.attackerCoords} to={detail.defenderCoords} attack={false}
               label={`Tick #${detail.tick}`} models={ships.map(s => s.name)} count={ships.reduce((n,s) => n+s.before,0)} />
             <div className="cost">
@@ -69,7 +86,7 @@ export function Combats() {
                 <table>
                   <thead><tr><th>Nave</th><th>Quantidade</th></tr></thead>
                   <tbody>
-                    {ships.map((r) => <tr key={r.name}><td className="fg-name"><ShipName name={r.name} /></td><td>{fmt(r.survivors || r.before)}</td></tr>)}
+                    {ships.map((r) => <tr key={r.name}><td className="fg-name"><ShipName size={44} name={r.name} /></td><td>{fmt(r.survivors ?? r.before)}</td></tr>)}
                   </tbody>
                 </table>
               </div>
@@ -107,24 +124,26 @@ export function Combats() {
     // Vídeo cinematográfico do combate (mostra a raça vencedora em ação).
     // No ally-defense você é DEFENSOR (iAmAtk vem true no registro, mas é falso aqui).
     const iAmAtkReal = d.allyDefense ? false : iAmAtk;
-    const atkLostTot = d.attacker.reduce((s, r) => s + r.lost + r.pem, 0);
-    const defLostTot = d.defender.reduce((s, r) => s + r.lost + r.pem, 0);
+    const atkLostTot = d.attacker.reduce((s, r) => s + r.lost, 0);
+    const defLostTot = d.defender.reduce((s, r) => s + r.lost, 0);
     const myLostTot = iAmAtkReal ? atkLostTot : defLostTot;
     const oppLostTot = iAmAtkReal ? defLostTot : atkLostTot;
     const videoSrc = pickCombatVideo(iAmAtkReal, d.attackerRace, d.defenderRace, myLostTot, oppLostTot);
 
     return (
       <>
-        <button className="link" onClick={() => setDetail(null)}>← voltar aos combates</button>
+        <button className="battle-back" onClick={back}>‹ Voltar aos combates</button>
+        <BattleSummary report={detail}/>
         {videoSrc && (
-          <div className="panel" style={{ marginTop: 10, padding: 0, overflow: "hidden" }}>
-            <video src={videoSrc} autoPlay loop muted playsInline
+          <details className="battle-expand">
+            <summary>Vídeo ilustrativo</summary>
+            <video src={videoSrc} controls preload="none" muted playsInline
               style={{ width: "100%", display: "block", borderRadius: 12 }}
-              onError={(e) => { (e.currentTarget.closest(".panel") as HTMLElement)?.style.setProperty("display", "none"); }} />
-          </div>
+              onError={(e) => { (e.currentTarget.closest(".battle-expand") as HTMLElement)?.style.setProperty("display", "none"); }} />
+          </details>
         )}
-        <div className="panel" style={{ marginTop: 10 }}>
-          <h2>{d.allyDefense ? "🛡️ Relatório de Defesa (combate)" : "Relatório de Combate"}</h2>
+        <details className="battle-expand">
+          <summary>Visualização 3D e detalhes da operação</summary>
           {d.log && d.log.length>0 && <>
             <button className="route-open" onClick={()=>{setReplay(true);dialog.current?.showModal();}}>Combate 3D</button>
             <dialog className="route-dialog" aria-label="Combate orbital" ref={dialog} onClose={()=>setReplay(false)}>
@@ -167,12 +186,12 @@ export function Combats() {
           {((d.attackers?.length ?? 0) > 1 || (d.defenders?.length ?? 0) > 1) && (
             <div style={{ display: "flex", gap: 24, flexWrap: "wrap", marginTop: 10, borderTop: "1px solid var(--border)", paddingTop: 10 }}>
               <div>
-                <div className="roid-count">⚔️ Atacantes ({d.attackers!.length})</div>
-                {d.attackers!.map((a, i) => <div key={i}><b style={{ color: "var(--danger)" }}>{a.name}</b>{a.coords ? <span className="roid-count"> (<CoordLink c={a.coords} />)</span> : null} <span className="roid-count">{fmt(a.ships)} naves</span></div>)}
+                <div className="roid-count">⚔️ Atacantes ({d.attackers?.length ?? 0})</div>
+                {d.attackers?.map((a, i) => <div key={i}><b style={{ color: "var(--danger)" }}>{a.name}</b>{a.coords ? <span className="roid-count"> (<CoordLink c={a.coords} />)</span> : null} <span className="roid-count">{fmt(a.ships)} naves</span></div>)}
               </div>
               <div>
-                <div className="roid-count">🛡️ Defensores ({d.defenders!.length})</div>
-                {d.defenders!.map((x, i) => {
+                <div className="roid-count">🛡️ Defensores ({d.defenders?.length ?? 0})</div>
+                {d.defenders?.map((x, i) => {
                   // No ally-defense o backend marca `you` no planeta defendido (errado p/ quem
                   // mandou reforço). "Você" é sempre o dono do relatório = detail.defenderName.
                   const isYou = d.allyDefense ? x.name === detail.defenderName : x.you;
@@ -248,9 +267,10 @@ export function Combats() {
               )}
             </div>
           )}
-        </div>
+        </details>
 
-        <div className="panel">
+        <details className="battle-expand">
+          <summary>Comparar todos os modelos lado a lado</summary>
           <div style={{ overflowX: "auto" }}>
             <table className="fleet-grid">
               <thead>
@@ -258,7 +278,7 @@ export function Combats() {
                   <th rowSpan={2}>Nave</th>
                   <th colSpan={3} style={youDef}>🛡️ Defendendo{d.allyDefense ? " (você + aliados)" : ""}</th>
                   <th colSpan={3} style={youAtk}>⚔️ Atacando</th>
-                  <th colSpan={3}>⭐ Suas naves</th>
+                  <th colSpan={3}>{d.yourSide?"Suas naves":"Seu lado"}</th>
                 </tr>
                 <tr>
                   <th style={youDef}>Total</th><th style={youDef}>Perdidas</th><th style={youDef}>PEM</th>
@@ -287,19 +307,19 @@ export function Combats() {
             </table>
           </div>
           <div className="roid-count" style={{ marginTop: 6, fontSize: 11, opacity: 0.8 }}>
-            Perdidas = total abatidas (entre parênteses, quantas o inimigo assimilou). PEM = paralisadas. "Suas naves" = só a sua frota (não o lado inteiro com aliados). O rodapé soma o total de naves de cada lado.
+            As perdas incluem as naves assimiladas pelo inimigo, indicadas entre parênteses. PEM mostra as naves atingidas.
           </div>
-        </div>
+        </details>
 
-        <div className="panel">
-          <h2>Asteroides</h2>
+        <details className="battle-expand">
+          <summary>Asteroides e captura</summary>
           {(() => {
             // Total = roids do alvo antes do saque; Perdidos = TOTAL que saiu do alvo
             // (todos os atacantes, = capturedByRes); Sua captura = a PARCELA que VOCÊ
             // embolsou (cap). Antes "Perdidos" mostrava sua parcela (ficava = Sua captura).
             const tot = d.targetRoidsByRes ?? { metalium: 0, carbonum: 0, plutonium: 0 };
             const perdidos = d.capturedByRes ?? cap; // total perdido pelo alvo (fallback p/ relatórios antigos)
-            const minha = iAmAtk ? cap : { metalium: 0, carbonum: 0, plutonium: 0 };
+            const minha = iAmAtkReal ? cap : { metalium: 0, carbonum: 0, plutonium: 0 };
             const linha = (label: string, dot: string, total: number, perd: number, capMine: number) => (
               <tr>
                 <td><span className={`dot ${dot}`} /> {label}</td>
@@ -319,7 +339,7 @@ export function Combats() {
               </table>
             );
           })()}
-          {!(cap.metalium || cap.carbonum || cap.plutonium) && <div className="roid-count" style={{ marginTop: 6 }}>Nenhum roid capturado neste combate.</div>}
+          {!Object.values(d.capturedByRes ?? cap).some(Boolean) && <div className="roid-count" style={{ marginTop: 6 }}>Nenhum roid capturado neste combate.</div>}
 
           {d.raid && (
             <div style={{ marginTop: 10 }}>
@@ -359,10 +379,11 @@ export function Combats() {
               </div>
             </div>
           )}
-        </div>
+        </details>
 
         {d.log && d.log.length > 0 && (
-          <>
+          <details className="battle-expand">
+          <summary>Estatísticas e registro de combate</summary>
           <CombatStats log={d.log} />
 
           <div className="panel">
@@ -395,60 +416,51 @@ export function Combats() {
               </div>
             ))}
           </div>
-          </>
+          </details>
         )}
       </>
     );
   }
 
+  const results=list.filter(c=>(role==="all" || c.role===role) &&
+    [c.opponent,c.opponentCommander,c.opponentCoords,"#"+c.tick].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
+  const battles=results.filter(c=>c.role==="attacker" || c.role==="defender");
   return (
-    <div className="panel">
-      <h2>Combates — relatórios de batalha</h2>
-      {loading && <div className="roid-count">Carregando...</div>}
-      {list.length === 0 ? (
-        <div className="roid-count">Nenhum combate ainda. Envie uma frota de ataque a outro sistema!</div>
-      ) : (
-        <>
-        <div className="roid-count" style={{ marginBottom: 6, fontSize: 12 }}>👆 Toque numa linha pra abrir o relatório do combate.</div>
-        <div style={{ overflowX: "auto" }}>
-        <table>
-          <thead>
-            <tr><th>Tick</th><th>Papel</th><th>Oponente</th><th>Perdi</th><th className="hide-sm">Inimigo perdeu</th><th className="hide-sm">Captura (M/C/P)</th><th></th></tr>
-          </thead>
-          <tbody>
-            {list.map((c) => {
-              return (
-              <tr key={c.id} onClick={() => open(c.id)}
-                  style={{ cursor: "pointer" }}
-                  title="ver relatório">
-                <td className="rank-num">#{c.tick}</td>
-                <td>{
-                  c.role === "attacker" ? "⚔️ ataque" :
-                  c.role === "defender" ? "🛡️ defesa" :
-                  c.role === "defense-sent" ? "🛡️ defendi" :
-                  c.role === "defense-received" ? "🛡️ fui defendido" : "🛡️ defesa"
-                }</td>
-                {/* Oponente = nome + coord (sempre visível, até no celular). */}
-                <td>
-                  <PlanetTag planet={c.opponent} commander={c.opponentCommander} bold />
-                  {c.opponentCoords && (
-                    <span className="roid-count" style={{ display: "block", fontSize: 11 }} onClick={(e) => e.stopPropagation()}>
-                      <CoordLink c={c.opponentCoords} />
-                    </span>
-                  )}
-                </td>
-                <td style={{ color: c.myLost > 0 ? "var(--danger)" : undefined }}>{fmt(c.myLost)}</td>
-                <td className="hide-sm" style={{ color: c.oppLost > 0 ? "var(--carbonum)" : undefined }}>{fmt(c.oppLost)}</td>
-                <td className="hide-sm roid-count">{fmt(c.captured.metalium)}/{fmt(c.captured.carbonum)}/{fmt(c.captured.plutonium)}</td>
-                <td><button onClick={(e) => { e.stopPropagation(); open(c.id); }}>ver</button></td>
-              </tr>
-              );
-            })}
-          </tbody>
-        </table>
+    <section className="battle-inbox">
+      <div className="battle-counter">
+        <div><small>Registros</small><strong>{fmt(results.length)}</strong></div>
+        <div><small>Combates</small><strong>{fmt(battles.length)}</strong></div>
+        <div><small>Guarnições</small><strong>{fmt(results.length-battles.length)}</strong></div>
+      </div>
+      <div className="battle-toolbar">
+        <div className="battle-filters" role="group" aria-label="Filtrar por participação">
+          {Object.entries(roles).map(([id,title])=><button key={id} aria-pressed={role===id} onClick={()=>setRole(id)}>{title}</button>)}
         </div>
-        </>
-      )}
-    </div>
+        <input type="search" aria-label="Buscar combates" placeholder="Planeta, líder, coordenada ou tick" value={query} onChange={e=>setQuery(e.target.value)}/>
+      </div>
+      {listError && <div role="alert">Falha ao atualizar os registros. <button onClick={load}>Tentar novamente</button></div>}
+      {failure && <div role="alert">{failure}</div>}
+      {loading && <div role="status">Abrindo relatório…</div>}
+      {!loaded && !listError && <p role="status">Consultando registros…</p>}
+      {loaded && !results.length && <p>{list.length?"Nenhum registro corresponde aos filtros.":"Você ainda não tem registros de combate."}</p>}
+      <div className="battle-list">
+        {results.map(c=>{
+          const guard=c.role==="defense-sent" || c.role==="defense-received";
+          const cap=c.captured;
+          return <article key={c.id} data-role={c.role} onClick={()=>{if(!loading)void open(c.id);}}>
+            <div className="battle-kind"><small>Tick #{c.tick}</small><b>{roles[c.role]}</b></div>
+            <div className="battle-contact"><PlanetTag planet={c.opponent} commander={c.opponentCommander} bold/>
+              {c.opponentCoords && <span onClick={e=>e.stopPropagation()}><CoordLink c={c.opponentCoords}/></span>}
+            </div>
+            {guard ? <span className="battle-quiet">Guarnição sem ataque</span> : <>
+              <div className="battle-home"><small>Perdas do nosso lado</small><b className="loss">{fmt(c.myLost)}</b></div>
+              <div className="battle-rival"><small>Perdas rivais</small><b>{fmt(c.oppLost)}</b></div>
+              <div className="battle-haul"><small>Roids M / C / P</small><b>{fmt(cap.metalium)} / {fmt(cap.carbonum)} / {fmt(cap.plutonium)}</b></div>
+            </>}
+            <button disabled={loading} aria-label={"Abrir relatório de "+c.opponent+" no tick "+c.tick}>Abrir ›</button>
+          </article>;
+        })}
+      </div>
+    </section>
   );
 }

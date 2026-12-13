@@ -1,0 +1,110 @@
+.sec-combates :is(.battle-inbox,.battle-summary) {
+  container:battle / inline-size; font:14px/1.45 system-ui; font-variant-numeric:tabular-nums;
+  color:var(--deck-ink); overflow-wrap:anywhere;
+}
+.sec-combates :is(.battle-banner,.battle-counter) {
+  display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;
+  color:#ecf5ff; background:linear-gradient(100deg,#041120ed,#07192aa1),url(/art/galaxies/deep-field.webp) center/cover;
+  border:1px solid #2a435b; padding:22px; border-radius:12px; margin:14px 0;
+}
+.battle-counter>div { flex:1; padding-left:12px; border-left:2px solid #67d9cc; }
+.battle-counter>div:nth-child(2) { border-color:#ffad89; }
+.battle-counter>div:last-child { border-color:#90baff; }
+.sec-combates :is(.battle-inbox,.battle-summary) small { display:block; font:550 12px/1.5 system-ui; color:var(--deck-muted); }
+.sec-combates :is(.battle-banner,.battle-counter) small { color:#bcd1e3; }
+.battle-counter strong,.battle-loot strong { display:block; font:700 24px system-ui; }
+.battle-toolbar,.battle-filters,.battle-manifest header,.battle-comparison header,.battle-loot>div {
+  display:flex; gap:10px; flex-wrap:wrap; justify-content:space-between; align-items:center;
+}
+.battle-toolbar { margin-bottom:14px; }
+.battle-filters { gap:5px; justify-content:start; }
+.command-ui .sec-combates :is(.battle-inbox,.battle-summary,.battle-back) button,
+.command-ui .sec-combates .battle-back {
+  background:var(--deck-panel); border:1px solid var(--deck-line); color:var(--deck-ink);
+  margin:0; padding:8px 12px; font:600 13px system-ui; text-transform:none; box-shadow:none;
+  border-radius:7px; min-height:38px;
+}
+.command-ui .sec-combates .battle-filters button[aria-pressed=true] { background:var(--deck-accent); color:var(--deck-bg); }
+.command-ui .sec-combates .battle-toolbar input {
+  width:min(100%,335px); margin:0; border:1px solid var(--deck-line); color:var(--deck-ink);
+  background:var(--deck-panel); padding:10px; font:14px system-ui; border-radius:8px;
+}
+.battle-list,.battle-manifest,.battle-expand,.battle-comparison article {
+  background:var(--deck-panel); border:1px solid var(--deck-line); border-radius:10px; min-width:0;
+}
+.battle-list:empty { display:none; }
+.battle-list article {
+  display:grid; grid-template-columns:1fr 1.55fr 1fr 1fr 1.25fr auto;
+  grid-template-areas:"kind name mine rival haul open"; gap:12px; align-items:center;
+  padding:14px; cursor:pointer;
+}
+.battle-list article+article { border-top:1px solid var(--deck-line); }
+.battle-list article:is(:hover,:focus-within) { background:color-mix(in srgb,var(--deck-accent) 7%,transparent); }
+.battle-kind { grid-area:kind; color:var(--deck-accent); }
+.battle-list [data-role=attacker] .battle-kind { color:var(--deck-gold); }
+.battle-contact { grid-area:name; }
+.battle-contact>span { display:block; }
+.battle-home { grid-area:mine; }
+.battle-rival { grid-area:rival; }
+.battle-haul { grid-area:haul; }
+.battle-quiet { grid-column:mine-start / haul-end; color:var(--deck-muted); }
+.battle-list button { grid-area:open; }
+.sec-combates .battle-list article button { color:var(--deck-accent); }
+.sec-combates .loss { color:var(--danger); }
+.sec-combates .alive { color:var(--deck-accent); }
+.sec-combates .battle-banner h2 { font:700 clamp(22px,3cqw,34px)/1.3 system-ui; margin:4px 0; color:white; }
+.battle-banner .coord-link { color:#92e4ff; }
+.battle-loot>div { font-size:12px; color:#bad3ec; margin-top:6px; justify-content:start; }
+.battle-loot b { color:white; }
+.battle-comparison { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.battle-comparison article,.battle-manifest { padding:18px; }
+.battle-comparison header strong { font-size:21px; }
+.battle-summary header img { object-fit:contain!important; background:radial-gradient(#284b60,#081421)!important; }
+.battle-bar { height:6px; margin:12px 0; display:flex; background:var(--deck-line); border-radius:6px; overflow:hidden; }
+.battle-bar i { background:var(--deck-accent); }
+.battle-bar i+i { background:var(--danger); }
+.battle-summary dl { display:flex; margin:0; flex-wrap:wrap; gap:8px; justify-content:space-between; }
+.battle-summary dt { font-size:12px; color:var(--deck-muted); }
+.battle-summary dd { margin:0; font-size:17px; font-weight:650; }
+.battle-parties { border-top:1px solid var(--deck-line); padding-top:10px; margin-top:10px; font-size:13px; }
+.battle-manifest { margin:12px 0; }
+.battle-manifest h3 { margin:0; font:650 18px system-ui; }
+.battle-manifest label { display:flex; gap:6px; align-items:center; font-size:13px; cursor:pointer; }
+.battle-manifest input { width:17px; height:17px; margin:0; accent-color:var(--deck-accent); }
+.battle-manifest .battle-filters { margin-block:12px; }
+.battle-models { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,268px),1fr)); gap:9px; }
+.battle-models article { background:var(--deck-bg); padding:12px; border:1px solid var(--deck-line); border-radius:8px; }
+.battle-models header { justify-content:start; margin-bottom:10px; }
+.battle-manifest p { margin:12px 0 3px; }
+.battle-expand { margin:12px 0; padding:12px 16px; }
+.battle-expand summary { color:var(--deck-accent); cursor:pointer; font-weight:600; }
+.battle-expand[open] summary { margin-bottom:12px; }
+.battle-expand .fleet-grid { min-width:810px; }
+.sec-combates .battle-inbox [role=alert] { padding:12px; color:var(--danger); }
+@container battle (max-width:850px) {
+  .battle-list article {
+    grid-template-columns:1fr 1fr 1.1fr; gap:12px 6px;
+    grid-template-areas:"kind name open" "mine rival haul";
+  }
+  .battle-list button { justify-self:end; }
+  .battle-quiet { font-size:12px; }
+}
+@container battle (max-width:540px) {
+  .sec-combates :is(.battle-banner,.battle-counter) { padding:12px; gap:6px; }
+  .battle-counter>div { padding-left:6px; }
+  .battle-counter strong { font-size:20px; }
+  .battle-comparison { gap:6px; }
+  .battle-comparison article,.battle-manifest,.battle-list article { padding:10px; }
+  .battle-comparison header { flex-direction:column-reverse; align-items:start; gap:4px; }
+  .battle-comparison header strong { font-size:15px; }
+  .battle-comparison dl { display:grid; }
+  .battle-comparison dd { font-size:15px; }
+  .battle-parties,.battle-list article { font-size:12px; }
+  .battle-list article { grid-template-columns:1fr 1fr 1fr; }
+  .battle-list .battle-contact { overflow-wrap:anywhere; }
+  .command-ui .sec-combates .battle-filters button { font-size:12px; padding:7px 9px; flex:auto; }
+  .sec-combates .battle-inbox small { font-size:11px; }
+  .battle-loot { width:100%; border-top:1px solid #365064; margin-top:6px; padding-top:8px; }
+  .battle-loot>div { gap:6px; }
+  .battle-loot b { display:block; }
+}
