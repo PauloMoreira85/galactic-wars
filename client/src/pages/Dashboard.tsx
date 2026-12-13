@@ -1124,12 +1124,27 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
           </>
         )}
 
-        {section === "naves" && (
+        {section === "naves" && (() => {
+          // Linha de produção paralisada por sabotagem (Blackout/Vírus Industrial):
+          // as naves na fila só retomam quando o congelamento acabar, e as novas que
+          // o jogador mandar construir também só começam depois. Mostramos isso aqui.
+          const freeze = view.sabotageEffects?.find((s) => s.kind === "prodfreeze");
+          return (
           <>
+            {freeze && (
+              <div className="panel" style={{ borderColor: "var(--danger)", background: "rgba(255,80,80,0.08)" }}>
+                <h2 style={{ color: "var(--danger)", margin: 0 }}>🏭🚫 Produção de naves sabotada</h2>
+                <div className="roid-count" style={{ marginTop: 6 }}>
+                  Sua linha de produção de naves está <b style={{ color: "#ffd9d9" }}>paralisada</b> por sabotagem (Blackout/Vírus Industrial).
+                  As naves na fila ficam <b>bloqueadas</b> e qualquer nave que você mandar construir agora <b>só começa</b> quando o congelamento acabar.
+                  <br />Volta a produzir em <b style={{ color: "var(--danger)" }}>{freeze.ticksRemaining}t</b>.
+                </div>
+              </div>
+            )}
             {/* Fila de produção no TOPO (pedido do lythorf). */}
             {view.queue.some((q) => q.kind === "ship") && (
-              <div className="panel" style={{ borderColor: "var(--accent)" }}>
-                <h2>🛠️ Em produção</h2>
+              <div className="panel" style={{ borderColor: freeze ? "var(--danger)" : "var(--accent)" }}>
+                <h2>🛠️ Em produção {freeze && <span style={{ color: "var(--danger)", fontSize: 13 }}>⏸️ sabotado</span>}</h2>
                 <ShipTimeline items={view.queue} />
                 {view.queue.filter((q) => q.kind === "ship").map((q) => (
                   <div className="roid-row" key={q.id} style={{ alignItems: "center" }}>
@@ -1137,7 +1152,11 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
                       {q.shipClass && <ShipIcon name={q.shipClass} size={36} />}
                       <div>
                         <b style={{ color: "#eafcff" }}>{q.quantity}x {q.shipClass ?? q.label}</b>
-                        <div className="roid-count">faltam <b style={{ color: "var(--accent)" }}>{q.ticksRemaining}t</b></div>
+                        {freeze ? (
+                          <div className="roid-count" style={{ color: "var(--danger)" }}>⏸️ sabotado — retoma em <b>{freeze.ticksRemaining}t</b>, conclui em <b>{q.ticksRemaining}t</b></div>
+                        ) : (
+                          <div className="roid-count">faltam <b style={{ color: "var(--accent)" }}>{q.ticksRemaining}t</b></div>
+                        )}
                       </div>
                     </div>
                     <button className="btn-danger" onClick={() => doCancel(q.id, q.label)} title="Cancelar — reembolso proporcional ao tempo que falta" style={{ padding: "2px 10px", fontSize: 11 }}>cancelar</button>
@@ -1222,7 +1241,8 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
               {error && <div className="error" style={{ marginTop: 12 }}>{error}</div>}
             </div>
           </>
-        )}
+          );
+        })()}
 
         {section === "missoes" && <Missoes />}
         {section === "enquetes" && <Enquetes />}

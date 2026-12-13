@@ -14,6 +14,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.8.0",
+    date: "2026-12-13",
+    title: "Fila de naves avisa quando a produção está sabotada",
+    changes: [
+      "Naves: ao sofrer Blackout ou Vírus Industrial, a aba Naves mostra um aviso \"🏭🚫 Produção sabotada\" com os ticks que faltam, e cada nave na fila fica marcada \"⏸️ sabotado\". A linha de produção fica bloqueada: as naves na fila e as próximas que você mandar construir só retomam quando o congelamento acabar.",
+    ],
+  },
+  {
     version: "1.7.0",
     date: "2026-12-13",
     title: "Atacar direto do Quadro de Ataque da aliança",
