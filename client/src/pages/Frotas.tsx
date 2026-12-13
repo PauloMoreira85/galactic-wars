@@ -184,7 +184,9 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
   const raceOf = (name: string) => view.units.find((x) => x.name === name)?.race ?? "";
   const [distributionId, setDistributionId] = useState("");
   const selectedFleet = fleets.find(f => f.id === distributionId) ?? fleets[0];
-  const baseTotal = view.units.reduce((total, unit) => total + unit.count, 0);
+  const [showAllBase, setShowAllBase] = useState(false);
+  const baseShips = view.units.filter(u => u.count > 0).sort((a, b) => b.count - a.count);
+  const baseTotal = baseShips.reduce((total, unit) => total + unit.count, 0);
   const totalCols = 2 + fleets.length; // Naves + Base + 1 por frota (colSpan do cabeçalho de raça)
   const nextCost = view.planet.nextFleetSlotCost;
 
@@ -211,14 +213,36 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
   return (
     <>
       <div className="ops-head fleet-navigation">
-        <span>{view.planet.fleetSlots} de 5 frotas · {fmt(baseTotal)} naves na base</span>
+        <span>{view.planet.fleetSlots} de 5 frotas</span>
         <div className="ops-switch">
           {fleets.length>0 && <button onClick={()=>jumpTo("fg-transferir")}>Transferir</button>}
           <button onClick={()=>jumpTo("fg-criar")}>Criar frota</button>
           <button className="ops-primary" onClick={()=>jumpTo("fg-enviar")}>Enviar frota</button>
         </div>
       </div>
-      {fleets.length>0 && <div className="fleet-overview">
+      <div className="fleet-overview">
+        <article className="fleet-reserve">
+          <header>
+            <span className="fleet-state">Base · {view.planet.coords}</span>
+            <strong>{fmt(baseTotal)} {baseTotal === 1 ? "nave" : "naves"}</strong>
+          </header>
+          {baseShips.length ? (
+            <ul id="base-ships">
+              {(showAllBase ? baseShips : baseShips.slice(0, 4)).map(unit => (
+                <li key={unit.name}>
+                  <ShipIcon name={unit.name} size={24} />
+                  <span>{unit.name}</span>
+                  <b>{fmt(unit.count)}</b>
+                </li>
+              ))}
+            </ul>
+          ) : <div className="roid-count">Nenhuma nave disponível na base.</div>}
+          {baseShips.length > 4 && (
+            <button type="button" aria-expanded={showAllBase} aria-controls="base-ships" onClick={() => setShowAllBase(!showAllBase)}>
+              {showAllBase ? "Mostrar menos" : `Ver todos os ${baseShips.length} modelos`}
+            </button>
+          )}
+        </article>
         {fleets.map(f=><article key={f.id} data-status={f.status}>
           <div className="fleet-state">{STATUS_LABEL[f.status]}</div>
           <h3>{f.name}</h3>
@@ -233,7 +257,7 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
             <Route3D from={f.origin} to={f.target} returning={f.status==="returning"} attack={f.mission==="attack"}
               count={f.totalShips} label={f.name} models={Object.keys(f.units).filter(k=>f.units[k]>0)}/>}
         </article>)}
-      </div>}
+      </div>
       <div className="panel">
         <h2>Distribuição de naves</h2>
         <details className="fleet-help">
