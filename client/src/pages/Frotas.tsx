@@ -300,8 +300,8 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
               <p className="roid-count">Toque no nome da frota para ver detalhes e mover naves.</p>
               <div className="fleet-scroll">
                 <table aria-label="Comparar naves da base e das frotas">
-                  <caption>Total de naves</caption>
                   <thead><tr>
+                    <th scope="col">Nave</th>
                     <th scope="col">Base</th>
                     {fleets.map(f=><th scope="col" key={f.id}>
                       <button onClick={()=>changeLayout(true, f.id)}>{f.name}</button>
@@ -309,21 +309,20 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
                   </tr></thead>
                   <tbody>
                     <tr className="fleet-sum">
+                      <th scope="row">Total de naves</th>
                       <td aria-label="Total na base">{fmt(baseTotal)}</td>
                       {fleets.map(f=><td key={f.id} aria-label={`Total da ${f.name}`}>{fmt(f.totalShips)}</td>)}
                     </tr>
-                    {shipNames.map(name=><Fragment key={name}>
-                      <tr><th colSpan={fleets.length+1}>
+                    {shipNames.map(name=><tr key={name}>
+                      <th scope="row">
                         <div className="fleet-model">
-                          <ShipIcon name={name} size={26}/>
+                          <ShipIcon name={name} size={22}/>
                           <span>{name} <small>{classeOf(name)}</small><small>Alvos · {alvosOf(name)}</small></span>
                         </div>
-                      </th></tr>
-                      <tr>
-                        <td>{fmt(baseOf(name))}</td>
-                        {fleets.map(f=><td key={f.id}>{fmt(f.units[name] ?? 0)}</td>)}
-                      </tr>
-                    </Fragment>)}
+                      </th>
+                      <td>{fmt(baseOf(name))}</td>
+                      {fleets.map(f=><td key={f.id}>{fmt(f.units[name] ?? 0)}</td>)}
+                    </tr>)}
                   </tbody>
                 </table>
               </div>

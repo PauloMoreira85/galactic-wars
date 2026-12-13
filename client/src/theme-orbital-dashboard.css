@@ -418,16 +418,24 @@
  .fleet-distribution[data-layout=compare]>.fleet-scroll { display:none; }
  .fleet-comparison { display:block; }
  .fleet-comparison table { width:100%; border-collapse:separate; border-spacing:0; font:600 13px system-ui; font-variant-numeric:tabular-nums; }
- .fleet-comparison caption { padding:6px 0; text-align:left; color:var(--deck-muted); }
  .command-ui .fleet-comparison :is(td,th) { padding:8px 3px; text-align:center; white-space:nowrap; font:inherit; letter-spacing:0; text-transform:none; }
  .command-ui .fleet-comparison thead th { padding:0 1px; background:var(--deck-bg); }
- .command-ui .fleet-comparison th button { padding:4px 2px; min-height:42px; max-width:100px; width:100%; white-space:normal; overflow-wrap:break-word; font:600 12px system-ui; margin:0; color:var(--deck-accent); background:transparent; border:0; }
+ .command-ui .fleet-comparison th button { padding:4px 2px; min-height:42px; min-width:40px; max-width:100px; width:100%; white-space:normal; overflow-wrap:break-word; font:600 12px system-ui; margin:0; color:var(--deck-accent); background:transparent; border:0; }
  .fleet-comparison .fleet-sum { color:var(--deck-gold); }
- .command-ui .fleet-comparison tr>:first-child:not([colspan]) { position:sticky; left:0; z-index:1; background:var(--deck-bg); color:var(--deck-accent); border-right:1px solid var(--deck-line); }
- .command-ui .fleet-comparison th[colspan] { background:var(--deck-bg); padding:0; text-align:left; }
- .fleet-model { display:flex; gap:8px; align-items:center; padding:8px; position:sticky; left:0; width:fit-content; max-width:calc(100vw - 64px); white-space:normal; font-size:15px; }
- .fleet-model small { color:var(--deck-muted); font:12px system-ui; }
+ .command-ui .fleet-comparison tr>th:first-child { position:sticky; left:0; z-index:1; background:var(--deck-bg); color:var(--deck-accent); border-right:1px solid var(--deck-line); padding:5px; text-align:left; }
+ .command-ui .fleet-comparison tr>:nth-child(2) { color:var(--deck-accent); background:color-mix(in srgb,var(--deck-accent) 6%,transparent); }
+ .fleet-model { display:flex; gap:5px; align-items:center; width:clamp(126px,35vw,210px); white-space:normal; font-size:13px; }
+ .fleet-model img { flex:none; }
+ .fleet-model small { color:var(--deck-muted); font:11px/1.25 system-ui; }
  .fleet-model small:last-child { display:block; }
+ .fleet-comparison .fleet-scroll { max-height:62dvh; }
+ .fleet-comparison thead { position:sticky; top:0; z-index:2; background:var(--deck-bg); }
+ @media(max-width:520px) {
+   .command-ui .fleet-comparison :is(td,th) { padding:4px 2px; font-size:12px; }
+   .command-ui .fleet-comparison th button { font-size:11px; padding:3px 1px; }
+   .fleet-model { width:126px; font-size:12px; }
+   .fleet-model small:first-child { white-space:nowrap; }
+ }
  .fleet-grid,.fleet-grid thead,.fleet-grid tbody { display:block; }
  .fleet-grid tr { display:grid; grid-template-columns:minmax(0,1fr) minmax(155px,1.7fr); align-items:stretch; }
  .fleet-grid [data-current=false],.fleet-grid th:nth-child(-n+2),.fleet-grid .fg-meta:not(.fleet-totals) td:nth-child(2) { display:none; }
