@@ -1,0 +1,27 @@
+.command-ui .command-world .command-buttons { flex-wrap:wrap; }
+.command-ui .command-world .command-buttons button { white-space:nowrap; }
+.command-ui .command-world .command-globe { right:0; top:50%; width:min(54%,740px); }
+.command-ui .command-world .command-info { min-height:clamp(340px,32vw,515px); display:flex; flex-direction:column; justify-content:center; }
+.orbit-summary { margin-top:10px; background:var(--deck-panel); border:1px solid var(--deck-line); border-radius:10px; overflow:hidden; }
+.orbit-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1px; background:var(--deck-line); }
+.command-ui .orbit-summary button { display:grid; gap:5px; text-align:left; margin:0; padding:14px 18px; color:var(--deck-ink); background:var(--deck-panel); border:0; border-radius:0; font:14px system-ui; min-width:0; overflow-wrap:anywhere; }
+.orbit-summary small { font:600 11px system-ui; color:var(--deck-muted); text-transform:uppercase; letter-spacing:.07em; }
+.command-ui .orbit-routes button { width:100%; align-items:center; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); border-top:1px solid var(--deck-line); }
+.orbit-routes b { color:var(--deck-accent); font-variant-numeric:tabular-nums; }
+.orbit-routes span:last-child { justify-self:end; color:var(--deck-muted); }
+.orbit-routes [data-alert=true] span:first-child { color:var(--danger); }
+.command-ui .orbit-summary button:hover { background:var(--deck-bg); }
+@media(max-width:760px) {
+ .command-ui .command-world .command-globe { width:min(94%,350px); right:50%; top:108px; transform:translate(50%,-50%); }
+ .command-ui .command-world:before { background:linear-gradient(0deg,#06111f 10%,#06111fef 46%,transparent 62%); }
+ .command-ui .command-world .command-info { width:100%; padding:200px 12px 14px; }
+ .command-ui .command-world h1 { max-width:100%; font-size:30px; margin:5px 0; }
+ .command-ui .command-world dl { margin:16px 0; }
+ .command-ui .command-world .command-buttons { gap:5px; }
+ .command-ui .command-world .command-buttons button { padding:10px 5px; }
+ .command-ui .orbit-summary button { font-size:12px; padding:10px 7px; }
+ .orbit-stats small { font-size:10px; letter-spacing:0; }
+ .command-ui .orbit-routes button { grid-template-columns:1fr auto; }
+ .orbit-routes b { grid-row:2; }
+ .orbit-routes span:last-child { grid-column:2; grid-row:1/3; }
+}

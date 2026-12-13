@@ -44,8 +44,10 @@ const ROLE_LABEL: Record<string, string> = { cg: "Comandante da Galáxia", mg: "
 export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: PlanetView; onChanged: () => void; onMessage?: (coords: string) => void; gotoCoords?: string }) {
   // Coordenadas do proprio planeta como ponto de partida da navegacao.
   const [g, s] = view.planet.coords.split(":").map(Number);
-  const [galaxy, setGalaxy] = useState(g || 1);
-  const [system, setSystem] = useState(s || 1);
+  const [initialSector,initialParallel] = (gotoCoords ?? "").split("#")[0].split(":").map(Number);
+  const [galaxy, setGalaxy] = useState(Number.isInteger(initialSector) && initialSector>0 ? initialSector : g || 1);
+  const [system, setSystem] = useState(Number.isInteger(initialParallel) && initialParallel>0 ? initialParallel : s || 1);
+  const lastJump = useRef(gotoCoords);
   const [snapshot, setData] = useState<Awaited<ReturnType<typeof api.galaxy>> | null>(null);
   const data = snapshot?.galaxy === galaxy && snapshot.system === system ? snapshot : null;
   const request = useRef(0);
@@ -95,7 +97,8 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
     const ns = Number.isFinite(ss) && ss >= 1 ? ss : system;
     if (ng !== galaxy) setGalaxy(ng);
     if (ns !== system) setSystem(ns);
-    if (ng === galaxy && ns === system) void loadSystem();
+    if (lastJump.current !== gotoCoords && ng === galaxy && ns === system) void loadSystem();
+    lastJump.current = gotoCoords;
   }, [gotoCoords]);
 
   useEffect(() => {
@@ -112,9 +115,18 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
   }, []);
   useEffect(() => { api.markSeen("galaxy"); }, []); // missão tutorial
   const [focus, setFocus] = useState<string>();
-  const [gview, setGalaxyView] = useState<GalaxyView>("universe");
+  const [gview, setGalaxyView] = useState<GalaxyView>(() =>
+    !gotoCoords ? "universe" : gotoCoords.includes("#3d#") ? "3d" : "list");
   const [mapError, setMapError] = useState(false);
-  const [lightMode, setLightMode] = useState(false);
+  const [lightMode, setLightMode] = useState(() => {
+    try { return sessionStorage.getItem("gw_light_galaxy") === "1"; } catch { return false; }
+  });
+  function rememberMap(light: boolean) {
+    try {
+      if (light) sessionStorage.setItem("gw_light_galaxy","1");
+      else sessionStorage.removeItem("gw_light_galaxy");
+    } catch {}
+  }
   const [mapAttempt, setMapAttempt] = useState(0);
   // React.lazy mantém a rejeição anterior até criar uma nova instância.
   const UniverseMap3D = useMemo(() => lazy(() => import("../components/UniverseMap3D")), [mapAttempt]);
@@ -128,6 +140,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
     return () => { active = false; };
   }, [gview, view.game?.tickNumber, mapAttempt]);
   function retryMap() {
+    rememberMap(false);
     setLightMode(false);
     setMapAttempt(n=>n+1);
   }
@@ -303,7 +316,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
             <button className="link" onClick={retryMap}>Tentar novamente</button>
           </div>}
           {!universe && !mapError && <div role="status">Carregando a galáxia…</div>}
-          {universe && (lightMode ? lightMap : <MapGuard key={mapAttempt} fallback={lightMap}>
+          {universe && (lightMode ? lightMap : <MapGuard key={mapAttempt} fallback={lightMap} onFailure={()=>rememberMap(true)}>
             <Suspense fallback={<div role="status">Carregando a galáxia 3D…</div>}>
               <UniverseMap3D galaxies={universe.galaxies} myCoord={myCoords} fleets={fleets}
                 tick={view.game?.tickNumber}
@@ -314,7 +327,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
                   setGalaxyView("3d");
                 }} />
             </Suspense>
-            <button className="link" onClick={()=>setLightMode(true)}>Usar mapa leve</button>
+            <button className="link" onClick={()=>{rememberMap(true);setLightMode(true);}}>Usar mapa leve</button>
           </MapGuard>)}
         </>}
 

@@ -2,7 +2,7 @@ import { Component, createRef, type ReactNode } from "react";
 import type { Gal } from "./UniverseMap3D";
 import { armPos } from "./universeGeometry";
 
-export class MapGuard extends Component<{children: ReactNode; fallback: ReactNode}, {failed:boolean}> {
+export class MapGuard extends Component<{children: ReactNode; fallback: ReactNode; onFailure?:()=>void}, {failed:boolean}> {
   state = {failed:false};
   private host = createRef<HTMLDivElement>();
   private timer?: number;
@@ -12,7 +12,10 @@ export class MapGuard extends Component<{children: ReactNode; fallback: ReactNod
     event.preventDefault();
     window.clearTimeout(this.timer);
     this.timer = window.setTimeout(() => {
-      if (this.host.current?.contains(canvas)) this.setState({failed:true});
+      if (this.host.current?.contains(canvas)) {
+        this.setState({failed:true});
+        this.props.onFailure?.();
+      }
     }, 2500);
   };
   private onRestore = () => window.clearTimeout(this.timer);
@@ -26,7 +29,10 @@ export class MapGuard extends Component<{children: ReactNode; fallback: ReactNod
     this.host.current?.removeEventListener("webglcontextrestored", this.onRestore, true);
   }
   static getDerivedStateFromError() { return {failed:true}; }
-  componentDidCatch(error: Error) { console.error("Falha ao exibir mapa 3D", error); }
+  componentDidCatch(error: Error) {
+    console.error("Falha ao exibir mapa 3D", error);
+    this.props.onFailure?.();
+  }
   render() { return <div ref={this.host}>{this.state.failed ? this.props.fallback : this.props.children}</div>; }
 }
 

@@ -1,5 +1,7 @@
 import { BUILDING_ART } from "../buildingArt";
 import { shipModels } from "../shipModels";
+import { MapGuard } from "../components/MapGuard";
+import { OrbitSummary, type Radar } from "../components/OrbitSummary";
 import { useEffect, useRef, useState, Fragment, lazy, Suspense } from "react";
 import { api, clearToken, IS_RUR, MAIN_URL, RUR_URL, CAMPANHA_URL, REFRESH_MS, type PlanetView, type Resource, type TechItem, type UnitItem } from "../api";
 import { CoordNavContext, CoordLink } from "../components/CoordLink";
@@ -319,6 +321,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
   const [contribErr, setContribErr] = useState("");
   const [zoom, setZoom] = useState<{ src: string; alt: string } | null>(null);
   const [alerts, setAlerts] = useState({ underAttack: false, incomingDefense: false, galaxyUnderAttack: false });
+  const [radar,setRadar] = useState<Radar | null>(null);
   const [unreadMsgs, setUnreadMsgs] = useState(0);
   const [newsUnread, setNewsUnread] = useState(0);
   const [chatUnread, setChatUnread] = useState(0);
@@ -371,12 +374,13 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
       try { setRanking((await api.ranking()).ranking); } catch {}
       try {
         const t = await api.traffic();
+        setRadar(t);
         setAlerts({
           underAttack: t.fleets.some((f) => f.toMe && !f.own && f.mission === "attack"),
           incomingDefense: t.fleets.some((f) => f.toMe && !f.own && f.mission === "transport"),
           galaxyUnderAttack: t.incomingAttacks > 0,
         });
-      } catch {}
+      } catch { setRadar(null); }
       try { setUnreadMsgs((await api.pmUnread()).unread); } catch {}
       try { const cu = await api.chatUnread(); setChatUnread(cu.unread); setChatByRoom(cu.byRoom ?? {}); } catch {}
     } catch (e: any) {
@@ -533,6 +537,9 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
   if (view.mustChooseRace) return <RaceChoiceScreen view={view} onChosen={refresh} onLogout={onLogout} />;
 
   const { planet, game } = view;
+  const shipyard = view.tech.find(t=>t.key==="estaleirosOrbitais")?.level ?? 0;
+  const producing = view.queue.some(q=>q.kind==="ship") && !view.sabotageEffects?.some(s=>s.kind==="prodfreeze");
+  const thumbnail = <img src={`/art/planets3d/thumbs/${planet.skin || "terra"}.webp`} alt=""/>;
 
   // Menu dinâmico: injeta os itens de CARGO (só pra quem ocupa) logo depois de
   // "Votação". Assim quem é CG vê "👑 Comandante", o ME vê "💰 Economia", etc.
@@ -874,10 +881,14 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
             )}
             <section className="command-world" aria-label="Visão geral do planeta">
               <div className="command-globe" aria-hidden="true">
-                <Suspense fallback={<img src={`/art/planets3d/thumbs/${planet.skin || "terra"}.webp`} alt=""/>}><CommandPlanet key={planet.skin} skin={planet.skin || "terra"}/></Suspense>
+                <MapGuard key={planet.skin} fallback={thumbnail}>
+                  <Suspense fallback={thumbnail}>
+                    <CommandPlanet skin={planet.skin || "terra"} shipyard={shipyard>0} producing={producing} units={view.units}/>
+                  </Suspense>
+                </MapGuard>
               </div>
               <div className="command-info">
-                <div className="command-location"><SymbolIcon name="galaxy"/> Sistema {planet.coords.split(":").slice(0,2).join(":")} · Slot {planet.coords.split(":")[2]}</div>
+                <div className="command-location"><SymbolIcon name="galaxy"/> Setor {planet.coords.split(":")[0]} · Paralelo {planet.coords.split(":")[1]} · Slot {planet.coords.split(":")[2]}</div>
                 <h1>{planet.name}</h1>
                 <div className="command-race">{view.race.name} <span> / </span> {planet.coords}</div>
                 <dl>
@@ -888,10 +899,13 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
                 </dl>
                 <div className="command-buttons">
                   <button onClick={()=>{setGalaxyGoto(planet.coords+"#3d#"+Date.now());setSection("galaxia");}}><SymbolIcon name="planet"/>Ver órbita 3D</button>
+                  <button onClick={()=>{setGalaxyGoto("");setSection("galaxia");}}><SymbolIcon name="galaxy"/>Galáxia</button>
                   <button onClick={()=>setSection("recursos")}><SymbolIcon name="trees/mineracao"/>Recursos</button>
                 </div>
               </div>
             </section>
+            <OrbitSummary view={view} radar={radar} shipyard={shipyard} producing={producing}
+              go={setSection} openOrbit={coord=>{setGalaxyGoto(coord+"#3d#"+Date.now());setSection("galaxia");}}/>
             <div className="command-heading">
               <h2>Operações</h2>
               <button onClick={()=>setSection("trafego")} className={alerts.underAttack || alerts.galaxyUnderAttack ? "threat":""}>
