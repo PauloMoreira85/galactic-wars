@@ -1,0 +1,382 @@
+/* ============================================================
+   Orbital Command — SKIN do shell do Dashboard (UI 02).
+   Reestiliza as classes JÁ EXISTENTES do Dashboard (.sidebar,
+   .menu-link, .status-header, .resource-bar, .content, mobile-bar,
+   bottom-nav) SEM tocar no JSX, roteamento, dados ou permissões.
+
+   Ativado só quando a raiz do Dashboard tem a classe .gw-dash-orbital.
+   Tudo aqui é cosmético. O tema antigo segue intacto se a classe sair.
+   Usa os tokens de theme-tokens.css (--gw-*) e os assets de
+   /art/ui/orbital/.
+   ============================================================ */
+
+.gw-dash-orbital {
+  --gw-ink: #d9e6eb;
+  --gw-muted: #8ca3ae;
+  --gw-line: rgba(67, 200, 216, 0.18);
+  background: var(--gw-orbital) url('/art/ui/orbital/backgrounds/orbital-field.webp') center/cover fixed;
+  color: var(--gw-ink);
+}
+
+/* ---- Sidebar ---- */
+.gw-dash-orbital .sidebar {
+  background: rgba(6, 13, 23, 0.98);
+  border-right: 1px solid var(--gw-line);
+}
+.gw-dash-orbital .sidebar-brand {
+  border-bottom: 1px solid var(--gw-line);
+}
+.gw-dash-orbital .menu-sep {
+  border-top: 1px solid var(--gw-line);
+  background: none;
+}
+.gw-dash-orbital .menu-link {
+  color: #9ab0bc;
+  border: 1px solid transparent;
+  border-left: 3px solid transparent;
+  border-radius: 3px;
+  background: none;
+  transition: background .12s, color .12s;
+}
+.gw-dash-orbital .menu-link:hover:not(:disabled) {
+  background: #122634;
+  color: var(--gw-ink);
+}
+.gw-dash-orbital .menu-link.active {
+  background: linear-gradient(90deg, #173944, rgba(18, 50, 60, 0.16));
+  border-color: rgba(67, 200, 216, 0.26);
+  border-left: 3px solid var(--gw-ambar);
+  color: #e6f5f7;
+}
+/* ícones do menu herdam o tom (âmbar quando ativo) */
+.gw-dash-orbital .menu-link.active .menu-icon { filter: saturate(1.1); }
+.gw-dash-orbital .menu-link.logout { color: var(--gw-tatico); }
+
+/* ---- Barra superior mobile ---- */
+.gw-dash-orbital .mobile-bar {
+  background: rgba(6, 13, 23, 0.96);
+  border-bottom: 1px solid var(--gw-line);
+}
+
+/* ---- Conteúdo ---- */
+.gw-dash-orbital .content { background: transparent; }
+.gw-dash-orbital .section-title {
+  font-family: Orbitron, 'Segoe UI', sans-serif;
+  letter-spacing: 0.035em;
+  color: #eafbff;
+}
+
+/* ---- Status header (cabeçalho do jogador) ---- */
+.gw-dash-orbital .status-header {
+  position: relative;
+  background: linear-gradient(145deg, rgba(18, 50, 60, 0.35), rgba(6, 13, 23, 0.90) 50%), rgba(9, 23, 34, 0.94);
+  border: 1px solid rgba(67, 200, 216, 0.18);
+}
+.gw-dash-orbital .status-header::before {
+  content: ''; position: absolute; inset: -1px;
+  border: 24px solid transparent;
+  border-image: url('/art/ui/orbital/frames/panel.svg') 24 stretch;
+  pointer-events: none; z-index: 1;
+}
+.gw-dash-orbital .sh-avatar { border: 1px solid var(--gw-border-strong) !important; }
+.gw-dash-orbital .sh-cell > span { color: var(--gw-muted); }
+.gw-dash-orbital .sh-cell > b { color: #eafbff; }
+
+/* ---- Barra de recursos ---- */
+.gw-dash-orbital .resource-bar {
+  background: rgba(6, 13, 23, 0.72);
+  border: 1px solid var(--gw-line);
+}
+.gw-dash-orbital .resbar-item { border-top: 2px solid rgba(67, 200, 216, 0.4); }
+.gw-dash-orbital .resbar-label { color: var(--gw-muted); }
+.gw-dash-orbital .resbar-value { color: #eafbff; font-variant-numeric: tabular-nums; }
+.gw-dash-orbital .resbar-prod { color: var(--gw-plasma); }
+.gw-dash-orbital .resbar-tick .resbar-value { color: var(--gw-ambar); }
+
+/* ---- Painéis genéricos do conteúdo (moldura holográfica) ---- */
+.gw-dash-orbital .content .panel {
+  position: relative;
+  background: linear-gradient(145deg, rgba(18, 50, 60, 0.30), rgba(6, 13, 23, 0.88) 55%), rgba(9, 23, 34, 0.92);
+  border: 1px solid rgba(67, 200, 216, 0.18);
+  isolation: isolate;
+}
+.gw-dash-orbital .content .panel > h2 {
+  font-family: Orbitron, 'Segoe UI', sans-serif;
+  color: #eafbff;
+}
+
+/* ---- Bottom-nav mobile ---- */
+.gw-dash-orbital .bottom-nav {
+  background: rgba(6, 13, 23, 0.98);
+  border-top: 1px solid var(--gw-line);
+}
+.gw-dash-orbital .bn-item.active { color: var(--gw-ambar); }
+.gw-dash-orbital .bn-item.active .bn-icon-img { filter: saturate(1.2); }
+
+/* Navegação e visão geral */
+.command-ui.layout {
+  --deck-bg:#080f1a; --deck-panel:#101d2c; --deck-line:#26394a; --deck-ink:#edf5fc;
+  --deck-muted:#9fb3c6; --deck-accent:#71e1da; --deck-gold:#f6c479;
+  width:100%; max-width:none; background:var(--deck-bg); color:var(--deck-ink);
+  font: 15px/1.45 "Segoe UI",system-ui,sans-serif; font-variant-numeric:tabular-nums;
+}
+[data-theme=light] .command-ui {
+  --deck-bg:#edf3f7; --deck-panel:#fff; --deck-line:#bdcfd8; --deck-ink:#102734;
+  --deck-muted:#455e71; --deck-accent:#006963; --deck-gold:#955600;
+}
+.command-ui .sidebar { background:var(--deck-bg); border-right:1px solid var(--deck-line); box-shadow:none; scrollbar-width:thin; scrollbar-color:var(--deck-line) transparent; padding:0 12px 28px; }
+.command-ui .sidebar-brand { display:flex; align-items:center; gap:9px; text-align:left; padding:18px 5px; margin:0; text-shadow:none; font:800 15px/1.1 Orbitron,system-ui; letter-spacing:.09em; color:var(--deck-ink); border-color:var(--deck-line); }
+.command-ui .sidebar-brand b { color:var(--deck-accent); }
+.command-group,.command-location,.command-world dt,.command-ui .resbar-label { text-transform:uppercase; font:600 11px/1.3 "Segoe UI",sans-serif; letter-spacing:.13em; color:var(--deck-muted); }
+.command-group { margin:22px 12px 6px; }
+.command-ui .menu-link { display:flex; gap:12px; color:var(--deck-muted); padding:9px 11px; margin:1px 0; font:500 14px/1.35 "Segoe UI",system-ui; box-shadow:none; animation:none; text-shadow:none; border-radius:5px; }
+.command-ui .menu-link.active,.command-ui .menu-link:hover:not(:disabled) { background:#43c8d81c; color:var(--deck-accent); border-color:transparent; border-left-color:var(--deck-accent); text-shadow:none; }
+.command-ui .menu-link:is(.alert-news,.alert-msg):not(.active) { color:var(--deck-gold); background:transparent; }
+.command-icon { display:inline-block; height:19px; width:19px; flex:none; mask: center/contain no-repeat; background:currentColor; }
+.command-ui .content { margin:0 auto; max-width:1780px; padding:0 clamp(20px,3.5vw,72px) 76px; width:100%; }
+.command-top,.command-ui .status-header,.command-ui .action-tabs,.command-ui .action-tab,.command-details summary { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:0; }
+.command-top { justify-content:space-between; padding:16px 35px 16px 0; min-height:80px; }
+.command-ui .status-header { background:none; box-shadow:none; border:none; padding:0; gap:16px; }
+.command-ui .status-header:before { content:none; }
+.command-ui .sh-name { font:650 16px/1.4 "Segoe UI",system-ui; color:var(--deck-ink); text-shadow:none; }
+.command-ui .sh-cargo { font-size:10px; color:var(--deck-muted); }
+.command-ui .sh-commander { border-color:var(--deck-line); }
+.command-ui .action-tab,.command-details summary { padding:8px; font:500 13px "Segoe UI",system-ui; color:var(--deck-muted); border:1px solid transparent; background:none; animation:none; box-shadow:none; text-shadow:none; cursor:pointer; }
+.command-ui .action-tab .command-icon { width:16px; height:16px; }
+.command-ui .action-tab:is(.alert-news,.alert-msg) { color:var(--deck-gold); }
+.command-ui .action-tab.alert-def { color:var(--deck-accent); background:#36e0a018; }
+.command-ui .action-tab.alert-atk { background:#db45453b; color:#ff8686; border-color:#db4545; }
+.command-ui .action-tab:hover,.command-details summary:hover { color:var(--deck-accent); }
+.command-details summary:after { content:"⌄"; }
+.command-details[open] summary:after { content:"⌃"; }
+.command-details .sh-grid { position:absolute; z-index:15; top:calc(100% + 8px); left:0; gap:14px; width:min(480px,88vw); padding:18px; background:var(--deck-panel); box-shadow:0 14px 45px #0006; border:1px solid var(--deck-line); border-radius:8px; }
+.command-details .sh-cell b { color:var(--deck-ink); overflow-wrap:anywhere; }
+.command-ui .resource-bar { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:0; padding:14px 0; border:1px solid var(--deck-line); background:var(--deck-panel); box-shadow:none; margin:0 0 18px; }
+.command-ui .resbar-item { display:grid; grid-template-columns:auto auto 1fr; padding:0 clamp(10px,2vw,36px); gap:3px 10px; border:0; border-left:1px solid var(--deck-line); }
+.command-ui .resbar-item:first-child { border:none; }
+.command-ui .resbar-item .command-icon { grid-row:1/3; width:30px; height:30px; color:var(--deck-gold); }
+.command-ui .res-metalium .command-icon { color:#8bbaff; }
+.command-ui .res-carbonum .command-icon { color:var(--deck-accent); }
+.command-ui .res-plutonium .command-icon { color:#c299ff; }
+.command-ui .resbar-label { display:block; grid-column:2/-1; color:var(--deck-muted); font-size:10px; }
+.command-ui .resbar-value { font:650 clamp(15px,1.2vw,22px)/1.2 "Segoe UI",system-ui; color:var(--deck-ink); }
+.command-ui .resbar-tick .resbar-value { color:var(--deck-gold); }
+.command-ui .resbar-item .resbar-prod { display:block; color:var(--deck-accent); font:500 12px/1.2 "Segoe UI",system-ui; }
+.command-world { position:relative; isolation:isolate; overflow:hidden; border-radius:12px; border:1px solid #35526b; background:#040918 url('/art/galaxies/deep-field.webp') center/cover; color:#f5fbff; }
+.command-world:before { content:""; position:absolute; inset:0; background:linear-gradient(90deg,#071422fa,#081524db 30%,transparent 68%); z-index:-1; }
+.command-globe { position:absolute; width:55%; aspect-ratio:1; top:54%; right:-2%; transform:translateY(-50%); pointer-events:none; z-index:-2; }
+.command-globe img,.command-render { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; transition:opacity .5s; }
+.command-info { padding:clamp(26px,3.4vw,74px); width:62%; }
+.command-location { display:flex; align-items:center; gap:10px; color:#82e0dd; }
+.command-world h1 { color:white; font:700 clamp(46px,5.2vw,96px)/1.04 "Segoe UI",system-ui; letter-spacing:-.05em; margin:12px 0 6px; overflow-wrap:anywhere; text-shadow:none; }
+.command-race { font:16px system-ui; color:#bdd0e2; }
+.command-race span { color:#5b768c; margin:0 8px; }
+.command-world dl,.command-buttons,.command-heading,.command-heading button,.command-buttons button,.command-queues strong,.command-queues button>div { display:flex; gap:10px; align-items:center; }
+.command-world dl { gap:clamp(16px,2.6vw,50px); margin:32px 0; flex-wrap:wrap; }
+.command-world dt { color:#a4b8cc; }
+.command-world dd { margin:4px 0 0; font:600 clamp(18px,1.55vw,29px) system-ui; color:white; }
+.command-world dl div:nth-child(2) dd { color:#ffcf80; }
+.command-buttons button { border:1px solid #597187; padding:12px 18px; background:#0b2032da; margin:0; font:600 14px system-ui; color:#dcedff; border-radius:6px; }
+.command-buttons button:first-child { background:#76e2da; color:#071825; border-color:transparent; }
+.command-buttons button:hover { filter:brightness(1.16); }
+.command-heading { justify-content:space-between; margin:24px 0 12px; }
+.command-heading h2 { color:var(--deck-ink); margin:0; font:650 22px system-ui; letter-spacing:-.02em; }
+.command-heading button { margin:0; background:none; color:var(--deck-accent); font-size:14px; border:none; }
+.command-heading .threat { color:#ff867c; }
+.command-queues { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin-bottom:24px; }
+.command-queues button { margin:0; text-align:left; padding:20px; align-content:start; display:grid; gap:9px; font:14px system-ui; }
+.command-queues button,.command-ui .content .panel { border:1px solid var(--deck-line); background:var(--deck-panel); border-radius:10px; color:var(--deck-ink); box-shadow:none; }
+.command-queues button:hover { border-color:var(--deck-accent); }
+.command-queues strong { font-size:16px; margin-bottom:8px; }
+.command-queues strong .command-icon,.command-queues b { color:var(--deck-accent); }
+.command-queues strong span { margin-left:auto; color:var(--deck-muted); }
+.command-queues button>div { justify-content:space-between; color:var(--deck-muted); }
+.command-queues b { white-space:nowrap; font-weight:500; }
+.command-ui .content .panel>h2,.command-ui .section-title { font-family:"Segoe UI",system-ui; color:var(--deck-ink); letter-spacing:0; text-shadow:none; }
+.command-ui .sec-planeta .panel { overflow-x:auto; }
+
+@media(max-width:1200px){
+ .command-ui .resbar-item { padding:0 12px; gap:3px 7px; }
+ .command-ui .resbar-item .command-icon { width:21px; height:21px; }
+ .command-ui .resbar-prod { grid-column:2/-1; }
+ .command-info { width:70%; }
+ .command-queues { gap:9px; }
+ .command-queues button { padding:14px; }
+}
+@media(max-width:970px) {
+ .command-ui .resource-bar { grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:12px; }
+ .command-ui .resbar-item .resbar-prod { grid-column:auto; }
+ .command-ui .resbar-item:nth-child(3) { border-left:0; }
+ .command-info { width:100%; }
+ .command-world:before { background:linear-gradient(90deg,#06111fed,transparent 87%),linear-gradient(0deg,#06111f 12%,transparent 65%); }
+ .command-globe { width:64%; top:37%; right:-10%; }
+ .command-queues { grid-template-columns:1fr; }
+ .command-queues button { grid-template-columns:1fr 1.6fr; align-items:center; }
+ .command-queues strong { margin:0; }
+ .command-queues strong span { display:none; }
+ .command-queues button>div { grid-column:2; }
+}
+@media(max-width:760px) {
+ .command-ui .mobile-bar { width:100%; padding-right:54px; background:var(--deck-bg); box-shadow:none; }
+ .command-ui .mobile-bar-title { color:var(--deck-ink); font:600 16px system-ui; text-transform:none; text-shadow:none; }
+ .command-ui .content { padding:0 12px calc(88px + env(safe-area-inset-bottom)); }
+ .command-top { padding:12px 0; gap:10px; }
+ .command-ui .status-header { justify-content:space-between; width:100%; gap:4px; }
+ .command-ui .sh-commander { border:0; min-width:0; flex:1; padding:0; overflow-wrap:anywhere; }
+ .command-ui .sh-name { font-size:14px; }
+ .command-ui .action-tabs { width:100%; justify-content:space-between; gap:2px; }
+ .command-ui .action-tab { font-size:11px; padding:5px 2px; width:auto; gap:2px; flex-direction:column; }
+ .command-ui .action-tab .command-icon { width:18px; height:18px; }
+ .command-ui .action-tabs .radar { width:12px; height:12px; padding:0; margin:0; }
+ .command-ui .resource-bar { top:calc(50px + env(safe-area-inset-top, 0px)); padding:10px 0; margin-bottom:12px; }
+ .command-ui .resbar-item { padding:0 9px; grid-template-columns:auto 1fr; }
+ .command-ui .resbar-item .resbar-prod { grid-column:2; font-size:11px; }
+ .command-ui .resbar-label { font-size:9px; }
+ .command-info { padding:22px 16px; }
+ .command-world h1 { font-size:36px; max-width:62%; margin-top:20px; }
+ .command-globe { width:72%; top:31%; right:-18%; }
+ .command-location { font-size:10px; }
+ .command-world dl { gap:10px; justify-content:space-between; margin:30px 0 18px; }
+ .command-world dd { font-size:16px; }
+ .command-world dt { font-size:9px; letter-spacing:.07em; }
+ .command-buttons button { padding:10px; font-size:12px; gap:5px; flex:1; justify-content:center; }
+ .command-queues button { grid-template-columns:1fr; gap:6px; }
+ .command-queues button>div { grid-column:1; }
+ .command-queues strong span { display:inline; }
+ .command-queues strong { font-size:14px; }
+ .command-heading { margin-top:14px; }
+ .command-ui .bottom-nav { background:var(--deck-bg); }
+ .command-ui .bn-item { color:var(--deck-muted); }
+ .command-ui .bn-item.active { color:var(--deck-accent); }
+}
+
+.command-ui .version-badge { position:static; margin:24px auto 0; }
+.command-ui .intro-guide summary { display:flex; gap:10px; align-items:center; font-weight:600; cursor:pointer; }
+.command-ui .intro-guide summary span { margin-left:auto; color:var(--deck-accent); font-size:13px; }
+.command-ui .intro-guide summary:after { content:"⌄"; }
+.command-ui .intro-guide[open] summary { margin-bottom:18px; }
+.command-ui .intro-guide[open] summary:after { content:"⌃"; }
+.command-ui .intro-steps { max-width:90ch; font-size:15px; }
+.command-ui .intro-steps li { margin-bottom:10px; }
+.command-ui .command-details .sh-grid { display:grid; }
+.command-ui .bottom-nav .bn-item { text-shadow:none; }
+.command-ui .bottom-nav .command-icon { width:22px; height:22px; }
+.command-ui .action-tabs .action-tab { animation:none; box-shadow:none; }
+.command-ui .command-top .sh-grid .sh-cell { min-width:0; }
+.command-ui .action-tab:focus-visible,.command-ui .menu-link:focus-visible,.command-ui .command-queues button:focus-visible { outline:2px solid var(--deck-accent); }
+@media(max-width:760px) {
+ .command-ui .action-tabs .action-tab { min-height:44px; }
+ .command-ui .command-details .sh-grid { width:calc(100vw - 30px); }
+ .command-ui .command-world dl { text-shadow:0 1px 4px black; }
+ .command-ui .mobile-bar-logo { filter:none; }
+}
+@media(max-width:365px) { .command-ui .action-tabs .action-tab { font-size:10px; } }
+
+.command-ui .command-details .sh-grid { z-index:58; }
+:root[data-theme=light] .command-ui .status-header { background:transparent; border:none; box-shadow:none; --text:#102734; --muted:#415973; }
+:root[data-theme=light] .command-ui .sidebar { --deck-muted:#98b8d0; --deck-ink:#e1f3ff; --deck-accent:#6ce0de; --deck-line:#294458; }
+:root[data-theme=light] .command-ui .mobile-bar { background:#edf3f7; }
+:root[data-theme=light] .command-ui .res-metalium .command-icon { color:#31639a; }
+:root[data-theme=light] .command-ui .res-plutonium .command-icon { color:#8048ad; }
+:root[data-theme=light] .command-ui .command-heading .threat { color:#b01728; }
+@media(min-width:761px) and (max-width:1350px){
+  .command-ui .action-tabs { gap:4px; }
+  .command-ui .action-tab { padding:6px 4px; gap:4px; }
+}
+@media(max-width:760px) {
+  .command-ui .content:not(.sec-planeta) .command-top { display:none; }
+  .command-ui .content:not(.sec-planeta) .resource-bar { margin-top:6px; }
+  .command-ui .content:not(.sec-planeta) .resbar-item .resbar-prod { display:none; }
+}
+@media(max-width:365px){
+  .command-ui .action-tabs { display:grid; grid-template-columns:repeat(3,1fr); }
+  .command-ui .action-tabs .action-tab { font-size:11px; flex-direction:row; justify-content:center; }
+  .command-ui .command-location { font-size:9px; }
+}
+@media(min-width:366px) and (max-width:760px){
+  .command-ui .action-tabs { flex-wrap:nowrap; }
+  .command-ui .action-tab { white-space:normal; overflow-wrap:anywhere; }
+}
+
+/* Telas de operações */
+.command-ui .content:is(.sec-frotas,.sec-tecnologia,.sec-naves) { --accent:var(--deck-accent); --muted:var(--deck-muted); --text:var(--deck-ink); --text-bright:var(--deck-ink); --border:var(--deck-line); }
+.command-ui .section-title { margin:22px 0 18px; font:650 clamp(26px,2.4vw,42px)/1.15 "Segoe UI",system-ui; text-transform:none; }
+.command-ui :is(.sec-frotas,.sec-tecnologia,.sec-naves) .panel { padding:20px; overflow:visible; scroll-margin-top:110px; }
+.command-ui :is(.sec-frotas,.sec-tecnologia,.sec-naves) .panel h2 { font:600 19px system-ui; letter-spacing:0; text-transform:none; text-shadow:none; margin:0 0 14px; color:var(--deck-ink); }
+.command-ui :is(.sec-frotas,.sec-tecnologia,.sec-naves) :is(.roid-count,.cost) { font:400 13px/1.5 "Segoe UI",system-ui; }
+.command-ui :is(.sec-frotas,.sec-tecnologia,.sec-naves) :is(input,select) { color:var(--deck-ink); background:var(--deck-bg); border:1px solid var(--deck-line); font:14px system-ui; border-radius:6px; }
+.ops-head,.ops-switch,.dock-tools,.fleet-location { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.ops-head,.fleet-location { justify-content:space-between; }
+.ops-head,.dock-tools { margin-bottom:16px; }
+.ops-switch { gap:4px; border-radius:8px; padding:4px; background:var(--deck-bg); border:1px solid var(--deck-line); }
+.command-ui .ops-switch button,.command-ui .fleet-overview article>button,.command-ui .tech-stage button,.command-ui .dock-scroll button {
+  padding:9px 15px; margin:0; font:600 13px system-ui; border:1px solid transparent; background:transparent;
+  color:var(--deck-muted); box-shadow:none; text-shadow:none; border-radius:5px;
+}
+.command-ui .ops-switch button[aria-pressed=true],.command-ui .fleet-overview article>button,.command-ui .tech-stage button,.command-ui .dock-scroll button { background:#43c8d81a; color:var(--deck-accent); border-color:#43c8d847; }
+.command-ui .ops-switch .ops-primary { background:#76e2da; color:#071825; }
+.command-ui :is(.ops-switch,.fleet-overview,.tech-stage,.dock-scroll) button:not(:disabled):hover { background:var(--deck-accent); color:var(--deck-bg); }
+.command-ui .dock-tools :is(input,select) { padding:10px 13px; margin:0; width:auto; max-width:100%; }
+.command-ui .dock-tools input { flex:1; min-width:170px; }
+.dock-tools span,.fleet-navigation>span,.fleet-help { font-size:14px; color:var(--deck-muted); }
+.dock-scroll { overflow-x:auto; }
+.dock-gallery,.dock-gallery tbody { display:block; }
+.dock-gallery thead { display:none; }
+.command-ui .dock-gallery tbody { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(286px,100%),1fr)); gap:14px; }
+.command-ui .dock-gallery tr:not(.ship-race-head) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px 14px; padding:15px; color:var(--deck-ink); background:var(--deck-bg); border:1px solid var(--deck-line); border-radius:9px; align-content:start; }
+.command-ui .dock-gallery .ship-race-head { grid-column:1/-1; display:block; }
+.command-ui .dock-gallery tr td { display:block; text-align:left; border:0; font:500 14px/1.4 system-ui; background:none; color:var(--deck-ink); padding:0; white-space:normal; overflow-wrap:anywhere; }
+.command-ui .dock-gallery td:is(:first-child,:nth-child(7),:last-child) { grid-column:1/-1; }
+.command-ui .dock-gallery td:nth-child(8) { grid-row:4; grid-column:2; }
+.command-ui .dock-gallery td::before { display:block; color:var(--deck-muted); font:600 10px/1.6 system-ui; text-transform:uppercase; letter-spacing:.1em; }
+.dock-gallery td:nth-child(2)::before { content:"Classe"; }
+.dock-gallery td:nth-child(3)::before { content:"Alvos"; }
+.dock-gallery td:nth-child(4)::before { content:"Tiros"; }
+.dock-gallery td:nth-child(5)::before { content:"Fuselagem"; }
+.dock-gallery td:nth-child(6)::before { content:"Iniciativa"; }
+.dock-gallery td:nth-child(7)::before { content:"Custo M / C / P  ·  Tempo"; }
+.dock-gallery td:nth-child(8)::before { content:"Total"; }
+.command-ui .dock-gallery td:last-child { border-top:1px solid var(--deck-line); padding-top:12px; align-self:end; }
+.command-ui .dock-gallery .ship-cell { display:flex; flex-direction:column; align-items:stretch; gap:12px; font:600 18px system-ui; }
+.command-ui .dock-gallery .ship-thumb { width:100%; height:152px; max-width:none; object-fit:contain; background:radial-gradient(ellipse,#183445,#060d17); border:0; border-radius:6px; }
+.dock-model { color:var(--deck-accent); margin-left:9px; padding:2px 6px; border:1px solid #43c8d866; border-radius:4px; font:600 11px system-ui; }
+.dock-locked .ship-thumb { filter:saturate(.4); opacity:.65; }
+.dock-gallery td:last-child button { flex:1; }
+.command-ui .dock-list { min-width:950px; }
+.command-ui .tech-cat .tech-cat-head { display:flex; flex-wrap:wrap; padding:0; color:var(--deck-ink); }
+.command-ui .tech-cat .command-icon { color:var(--deck-accent); width:25px; height:25px; }
+.command-ui .tech-cat-title { font:600 18px system-ui; }
+.command-ui .tech-cat progress { width:100%; display:block; height:5px; accent-color:var(--deck-accent); margin:14px 0 0; border:none; }
+.command-ui .tech-cat progress::-webkit-progress-bar { background:var(--deck-line); border-radius:4px; }
+.command-ui .tech-cat progress::-webkit-progress-value { background:var(--deck-accent); border-radius:4px; }
+.command-ui .tech-stage { padding:15px 8px; align-items:center; }
+.command-ui .tech-stage .roid-label { gap:16px; min-width:0; flex:1; }
+.stage-img { width:88px; height:74px; border-radius:6px; object-fit:cover; }
+.tech-tools { justify-content:flex-start; }
+.tech-tools .ops-switch { margin-right:auto; }
+.fleet-overview { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(194px,100%),1fr)); gap:12px; margin-bottom:22px; }
+.fleet-overview article { padding:18px; border-radius:9px; border:1px solid var(--deck-line); background:linear-gradient(145deg,#43c8d80b,transparent 70%),var(--deck-panel); overflow-wrap:anywhere; }
+.fleet-state { color:var(--deck-accent); text-transform:uppercase; letter-spacing:.14em; font:600 11px system-ui; }
+.fleet-overview [data-status=engaged] .fleet-state { color:var(--danger); }
+.fleet-overview [data-status=scheduled] .fleet-state { color:var(--deck-gold); }
+.fleet-overview h3 { font:600 19px system-ui; margin:9px 0 6px; color:var(--deck-ink); }
+.fleet-location { color:var(--deck-muted); font:14px system-ui; min-height:26px; margin:6px 0 12px; }
+.fleet-help { margin-bottom:14px; }
+.fleet-help summary { cursor:pointer; color:var(--deck-accent); }
+.command-ui .sec-frotas .fleet-grid td,.command-ui .sec-frotas .fleet-grid th { padding:10px 12px; font-family:system-ui; }
+.command-ui .sec-frotas .fleet-grid th { background:var(--deck-bg); }
+.command-ui .sec-frotas .fleet-grid td:first-child:not([colspan]),.command-ui .sec-frotas .fleet-grid th:first-child { position:sticky; left:0; z-index:1; background:var(--deck-panel); border-right:1px solid var(--deck-line); }
+@media(max-width:760px) {
+ .command-ui :is(.sec-frotas,.sec-tecnologia,.sec-naves) .panel { padding:13px; scroll-margin-top:148px; }
+ .command-ui .ops-switch button { padding:8px; font-size:12px; width:auto; }
+ .ops-switch { gap:1px; }
+ .command-ui .tech-stage { flex-wrap:wrap; align-items:start; gap:10px; }
+ .command-ui .tech-stage .roid-label { flex-basis:100%; gap:9px; }
+ .stage-img { width:56px; height:56px; }
+ .command-ui .tech-cat-sum { margin-left:0; flex-wrap:wrap; }
+ .command-ui .fleet-overview { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+ .command-ui .fleet-overview article { padding:12px; }
+ .command-ui .fleet-overview article>button { padding:9px 6px; width:100%; }
+ .command-ui .sec-frotas .fleet-grid td,.command-ui .sec-frotas .fleet-grid th { padding:8px; }
+ .command-ui .sec-frotas .fleet-grid td:first-child { max-width:108px; white-space:normal; overflow-wrap:anywhere; }
+}

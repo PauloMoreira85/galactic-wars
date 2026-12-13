@@ -1,12 +1,15 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useRef, useEffect, useState } from "react";
 import { api, REFRESH_MS } from "../api";
 import { CoordLink } from "../components/CoordLink";
+import { Route3D } from "../components/Route3D";
 import { PlanetTag } from "../components/PlanetTag";
 import { ShipName } from "../components/ShipIcon";
 import { shipLabel } from "../shipClass";
 import { CombatChart } from "../components/CombatChart";
 import { CombatStats } from "../components/CombatStats";
 import { pickCombatVideo } from "../components/combatVideo";
+
+const BattleReplay = lazy(()=>import("../components/BattleReplay"));
 
 function fmt(n: number) {
   return n.toLocaleString("pt-BR");
@@ -15,6 +18,8 @@ function fmt(n: number) {
 export function Combats() {
   const [list, setList] = useState<Awaited<ReturnType<typeof api.combats>>["combats"]>([]);
   const [detail, setDetail] = useState<Awaited<ReturnType<typeof api.combat>> | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [replay,setReplay] = useState(false);
   const [loading, setLoading] = useState(false);
 
   async function load() {
@@ -49,6 +54,8 @@ export function Combats() {
           <button className="link" onClick={() => setDetail(null)}>← voltar aos combates</button>
           <div className="panel" style={{ marginTop: 10 }}>
             <h2>🛡️ Relatório de Defesa</h2>
+            <Route3D from={detail.attackerCoords} to={detail.defenderCoords} attack={false}
+              label={`Tick #${detail.tick}`} models={ships.map(s => s.name)} count={ships.reduce((n,s) => n+s.before,0)} />
             <div className="cost">
               No tick <b>#{detail.tick}</b>, a frota de <b>{detail.attackerName}</b> (<CoordLink c={detail.attackerCoords} />) estava guarnecendo o planeta <b>{detail.defenderName}</b> (<CoordLink c={detail.defenderCoords} />). Sem ataque neste tick.
               {iAmSender ? " Você mandou essa defesa." : " Você foi defendido."}
@@ -118,6 +125,21 @@ export function Combats() {
         )}
         <div className="panel" style={{ marginTop: 10 }}>
           <h2>{d.allyDefense ? "🛡️ Relatório de Defesa (combate)" : "Relatório de Combate"}</h2>
+          {d.log && d.log.length>0 && <>
+            <button className="route-open" onClick={()=>{setReplay(true);dialog.current?.showModal();}}>Combate 3D</button>
+            <dialog className="route-dialog" aria-label="Combate orbital" ref={dialog} onClose={()=>setReplay(false)}>
+              <form method="dialog"><button autoFocus>Fechar</button></form>
+              <p>Combate orbital · Tick #{detail.tick} · {d.allyDefense ? d.defendedCoords : detail.defenderCoords}</p>
+              {replay && <Suspense fallback={<p>Carregando combate…</p>}>
+                <BattleReplay log={d.log} attacker={d.attacker} defender={d.defender} coord={d.allyDefense ? d.defendedCoords ?? "" : detail.defenderCoords}/>
+              </Suspense>}
+            </dialog>
+          </>}
+          <Route3D from={d.attackers?.[0]?.coords || detail.attackerCoords}
+            to={d.allyDefense ? d.defendedCoords ?? "" : detail.defenderCoords}
+            attack label={`Tick #${detail.tick} · ${d.attackers?.[0]?.name ?? detail.attackerName}`}
+            models={(d.attackers?.length ?? 1) === 1 ? d.attacker?.map(s => s.name) : undefined}
+            count={d.attackers?.[0]?.ships} />
           {d.allyDefense && (
             <div className="cost" style={{ color: "var(--carbonum)" }}>
               O planeta atacado foi o seu aliado <b>{d.defendedName}</b> (<CoordLink c={d.defendedCoords ?? ""} />). <b>Você</b> (<b>{detail.defenderName}</b> <CoordLink c={detail.defenderCoords} />) enviou defesa e participou do combate — suas naves e as do aliado estão juntas no lado <b>defensor</b> abaixo.
@@ -384,7 +406,7 @@ export function Combats() {
       <h2>Combates — relatórios de batalha</h2>
       {loading && <div className="roid-count">Carregando...</div>}
       {list.length === 0 ? (
-        <div className="roid-count">Nenhum combate ainda. Envie uma frota de ataque a outra galáxia!</div>
+        <div className="roid-count">Nenhum combate ainda. Envie uma frota de ataque a outro sistema!</div>
       ) : (
         <>
         <div className="roid-count" style={{ marginBottom: 6, fontSize: 12 }}>👆 Toque numa linha pra abrir o relatório do combate.</div>

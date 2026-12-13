@@ -1,0 +1,48 @@
+/* ============================================================
+   Orbital Command — SKIN da tela Galaxy.
+   Reestiliza as classes existentes (painéis, navegação, radar,
+   mapa, tabela de slots) com o visual Orbital, escopado em
+   .gw-galaxy-orbital. Puramente cosmético: NÃO toca no radar SVG,
+   no UniverseMap3D/GalaxyMap3D, nas coordenadas, rotas ou dados.
+   (Reorganização de layout radar/slot/tabela conforme o preview do
+    ChatGPT fica para uma etapa com teste logado + 3D real.)
+   ============================================================ */
+
+.gw-galaxy-orbital .panel {
+  position: relative;
+  background: linear-gradient(145deg, rgba(18, 50, 60, 0.30), rgba(6, 13, 23, 0.88) 55%), rgba(9, 23, 34, 0.92);
+  border: 1px solid rgba(67, 200, 216, 0.18);
+  isolation: isolate;
+}
+.gw-galaxy-orbital .panel > h2 {
+  font-family: Orbitron, 'Segoe UI', sans-serif;
+  color: #eafbff;
+}
+
+/* navegação de galáxia */
+.gw-galaxy-orbital .galnav-go {
+  border: 1px solid var(--gw-ambar);
+  background: linear-gradient(110deg, rgba(217, 163, 74, 0.26), rgba(217, 163, 74, 0.10));
+  color: #ffdc9a;
+}
+.gw-galaxy-orbital .auth-tabs button.active {
+  color: var(--gw-ambar);
+  border-bottom-color: var(--gw-ambar);
+}
+
+/* moldura do radar e do mapa */
+.gw-galaxy-orbital .gmap-radar-wrap,
+.gw-galaxy-orbital .universe-map-wrap {
+  border: 1px solid rgba(67, 200, 216, 0.22);
+  background: radial-gradient(ellipse, rgba(18, 50, 60, 0.25), transparent 65%), rgba(6, 13, 23, 0.6);
+}
+
+/* planeta selecionado no radar/mapa = realce âmbar (seleção) */
+.gw-galaxy-orbital .planet-sel { stroke: var(--gw-ambar); }
+
+/* tabela de slots: cabeçalho e hover no tom do tema */
+.gw-galaxy-orbital table th {
+  color: var(--gw-text-muted, #8ca3ae);
+  background: rgba(18, 50, 60, 0.27);
+}
+.gw-galaxy-orbital table tbody tr:hover { background: rgba(67, 200, 216, 0.04); }

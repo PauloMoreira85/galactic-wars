@@ -1,0 +1,50 @@
+/* ============================================================
+   GALACTIC WAR — Identidade visual da modernização gráfica
+   ------------------------------------------------------------
+   Tokens de COR oficiais definidos pela direção de arte (ChatGPT).
+   Apenas as 6 cores da identidade + derivações mecânicas delas.
+   NÃO inventar cores novas aqui — qualquer cor nova vem da direção
+   de arte. Este arquivo é a ÚNICA fonte das cores da nova UI.
+
+   Uso: cada componente novo consome var(--gw-*). O styles.css antigo
+   (tema ciano atual) continua funcionando em paralelo até a troca
+   ser validada tela a tela — nada é removido antes disso.
+   ============================================================ */
+
+:root {
+  /* --- 6 cores da identidade (hex exatos fornecidos) --- */
+  --gw-orbital:   #060D17; /* Negro orbital   — fundo base */
+  --gw-titanio:   #12323C; /* Azul titânio    — painéis/superfícies */
+  --gw-plasma:    #43C8D8; /* Ciano plasma    — acento primário / holografia */
+  --gw-ambar:     #D9A34A; /* Âmbar metálico  — acento secundário / metal */
+  --gw-tatico:    #DB4545; /* Vermelho tático — perigo / inimigo / alertas */
+  /* a 6ª referência da paleta é o próprio negro orbital como base;
+     as demais tonalidades abaixo são DERIVADAS dessas, não novas cores. */
+
+  /* --- derivações translúcidas (mesma paleta, com alpha) --- */
+  --gw-panel:         rgba(18, 50, 60, 0.72);   /* titânio translúcido (vidro) */
+  --gw-panel-solid:   #0C1E26;                  /* titânio escurecido (sólido) */
+  --gw-border:        rgba(67, 200, 216, 0.22); /* plasma suave (traço de painel) */
+  --gw-border-strong: rgba(67, 200, 216, 0.55); /* plasma forte (realce) */
+  --gw-glow-plasma:   rgba(67, 200, 216, 0.45); /* brilho holográfico ciano */
+  --gw-glow-ambar:    rgba(217, 163, 74, 0.40); /* brilho metálico âmbar */
+  --gw-field:         rgba(6, 13, 23, 0.70);    /* fundo de input (orbital) */
+  --gw-inset:         rgba(0, 0, 0, 0.28);      /* bloco "afundado" */
+
+  /* --- texto (derivado de plasma/âmbar sobre orbital) --- */
+  --gw-text:        #CFE9EE; /* corpo (plasma bem dessaturado/claro) */
+  --gw-text-bright: #EAFBFF; /* títulos/valores */
+  --gw-text-muted:  #5E8793; /* secundário (titânio claro) */
+
+  /* --- papéis semânticos (reuso das 6, não cores novas) --- */
+  --gw-accent:   var(--gw-plasma);  /* acento primário */
+  --gw-accent-2: var(--gw-ambar);   /* acento secundário */
+  --gw-danger:   var(--gw-tatico);  /* perigo/inimigo */
+  --gw-bg:       var(--gw-orbital); /* fundo */
+  --gw-surface:  var(--gw-titanio); /* superfície */
+
+  /* --- recursos do jogo (mantém leitura, dentro da paleta) --- */
+  --gw-metalium:   #9FB2C8; /* metal (neutro frio) */
+  --gw-carbonum:   var(--gw-plasma);
+  --gw-plutonium:  var(--gw-ambar);
+}

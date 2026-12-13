@@ -1,22 +1,25 @@
-// GalaxyMap3D — cena 3D cinematográfica de UMA galáxia (estilo Stellaris/EVE).
-// Planetas ORBITANDO de verdade (não parados) em raios largos, com linha de
-// órbita, sol ofuscante (glow aditivo + Bloom), nebulosa, cinturão de asteroides,
-// esquadrilhas de naves com rastro e HUD tático. Isolado: roda com dados fictícios.
-import { useMemo, useRef, useState } from "react";
-import { Canvas, useFrame, useLoader } from "@react-three/fiber";
-import { OrbitControls, Stars, Html, Trail, Line, Instances, Instance } from "@react-three/drei";
+// Sistema orbital. As animações ilustram o tráfego visível no radar.
+import { Suspense, type ComponentRef, useMemo, useRef, useState } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { OrbitControls, Stars, Html, Line, Instances, Instance } from "@react-three/drei";
+import { noiseVolume } from "./worldSurface";
+import { OrbitalDock } from "./OrbitalDock";
+import { Vessel, SceneBoundary } from "./ShipScene";
+import { PlanetUltra } from "./PlanetUltra";
+import { World, WorldBoundary, RockyWorld, Ship } from "./OrbitalWorld";
 import * as THREE from "three";
 
 // ---- Tipos (prontos pra vir da API) ----
 export type Race = "Humanos" | "Daharan" | "Rakshasa" | "c-Mech" | "Insecta";
 export type Status = "self" | "ally" | "enemy" | "neutral";
 export interface Planet3D {
-  slot: number; name: string; commander: string; race: Race;
+  slot: number; name: string; commander: string; race?: Race; shipyard?: boolean; producing?: boolean;
   roids: number; score?: number; status: Status; coord: string;
   online?: boolean; skin?: string;
 }
-export interface Fleet3D { fromSlot: number | null; toSlot: number; mission: "attack" | "defense"; }
+export interface Fleet3D { origin?: string; ticks?: number; ships?: number; stationed?: boolean; fromSlot: number | null; toSlot: number; mission: "attack" | "defense"; }
 interface Props {
+  initialCoord?: string;
   name?: string; planets?: Planet3D[]; fleets?: Fleet3D[];
   slots?: number; fullscreen?: boolean; onPlanetClick?: (p: Planet3D) => void;
 }
@@ -27,7 +30,7 @@ const STATUS_COLOR: Record<Status, string> = {
 const RACE_SKIN: Record<Race, string> = {
   Humanos: "oceanico", Daharan: "gas", Rakshasa: "toxico", "c-Mech": "lunar", Insecta: "vulcanico",
 };
-function skinUrl(s: string) { return `/art/planets/${s}.jpg`; }
+
 
 // Cada slot vira uma ÓRBITA real: raio crescente bem espaçado + velocidade e
 // fase próprias. Órbitas ligeiramente inclinadas em Y pra dar profundidade 3D.
@@ -37,7 +40,7 @@ interface Orbit { radius: number; speed: number; phase: number; tilt: number; si
 function orbitFor(slot: number): Orbit {
   return {
     radius: BASE_R + (slot - 1) * R_STEP,
-    speed: 0.14 - slot * 0.013,              // mais longe = mais devagar
+    speed: 0.035 * (BASE_R / (BASE_R + (slot - 1) * R_STEP)) ** 1.5,              // mais longe = mais devagar
     phase: (slot * 2.3) % (Math.PI * 2),
     tilt: ((slot % 3) - 1) * 0.07,           // leve inclinação por anel
     size: 0.52 + (slot % 3) * 0.1,           // planetas pequenos, variados
@@ -47,23 +50,6 @@ function orbitPoint(o: Orbit, ang: number): THREE.Vector3 {
   const x = Math.cos(ang) * o.radius;
   const z = Math.sin(ang) * o.radius;
   return new THREE.Vector3(x, Math.sin(ang) * o.tilt * o.radius, z);
-}
-
-// máscara circular: recorta o planeta billboard (mata o fundo preto do JPG e a
-// borda dura). Opaco no miolo, cai a 0 na borda do disco.
-let _diskMask: THREE.Texture | null = null;
-function diskMask(): THREE.Texture {
-  if (_diskMask) return _diskMask;
-  const c = document.createElement("canvas"); c.width = c.height = 256;
-  const g = c.getContext("2d")!;
-  const grd = g.createRadialGradient(128, 128, 0, 128, 128, 128);
-  grd.addColorStop(0.0, "rgba(255,255,255,1)");
-  grd.addColorStop(0.9, "rgba(255,255,255,1)");
-  grd.addColorStop(0.97, "rgba(255,255,255,0.6)");
-  grd.addColorStop(1.0, "rgba(255,255,255,0)");
-  g.fillStyle = grd; g.fillRect(0, 0, 256, 256);
-  _diskMask = new THREE.CanvasTexture(c);
-  return _diskMask;
 }
 
 // halo anular suave (transparente no miolo, brilho na borda) pra moldura do planeta
@@ -77,34 +63,6 @@ function makeHaloTexture(): THREE.Texture {
   grd.addColorStop(1.0, "rgba(255,255,255,0)");
   g.fillStyle = grd; g.fillRect(0, 0, 256, 256);
   return new THREE.CanvasTexture(c);
-}
-
-// SOMBRA DE TERMINADOR (fake): um disco com meia-lua escura. A arte do planeta já é
-// uma esfera renderizada de frente; sobrepor essa sombra (deslocada pro lado oposto
-// ao sol) dá a sensação de volume/iluminação sem distorcer a arte numa esfera 3D.
-let _shadeTex: THREE.Texture | null = null;
-function shadeTexture(): THREE.Texture {
-  if (_shadeTex) return _shadeTex;
-  const S = 256;
-  const c = document.createElement("canvas"); c.width = c.height = S;
-  const g = c.getContext("2d")!;
-  // gradiente linear da esquerda (claro/transparente) pra direita (escuro) — a sombra
-  // vai ser girada no 3D pra apontar sempre pro lado oposto ao sol.
-  const grd = g.createLinearGradient(0, 0, S, 0);
-  grd.addColorStop(0.0, "rgba(0,0,0,0)");
-  grd.addColorStop(0.42, "rgba(0,0,0,0)");
-  grd.addColorStop(0.62, "rgba(0,0,8,0.35)");
-  grd.addColorStop(0.82, "rgba(0,0,6,0.72)");
-  grd.addColorStop(1.0, "rgba(0,0,4,0.9)");
-  g.fillStyle = grd; g.fillRect(0, 0, S, S);
-  // recorta em disco (só dentro do círculo do planeta)
-  g.globalCompositeOperation = "destination-in";
-  const disk = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
-  disk.addColorStop(0.9, "rgba(255,255,255,1)");
-  disk.addColorStop(1.0, "rgba(255,255,255,0)");
-  g.fillStyle = disk; g.fillRect(0, 0, S, S);
-  _shadeTex = new THREE.CanvasTexture(c);
-  return _shadeTex;
 }
 
 // ============ ESTRELA CENTRAL OFUSCANTE ============
@@ -121,71 +79,60 @@ function makeGlowTexture(): THREE.Texture {
   return new THREE.CanvasTexture(c);
 }
 
-// Superfície do sol gerada em canvas — cobre a esfera INTEIRA de amarelo/laranja/
-// vermelho (sem a parte preta da sol.jpg). Manchas suaves pra dar textura de plasma.
-let _sunSurf: THREE.Texture | null = null;
-function makeSunSurface(): THREE.Texture {
-  if (_sunSurf) return _sunSurf;
-  const W = 1024, H = 512;
-  const c = document.createElement("canvas"); c.width = W; c.height = H;
-  const g = c.getContext("2d")!;
-  // base: gradiente vertical quente (não há polo preto)
-  const base = g.createLinearGradient(0, 0, 0, H);
-  base.addColorStop(0.0, "#ff7a16");
-  base.addColorStop(0.5, "#ffb300");
-  base.addColorStop(1.0, "#ff6a0a");
-  g.fillStyle = base; g.fillRect(0, 0, W, H);
-  // manchas de plasma: amarelo claro (quentes) e laranja/vermelho (mais frias)
-  const blobs = ["rgba(255,236,150,0.55)", "rgba(255,170,40,0.5)", "rgba(228,70,10,0.45)", "rgba(255,255,210,0.5)"];
-  for (let i = 0; i < 260; i++) {
-    const x = Math.random() * W, y = Math.random() * H;
-    const r = 18 + Math.random() * 70;
-    const col = blobs[(Math.random() * blobs.length) | 0];
-    const rg = g.createRadialGradient(x, y, 0, x, y, r);
-    rg.addColorStop(0, col); rg.addColorStop(1, "rgba(0,0,0,0)");
-    g.fillStyle = rg; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = THREE.RepeatWrapping; // emenda horizontal some na esfera
-  _sunSurf = t;
-  return t;
-}
-
 function Sun() {
-  const tex = useMemo(makeSunSurface, []);
   const glow = useMemo(makeGlowTexture, []);
-  const core = useRef<THREE.Mesh>(null);
-  const flare = useRef<THREE.Sprite>(null);
-  useFrame((st) => {
-    const t = st.clock.elapsedTime;
-    if (core.current) core.current.rotation.y = t * 0.05;
-    if (flare.current) { const s = 7.4 + Math.sin(t * 1.4) * 0.35; flare.current.scale.set(s, s, 1); }
-  });
-  return (
-    <group>
-      <pointLight intensity={3.6} distance={180} decay={0.9} color="#ffe6b0" />
-      {/* halo externo grande e suave (compensa a falta de Bloom) */}
-      <sprite scale={[16, 16, 1]}>
-        <spriteMaterial map={glow} transparent blending={THREE.AdditiveBlending} depthWrite={false} opacity={0.4} />
-      </sprite>
-      {/* GLOW principal — billboard, sempre encara a câmera */}
-      <sprite ref={flare} scale={[8.5, 8.5, 1]}>
-        <spriteMaterial map={glow} transparent blending={THREE.AdditiveBlending} depthWrite={false} opacity={0.95} />
-      </sprite>
-      <mesh ref={core}>
-        <sphereGeometry args={[1.7, 64, 64]} />
-        <meshBasicMaterial map={tex} color={new THREE.Color(1.25, 1.1, 0.95)} />
-      </mesh>
-    </group>
-  );
+  const uniforms = useMemo(()=>({ field:{value:noiseVolume()}, time:{value:0} }),[]);
+  useFrame(({clock})=>{ uniforms.time.value=clock.elapsedTime; });
+  return <group>
+    <pointLight intensity={5} distance={90} decay={.25} color="#fff0ce" />
+    {[16,9,6].map((s,i)=><sprite key={s} scale={[s,s,1]}>
+      <spriteMaterial map={glow} transparent blending={THREE.AdditiveBlending} depthWrite={false} opacity={[.34,.65,.94][i]} />
+    </sprite>)}
+    <mesh>
+      <sphereGeometry args={[1.7,96,64]} />
+      <shaderMaterial uniforms={uniforms} vertexShader={`
+        varying vec3 p; varying float rim;
+        void main(){
+          vec4 v=modelViewMatrix*vec4(position,1.);
+          rim=1.-max(0.,dot(normalMatrix*normal,normalize(-v.xyz)));
+          p=normal;
+          gl_Position=projectionMatrix*v;
+        }`} fragmentShader={`
+        precision highp sampler3D;
+        uniform sampler3D field;
+        uniform float time;
+        varying vec3 p; varying float rim;
+        void main(){
+          vec3 q=p*.12+vec3(time*.002,0.,0.);
+          float n=0.,w=.54;
+          for(int i=0;i<5;i++){
+            n+=w*texture(field,q).r;
+            q=q*2.13+vec3(.01*n,time*.004,0.);
+            w*=.53;
+          }
+          vec3 c=mix(vec3(1.,.19,.012),vec3(1.,.96,.62),smoothstep(.16,.76,n+.12-rim*.33));
+          gl_FragColor=vec4(c,1.);
+          #include <colorspace_fragment>
+        }`} />
+    </mesh>
+  </group>;
 }
 
-// ============ PLANETA ORBITANDO ============
-function PlanetNode({ p, selected, onClick }: {
-  p: Planet3D; selected: boolean; onClick: () => void;
+function LocalOrbit({ planet }: { planet: Planet3D }) {
+  const dock = useRef<THREE.Group>(null);
+  useFrame((_,dt)=>{ if(dock.current) dock.current.rotation.y+=dt*.065; });
+  if (!planet.shipyard) return null;
+  return <group ref={dock} rotation={[0,.32,0]}>
+    <group position={[planet.skin==="anelado"?2.4:1.45,.23,0]}>
+      <OrbitalDock active={!!planet.producing}/>
+    </group>
+  </group>;
+}
+
+function PlanetNode({ p, selected, focused, onClick }: {
+  p: Planet3D; selected: boolean; focused: boolean; onClick: () => void;
 }) {
-  const skin = p.skin ?? RACE_SKIN[p.race];
-  const tex = useLoader(THREE.TextureLoader, skinUrl(skin));
+  const skin = p.skin ?? (p.race ? RACE_SKIN[p.race] : "terra");
   const ringTex = useMemo(makeHaloTexture, []);
   const grp = useRef<THREE.Group>(null);
   const [hover, setHover] = useState(false);
@@ -199,31 +146,17 @@ function PlanetNode({ p, selected, onClick }: {
     return pts;
   }, [o]);
 
-  const shade = useRef<THREE.Sprite>(null);
-  useFrame((st) => {
-    const ang = o.phase + st.clock.elapsedTime * o.speed;
-    if (grp.current) {
-      const pos = orbitPoint(o, ang);
-      grp.current.position.copy(pos);
-      // Sombra de terminador: gira o sprite da sombra pra que o lado escuro aponte
-      // pro lado OPOSTO ao sol (que está no centro 0,0,0). Em coords de tela do
-      // billboard, o ângulo pro centro projetado dá a rotação certa.
-      if (shade.current) {
-        // direção do planeta → centro, no plano XZ (aprox. o que a câmera vê de topo)
-        const toSun = Math.atan2(-pos.x, -pos.z); // ângulo pro sol
-        shade.current.material.rotation = toSun + Math.PI / 2;
-      }
-    }
+  useFrame(({ clock }) => {
+    if (grp.current) grp.current.position.copy(orbitPoint(o, o.phase + clock.elapsedTime * o.speed));
   });
-
-  const R = o.size * 2.6; // billboard: a arte já é um planeta completo
+  const R = o.size * 2.6;
   return (
     <>
       <Line points={ring} color={hover || selected ? col : "#243247"} lineWidth={hover || selected ? 1.3 : 0.6}
-        transparent opacity={hover || selected ? 0.8 : 0.4} />
+        transparent opacity={focused ? 0.1 : hover ? 0.8 : 0.4} />
       <group ref={grp}>
         {/* anel de seleção no "chão" */}
-        {(hover || selected) && (
+        {hover && !focused && (
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -R * 0.55, 0]}>
             <ringGeometry args={[R * 0.62, R * 0.72, 48]} />
             <meshBasicMaterial color={col} transparent opacity={0.8} side={THREE.DoubleSide} toneMapped={false} />
@@ -234,22 +167,16 @@ function PlanetNode({ p, selected, onClick }: {
           onPointerOver={(e) => { e.stopPropagation(); setHover(true); document.body.style.cursor = "pointer"; }}
           onPointerOut={() => { setHover(false); document.body.style.cursor = "auto"; }}
         >
-          {/* glow de atmosfera ATRÁS (borda luminosa fina do planeta) */}
-          <sprite scale={[R * 1.14, R * 1.14, 1]} position={[0, 0, -0.01]}>
-            <spriteMaterial map={ringTex} color={col} transparent opacity={0.35}
-              blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
-          </sprite>
-          {/* PLANETA = billboard (a arte já é uma esfera renderizada de frente),
-              recortado em disco pela alphaMap pra sumir o fundo preto do JPG */}
-          <sprite scale={[R, R, 1]}>
-            <spriteMaterial map={tex} alphaMap={diskMask()} transparent alphaTest={0.02} toneMapped={false} />
-          </sprite>
-          {/* SOMBRA DE TERMINADOR por cima — dá volume (lado escuro = oposto ao sol) */}
-          <sprite ref={shade} scale={[R * 1.005, R * 1.005, 1]} position={[0, 0, 0.01]}>
-            <spriteMaterial map={shadeTexture()} transparent depthWrite={false} opacity={0.9} toneMapped={false} />
-          </sprite>
+          <group scale={R / 2} rotation={[0.25, 0, 0.18]}>
+            <WorldBoundary key={skin}>
+              <Suspense fallback={<RockyWorld />}>
+                {selected ? <PlanetUltra skin={skin} spin systemView /> : <World skin={skin} systemView />}
+              </Suspense>
+            </WorldBoundary>
+            {selected && <LocalOrbit planet={p} />}
+          </group>
           {/* realce de seleção/hover em volta */}
-          {(hover || selected) && (
+          {hover && !focused && (
             <sprite scale={[R * 1.26, R * 1.26, 1]} position={[0, 0, -0.02]}>
               <spriteMaterial map={ringTex} color={col} transparent opacity={0.6}
                 blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
@@ -257,73 +184,166 @@ function PlanetNode({ p, selected, onClick }: {
           )}
         </group>
         {/* HUD tático */}
-        <Html center position={[0, R + 0.5, 0]} distanceFactor={26} style={{ pointerEvents: "none" }} zIndexRange={[10, 0]}>
-          <div className={`g3d-tac ${selected ? "sel" : ""}`} style={{ "--sc": col } as any}>
-            <div className="g3d-tac-box">
-              <b>{p.name}</b>
-              <span className="g3d-tac-coord">[{p.coord}]</span>
-              <span className="g3d-tac-cmd">{p.commander}{p.online && <i className="g3d-dot" />}</span>
-            </div>
+        {!focused && <Html center position={[0, R + 0.5, 0]} style={{ pointerEvents: "none" }} zIndexRange={[2, 0]}>
+          <div className="orbit-label" style={{color:col}}>
+            <span>{p.slot}</span> {p.name}
+            {hover && <small>{p.commander} · {p.coord}</small>}
           </div>
-        </Html>
+        </Html>}
       </group>
     </>
   );
 }
 
 // ============ ESQUADRILHA DE NAVES COM RASTRO ============
-function Ship({ color }: { color: string }) {
-  // nariz aponta para +Z (a Fleet orienta o grupo com lookAt)
-  return (
-    <group>
-      {/* casco alongado */}
-      <mesh rotation={[Math.PI / 2, 0, 0]}>
-        <coneGeometry args={[0.16, 0.9, 4]} />
-        <meshStandardMaterial color="#aeb9cc" metalness={0.85} roughness={0.35} />
-      </mesh>
-      {/* asas */}
-      <mesh position={[0, 0, -0.18]} rotation={[0, 0, Math.PI / 4]}>
-        <boxGeometry args={[0.52, 0.04, 0.22]} />
-        <meshStandardMaterial color="#6b7890" metalness={0.8} roughness={0.4} />
-      </mesh>
-      {/* motor brilhante na traseira */}
-      <mesh position={[0, 0, -0.5]}>
-        <sphereGeometry args={[0.1, 12, 12]} />
-        <meshBasicMaterial color={color} toneMapped={false} />
-      </mesh>
-    </group>
-  );
-}
-function Fleet({ fleet }: { fleet: Fleet3D }) {
-  const col = fleet.mission === "attack" ? "#ff4040" : "#36e0a0";
+function Fleet({ fleet, index, focused }: { fleet: Fleet3D; index: number; focused: boolean }) {
+  const col = fleet.mission === "attack" ? "#ff5454" : "#36e0a0";
   const grp = useRef<THREE.Group>(null);
-  // usa posição estática média das órbitas de origem/destino (naves cruzam o sistema)
-  const curve = useMemo(() => {
-    const oTo = orbitFor(fleet.toSlot);
-    const to = orbitPoint(oTo, oTo.phase);
-    const from = fleet.fromSlot != null
-      ? (() => { const of = orbitFor(fleet.fromSlot!); return orbitPoint(of, of.phase); })()
-      : to.clone().normalize().multiplyScalar(BASE_R + 26);
-    const mid = from.clone().add(to).multiplyScalar(0.5);
-    mid.y += from.distanceTo(to) * 0.28 + 3;
-    return new THREE.QuadraticBezierCurve3(from, mid, to);
-  }, [fleet]);
-  const tmp = useMemo(() => new THREE.Vector3(), []);
-  useFrame((st) => {
-    if (!grp.current) return;
-    const t = (st.clock.elapsedTime * 0.1 + fleet.toSlot * 0.2) % 1;
-    const pt = curve.getPoint(t);
-    const nx = curve.getPoint(Math.min(1, t + 0.01));
-    grp.current.position.copy(pt);
-    grp.current.lookAt(tmp.copy(nx));
+  const from = useMemo(() => fleet.fromSlot ? orbitFor(fleet.fromSlot) : null, [fleet.fromSlot]);
+  const to = useMemo(() => orbitFor(fleet.toSlot), [fleet.toSlot]);
+  const pulse = useRef<THREE.Group>(null);
+  const field = useRef<THREE.MeshBasicMaterial>(null);
+  const focusStart = useRef<number | null>(null);
+  const curve = useMemo(() => new THREE.QuadraticBezierCurve3(), []);
+  const next = useMemo(() => new THREE.Vector3(), []);
+  const path = useMemo(() => new THREE.BufferAttribute(new Float32Array(49 * 3), 3)
+    .setUsage(THREE.DynamicDrawUsage), []);
+  const segments = useMemo(() => new THREE.BufferAttribute(new Uint16Array(Array.from({length:48}, (_,i) => [i,i+1]).flat()),1), []);
+  useFrame(({ clock }) => {
+    const g = grp.current;
+    if (!g) return;
+    const t = clock.elapsedTime;
+    if (!focused) focusStart.current = null;
+    else focusStart.current ??= t;
+    const phase = index * 2.4 + fleet.toSlot;
+    const dest = orbitPoint(to, to.phase + t * to.speed);
+    const scale = focused ? .34 : 1.35;
+    if (fleet.stationed) {
+      const a = focusStart.current == null ? t * .22 + phase :
+        Math.atan2(-dest.z,-dest.x) + .38 + .22 * (t - focusStart.current) + (index % 3) * .62;
+      const radius = to.size * 1.3 + (focused ? .52 : 1.35) + .14 * (index % 3);
+      g.position.set(radius*Math.cos(a), .52*Math.sin(a+phase), radius*Math.sin(a)).add(dest);
+      next.set(-radius*Math.sin(a), .52*Math.cos(a+phase), radius*Math.cos(a)).add(g.position);
+      g.lookAt(next);
+      g.rotateZ(-.24);
+      g.scale.setScalar(scale);
+      // Sinalização visual da batalha. Nenhum dano ou resultado é calculado aqui.
+      if (pulse.current && field.current) {
+        const cycle = (t*.46 + index*.39)%1;
+        const fx = pulse.current;
+        fx.position.copy(g.position);
+        fx.lookAt(dest);
+        const distance = g.position.distanceTo(dest)-to.size*1.3;
+        fx.scale.z = distance;
+        fx.visible = cycle < .24;
+        fx.children[0].position.z = Math.min(.91,cycle*5);
+        fx.children[1].visible = cycle > .14;
+        field.current.opacity = Math.max(0,1-Math.abs(cycle-.19)*18)*.75;
+      }
+      return;
+    }
+    curve.v2.copy(dest);
+    if (from) curve.v0.copy(orbitPoint(from, from.phase + t * from.speed));
+    else curve.v0.copy(dest).normalize().multiplyScalar(Math.max(38, to.radius + 10));
+    curve.v1.lerpVectors(curve.v0, dest, .5);
+    curve.v1.y += curve.v0.distanceTo(dest) * .28 + 3 + index % 3;
+    // Encurta o arco nas duas extremidades para manter a formação fora da superfície.
+    if (from) curve.v0.addScaledVector(next.subVectors(curve.v1,curve.v0).normalize(), from.size*1.3 + .85);
+    curve.v2.addScaledVector(next.subVectors(curve.v1,dest).normalize(), to.size*1.3 + .85);
+    for (let i=0; i<path.count; i++) {
+      curve.getPoint(i/(path.count-1),next);
+      path.setXYZ(i,next.x,next.y,next.z);
+    }
+    path.needsUpdate = true;
+    // Ciclo ilustrativo. O tempo de chegada vem exclusivamente do radar.
+    const u = (t * .065 + phase * .17) % 1;
+    curve.getPoint(u, g.position);
+    g.lookAt(curve.getPoint(u + .001, next));
+    g.rotateZ(.22 * Math.sin(u * Math.PI * 2));
+    g.scale.setScalar(scale * THREE.MathUtils.smoothstep(Math.min(u,1-u), 0, .09));
   });
-  return (
+  return <>
+    {fleet.stationed && fleet.mission==="attack" && <group ref={pulse}>
+      <mesh scale={[.014,.014,.09]}>
+        <sphereGeometry args={[1,12,8]} />
+        <meshBasicMaterial color="#ffb691" toneMapped={false} />
+      </mesh>
+      <mesh position={[0,0,.99]}>
+        <ringGeometry args={[.065,.09,32]} />
+        <meshBasicMaterial ref={field} transparent depthWrite={false} side={THREE.DoubleSide}
+          color="#ff8759" blending={THREE.AdditiveBlending} toneMapped={false} />
+      </mesh>
+    </group>}
+    {!fleet.stationed && <lineSegments frustumCulled={false}>
+      <bufferGeometry>
+        <primitive object={segments} attach="index" />
+        <primitive object={path} attach="attributes-position" />
+      </bufferGeometry>
+      <lineBasicMaterial color={col} transparent opacity={focused ? .24 : .65} depthWrite={false} toneMapped={false} />
+    </lineSegments>}
     <group ref={grp}>
-      <Trail width={1.1} length={4} color={new THREE.Color(col)} attenuation={(w) => w * w * w}>
-        <Ship color={col} />
-      </Trail>
+      <SceneBoundary fallback={<Ship color={col} />}>
+        <Suspense fallback={<Ship color={col} />}>
+          <group scale={.36}><Vessel model="amon-ra" moving={false} /></group>
+          {[-1,0,1].map(i=><mesh key={i} position={[i*.143,0,-.8]} rotation={[-Math.PI/2,0,0]}>
+            <coneGeometry args={[.048,.58,12]} />
+            <meshBasicMaterial color={col} transparent opacity={.8} blending={THREE.AdditiveBlending} depthWrite={false}/>
+          </mesh>)}
+        </Suspense>
+      </SceneBoundary>
+      {(fleet.ships ?? 3) >= 2 && <group position={[-.52,.06,-.62]} scale={.65}><Ship color={col} /></group>}
+      {(fleet.ships ?? 3) >= 3 && <group position={[.52,.06,-.62]} scale={.65}><Ship color={col} /></group>}
     </group>
-  );
+  </>;
+}
+
+function SystemCamera({ selected }: { selected: Planet3D | null }) {
+  const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
+  const size = useThree(s => s.size);
+  const orbit = useMemo(() => selected ? orbitFor(selected.slot) : null, [selected?.slot]);
+  const center = useMemo(() => new THREE.Vector3(), []);
+  const offset = useMemo(() => new THREE.Vector3(), []);
+  const angles = useMemo(() => new THREE.Spherical(), []);
+  const overview = useMemo(() => new THREE.Spherical().setFromVector3(new THREE.Vector3(0,34,38)), []);
+  const zooming = useRef(true);
+  const previous = useRef(orbit);
+  useFrame(({ camera, clock }, dt) => {
+    const c = controls.current;
+    if (camera instanceof THREE.PerspectiveCamera) {
+      const shift = orbit && size.width > 740 ? size.width * .122 : 0;
+      if (shift && (!camera.view?.enabled || camera.view?.offsetX !== shift || camera.view?.height !== size.height))
+        camera.setViewOffset(size.width,size.height,shift,0,size.width,size.height);
+      if (!shift && camera.view?.enabled) camera.clearViewOffset();
+    }
+    if (!c) return;
+    if (previous.current !== orbit) {
+      if (!previous.current) overview.setFromVector3(offset.subVectors(camera.position,c.target));
+      previous.current = orbit;
+      zooming.current = true;
+    }
+    const k = 1 - Math.exp(-5 * dt);
+    offset.subVectors(camera.position, c.target);
+    if (orbit) center.copy(orbitPoint(orbit, orbit.phase + clock.elapsedTime * orbit.speed));
+    else center.set(0,0,0);
+    if (zooming.current) {
+      // Enquadra o terminador e uma parte iluminada, preservando a vista de retorno.
+      const distance = orbit ? orbit.size * 1.3 * (selected?.skin === "anelado" ? 6.5 : 3.8) : 63;
+      angles.setFromVector3(offset);
+      const yaw = orbit ? Math.atan2(-center.x,-center.z) - 1.12 : overview.theta;
+      const turn = yaw - angles.theta;
+      angles.theta += Math.atan2(Math.sin(turn), Math.cos(turn)) * k;
+      angles.phi = THREE.MathUtils.lerp(angles.phi, orbit ? 1.25 : overview.phi, k);
+      offset.setFromSpherical(angles);
+      const goal = distance * Math.max(1, size.height / size.width);
+      offset.setLength(THREE.MathUtils.lerp(offset.length(), goal, k));
+      c.target.lerp(center, k);
+      if (Math.abs(offset.length() - goal) < 0.05 && c.target.distanceTo(center) < .1) zooming.current = false;
+    } else c.target.copy(center);
+    camera.position.copy(c.target).add(offset);
+  }, -2);
+  return <OrbitControls ref={controls} enablePan={false} minDistance={orbit ? 2.2 : 14}
+    maxDistance={150} maxPolarAngle={Math.PI * 0.86} autoRotate={!orbit} autoRotateSpeed={0.35}
+    onStart={() => { zooming.current = false; }} />;
 }
 
 // ============ CINTURÃO DE ASTEROIDES ============
@@ -332,7 +352,7 @@ function AsteroidBelt({ count = 90, radius = 40 }: { count?: number; radius?: nu
   const rocks = useMemo(() => Array.from({ length: count }).map((_, i) => {
     const r = radius + (Math.random() - 0.5) * 7;
     const a = (i / count) * Math.PI * 2 + Math.random() * 0.3;
-    const s = 0.14 + Math.random() * 0.4;
+    const s = .025 + Math.random() ** 4 * .21;
     return {
       pos: [r * Math.cos(a), (Math.random() - 0.5) * 3, r * Math.sin(a)] as [number, number, number],
       scale: s, rot: [Math.random() * 3, Math.random() * 3, Math.random() * 3] as [number, number, number],
@@ -382,24 +402,36 @@ function Nebula() {
   );
 }
 
-function PlanetCard({ p, onClose }: { p: Planet3D; onClose: () => void }) {
+function PlanetCard({ p, fleets, onClose }: { fleets: Fleet3D[]; p: Planet3D; onClose: () => void }) {
   return (
-    <div className="g3d-card">
-      <button className="g3d-card-x" onClick={onClose}>✕</button>
+    <div className="g3d-card orbit-panel">
+      <div className="orbit-kicker">Sistema {p.coord.split(":").slice(0,2).join(":")} · Slot {p.slot}</div>
+      <button className="g3d-card-x" aria-label="Voltar ao sistema" onClick={onClose}>✕</button>
       <div className="g3d-card-name" style={{ color: STATUS_COLOR[p.status] }}>{p.name}</div>
-      <div className="g3d-card-sub">{p.commander} · [{p.coord}] · {p.race}</div>
+      <div className="g3d-card-sub">{p.coord} · {p.commander}{p.race && ` · ${p.race}`}</div>
       <div className="g3d-card-stats">
-        <span>💎 {p.roids.toLocaleString("pt-BR")} roids</span>
-        {p.score != null && <span>⭐ {p.score.toLocaleString("pt-BR")} pts</span>}
-        <span>{p.online ? "🟢 online" : "⚫ offline"}</span>
+        {p.shipyard && <span>Estaleiro orbital{p.producing ? " · em produção" : ""}</span>}
+        <span>{p.roids.toLocaleString("pt-BR")} roids</span>
+        {p.score != null && <span>{p.score.toLocaleString("pt-BR")} pts</span>}
+        <span>{p.online ? "Online" : "Offline"}</span>
       </div>
+      {fleets.length > 0 && <div className="orbit-radar">
+        <div className="orbit-kicker">Radar · formações ilustrativas</div>
+        {fleets.map((f,i) => <div key={i} style={{color:f.mission === "attack" ? "#ff8787" : "#68efbe",paddingBlock:6}}>
+          {f.stationed ? (f.mission === "attack" ? "Em combate" : "Em defesa") :
+            (f.mission === "attack" ? "Ataque" : "Defesa")}
+          {f.origin && ` · origem ${f.origin}`}
+          <br />{f.ships != null && `${f.ships.toLocaleString("pt-BR")} ${f.ships === 1 ? "nave visível" : "naves visíveis"}`}
+          {!f.stationed && f.ticks != null && ` · ${f.ticks} ${f.ticks === 1 ? "tick" : "ticks"}`}
+        </div>)}
+      </div>}
     </div>
   );
 }
 
 // ---- Dados demo ----
 const DEMO_SYSTEM: Planet3D[] = [
-  { slot: 1, name: "planeta distante", commander: "Jah", race: "Daharan", roids: 141, score: 2850668, status: "self", coord: "4:1:1", online: true, skin: "terra" },
+  { slot: 1, name: "planeta distante", commander: "Jah", race: "Daharan", roids: 141, score: 2850668, status: "self", coord: "4:1:1", online: true, skin: "terra", shipyard: true, producing: true },
   { slot: 2, name: "Is Back", commander: "MuOST", race: "Humanos", roids: 141, score: 2869904, status: "ally", coord: "4:1:2", online: true, skin: "oceanico" },
   { slot: 3, name: "Brasa", commander: "Ramb2016", race: "Rakshasa", roids: 165, score: 2008589, status: "ally", coord: "4:1:3", skin: "vulcanico" },
   { slot: 4, name: "Berwangerland", commander: "lordberwanger", race: "Humanos", roids: 139, score: 1295444, status: "ally", coord: "4:1:4", skin: "gelo" },
@@ -408,13 +440,16 @@ const DEMO_SYSTEM: Planet3D[] = [
   { slot: 7, name: "Valinor", commander: "Reda", race: "Daharan", roids: 724, score: 591197, status: "ally", coord: "4:1:7", skin: "anelado" },
 ];
 const DEMO_FLEETS: Fleet3D[] = [
+  { fromSlot: 2, toSlot: 1, origin:"4:1:2", mission:"defense", ships: 38, stationed:true },
+  { fromSlot: null, toSlot: 1, origin:"3:2:7", mission:"attack", ships: 120, ticks: 3 },
   { fromSlot: 5, toSlot: 2, mission: "defense" },
   { fromSlot: null, toSlot: 3, mission: "attack" },
   { fromSlot: 7, toSlot: 4, mission: "defense" },
 ];
 
-export default function GalaxyMap3D({ name = "Galáxia 4:1", planets = DEMO_SYSTEM, fleets = DEMO_FLEETS, fullscreen = false, onPlanetClick }: Props) {
-  const [sel, setSel] = useState<Planet3D | null>(null);
+export default function GalaxyMap3D({ name = "Sistema 4:1", planets = DEMO_SYSTEM, fleets = DEMO_FLEETS, fullscreen = false, onPlanetClick, initialCoord }: Props) {
+  const [coord, setCoord] = useState<string | null>(initialCoord ?? null);
+  const sel = planets.find(p => p.coord === coord) ?? null;
   const [lost, setLost] = useState(false);
 
   // Resiliência a perda de contexto WebGL (tela branca): em GPUs fracas/híbridas
@@ -428,27 +463,28 @@ export default function GalaxyMap3D({ name = "Galáxia 4:1", planets = DEMO_SYST
 
   return (
     <div className={`g3d-wrap ${fullscreen ? "full" : ""}`}>
-      <div className="g3d-title">🌌 {name}</div>
+      <div className="g3d-title">{name}</div>
       <Canvas
-        camera={{ position: [0, 16, 46], fov: 46 }}
-        dpr={1}
+        camera={{ position: [0, 34, 38], fov: 46 }}
+        dpr={[1, sel ? 2 : 1.5]}
         frameloop="always"
-        gl={{ antialias: false, powerPreference: "high-performance", failIfMajorPerformanceCaveat: false }}
+        gl={{ antialias: true, powerPreference: "high-performance", failIfMajorPerformanceCaveat: false }}
         onCreated={onCreated}
-        onPointerMissed={() => setSel(null)}
+        onPointerMissed={() => setCoord(null)}
       >
-        <color attach="background" args={["#04060d"]} />
+
         <fog attach="fog" args={["#04060d", 60, 150]} />
-        <ambientLight intensity={0.16} />
+        <hemisphereLight args={["#badfff", "#697498", 1.15]} />
         <Stars radius={160} depth={70} count={1200} factor={4} saturation={0} fade speed={0.3} />
         <Nebula />
         <Sun />
-        {planets.map((p) => (
-          <PlanetNode key={p.slot} p={p} selected={sel?.slot === p.slot}
-            onClick={() => { setSel(p); onPlanetClick?.(p); }} />
+        {!sel && <AsteroidBelt count={580} radius={36} />}
+        {(sel ? [sel] : planets).map((p) => (
+          <PlanetNode key={p.slot} p={p} focused={!!sel} selected={sel?.slot === p.slot}
+            onClick={() => { setCoord(p.coord); onPlanetClick?.(p); }} />
         ))}
-        {fleets.map((f, i) => <Fleet key={i} fleet={f} />)}
-        <OrbitControls enablePan={false} minDistance={14} maxDistance={90} maxPolarAngle={Math.PI * 0.86} autoRotate autoRotateSpeed={0.35} />
+        {fleets.map((f, i) => (!sel || f.toSlot === sel.slot || f.fromSlot === sel.slot) && <Fleet key={i} index={i} focused={!!sel} fleet={f} />)}
+        <SystemCamera selected={sel} />
       </Canvas>
       {lost && (
         <div className="g3d-lost">
@@ -456,7 +492,10 @@ export default function GalaxyMap3D({ name = "Galáxia 4:1", planets = DEMO_SYST
           <button onClick={() => window.location.reload()}>recarregar</button>
         </div>
       )}
-      {sel && <PlanetCard p={sel} onClose={() => setSel(null)} />}
+      {!sel && <div className="g3d-picker" aria-label="Focar planeta">{planets.map(p => (
+        <button key={p.slot} title={p.name} aria-label={`Focar ${p.name}, slot ${p.slot}`} style={{color: STATUS_COLOR[p.status]}} onClick={() => { setCoord(p.coord); onPlanetClick?.(p); }}>{p.slot}</button>
+      ))}</div>}
+      {sel && <PlanetCard p={sel} fleets={fleets.filter(f => f.toSlot === sel.slot)} onClose={() => setCoord(null)} />}
     </div>
   );
 }

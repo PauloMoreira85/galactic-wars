@@ -1,4 +1,6 @@
-import { useEffect, useState, Fragment } from "react";
+import { BUILDING_ART } from "../buildingArt";
+import { shipModels } from "../shipModels";
+import { useEffect, useRef, useState, Fragment, lazy, Suspense } from "react";
 import { api, clearToken, IS_RUR, MAIN_URL, RUR_URL, CAMPANHA_URL, REFRESH_MS, type PlanetView, type Resource, type TechItem, type UnitItem } from "../api";
 import { CoordNavContext, CoordLink } from "../components/CoordLink";
 import { InfoHint } from "../components/InfoHint";
@@ -148,6 +150,19 @@ interface MenuItem {
 }
 // Estrutura espelhada do menu original (versão "mais atual"): grupos separados
 // por linhas, só texto. Itens ainda não implementados ficam marcados "soon".
+const CommandPlanet = lazy(()=>import("../components/CommandPlanet"));
+const groupTitles = ["Comando","Desenvolvimento","Operações","Comunicações","Comunidade","Governo","Perfil e alianças","Ferramentas"];
+const symbols:Record<string,string> = {
+  planeta:"dashboard", noticias:"news", missoes:"mission", galaxia:"galaxy", combates:"combat", trafego:"traffic",
+  frotas:"fleet", recursos:"trees/mineracao", tecnologia:"trees/deslocamento", naves:"trees/naves", intel:"intel",
+  sabotagem:"sabotage", forumgalaxia:"forum", forum:"forum", mensagens:"message", chat:"message",chatGalaxia:"message",
+  chatAlianca:"message",chatAtaque:"combat", enquetes:"poll", votacao:"government", aliancas:"shield",
+  ranking:"rank", associados:"premium", museu:"museum", preferencias:"settings", ferramentas:"calculator"
+};
+function SymbolIcon({name}:{name:string}){
+  return <i aria-hidden="true" className="command-icon" style={{maskImage:`url(/art/ui/orbital/icons/${name}.svg)`}}/>;
+}
+
 const MENU: MenuItem[][] = [
   [
     { key: "planeta", label: "🪐 Página Principal" },
@@ -204,19 +219,6 @@ const MENU: MenuItem[][] = [
 // Link do grupo de WhatsApp da comunidade (aberto pelo item do menu).
 const WHATSAPP_GROUP_URL = "https://chat.whatsapp.com/Jsk9vvRbLHs41oSG8YWSkT";
 
-// Ícones custom (sprite neon gerado no Nim) por key de menu. Só as keys listadas
-// têm PNG — itens dinâmicos (cargos, chats de aliança) caem no emoji do label.
-// key do menu -> nome do arquivo png em /art/icons/. A maioria é 1:1; itens sem
-// png dedicado reaproveitam um do mesmo set (chat de aliança usa "chat", sala de
-// ataque usa "combates").
-const MENU_ICONS: Record<string, string> = {
-  planeta: "planeta", noticias: "noticias", missoes: "missoes", galaxia: "galaxia", combates: "combates",
-  trafego: "trafego", frotas: "frotas", recursos: "recursos", tecnologia: "tecnologia", naves: "naves",
-  intel: "intel", sabotagem: "sabotagem", forumgalaxia: "forumgalaxia", mensagens: "mensagens", forum: "forum",
-  chat: "chat", chatGalaxia: "chatGalaxia", enquetes: "enquetes", votacao: "votacao", aliancas: "aliancas",
-  ranking: "ranking", associados: "associados", museu: "museu", preferencias: "preferencias", ferramentas: "ferramentas",
-  chatAlianca: "chat", chatAtaque: "combates",
-};
 // Separa o emoji inicial do texto do label (labels são "🪐 Texto").
 function labelText(label: string) {
   const i = label.indexOf(" ");
@@ -224,7 +226,7 @@ function labelText(label: string) {
 }
 
 const TITLES: Record<Section, string> = {
-  planeta: "Página Principal",
+  planeta: "Visão geral",
   missoes: "Missões",
   galaxia: "Galáxia",
   frotas: "Frotas",
@@ -263,6 +265,10 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState(""); // falha ao carregar o /me (fora loading eterno)
   const [busy, setBusy] = useState<Resource | null>(null);
+  const [compact,setCompact]=useState(false);
+  const [shipFilter,setShipFilter]=useState("all");
+  const [shipQuery,setShipQuery]=useState("");
+  const [techFilter,setTechFilter]=useState("all");
   const [qty, setQty] = useState<Record<string, number>>({});
   const [shipBusy, setShipBusy] = useState<string | null>(null);
   const [section, setSection] = useState<Section>("planeta");
@@ -272,8 +278,8 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
   const [techCollapsed, setTechCollapsed] = useState<Record<string, boolean>>(() => {
     try { return JSON.parse(localStorage.getItem("gw_techCollapsed") || "{}"); } catch { return {}; }
   });
-  const toggleTechCat = (cat: string) => setTechCollapsed((prev) => {
-    const next = { ...prev, [cat]: !prev[cat] };
+  const toggleTechCat = (cat: string, collapsed:boolean) => setTechCollapsed((prev) => {
+    const next = { ...prev, [cat]: !collapsed };
     try { localStorage.setItem("gw_techCollapsed", JSON.stringify(next)); } catch {}
     return next;
   });
@@ -285,6 +291,14 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
     setTechCollapsed(next);
     try { localStorage.setItem("gw_techCollapsed", JSON.stringify(next)); } catch {}
   };
+  const statsPanel=useRef<HTMLDetailsElement>(null);
+  useEffect(()=>{
+    function dismiss(event:PointerEvent) {
+      if(statsPanel.current?.open && !statsPanel.current.contains(event.target as Node)) statsPanel.current.open=false;
+    }
+    document.addEventListener("pointerdown",dismiss);
+    return ()=>document.removeEventListener("pointerdown",dismiss);
+  },[]);
   const [showIntro, setShowIntro] = useState(() => localStorage.getItem("gw_intro_hidden") !== "1");
   const [mktFrom, setMktFrom] = useState<Resource>("metalium");
   const [mktTo, setMktTo] = useState<Resource>("carbonum");
@@ -563,25 +577,29 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
   // Árvore de Tecnologia: Pesquisa + Construção JUNTAS, na ordem do canon, por
   // categoria (mesmo esquema da referência). Construção só libera depois da sua
   // pesquisa (reqsMet) — exceto a 1ª construção das trilhas que começam construindo.
+  const available=(t:TechItem)=>t.canStart && !t.maxed && !view.queue.some(q=>q.kind==="tech" && (q.key===t.key || q.techKind===t.kind));
   function renderTechTree() {
     const cats = CAT_ORDER.filter((c) => view!.tech.some((t) => t.category === c));
     return cats.map((cat) => {
       const items = view!.tech.filter((t) => t.category === cat);
+      const shown = items.filter(t=>techFilter==="all" || (techFilter==="ready" ? available(t) : !t.maxed));
       // Resumo da categoria (pro cabeçalho): quantos itens já no máximo, quantos
       // disponíveis pra agir agora, e se tem algo em andamento.
       const total = items.length;
       const done = items.filter((t) => t.maxed).length;
       const running = items.some((t) => view!.queue.some((q) => q.kind === "tech" && q.key === t.key));
-      const canAct = items.some((t) => t.canStart && !t.maxed);
+      const canAct = items.some(available);
       // Default de abertura: aberta se tem algo rolando OU disponível; recolhida se
       // está tudo concluído. A escolha do jogador (se houver) sempre vence.
       const userChoice = techCollapsed[cat];
-      const collapsed = userChoice !== undefined ? userChoice : !(running || canAct);
+      const collapsed = userChoice ?? !(running || canAct);
+      if(!shown.length) return null;
       return (
       <div className="panel tech-cat" key={cat}>
-        <button className="tech-cat-head" onClick={() => toggleTechCat(cat)}
+        <button className="tech-cat-head" onClick={() => toggleTechCat(cat,collapsed)}
           aria-expanded={!collapsed}>
           <span className="tech-cat-caret">{collapsed ? "▸" : "▾"}</span>
+          <SymbolIcon name={"trees/"+(cat==="tec"?"deslocamento":cat==="espionagem"?"inteligencia":cat)}/>
           <span className="tech-cat-title">{CAT_LABELS[cat]}</span>
           <span className="tech-cat-sum">
             {running && <span className="tech-cat-run">● em andamento</span>}
@@ -589,7 +607,8 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
             <span className="roid-count">{done}/{total} no máx</span>
           </span>
         </button>
-        {!collapsed && items.map((t: TechItem) => {
+        <progress aria-label={CAT_LABELS[cat]} max={total} value={done}/>
+        {!collapsed && shown.map((t: TechItem) => {
           const isR = t.kind === "research";
           const inQueue = view!.queue.some((q) => q.kind === "tech" && q.key === t.key);
           const kindPending = view!.queue.some((q) => q.techKind === t.kind); // 1 pesquisa + 1 construção por vez
@@ -601,12 +620,13 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
             border: `1px solid ${isR ? "#7aa2ff55" : "#ffb24d55"}`, whiteSpace: "nowrap",
           };
           return (
-            <div className="roid-row" key={t.key}
+            <div className="roid-row tech-stage" key={t.key}
               style={inQueue ? { background: "rgba(255,150,40,0.14)", borderLeft: "3px solid #ff9628", borderRadius: 6 } : undefined}>
               <div className="roid-label">
+                {BUILDING_ART.has(t.key) && <img className="stage-img" src={`/art/buildings/${t.key}.webp`} alt="" loading="lazy"/>}
                 <div>
                   <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                    <span style={badge}>{isR ? "🔬 Pesquisa" : "🛠️ Construção"}</span>
+                    <span style={badge}>{isR ? "Pesquisa" : "Construção"}</span>
                     <b style={inQueue ? { color: "#ff9628" } : undefined}>{t.name}</b>
                     {inQueue && <span className="roid-count" style={{ color: "#ff9628", fontWeight: 700 }}>● em andamento</span>}
                     {t.max > 1 && <span className="roid-count">nível {t.level}/{t.max}</span>}
@@ -642,14 +662,14 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
   }
 
   return (
-    <CoordNavContext.Provider value={(c) => { setGalaxyGoto(c + "#" + Date.now()); setSection("galaxia"); }}>
-    <div className="layout">
+    <CoordNavContext.Provider value={(c, focus3D) => { setGalaxyGoto(c + (focus3D ? "#3d#" : "#") + Date.now()); setSection("galaxia"); }}>
+    <div className="layout gw-dash-orbital command-ui">
       {/* ===== Barra mobile: só aparece no celular — logo + ☰ + seção atual ===== */}
       <div className="mobile-bar">
-        <button className="mobile-bar-menu" onClick={() => setMenuOpen((o) => !o)} aria-label="Menu">
+        <button aria-expanded={menuOpen} className="mobile-bar-menu" onClick={() => setMenuOpen((o) => !o)} aria-label="Menu">
           {menuOpen ? "✕" : "☰"}
         </button>
-        <img src="/art/logo/brasao.jpg" alt="GW" className="mobile-bar-logo" onClick={() => { setSection("planeta"); setMenuOpen(false); }} />
+        <img src="/art/ui/orbital/icons/mark.svg" alt="GW" className="mobile-bar-logo" onClick={() => { setSection("planeta"); setMenuOpen(false); }} />
         <span className="mobile-bar-title">{TITLES[section]}</span>
       </div>
       {/* Fundo escuro ao abrir o menu no celular (toca fora pra fechar) */}
@@ -658,13 +678,13 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
       {/* ===== Barra lateral ===== */}
       <aside className={`sidebar ${menuOpen ? "open" : ""}`}>
         <div className="sidebar-brand">
-          <img src="/art/logo/brasao.jpg" alt="Galactic War" className="sidebar-logo" />
+          <img src="/art/ui/orbital/icons/mark.svg" alt="" width="43" height="43" /> <strong>GALACTIC <b>WAR</b></strong>
         </div>
 
         <nav className="menu">
           {menuGroups.map((group, gi) => (
             <div key={gi}>
-              {gi > 0 && <div className="menu-sep" />}
+              <div className="command-group">{groupTitles[gi]}</div>
               {group.map((it) => {
                 // Não-lidas por sala de chat (cada item tem seu próprio alerta amarelo).
                 const CHAT_ROOM: Record<string, string> = { chat: "universo", chatGalaxia: "galaxia", chatAlianca: "alianca", chatAtaque: "ataque" };
@@ -673,14 +693,14 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
                 <button
                   key={it.key}
                   className={`menu-link ${section === it.key ? "active" : ""} ${it.soon ? "soon" : ""} ${it.key === "mensagens" && unreadMsgs > 0 ? "alert-msg" : ""} ${it.key === "noticias" && newsUnread > 0 ? "alert-news" : ""} ${chatN > 0 ? "alert-msg" : ""}`}
+                  aria-current={section===it.key?"page":undefined}
                   disabled={it.soon}
                   title={it.soon ? "Em breve" : ""}
                   onClick={() => go(it)}
                 >
-                  {MENU_ICONS[it.key]
-                    ? <><img className="menu-icon" src={`/art/icons/${MENU_ICONS[it.key]}.png`} alt="" aria-hidden="true" /><span>{labelText(it.label)}</span></>
-                    : it.label}
-                  {it.key === "mensagens" && unreadMsgs > 0 ? ` ✉️ (${unreadMsgs})` : ""}{it.key === "noticias" && newsUnread > 0 ? ` 🔔 (${newsUnread})` : ""}{chatN > 0 ? ` 💬 (${chatN})` : ""}
+                  <SymbolIcon name={symbols[it.key] ?? "government"} />
+                  <span>{it.key==="planeta"?"Visão geral":labelText(it.label)}</span>
+                  {it.key === "mensagens" && unreadMsgs > 0 ? ` (${unreadMsgs})` : ""}{it.key === "noticias" && newsUnread > 0 ? ` (${newsUnread})` : ""}{chatN > 0 ? ` (${chatN})` : ""}
                 </button>
                 );
               })}
@@ -721,7 +741,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
             className={`bn-item ${section === b.key ? "active" : ""}`}
             onClick={() => { setSection(b.key); setMenuOpen(false); }}
           >
-            <img className="bn-icon-img" src={`/art/icons/${b.key}.png`} alt="" aria-hidden="true" />
+            <SymbolIcon name={symbols[b.key]}/>
             <span className="bn-label">{b.label}</span>
           </button>
         ))}
@@ -743,12 +763,13 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
         )}
 
         {/* Cabeçalho de status no topo, como no print da época */}
+        <div className="command-top">
         <div className="status-header">
           <div className="sh-commander">
             {/* Emblema = a aparência (skin) de planeta escolhida em Associados,
                 recortada em círculo. Fallback pro ícone 🪐 se não houver skin. */}
             {planet.skin
-              ? <img className="sh-avatar" src={`/art/planets/${planet.skin}.jpg`} alt="" style={{ width: 40, height: 40, borderRadius: "50%", objectFit: "cover", border: "1px solid var(--border)" }} />
+              ? <img className="sh-avatar" src={`/art/planets3d/thumbs/${planet.skin}.webp`} alt="" style={{ width: 40, height: 40, borderRadius: "50%", objectFit: "cover", border: "1px solid var(--border)" }} />
               : <span className="sh-planet-icon">🪐</span>}
             <div>
               <div className="sh-name">
@@ -762,6 +783,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
               <div className="sh-cargo">{planet.cargo ?? "Comandante"}</div>
             </div>
           </div>
+          <details ref={statsPanel} className="command-details" key={section} onKeyDown={e=>{if(e.key==="Escape") e.currentTarget.open=false;}}><summary>Estatísticas</summary>
           <div className="sh-grid">
             <div className="sh-cell"><span>Planeta</span><b>{planet.name}</b></div>
             <div className="sh-cell"><span>Coordenadas</span><b><CoordLink c={planet.coords} /></b></div>
@@ -779,52 +801,53 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
               Você <b>recupera</b> roidando/atacando quem é forte, pesquisando, criando frota, sabotando.<br /><br />
               O número <b>entre parênteses ({planet.moralePct}%)</b> é quanto da sua produção a moral está rendendo agora.
             </InfoHint></span><b style={{ color: planet.morale >= 100 ? "#37e07a" : planet.morale >= 70 ? "var(--text)" : "#ff6b6b" }}>{planet.morale} <span style={{ fontWeight: 400, opacity: 0.7, fontSize: 12 }}>({planet.moralePct}%)</span></b></div>
-          </div>
+          </div></details>
         </div>
 
         {/* Ações rápidas (como os botões do topo do print) */}
         <div className="action-tabs">
           {([
-            ["mensagens", "✉️ Mensagem"],
-            ["forumgalaxia", "💬 Fórum"],
-            ["noticias", "📰 Notícias"],
+            ["mensagens", "Mensagens"],
+            ["forumgalaxia", "Fórum"],
+            ["noticias", "Notícias"],
           ] as [Section, string][]).map(([key, label]) => (
             <button key={key} className={`action-tab ${section === key ? "active" : ""} ${key === "mensagens" && unreadMsgs > 0 ? "alert-msg" : ""} ${key === "noticias" && newsUnread > 0 ? "alert-news" : ""}`} onClick={() => setSection(key)}>
-              {label}{key === "mensagens" && unreadMsgs > 0 ? ` (${unreadMsgs})` : ""}{key === "noticias" && newsUnread > 0 ? ` 🔔 (${newsUnread})` : ""}
+              <SymbolIcon name={symbols[key]}/>{label}{key === "mensagens" && unreadMsgs > 0 ? ` (${unreadMsgs})` : ""}{key === "noticias" && newsUnread > 0 ? ` (${newsUnread})` : ""}
             </button>
           ))}
           {/* Radar: acende quando ALGUÉM da sua galáxia está sob ataque */}
-          <span
-            className={`radar ${alerts.galaxyUnderAttack ? "radar-on" : ""}`}
-            title={alerts.galaxyUnderAttack ? "Alerta: planeta(s) da galáxia sob ataque!" : "Radar da galáxia: tudo calmo"}
+          <button aria-label="Radar do sistema"
+            className={`action-tab ${alerts.galaxyUnderAttack ? "alert-atk" : ""}`}
+            title={alerts.galaxyUnderAttack ? "Alerta: planeta(s) do sistema sob ataque!" : "Radar do sistema em paz"}
             onClick={() => setSection("trafego")}
-          />
+          ><SymbolIcon name="traffic"/>Radar</button>
           {/* Defesa (verde se reforço chegando) e Ataque (vermelho se sob ataque).
               blur() remove o realce de foco do botão após clicar. */}
           <button
             className={`action-tab ${alerts.incomingDefense ? "alert-def" : ""}`}
             onClick={(e) => { e.currentTarget.blur(); setSection("trafego"); }}
           >
-            🛡️ Defesa
+            <SymbolIcon name="shield"/>Defesa
           </button>
           <button
             className={`action-tab ${alerts.underAttack ? "alert-atk" : ""}`}
             onClick={(e) => { e.currentTarget.blur(); setSection("trafego"); }}
           >
-            ⚔️ Ataque
+            <SymbolIcon name="combat"/>Ataque
           </button>
         </div>
 
+        </div>
         {/* Barra de recursos sempre visível (como nos prints) — com o TICK junto */}
         <div className="resource-bar">
           <div className="resbar-item resbar-tick" title={`Tick ${game.tickNumber} de ${game.roundTicks}${countdown ? ` · próximo em ${countdown}` : ""}`}>
-            <span className="resbar-label">⏱ Tick</span>
+            <SymbolIcon name="mission"/><span className="resbar-label">Tick</span>
             <span className="resbar-value">#{game.tickNumber}</span>
             {countdown && <span className="resbar-prod">{countdown}</span>}
           </div>
           {RES_META.map(({ key, label }) => (
-            <div className="resbar-item" key={key}>
-              <span className={`dot ${key}`} />
+            <div className={`resbar-item res-${key}`} key={key}>
+              <SymbolIcon name={`resources/${key}`}/>
               <span className="resbar-label">{label}</span>
               <span className="resbar-value">{fmt(planet.resources[key])}</span>
               <span className="resbar-prod">+{fmt(planet.productionPerTick[key])}/t</span>
@@ -832,7 +855,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
           ))}
         </div>
 
-        <h1 className="section-title">{TITLES[section]}</h1>
+        {section!=="planeta" && <h1 className="section-title">{TITLES[section]}</h1>}
 
         {section === "planeta" && (
           <>
@@ -848,25 +871,70 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
                 ))}
               </div>
             )}
+            <section className="command-world" aria-label="Visão geral do planeta">
+              <div className="command-globe" aria-hidden="true">
+                <Suspense fallback={<img src={`/art/planets3d/thumbs/${planet.skin || "terra"}.webp`} alt=""/>}><CommandPlanet key={planet.skin} skin={planet.skin || "terra"}/></Suspense>
+              </div>
+              <div className="command-info">
+                <div className="command-location"><SymbolIcon name="galaxy"/> Sistema {planet.coords.split(":").slice(0,2).join(":")} · Slot {planet.coords.split(":")[2]}</div>
+                <h1>{planet.name}</h1>
+                <div className="command-race">{view.race.name} <span> / </span> {planet.coords}</div>
+                <dl>
+                  <div><dt>Pontuação</dt><dd>{fmt(planet.score)}</dd></div>
+                  <div><dt>Ranking</dt><dd>#{planet.rank}</dd></div>
+                  <div><dt>Roids</dt><dd>{fmt(planet.roids.total)}</dd></div>
+                  <div><dt>Moral</dt><dd>{planet.morale}%</dd></div>
+                </dl>
+                <div className="command-buttons">
+                  <button onClick={()=>{setGalaxyGoto(planet.coords+"#3d#"+Date.now());setSection("galaxia");}}><SymbolIcon name="planet"/>Ver órbita 3D</button>
+                  <button onClick={()=>setSection("recursos")}><SymbolIcon name="trees/mineracao"/>Recursos</button>
+                </div>
+              </div>
+            </section>
+            <div className="command-heading">
+              <h2>Operações</h2>
+              <button onClick={()=>setSection("trafego")} className={alerts.underAttack || alerts.galaxyUnderAttack ? "threat":""}>
+                <SymbolIcon name="traffic"/>{alerts.underAttack?"Ataque ao planeta":alerts.galaxyUnderAttack?"Ataque no sistema":alerts.incomingDefense?"Reforços a caminho":"Ver tráfego"}
+              </button>
+            </div>
+            <div className="command-queues">
+              <button onClick={()=>setSection("frotas")}>
+                <strong><SymbolIcon name="fleet"/> Frotas <span>↗</span></strong>
+                <div>Frotas criadas <b>{planet.fleetSlots} / 5</b></div>
+              </button>
+              {(["tech","ship"] as const).map(kind=>{
+                const items=view.queue.filter(q=>q.kind===kind);
+                const key=kind==="tech"?"tecnologia":"naves";
+                return <button key={key} onClick={()=>setSection(key)}>
+                  <strong><SymbolIcon name={symbols[key]}/>{kind==="tech"?"Tecnologia":"Estaleiro"}<span>↗</span></strong>
+                  {!items.length && <div>{kind==="tech"?"Iniciar pesquisa":"Construir naves"}</div>}
+                  {items.slice(0,3).map(q=><div key={q.id}>
+                    <span>{q.kind==="ship"?`${q.quantity} × ${q.shipClass ?? q.label}`:q.label}</span>
+                    <b>{q.ticksRemaining} {q.ticksRemaining===1?"tick":"ticks"}</b>
+                  </div>)}
+                  {items.length>3 && <div>+{items.length-3} na fila</div>}
+                </button>;
+              })}
+            </div>
             {showIntro ? (
-              <div className="panel intro-guide">
+              <details className="panel intro-guide"><summary><SymbolIcon name="mission"/>Primeiros passos <span>Como jogar</span></summary>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>
-                  <h2 style={{ margin: 0 }}>🚀 Primeiros passos, Comandante</h2>
+                  <h2 style={{ margin: 0 }}>Guia do comandante</h2>
                   <button className="link" onClick={() => { localStorage.setItem("gw_intro_hidden", "1"); setShowIntro(false); }}>ocultar</button>
                 </div>
                 <ol className="intro-steps">
                   <li><b>Minere roids</b> em <b>Recursos</b> (botão "⛏️ minerar …") — você paga pra abrir cada roid. Mais roids = mais recursos por tick.</li>
                   <li><b>Pesquise</b> (🔬) pra desbloquear e depois <b>construa</b> (🛠️). Em <b>Naves, Inteligência e Sabotagem</b> a cadeia é: pesquisa → construção → libera a próxima.</li>
                   <li>Construa <b>naves</b> (em Naves) e monte uma <b>frota</b> em <b>Frotas</b>, com as coordenadas do alvo.</li>
-                  <li>Você pode <b>atacar</b> por até 3 ticks ou <b>defender</b> por até 6: na <b>sua galáxia</b> só dá pra <b>defender</b> (aliados); em <b>outras galáxias</b> dá pra <b>atacar e defender</b>. Cada nave <b>roider</b> (⛏️) rouba <b>Qarm roids por tick</b> (ex.: Netuno 2/tick); o total por tick é limitado pelo <b>roidcap</b> (fórmula clássica): <b>cap% = 15% × √(pontuação do alvo ÷ pontuação da sua frota de combate)</b>. Ou seja: atacar com frota de valor <b>igual ou menor</b> que o alvo pega o <b>máximo (15%)</b>; quanto <b>mais você esmaga</b> (frota muito maior que o alvo), <b>menos</b> rouba — cai suave até o piso de <b>2%</b>. A <b>pontuação do alvo</b> é a dele <b>inteira</b> (roids, estoque, pesquisa, naves) + as <b>defesas aliadas</b>. Frota <b>só de roiders</b> (sem naves de combate) pega sempre os <b>15%</b>.</li>
+                  <li>Você pode <b>atacar</b> por até 3 ticks ou <b>defender</b> por até 6: no <b>seu sistema</b> só dá pra <b>defender</b> (aliados); em <b>outros sistemas</b> dá pra <b>atacar e defender</b>. Cada nave <b>roider</b> (⛏️) rouba <b>Qarm roids por tick</b> (ex.: Netuno 2/tick); o total por tick é limitado pelo <b>roidcap</b> (fórmula clássica): <b>cap% = 15% × √(pontuação do alvo ÷ pontuação da sua frota de combate)</b>. Ou seja: atacar com frota de valor <b>igual ou menor</b> que o alvo pega o <b>máximo (15%)</b>; quanto <b>mais você esmaga</b> (frota muito maior que o alvo), <b>menos</b> rouba — cai suave até o piso de <b>2%</b>. A <b>pontuação do alvo</b> é a dele <b>inteira</b> (roids, estoque, pesquisa, naves) + as <b>defesas aliadas</b>. Frota <b>só de roiders</b> (sem naves de combate) pega sempre os <b>15%</b>.</li>
                   <li><b>Inteligência</b>: treine agentes <b>P/M/T/D</b> pra espionar (gasta 1 por missão). Pra se defender, treine <b>Contra-Espionagem (CE)</b>: a disputa é <b>AE do atacante vs seu CE</b> — quanto mais CE acima do AE dele, menor a chance de ele passar (com o dobro de CE você bloqueia a grande maioria; nunca é 100%). Sabotagem tem <b>cooldown de 5 ticks</b> entre tentativas.</li>
                   <li><b>Sabotagem</b> prejudica o alvo (atrasa produção, rouba recurso/tecnologia…) — também é barrada pelo CE de quem você ataca.</li>
                   <li>Você tem <b>proteção de novato por 72 ticks</b> — ninguém te ataca. Cresça à vontade.</li>
                 </ol>
                 <div className="roid-count">💡 A raça dos inimigos é segredo — descubra com um <b>Agente Padrão</b> (Inteligência). Tudo detalhado na <b>Árvore Tecnológica</b> (Ferramentas).</div>
-              </div>
+              </details>
             ) : (
-              <button className="link" style={{ marginBottom: 12 }} onClick={() => setShowIntro(true)}>❔ Como jogar</button>
+              <button className="link" style={{ marginBottom: 12 }} onClick={() => { localStorage.removeItem("gw_intro_hidden"); setShowIntro(true); }}>Mostrar guia</button>
             )}
             <div className="panel race-banner">
               {view.race.img && (
@@ -880,49 +948,10 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
             </div>
 
             <div className="panel">
-              <h2>Recursos</h2>
-              <div className="grid3">
-                {RES_META.map(({ key, label }) => (
-                  <div className="res-card" key={key}>
-                    <div className="name"><span className={`dot ${key}`} />{label}</div>
-                    <div className="amount">{fmt(planet.resources[key])}</div>
-                    <div className="prod">+{fmt(planet.productionPerTick[key])} / tick</div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Resumo do andamento do planeta: Tecnologia e Naves (ideia do Lion). */}
-              <div className="grid2" style={{ marginTop: 12, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 10 }}>
-                {([
-                  { titulo: "🔬 Tecnologia", icon: "🔬", items: view.queue.filter((q) => q.kind === "tech"), sec: "tecnologia" as Section },
-                  { titulo: "🛠️ Naves", icon: "🛠️", items: view.queue.filter((q) => q.kind === "ship"), sec: "naves" as Section },
-                ]).map(({ titulo, items, sec }) => (
-                  <button key={sec} onClick={() => setSection(sec)} title="Abrir"
-                    style={{ textAlign: "left", padding: "10px 12px", border: "1px solid var(--border)", borderRadius: 10, background: items.length ? "rgba(37,211,255,0.06)" : "rgba(0,0,0,0.2)", cursor: "pointer" }}>
-                    <div className="combat-ini" style={{ marginBottom: 6 }}>{titulo}</div>
-                    {items.length === 0 ? (
-                      <div className="roid-count">— ocioso <span style={{ opacity: 0.7 }}>(clique pra produzir)</span></div>
-                    ) : (
-                      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                        {items.slice(0, 3).map((q) => (
-                          <div key={q.id} className="roid-count" style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-                            <span style={{ color: "var(--text)" }}>{q.kind === "ship" ? `${q.quantity}x ${q.shipClass ?? q.label}` : q.label}</span>
-                            <b style={{ color: "var(--accent)", whiteSpace: "nowrap" }}>{q.ticksRemaining}t</b>
-                          </div>
-                        ))}
-                        {items.length > 3 && <div className="roid-count" style={{ opacity: 0.7 }}>+{items.length - 3} na fila…</div>}
-                      </div>
-                    )}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="panel">
               <h2>Ranking — comandantes do universo ({ranking.length})</h2>
               <table>
                 <thead>
-                  <tr><th className="rank-num">#</th><th>Comandante</th><th>Planeta</th><th>Coord.</th><th title="🔵 mesma galáxia · 🟢 aliado">Relações</th><th>Pontuação</th><th>Roids</th></tr>
+                  <tr><th className="rank-num">#</th><th>Comandante</th><th>Planeta</th><th>Coord.</th><th title="🔵 mesmo sistema · 🟢 aliado">Relações</th><th>Pontuação</th><th>Roids</th></tr>
                 </thead>
                 <tbody>
                   {ranking.map((r, i) => (
@@ -931,7 +960,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
                       <td><b>{r.username}</b>{r.you && <span className="roid-count" style={{ color: "var(--accent)" }}> (você)</span>}</td>
                       <td>{r.planet}</td>
                       <td>
-                        <button className="coord-link" title={`Ver a galáxia ${r.coords}`}
+                        <button className="coord-link" title={`Ver o planeta ${r.coords}`}
                           onClick={() => { setGalaxyGoto(r.coords + "#" + Date.now()); setSection("galaxia"); }}>
                           {r.coords}
                         </button>
@@ -1090,7 +1119,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
           <>
             {view.queue.some((q) => q.kind === "tech") && (
               <div className="panel">
-                <h2>Fila</h2>
+                <h2>Em andamento</h2>
                 {view.queue.filter((q) => q.kind === "tech").map((q) => {
                   const t = queueTag(q);
                   // Descobre a ÁRVORE (categoria) do item pela chave — só pelo nome às
@@ -1112,13 +1141,21 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
               </div>
             )}
             <div className="cost" style={{ marginBottom: 12 }}>
-              Cada item libera o <b>próximo</b> (alternando 🔬 Pesquisa ↔ 🛠️ Construção). A 1ª de <b>Mineração</b> e <b>Naves</b> já vem livre (começam construindo); as outras começam pesquisando. Você não pula etapas.
+              Você pode manter uma pesquisa e uma construção em andamento ao mesmo tempo.
               <br />Minas: <span>+{fmt(view.planet.miningBonus.metalium)} M</span> · <span>+{fmt(view.planet.miningBonus.carbonum)} C</span> · <span>+{fmt(view.planet.miningBonus.plutonium)} P</span> por tick · viagem: <span>−{view.planet.travelReduction} tick(s)</span>.
             </div>
-            <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
+            <div className="ops-head tech-tools">
+              <div className="ops-switch">
+                {["all","pending","ready"].map((value,i)=><button key={value} aria-pressed={techFilter===value}
+                  onClick={()=>{setTechFilter(value);if(value!=="all") setTechCat(false);}}>
+                  {["Todas","Pendentes","Disponíveis"][i]}
+                </button>)}
+              </div>
               <button className="link" onClick={() => setTechCat(true)}>▸ recolher tudo</button>
               <button className="link" onClick={() => setTechCat(false)}>▾ expandir tudo</button>
             </div>
+            {techFilter==="ready" && !view.tech.some(available) && <p>Nenhuma tecnologia pode ser iniciada agora.</p>}
+            {techFilter==="pending" && view.tech.every(t=>t.maxed) && <p>Todas as tecnologias estão no nível máximo.</p>}
             {renderTechTree()}
             {error && <div className="error">{error}</div>}
           </>
@@ -1128,6 +1165,10 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
           // Linha de produção paralisada por sabotagem (Blackout/Vírus Industrial):
           // as naves na fila só retomam quando o congelamento acabar, e as novas que
           // o jogador mandar construir também só começam depois. Mostramos isso aqui.
+          const normalize=(v:string)=>v.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+          const visibleUnits=view.units.filter(u=>normalize(u.name+" "+u.classeLabel).includes(normalize(shipQuery.trim())) &&
+            (shipFilter==="all" || (shipFilter==="open" && u.unlocked) || (shipFilter==="owned" && u.total>0) ||
+             (shipFilter==="locked" && !u.unlocked && !u.captured) || (shipFilter==="captured" && u.captured)));
           const freeze = view.sabotageEffects?.find((s) => s.kind === "prodfreeze");
           return (
           <>
@@ -1144,7 +1185,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
             {/* Fila de produção no TOPO (pedido do lythorf). */}
             {view.queue.some((q) => q.kind === "ship") && (
               <div className="panel" style={{ borderColor: freeze ? "var(--danger)" : "var(--accent)" }}>
-                <h2>🛠️ Em produção {freeze && <span style={{ color: "var(--danger)", fontSize: 13 }}>⏸️ sabotado</span>}</h2>
+                <h2>Em produção {freeze && <span style={{ color: "var(--danger)", fontSize: 13 }}>⏸️ sabotado</span>}</h2>
                 <ShipTimeline items={view.queue} />
                 {view.queue.filter((q) => q.kind === "ship").map((q) => (
                   <div className="roid-row" key={q.id} style={{ alignItems: "center" }}>
@@ -1164,19 +1205,35 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
                 ))}
               </div>
             )}
-            <div className="panel">
-              <h2>Hangar — {view.race.name}</h2>
-              <div className="cost">
-                ⚔️ tiros = nº de armas × dano · 🛡️ Fusel = quanto aguenta · alvos = classes que ela acerta · ⛏️ roiders roubam roids (cada uma rouba a qtd mostrada por tick de ataque).
+            <div className="panel dock-panel">
+              <div className="ops-head">
+                <h2>Hangar · {view.race.name}</h2>
+                <div className="ops-switch" aria-label="Visualização">
+                  <button aria-pressed={!compact} onClick={()=>setCompact(false)}>Galeria</button>
+                  <button aria-pressed={compact} onClick={()=>setCompact(true)}>Tabela</button>
+                </div>
               </div>
-              <table>
+              <div className="dock-tools">
+                <input type="search" aria-label="Buscar nave" placeholder="Buscar nave ou classe" value={shipQuery} onChange={e=>setShipQuery(e.target.value)}/>
+                <select aria-label="Filtrar naves" value={shipFilter} onChange={e=>setShipFilter(e.target.value)}>
+                  <option value="all">Todas as naves</option>
+                  <option value="open">Desbloqueadas</option>
+                  <option value="owned">Em serviço</option>
+                  <option value="locked">Bloqueadas</option>
+                  <option value="captured">Capturadas</option>
+                </select>
+                <span aria-live="polite">{visibleUnits.length} de {view.units.length} modelos</span>
+              </div>
+              {!visibleUnits.length && <p>Nenhum modelo encontrado. <button className="link" onClick={()=>{setShipFilter("all");setShipQuery("");}}>Limpar filtros</button></p>}
+              <div className="dock-scroll">
+              <table className={compact?"dock-list":"dock-gallery"}>
                 <thead>
                   <tr>
                     <th>Nave</th><th>Classe</th><th>Alvos</th><th>⚔️ Tiros</th><th>🛡️ Fusel</th><th>Ini</th><th title="custo e tempo de produção de 1 nave">Custo (M/C/P) · ⏱️</th><th title="total que você tem: base + todas as frotas">Total</th><th>Construir</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {groupUnitsByRace(view.units, view.race.table).map((grp) => (
+                  {groupUnitsByRace(visibleUnits, view.race.table).map((grp) => (
                     <Fragment key={grp.race}>
                       {grp.showHeader && (
                         <tr className="ship-race-head">
@@ -1186,11 +1243,11 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
                         </tr>
                       )}
                       {grp.units.map((u) => (
-                    <tr key={u.name} style={{ opacity: (u.unlocked || u.captured) ? 1 : 0.4 }}>
+                    <tr key={u.name} className={u.unlocked || u.captured ? "" : "dock-locked"}>
                       <td>
                         <div className="ship-cell">
-                          <ArtImg src={u.img} alt={u.name} className="ship-thumb" placeholder="🚀" onZoom={(s, a) => setZoom({ src: s, alt: a })} />
-                          <span><b>{u.name}</b>{u.roider && <span style={{ color: "var(--carbonum)" }}> ⛏️</span>}</span>
+                          <ArtImg src={u.img} alt={u.name} className="ship-thumb" placeholder="◇" onZoom={(s, a) => setZoom({ src: s, alt: a })} />
+                          <span><b>{u.name}</b>{shipModels.has(u.name) && <small className="dock-model">3D</small>}{u.roider && <span style={{ color: "var(--carbonum)" }}> ⛏️</span>}</span>
                         </div>
                       </td>
                       <td>{u.classeLabel}</td>
@@ -1205,12 +1262,12 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
                           <div>
                             <div style={{ display: "flex", gap: 6 }}>
                               <input
-                                type="number" min={1} placeholder="1" value={qty[u.name] || ""}
+                                aria-label={`Quantidade de ${u.name}`} type="number" min={1} placeholder="1" value={qty[u.name] || ""}
                                 onChange={(e) => setQty({ ...qty, [u.name]: e.target.value === "" ? 0 : Math.max(1, Math.floor(Number(e.target.value))) })}
                                 style={{ width: 80, margin: 0, padding: "4px 6px" }}
                               />
-                              <button disabled={shipBusy !== null} onClick={() => doBuildUnit(u.name)}>
-                                {shipBusy === u.name ? "..." : "+"}
+                              <button aria-label={`Construir ${u.name}`} disabled={shipBusy !== null} onClick={() => doBuildUnit(u.name)}>
+                                {shipBusy === u.name ? "..." : "Construir"}
                               </button>
                             </div>
                             {(() => {
@@ -1229,7 +1286,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
                         ) : u.captured ? (
                           <span className="roid-count" title="nave de outra raça, assimilada — não dá pra construir, mas pode carregar em frota">🛸 capturada</span>
                         ) : (
-                          <span className="roid-count">🔒 requer fábrica da classe</span>
+                          <span className="roid-count">Requer fábrica da classe</span>
                         )}
                       </td>
                     </tr>
@@ -1238,6 +1295,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
                   ))}
                 </tbody>
               </table>
+              </div>
               {error && <div className="error" style={{ marginTop: 12 }}>{error}</div>}
             </div>
           </>
@@ -1293,18 +1351,31 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
         {section === "intel" && <Inteligencia />}
 
         <AdBanner variant="partners" placement="game" />
+        <VersionBadge />
       </main>
 
       {/* Lightbox: clique na arte amplia; clique em qualquer lugar (ou Esc/X) fecha */}
       {zoom && (
         <div className="lightbox" onClick={() => setZoom(null)}>
           <button className="lightbox-close" onClick={() => setZoom(null)} aria-label="Fechar">✕</button>
-          <img src={zoom.src} alt={zoom.alt} onClick={(e) => e.stopPropagation()} />
+          <HangarZoom {...zoom} />
           <div className="lightbox-cap">{zoom.alt}</div>
         </div>
       )}
-      <VersionBadge />
+
     </div>
     </CoordNavContext.Provider>
+  );
+}
+
+const ShipScene = lazy(() => import("../components/ShipScene"));
+function HangarZoom({ src, alt }: { src: string; alt: string }) {
+  const model = shipModels.get(alt);
+  const photo = <img src={src} alt={alt} onClick={e => e.stopPropagation()} />;
+  if (!model) return photo;
+  return (
+    <Suspense fallback={photo}>
+      <ShipScene key={model} model={model} fallback={photo} />
+    </Suspense>
   );
 }

@@ -84,7 +84,7 @@ export function Auth({ onAuthed }: { onAuthed: () => void }) {
   const wide = mode === "register";
 
   return (
-    <div className="landing">
+    <div className="landing gw-auth-orbital">
       {/* Logo compacto no topo */}
       <div className="landing-hero" style={{ marginBottom: 14 }}>
         <video
@@ -149,6 +149,23 @@ export function Auth({ onAuthed }: { onAuthed: () => void }) {
                     className={`race-card ${race === r.key ? "selected" : ""}`}
                     onClick={() => setRace(r.key)}
                   >
+                    <div className="race-portrait">
+                      <img
+                        className="race-portrait-img"
+                        src={`/art/ui/orbital/race-portraits/${r.key}.webp`}
+                        alt=""
+                        loading="lazy"
+                        onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
+                      />
+                      {/* brasão oficial sobreposto (preservado, nunca substituído pelo retrato) */}
+                      <img
+                        className="race-emblem"
+                        src={`/art/races/${r.key}.png`}
+                        alt=""
+                        loading="lazy"
+                        onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
+                      />
+                    </div>
                     <div className="race-name">{r.name}</div>
                     <div className="race-tagline">{r.tagline}</div>
                     <div className="race-lore">{r.lore}</div>

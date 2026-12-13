@@ -1,0 +1,30 @@
+// Arte 06 — construções com ilustração WebP, pelas chaves de tech.ts.
+export const BUILDING_ART = new Set<string>([
+  "agentesDuplos",
+  "agentesMilitares",
+  "centralInteligencia",
+  "centroMineracao",
+  "estabilizadorVortex",
+  "geradorSubvacuo",
+  "labEonio",
+  "labReforcado",
+  "minaCristal",
+  "minaProfundaCristal",
+  "minaProfundaMetal",
+  "reatorHiperespaco",
+  "reguladorPortais",
+  "sabAssimiladora",
+  "sabEquipeMineracao",
+  "sabEquipeProducao",
+  "sabInfiltracao",
+  "sabIntrigas",
+  "sabIsolamento",
+  "sabProducaoAvancada",
+  "sabRedeBoatos",
+  "sabSistemasMineracao",
+  "sabSuborno",
+  "servicoSecreto",
+  "transmissao",
+]);
+export const buildingArtUrl = (key: string) =>
+  BUILDING_ART.has(key) ? `/art/buildings/${key}.webp` : null;

@@ -1,0 +1,27 @@
+/* Opt-in: adicionar a classe explicitamente ao componente de Associados. */
+.gw-orbital-ui .gw-planet-scene {
+  position: relative; isolation: isolate; overflow: hidden; margin: 0;
+  min-height: 140px; aspect-ratio: 16/9; background: var(--gw-orbital);
+  border: 1px solid color-mix(in srgb, var(--gw-plasma) 30%, transparent);
+}
+.gw-orbital-ui .gw-planet-scene img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.gw-orbital-ui .gw-planet-scene::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(0deg, #060d17e8 0%, transparent 54%); }
+.gw-orbital-ui .gw-planet-scene figcaption { position: absolute; bottom: 12px; left: 14px; right: 14px; z-index: 1; color: #D9E6EB; font: 12px/1.4 'Share Tech Mono',monospace; letter-spacing: .07em; }
+.gw-orbital-ui .gw-planet-scene figcaption span { color: var(--gw-ambar); display: block; font-size: 10px; }
+.gw-orbital-ui .gw-planet-scene + .notice { margin-top: 12px; }
+.gw-orbital-ui .gw-planet-scene { margin-top: 12px; }
+.gw-resource-glyph { display:inline-block; inline-size:20px; block-size:20px; flex:none; background:currentColor; mask:var(--gw-glyph) center/contain no-repeat; -webkit-mask:var(--gw-glyph) center/contain no-repeat; }
+@media(max-width:600px){.gw-orbital-ui .gw-planet-scene { aspect-ratio: 16/9; min-height: 120px; } }
+
+/* ---- Aproveitamento de largura em telas grandes (1920×1080) ----
+   Em telas largas o grid de 11 miniaturas ganha mais colunas e o split
+   dá mais espaço ao preview 3D. Alvo clicável segue >=44px. Escopado em
+   .gw-orbital-ui, sem tocar o tema base. */
+@media(min-width:1600px){
+  .gw-orbital-ui .planetgrid{ grid-template-columns:repeat(6,minmax(0,1fr)); }
+  .gw-orbital-ui .split{ grid-template-columns:minmax(0,1.55fr) minmax(360px,.95fr); }
+  .gw-orbital-ui .planetpreview{ min-height:380px; }
+}
+@media(min-width:1850px){
+  .gw-orbital-ui .content{ padding-left:34px; padding-right:34px; }
+}

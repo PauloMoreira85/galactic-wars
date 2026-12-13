@@ -1,0 +1,33 @@
+import { lazy, Suspense, useRef, useState } from "react";
+import { CoordLink } from "./CoordLink";
+
+const Voyage = lazy(() => import("./Voyage"));
+
+export interface RouteProps {
+  from: string;
+  to: string;
+  attack: boolean;
+  label: string;
+  models?: string[];
+  count?: number;
+  returning?: boolean;
+}
+
+export function Route3D(props: RouteProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
+  const route = props.returning ? { ...props, from: props.to, to: props.from } : props;
+  if (![route.from, route.to].every(c => /^\d+:\d+:\d+$/.test(c)) || route.from === route.to) return null;
+  return <>
+    <button type="button" className="route-open" onClick={() => { setOpen(true); dialog.current?.showModal(); }}>Rota 3D</button>
+    <dialog className="route-dialog" ref={dialog} onClose={() => setOpen(false)} aria-label="Rota da frota">
+      <form method="dialog"><button autoFocus>Fechar</button></form>
+      <strong style={{ color: route.attack ? "#ff8f78" : "#69f0c7" }}>
+        {route.returning ? "Retorno" : route.attack ? "Ataque" : "Defesa"}
+      </strong> · {route.label}
+      <p><CoordLink c={route.from} focus3D /> → <CoordLink c={route.to} focus3D /></p>
+      {open && <Suspense fallback={<p>Carregando rota…</p>}><Voyage {...route} /></Suspense>}
+      <small>Trajeto ilustrativo · aparências atuais · tempo e distâncias fora de escala</small>
+    </dialog>
+  </>;
+}

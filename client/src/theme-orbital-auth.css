@@ -1,0 +1,118 @@
+/* ============================================================
+   Orbital Command — SKIN da tela Auth (login/cadastro).
+   Reestiliza as classes existentes da Auth (.landing, .panel,
+   .auth-tabs, .race-grid, .race-card, inputs) com o visual Orbital,
+   escopado em .gw-auth-orbital. Preserva vídeo logo.mp4, campos,
+   abas, grid de raças e todo o fluxo real. Puramente cosmético.
+   ============================================================ */
+
+.gw-auth-orbital {
+  --gw-line: rgba(67, 200, 216, 0.18);
+  background: var(--gw-orbital) url('/art/ui/orbital/backgrounds/orbital-field.webp') center/cover fixed;
+}
+
+/* ---- painel principal (login/cadastro) com moldura holográfica ---- */
+.gw-auth-orbital .panel {
+  position: relative;
+  background: linear-gradient(145deg, rgba(18, 50, 60, 0.35), rgba(6, 13, 23, 0.92) 55%), rgba(9, 23, 34, 0.94);
+  border: 1px solid rgba(67, 200, 216, 0.18);
+  isolation: isolate;
+}
+.gw-auth-orbital .panel::before {
+  content: ''; position: absolute; inset: -1px;
+  border: 24px solid transparent;
+  border-image: url('/art/ui/orbital/frames/panel.svg') 24 stretch;
+  pointer-events: none; z-index: 2;
+}
+
+/* ---- abas Entrar/Cadastrar ---- */
+.gw-auth-orbital .auth-tabs button {
+  color: var(--gw-text-muted, #8ca3ae);
+  border-bottom: 2px solid transparent;
+  background: none;
+}
+.gw-auth-orbital .auth-tabs button.active {
+  color: var(--gw-ambar);
+  border-bottom-color: var(--gw-ambar);
+}
+
+/* ---- campos ---- */
+.gw-auth-orbital input,
+.gw-auth-orbital textarea,
+.gw-auth-orbital select {
+  background: var(--gw-orbital);
+  border: 1px solid rgba(67, 200, 216, 0.24);
+  color: var(--gw-text, #d9e6eb);
+}
+.gw-auth-orbital input:focus-visible,
+.gw-auth-orbital textarea:focus-visible {
+  outline: 2px solid var(--gw-plasma);
+  outline-offset: 2px;
+}
+
+/* ---- botão primário (Entrar / Fundar planeta) ---- */
+.gw-auth-orbital form > button[type="submit"],
+.gw-auth-orbital .btn.primary {
+  border: 1px solid var(--gw-ambar);
+  background: linear-gradient(110deg, rgba(217, 163, 74, 0.28), rgba(217, 163, 74, 0.10));
+  color: #ffdc9a;
+}
+
+/* ---- grid de raças (cosmético; mantém seleção/campos) ---- */
+.gw-auth-orbital .race-card {
+  background: radial-gradient(ellipse at 50% 30%, rgba(18, 50, 60, 0.4), transparent 70%), #07131e;
+  border: 1px solid var(--gw-line);
+}
+.gw-auth-orbital .race-card:hover { border-color: var(--gw-plasma); }
+.gw-auth-orbital .race-card.selected {
+  border: 1px solid var(--gw-ambar);
+  box-shadow: inset 0 0 22px rgba(217, 163, 74, 0.12), 0 0 14px rgba(217, 163, 74, 0.1);
+}
+.gw-auth-orbital .race-name { color: #eafbff; }
+
+/* ---- retrato de raça (Arte 04) + brasão oficial sobreposto ----
+   O retrato é a imagem principal do card; o brasão de /art/races/ fica no
+   canto superior direito e NUNCA é substituído pelo retrato. Cosmético:
+   não altera stats nem a lógica de seleção. */
+.gw-auth-orbital .race-portrait {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2 / 2.65;
+  overflow: hidden;
+  border-radius: 3px;
+  margin-bottom: 10px;
+  background: radial-gradient(ellipse at 50% 30%, rgba(18, 50, 60, 0.5), #060d17 72%);
+}
+.gw-auth-orbital .race-portrait-img {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  object-fit: cover; object-position: center top;
+  display: block;
+}
+.gw-auth-orbital .race-portrait::after {
+  /* leve escurecimento na base, pra legibilidade do nome logo abaixo */
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(0deg, rgba(6, 13, 23, 0.55) 0%, transparent 42%);
+}
+.gw-auth-orbital .race-emblem {
+  position: absolute; top: 7px; right: 7px; z-index: 1;
+  width: 60px; height: 60px;
+  object-fit: contain;
+  padding: 4px;
+  border-radius: 50%;
+  background: rgba(6, 13, 23, 0.58);
+  border: 1px solid color-mix(in srgb, var(--gw-plasma) 45%, transparent);
+  backdrop-filter: blur(2px);
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.6));
+}
+.gw-auth-orbital .race-card.selected .race-emblem {
+  border-color: var(--gw-ambar);
+}
+.gw-auth-orbital .race-card.selected .race-portrait { box-shadow: inset 0 0 0 1px var(--gw-ambar); }
+@media (max-width: 700px) {
+  .gw-auth-orbital .race-emblem { width: 48px; height: 48px; }
+}
+
+/* ---- tagline / rodapé ---- */
+.gw-auth-orbital .landing-tagline,
+.gw-auth-orbital h1 { font-family: Orbitron, 'Segoe UI', sans-serif; }

@@ -3,11 +3,11 @@ import { createContext, useContext, Fragment, type ReactNode } from "react";
 // Contexto global de navegação por coordenada. A Dashboard fornece a função que
 // abre a aba Galáxia já na galáxia daquela coordenada. Qualquer página usa
 // <CoordLink c="4:2:1" /> sem precisar receber props manualmente.
-export const CoordNavContext = createContext<((coords: string) => void) | null>(null);
+export const CoordNavContext = createContext<((coords: string, focus3D?: boolean) => void) | null>(null);
 
 // Coordenada clicável. Se há navegação disponível, vira link (abre a galáxia);
 // senão, só texto. `label` opcional troca o texto exibido (default = a própria coord).
-export function CoordLink({ c, label }: { c: string; label?: string }) {
+export function CoordLink({ c, label, focus3D }: { c: string; label?: string; focus3D?: boolean }) {
   const nav = useContext(CoordNavContext);
   // Só as 2 primeiras partes (setor:paralelo) importam pra navegar; o slot é o planeta.
   const valid = /^\d+:\d+(:\d+)?$/.test(c);
@@ -18,12 +18,12 @@ export function CoordLink({ c, label }: { c: string; label?: string }) {
   const href = `/?goto=${encodeURIComponent(c)}`;
   return (
     <a
-      className="coord-link" href={href} title={`Ver a galáxia ${c}`}
+      className="coord-link" href={href} title={`Ver ${c.split(":").length===3 ? "o planeta" : "o sistema"} ${c}`}
       onClick={(e) => {
         // Deixa o navegador abrir nova aba em ctrl/cmd/shift/meio; só intercepta o clique simples.
         if (!nav || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
-        nav(c);
+        nav(c, focus3D);
       }}
     >
       {label ?? c}

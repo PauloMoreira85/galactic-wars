@@ -2,6 +2,7 @@ import { useEffect, useState, Fragment } from "react";
 import { api, REFRESH_MS, type PlanetView } from "../api";
 import { ShipIcon } from "../components/ShipIcon";
 import { CoordLink } from "../components/CoordLink";
+import { Route3D } from "../components/Route3D";
 
 function fmt(n: number) {
   return n.toLocaleString("pt-BR");
@@ -9,7 +10,7 @@ function fmt(n: number) {
 
 const STATUS_LABEL: Record<string, string> = {
   idle: "na base", outbound: "indo", engaged: "em combate", returning: "voltando", garrison: "defendendo",
-  scheduled: "🕓 agendada",
+  scheduled: "agendada",
 };
 
 // Gerenciamento de frotas (estilo "Frotas sob o seu comando"): Base + frotas
@@ -192,24 +193,51 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
     const sel = fleets.find((f) => f.id === dFleet);
     if (!sel) return null;
     const [og, os] = view.planet.coords.split(":").map(Number);
-    // Classe de distância: mesma galáxia (setor+paralelo) · mesmo setor OU paralelo · resto.
+    // Classe de distância: mesmo sistema (setor+paralelo) · mesmo setor OU paralelo · resto.
     let tt: number, dist: string;
-    if (g === og && s === os) { tt = sel.travel.galaxia; dist = "mesma galáxia"; }
+    if (g === og && s === os) { tt = sel.travel.galaxia; dist = "mesmo sistema"; }
     else if (g === og || s === os) { tt = sel.travel.setor; dist = "mesmo setor/paralelo"; }
-    else { tt = sel.travel.universo; dist = "outro setor"; }
+    else { tt = sel.travel.universo; dist = "outro setor e outro paralelo"; }
     const tick = view.game.tickNumber;
     const partida = tick + dDelay;        // sai agora, ou daqui a dDelay ticks
     const chegada = partida + tt;         // chega/combate
-    return { tt, dist, partida, chegada, tick, fake: dFake, mission: dMission };
+    return { tt, dist, partida, chegada, tick, fake: dFake, mission: dMission, sel, target: [g,s,sl].join(":") };
   })();
 
+  const jumpTo=(id:string)=>document.getElementById(id)?.scrollIntoView({block:"start"});
   return (
     <>
-      <div className="panel">
-        <h2>Frotas sob o seu comando</h2>
-        <div className="cost" style={{ marginBottom: 10 }}>
-          {view.planet.fleetSlots}/5 frotas criadas. No <b>cabeçalho</b> de cada frota: <b>✏</b> renomeia · <b>« tudo</b> / <b>tudo »</b> movem <b>todas as naves de uma vez</b>. Nas linhas, as setas <b>«</b> <b>»</b> movem <b>um tipo</b> por vez (na hora). Pra mover <b>de uma frota pra outra</b>, use o painel <b>🔀 Transferir naves direto</b>. Depois envie pela <b>Enviar frota</b> ou pela aba <b>Galáxia</b>.
+      <div className="ops-head fleet-navigation">
+        <span>{view.planet.fleetSlots} de 5 frotas · {fmt(view.units.reduce((n,u)=>n+u.count,0))} naves na base</span>
+        <div className="ops-switch">
+          {fleets.length>0 && <button onClick={()=>jumpTo("fg-transferir")}>Transferir</button>}
+          <button onClick={()=>jumpTo("fg-criar")}>Criar frota</button>
+          <button className="ops-primary" onClick={()=>jumpTo("fg-enviar")}>Enviar frota</button>
         </div>
+      </div>
+      {fleets.length>0 && <div className="fleet-overview">
+        {fleets.map(f=><article key={f.id} data-status={f.status}>
+          <div className="fleet-state">{STATUS_LABEL[f.status]}</div>
+          <h3>{f.name}</h3>
+          <b>{fmt(f.totalShips)} {f.totalShips===1?"nave":"naves"}</b>
+          <div className="fleet-location">
+            {f.idle ? <span>Base · {view.planet.coords}</span> : <>
+              <CoordLink c={f.status==="returning"?f.origin:f.target} focus3D/>
+              {f.status!=="garrison" && <span>{f.scheduled?"Parte em ":""}{f.scheduled?f.launchIn:f.ticksRemaining}t</span>}
+            </>}
+          </div>
+          {f.idle ? <button disabled={!f.totalShips || busy} onClick={()=>{setDFleet(f.id);jumpTo("fg-enviar");}}>Preparar envio</button> :
+            <Route3D from={f.origin} to={f.target} returning={f.status==="returning"} attack={f.mission==="attack"}
+              count={f.totalShips} label={f.name} models={Object.keys(f.units).filter(k=>f.units[k]>0)}/>}
+        </article>)}
+      </div>}
+      <div className="panel">
+        <h2>Distribuição de naves</h2>
+        <details className="fleet-help">
+          <summary>Como mover naves</summary>
+          Use « para devolver naves à base e » para carregar a frota. As setas na linha movem um modelo.
+          Os botões “tudo” movem todas as naves imediatamente. Use Transferir para escolher a quantidade.
+        </details>
 
         {fleets.length === 0 ? (
           <div className="roid-count">Nenhuma frota ainda. Crie uma abaixo.</div>
@@ -219,7 +247,7 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
               <thead>
                 <tr>
                   <th>Naves</th>
-                  <th className="fleet-base-col">🏠 Base</th>
+                  <th className="fleet-base-col">Base</th>
                   {fleets.map((f) => (
                     <th key={f.id}>
                       <div style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
@@ -282,6 +310,9 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
                       {STATUS_LABEL[f.status] ?? f.status}
                       {f.scheduled ? <div className="roid-count"><CoordLink c={f.target} /> · parte em {f.launchIn}t</div>
                         : !f.idle && <div className="roid-count"><CoordLink c={f.target} /> · {f.ticksRemaining}t</div>}
+                      {!f.idle && <Route3D from={f.origin} to={f.target} attack={f.mission === "attack"}
+                        returning={f.status === "returning"} label={f.name + " · " + STATUS_LABEL[f.status]}
+                        count={f.totalShips} models={Object.keys(f.units).filter(k => f.units[k] > 0)} />}
                     </td>
                   ))}
                 </tr>
@@ -292,7 +323,7 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
                   ))}
                 </tr>
                 <tr className="fg-meta">
-                  <td title="Galáxia (mesma) / mesmo Setor ou Paralelo / resto do Universo">Viagem (G/S/U)</td><td>—</td>
+                  <td title="Mesmo sistema / mesmo setor ou paralelo / setor e paralelo diferentes">Viagem (+0/+2/+4)</td><td>—</td>
                   {fleets.map((f) => (
                     <td key={f.id} className="roid-count">{f.travel.galaxia}/{f.travel.setor}/{f.travel.universo}t<div>⛽{fmt(f.travel.fuel)}</div></td>
                   ))}
@@ -330,8 +361,8 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
       </div>
 
       {fleets.length > 0 && (
-        <div className="panel">
-          <h2>🔀 Transferir naves direto</h2>
+        <div className="panel" id="fg-transferir">
+          <h2>Transferir naves</h2>
           <div className="cost" style={{ marginBottom: 10 }}>
             Mova naves <b>direto de uma frota pra outra</b> (ou da Base), sem precisar descarregar antes. Escolha a origem e o destino e quantas naves de cada tipo.
           </div>
@@ -377,16 +408,16 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
       )}
 
       <div className="panel" id="fg-enviar">
-        <h2>🚀 Enviar frota</h2>
+        <h2>Enviar frota</h2>
         <div className="cost" style={{ marginBottom: 10 }}>
           Digite as coordenadas do alvo, escolha a ação e a frota (carregada e na base).
-          Mesma galáxia = só defesa; outra galáxia = atacar.
+          No mesmo sistema, só é possível defender. Em outro sistema, você pode atacar ou defender conforme as regras de alcance.
         </div>
         {fleets.filter((f) => f.idle && f.totalShips > 0).length === 0 ? (
           <div className="roid-count">Nenhuma frota carregada na base. Transfira naves pra uma frota acima.</div>
         ) : (
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-            <span className="roid-count">Coords:</span>
+            <span className="roid-count">Setor · paralelo · slot</span>
             <input type="text" inputMode="numeric" maxLength={3} placeholder="set" title="Setor" value={dGalaxy} onChange={(e) => setDGalaxy(e.target.value.replace(/\D/g, ""))} style={{ width: 60, margin: 0, padding: "6px 6px", textAlign: "center" }} />
             <span>:</span>
             <input type="text" inputMode="numeric" maxLength={3} placeholder="par" title="Paralelo" value={dSystem} onChange={(e) => setDSystem(e.target.value.replace(/\D/g, ""))} style={{ width: 60, margin: 0, padding: "6px 6px", textAlign: "center" }} />
@@ -435,11 +466,14 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
                 ? <>⚔️ o combate <b>bate no tick</b> <b style={{ color: "var(--danger)" }}>#{envioPreview.chegada}</b></>
                 : <>🛡️ a defesa <b>chega no tick</b> <b style={{ color: "var(--carbonum)" }}>#{envioPreview.chegada}</b></>}
             <span className="roid-count"> (tick atual #{envioPreview.tick})</span>
+            {envioPreview.sel.totalShips > 0 && <Route3D from={view.planet.coords} to={envioPreview.target}
+              attack={dMission === "attack"} label={`Prévia${dFake ? " de finta" : ""} · chegada #${envioPreview.chegada}`}
+              count={envioPreview.sel.totalShips} models={Object.keys(envioPreview.sel.units).filter(k => envioPreview.sel.units[k] > 0)} />}
           </div>
         )}
       </div>
 
-      <div className="panel">
+      <div className="panel" id="fg-criar">
         <h2>Criar frota</h2>
         <div className="cost">Gasta recursos para criar uma frota e usa quando quiser. Custo ×5 a cada nova frota (máx 5).</div>
         <div className="roid-row">

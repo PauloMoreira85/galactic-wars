@@ -460,6 +460,31 @@ body::after {
 .roid-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
 .roid-row:last-child { border-bottom: none; }
 .roid-label { display: flex; align-items: center; gap: 8px; }
+/* Ilustração cinematográfica da construção (Arte 06): foto quadrada, moldura titânio. */
+button.building-art { position: relative; width: 64px; height: 64px; flex: none; padding: 0;
+  border-radius: 4px; border: 1px solid var(--border); background: #060d17; cursor: zoom-in; }
+.building-art img, .building-detail img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
+.building-art::after { content: "+"; position: absolute; bottom: 0; right: 0; padding: 0 4px;
+  background: #060d17e6; color: #91efff; font: bold 16px monospace; }
+button.building-art:is(:hover,:focus-visible) { outline: 2px solid #68e8ff; }
+dialog.building-detail { box-sizing: border-box; margin: auto; width: min(390px, 94vw); padding: 16px;
+  max-height: 90dvh; background: #081321; color: #e4efff; border: 1px solid #8296ab;
+  border-radius: 8px; line-height: 1.5; }
+.building-detail::backdrop { background: #010610cc; }
+.building-detail form { float: right; margin-left: 8px; }
+.building-detail h3 { margin: 0 0 12px; color: #ffc468; }
+.building-detail img { clear: both; border-top: 2px solid #ffc468; }
+.building-detail strong { color: #91efff; }
+@media (max-width: 640px) {
+  button.building-art { width: 52px; height: 52px; }
+  .roid-row.tech-row { flex-wrap: wrap; gap: 6px; overflow-wrap: anywhere; }
+  .tech-row > :last-child { margin-left: auto; display: flex; gap: 10px; flex-wrap: wrap; }
+}
+/* Ícone de tecnologia (Arte 05): máscara CSS herda a cor do texto (plasma/âmbar). */
+.tech-ico { display: inline-block; width: 22px; height: 22px; vertical-align: -5px; margin-right: 7px;
+  background-color: var(--accent);
+  -webkit-mask: var(--tech-ico) center / contain no-repeat;
+  mask: var(--tech-ico) center / contain no-repeat; }
 .roid-count { color: var(--muted); font-size: 13px; }
 
 .cost { font-size: 12.5px; color: var(--muted); margin-bottom: 12px; }
@@ -1139,3 +1164,130 @@ td { font-family: var(--mono); }
   .partners-bar { margin-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); } /* acima da barra de atalhos no jogo */
   .partner-logo img { height: 30px; max-width: 150px; }
 }
+.hangar-view {
+  position: relative; width: min(92vw, 92dvh, 900px); height: min(92vw, 74dvh, 720px);
+  display: grid; place-items: center; grid-template: 100% / 100%; cursor: grab;
+  background: radial-gradient(ellipse at 15% 95%, #154968, #081a32 38%, #030815 75%);
+  border: 1px solid var(--border); border-radius: 10px; overflow: hidden;
+}
+.hangar-view img { max-height: 80%; max-width: 95%; }
+.hangar-controls { position: absolute; bottom: 10px; display: flex; gap: 8px; }
+.g3d-wrap .g3d-wrap .g3d-title { top: 62px; }
+.g3d-picker { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 4;
+  display: flex; gap: 4px; max-width: 96%; overflow-x: auto; }
+.g3d-picker button { margin: 0; padding: 6px; min-width: 36px; min-height: 36px;
+  background: #061121ed; border: 1px solid currentColor; border-radius: 50%; }
+.g3d-picker button:hover { background: #233956; }
+.g3d-card { z-index: 4; background: #061121ed; }
+.g3d-card-x { min-width: 32px; min-height: 32px; }
+.world-actions { display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:8px; margin:10px auto; }
+.world-actions :is(select,button) { margin:0; width:auto; max-width:100%; }
+dialog.world-large, dialog.route-dialog {
+  box-sizing:border-box; margin:auto; color:#e2f3ff; background:#030915;
+  border:1px solid #47708a; border-radius:12px; padding:12px; max-height:96dvh;
+}
+dialog.world-large { width:min(96vw, calc(96dvh - 80px), 2186px); }
+dialog.route-dialog { width:min(96vw, 1100px); font-size:14px; text-align:left; white-space:normal; }
+dialog.route-dialog form { float:right; }
+dialog.route-dialog small { color:#98b3c9; }
+.route-space { clear:both; width:100%; aspect-ratio:1.65; background:radial-gradient(ellipse at 30% 100%,#143859,#030815 73%); }
+button.route-open { margin:4px 6px; font-size:12px; padding:5px 9px; }
+.world-large::backdrop, .route-dialog::backdrop { background:#01040cf5; }
+.gw-orbital-ui .planetpreview > div { position:relative; z-index:1; }
+@media(max-width:640px){
+  .g3d-card { bottom:6px; right:6px; max-width:88%; }
+  .g3d-picker button { min-width:32px; min-height:32px; }
+  dialog.world-large { width:98vw; padding:5px; }
+}
+.gw-orbital-ui .world-large .world-actions select { width:auto; max-width:46%; margin:0; padding:7px; }
+.gw-orbital-ui .world-large .world-actions { margin:4px auto 0; }
+.gw-orbital-ui .world-large .world-actions button { margin:0; }
+.route-space, .g3d-wrap, .gw-orbital-ui .planetpreview, dialog.world-large, .hangar-view {
+  background: #030812 url("/art/galaxies/deep-field.webp") center / cover;
+}
+.planetpreview .uhd-save, .world-large .uhd-save { position:absolute; top:8px; right:8px; z-index:2; }
+.hangar-controls { flex-wrap:wrap; justify-content:center; }
+@media (max-width:700px) {
+  .u3d-panel { top:5px; left:5px; width:145px; padding:6px; pointer-events:none; }
+  .u3d-panel .u3d-row, .u3d-panel .u3d-legend { display:none; }
+  .u3d-panel-h { margin:0; font-size:11px; }
+  .u3d-panel ~ .g3d-title { top:auto; bottom:4px; font-size:10px; }
+}
+.gw-orbital-ui dialog.world-large {
+  width:min(98vw,calc((96dvh - 86px) * 16 / 9),3866px);
+  padding:10px; overflow:auto;
+}
+.planet-resolution {
+  position:absolute; bottom:8px; left:10px; pointer-events:none;
+  background:#030c18c9; color:#bbebff; padding:5px 9px;
+  font:12px/1.3 monospace; letter-spacing:.06em; border-radius:4px;
+}
+.gw-orbital-ui .world-large .world-actions { gap:8px; margin:8px 0 0; }
+.gw-orbital-ui .world-large .world-actions select { max-width:190px; }
+@media (max-width:640px) {
+  .gw-orbital-ui dialog.world-large { padding:4px; width:98vw; }
+  .gw-orbital-ui .world-large .world-actions :is(button,select) { font-size:12px; padding:7px; }
+  .planet-resolution { font-size:10px; }
+}
+.world-large .planet-recenter { position:absolute; top:8px; left:8px; z-index:2; margin:0; }
+.world-large .planet-resolution { pointer-events:none; }
+
+/* Vista orbital */
+.orbit-label {
+  white-space: nowrap; font: 500 clamp(12px, .94vw, 25px)/1.5 system-ui;
+  text-shadow: 0 1px 4px black, 0 0 8px black;
+}
+.orbit-label span { font: 85% monospace; padding-right: .35em; border-right: 1px solid currentColor; }
+.orbit-label small { display:block; text-align:center; color:#dcecf8; }
+.g3d-wrap .orbit-panel {
+  box-sizing:border-box; width:clamp(252px,24vw,830px); padding:1.25em;
+  font: 400 clamp(13px,1.05vw,32px)/1.45 system-ui; color:#d4e6ee;
+  right:2.25%; bottom:5%; border-radius:2px; border:1px solid #66b7ce57; border-top:2px solid #77e2e2;
+  background:linear-gradient(120deg,#0c2933f5,#07121bf5); max-height:78%; overflow:auto;
+}
+.orbit-panel .g3d-card-name { font-size:1.48em; margin:.3em 0 0; line-height:1.2; overflow-wrap:anywhere; }
+.orbit-panel .g3d-card-x { font-size:1em; color:#9ecbd0; }
+.orbit-panel .g3d-card-sub { font-size:1em; color:#c1d3db; margin:.2em 0 .85em; }
+.orbit-panel .g3d-card-stats { font-size:.95em; color:#b8d0da; gap:.28em; }
+.orbit-kicker { text-transform:uppercase; letter-spacing:.13em; font-size:.72em; color:#94d6d6; }
+.orbit-radar { border-top:1px solid #78adc052; margin-top:1em; padding-top:1em; font-size:.94em; }
+@media(max-width:740px) {
+  .g3d-wrap .orbit-panel { width:94%; right:3%; bottom:2%; max-height:32%; padding:.7em; }
+  .orbit-panel .g3d-card-stats { flex-direction:row; flex-wrap:wrap; gap:.65em; }
+}
+.g3d-wrap .g3d-title { font-size:clamp(14px,1.15vw,36px); }
+.g3d-wrap .g3d-picker button { font-size:clamp(13px,1vw,30px); min-width:2.6em; min-height:2.6em; }
+.mission-panel {
+  position:absolute; z-index:8; right:14px; bottom:14px; box-sizing:border-box;
+  width:clamp(224px,19vw,440px); padding:1em; background:linear-gradient(120deg,#102d37f5,#06111df5);
+  border:1px solid #517987; border-top:2px solid #88dcd2; color:#d9e7ee;
+  font:400 clamp(13px,1vw,24px)/1.45 system-ui;
+}
+.mission-panel select { margin:.6em 0; width:100%; font:inherit; background:#0c202b; color:#dff; }
+.mission-ends { display:flex; align-items:center; justify-content:space-between; gap:4px; margin:.5em 0; }
+.mission-ends button { font:inherit; width:auto; margin:0; padding:.33em .55em; color:#b4f4ff; background:#173944; }
+.mission-panel small { color:#94b6bf; }
+@media(max-width:720px){
+  .mission-panel { bottom:22px; right:5px; padding:.55em; width:190px; font-size:12px; }
+}
+.spiral-id { font:600 clamp(10px,.85vw,22px)/1 monospace; text-shadow:0 0 3px black,0 1px 3px black; white-space:nowrap; }
+.spiral-key { border-top:1px solid #6f98ad55; margin-top:8px; padding-top:8px; font: 12px/1.6 system-ui; color:#c8d8e5; }
+.u3d-panel select { pointer-events:auto; font:12px system-ui; color:#d6f7ff; background:#0c242d; margin:8px 0 0; width:100%; padding:5px; }
+.u3d-panel,.u3d-sys-card { border-radius:3px; background:#06131ee8; }
+@media(max-width:720px){
+  .u3d-sys-card { width:148px; padding:6px; top:5px; right:5px; }
+  .spiral-id { font-size:9px; }
+}
+.u3d-legend .spiral-key { display:block; font-size:11px; }
+.voyage-track { background:#05141f; border-top:1px solid #385569; padding:.55em .8em; }
+.voyage-steps { display:flex; gap:4px; }
+.voyage-steps button { flex:1; min-width:0; padding:6px 2px; margin:0; color:#b0cbd8; border:1px solid transparent; background:none; font:500 14px system-ui; }
+.voyage-steps button[aria-current],.voyage-steps button:hover { background:#12383d; color:#8ffff1; border-color:#317377; }
+.voyage-steps small { display:block; margin-top:4px; font:12px system-ui; }
+.voyage-track input[type=range] { width:100%; margin:6px 0 0; accent-color:#63e7d4; cursor:pointer; padding:0; }
+@media(max-width:620px){
+ .voyage-steps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
+ .voyage-steps button,.voyage-steps small { font-size:11px; }
+}
+.u3d-panel .system-home { pointer-events:auto; width:100%; margin:8px 0 0; color:#ffdd8d; background:#1c262c; border:1px solid #826d42; padding:6px 1px; font:12px system-ui; }
+.battle-sides { display:flex; justify-content:space-between; gap:1em; font-weight:600; }

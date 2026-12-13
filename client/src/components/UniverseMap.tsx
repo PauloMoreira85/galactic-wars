@@ -19,12 +19,7 @@ type UniverseData = {
 
 type Filter = "all" | "planets" | "ally";
 
-/**
- * Mapa estelar imersivo do universo. Cada galáxia é um "sol" num campo
- * setor×paralelo, sobre um fundo de nebulosa. Rotas alcançáveis (+2t, mesmo
- * setor OU paralelo) ligam-se à sua galáxia. Hover mostra detalhes; clicar abre.
- * mode "full" = universo inteiro; "vizinhanca" = só a cruz do jogador.
- */
+// Cada estrela representa um sistema, identificado pelo setor e pelo paralelo.
 export function UniverseMap({
   data,
   mySetor,
@@ -88,8 +83,8 @@ export function UniverseMap({
         <span className="umap-legend">
           <i className="dot me" /> você
           <i className="dot ally" /> aliado
-          <i className="dot pop" /> povoada
-          <i className="dot empty" /> vazia
+          <i className="dot pop" /> povoado
+          <i className="dot empty" /> vazio
         </span>
       </div>
 
@@ -104,7 +99,7 @@ export function UniverseMap({
           {/* estrelas de fundo */}
           {stars.map((s, i) => <circle key={`st${i}`} cx={s.x} cy={s.y} r={s.r} fill="#cfe0ff" opacity={s.o} />)}
 
-          {/* rotas da minha galáxia p/ destinos alcançáveis (+2t) */}
+          {/* rotas do meu sistema p/ destinos alcançáveis (+2t) */}
           {me && gals.filter((g) => !g.isMine && g.distanceTicks <= 2 && visible(g)).map((g) => (
             <line key={`r${g.coord}`} x1={cx(me.paralelo)} y1={cy(me.setor)} x2={cx(g.paralelo)} y2={cy(g.setor)}
               className="um-route" />
@@ -118,38 +113,29 @@ export function UniverseMap({
             <text key={`hs${s}`} x={20} y={cy(s) + 4} className={`um-head ${s === mySetor ? "axis" : ""}`}>S{s}</text>
           ))}
 
-          {/* nós = galáxias espirais */}
+          {/* sistemas estelares */}
           {gals.map((g) => {
             if (!visible(g)) return null;
             const x = cx(g.paralelo);
             const y = cy(g.setor);
             const col = statusColor(g);
             const pop = g.planets > 0 || g.isMine;
-            // raio do disco (imagem) cresce com planetas
-            const disc = g.isMine ? 34 : pop ? 22 + Math.min(g.planets, 8) * 2.4 : 0;
-            // inclinação da espiral (determinística pela coord, p/ variar)
-            const rot = ((g.setor * 37 + g.paralelo * 53) % 180) - 90;
+            const disc = pop ? 5 + Math.min(g.planets,8)*.7 : 2.5;
             const dim = !pop && !g.isMine ? 0.55 : 1;
             return (
               <g key={g.coord} style={{ cursor: "pointer" }} opacity={dim}
                  onClick={() => onOpen(g.setor, g.paralelo)}
                  onMouseEnter={() => setHover(g)} onMouseLeave={() => setHover((h) => (h === g ? null : h))}>
-                {pop ? (
-                  <g transform={`rotate(${rot} ${x} ${y})`}>
-                    {/* imagem de galáxia espiral (fundo preto some via mix-blend screen) */}
-                    <image href={`/art/galaxies/${g.isMine ? "azul" : g.hasAlly ? "verde" : "branca"}.jpg`}
-                      x={x - disc} y={y - disc} width={disc * 2} height={disc * 2}
-                      preserveAspectRatio="xMidYMid slice" className="um-gx" />
-                  </g>
-                ) : (
-                  // galáxia vazia = estrelinha distante
-                  <circle cx={x} cy={y} r={2.4} fill="#8fa6c8" />
-                )}
-                {/* anel pulsante na minha galáxia */}
+                <circle cx={x} cy={y} r={20} fill="transparent" />
+                <circle cx={x} cy={y} r={disc*1.75} fill={col} opacity={.12}/>
+                <circle cx={x} cy={y} r={disc} fill={col}/>
+                <circle cx={x} cy={y} r={disc*.54} fill="#fff9df"/>
+                {pop && <ellipse cx={x} cy={y} rx={disc*2.1} ry={disc*1.18}
+                  transform={`rotate(-28 ${x} ${y})`} fill="none" stroke={col} opacity={.62}/>}
                 {g.isMine && <circle cx={x} cy={y} r={16} fill="none" stroke="#5cc8ff" strokeWidth={1.5} className="um-pulse" />}
                 {/* rótulo discreto p/ povoadas no modo vizinhança */}
                 {(mode === "vizinhanca" && pop) && (
-                  <text x={x} y={y + disc * 0.42 + 14} className="um-name">{g.isMine ? "você" : (g.name || g.coord)}</text>
+                  <text x={x} y={y + disc * 1.5 + 14} className="um-name">{g.isMine ? "você" : (g.name || g.coord)}</text>
                 )}
               </g>
             );
@@ -159,11 +145,11 @@ export function UniverseMap({
         {/* tooltip */}
         {hover && (
           <div className="umap-tip">
-            <div className="umap-tip-t">{hover.isMine ? "⭐ Sua galáxia" : (hover.name || "Galáxia")} <span>{hover.coord}</span></div>
+            <div className="umap-tip-t">{hover.isMine ? "⭐ Seu sistema" : (hover.name || "Sistema")} <span>{hover.coord}</span></div>
             <div className="umap-tip-r">
               {hover.planets > 0 ? `${hover.planets} planeta(s)` : "sem planetas"}
               {hover.hasAlly && " · 🤝 aliado"}
-              {!hover.isMine && ` · ${hover.distanceTicks === 0 ? "mesma galáxia" : `${hover.distanceTicks} tick(s) de viagem`}`}
+              {!hover.isMine && ` · ${hover.distanceTicks === 0 ? "mesmo sistema" : `+${hover.distanceTicks} ticks no TEC`}`}
             </div>
             <div className="umap-tip-go">clique para abrir →</div>
           </div>

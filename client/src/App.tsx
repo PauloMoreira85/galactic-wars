@@ -5,6 +5,7 @@ import { Dashboard } from "./pages/Dashboard";
 import { Ferramentas } from "./pages/Ferramentas";
 import { Admin } from "./pages/Admin";
 import { ResetPassword } from "./pages/ResetPassword";
+import { UiDemo } from "./pages/UiDemo";
 import { ThemeToggle } from "./components/ThemeToggle";
 
 const GalaxyMap3D = lazy(() => import("./components/GalaxyMap3D"));
@@ -47,6 +48,9 @@ function AppBody() {
         })} />
     </Suspense></div>;
   }
+  // Vitrine da modernização gráfica (UI 02) — rota isolada, sem login, dados mockados.
+  // Só pra avaliação visual/capturas pelo ChatGPT. Não toca em dados reais.
+  if (window.location.pathname.replace(/\/+$/, "") === "/ui-demo") return <UiDemo />;
   // Redefinição de senha (link do e-mail) — funciona logado ou não.
   if (window.location.pathname.replace(/\/+$/, "") === "/reset") return <ResetPassword />;
   if (!authed) {

@@ -5,9 +5,26 @@ import { IntelReport } from "../components/IntelReport";
 import { planetLabel } from "../components/PlanetTag";
 import { GLOSSARIO } from "../components/Termo";
 import { shipLabel } from "../shipClass";
+import { TECH_ICON } from "../techIcons";
+import { buildingArtUrl } from "../buildingArt";
 
 function fmt(n: number) {
   return n.toLocaleString("pt-BR");
+}
+
+// Ícone da tecnologia (Arte 05) por ID real. Máscara CSS: herda currentColor.
+// Sem ícone mapeado → cai no emoji 🔬/🛠️ (research/building).
+function TechIcon({ techKey, kind }: { techKey: string; kind: string }) {
+  const asset = TECH_ICON[techKey];
+  if (!asset) return <>{kind === "research" ? "🔬 " : "🛠️ "}</>;
+  return (
+    <span
+      className="tech-ico"
+      style={{ ["--tech-ico" as any]: `url('${asset}')` }}
+      role="img"
+      aria-hidden="true"
+    />
+  );
 }
 
 type Tool = "universo" | "unidades" | "techtree" | "calculadora" | "sabocalc" | "procura" | "rankings" | "graficos" | "espionagem" | "glossario";
@@ -777,21 +794,48 @@ function Universo() {
 
 const TEC_CAT: Record<string, string> = { mineracao: "Mineração", tec: "Deslocamento", espionagem: "Inteligência", sabotagem: "Sabotagem", naves: "Naves" };
 
-function ArvoreTec() {
+export function ArvoreTec() {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string[]>([]);
   const [techs, setTechs] = useState<Awaited<ReturnType<typeof api.toolTechtree>>["techs"]>([]);
+  const selected = techs.find(t => t.key === selectedKey);
+  const art = selected && buildingArtUrl(selected.key);
+  useEffect(() => {
+    if (art) dialog.current?.showModal();
+  }, [art]);
   useEffect(() => { api.toolTechtree().then((d) => setTechs(d.techs)).catch(() => {}); }, []);
   const cats = Array.from(new Set(techs.map((t) => t.category)));
   return (
     <div className="panel">
       <h2>Árvore Tecnológica</h2>
+      {selected && art && (
+        <dialog ref={dialog} className="building-detail" aria-labelledby="building-name"
+          onClose={() => setSelectedKey(null)}>
+          <form method="dialog"><button autoFocus>Fechar</button></form>
+          <h3 id="building-name">{selected.name}</h3>
+          <img src={art} alt="" onError={() => dialog.current?.close()} />
+          <p>{selected.desc}</p>
+          <strong>{fmt(selected.cost)} M · {fmt(selected.cost)} C · {selected.ticks} ticks</strong>
+          {selected.requires.length > 0 && <p>Requer {selected.requires.map(r => r.name + " nv " + r.level).join(", ")}</p>}
+        </dialog>
+      )}
       <div className="cost" style={{ marginBottom: 10 }}>🔬 Pesquisa desbloqueia 🛠️ Construção. Pré-requisitos entre parênteses.</div>
       {cats.map((c) => (
         <div key={c} style={{ marginBottom: 14 }}>
           <div className="combat-ini">{TEC_CAT[c] ?? c}</div>
           {techs.filter((t) => t.category === c).map((t) => (
-            <div key={t.key} className="roid-row">
-              <div className="roid-label"><div>
-                <div><b>{t.kind === "research" ? "🔬 " : "🛠️ "}{t.name}</b>{t.max > 1 && <span className="roid-count"> (máx nv {t.max})</span>}</div>
+            <div key={t.key} className="roid-row tech-row">
+              <div className="roid-label">
+                {t.kind === "building" && buildingArtUrl(t.key) && !failed.includes(t.key) && (
+                  <button type="button" className="building-art" aria-haspopup="dialog"
+                    aria-label={`Ver detalhes de ${t.name}`} onClick={() => setSelectedKey(t.key)}>
+                    <img src={buildingArtUrl(t.key)!} alt="" loading="lazy"
+                      onError={() => setFailed(keys => [...keys, t.key])} />
+                  </button>
+                )}
+                <div>
+                <div><b><TechIcon techKey={t.key} kind={t.kind} />{t.name}</b>{t.max > 1 && <span className="roid-count"> (máx nv {t.max})</span>}</div>
                 <div className="roid-count">{t.desc}</div>
                 {t.requires.length > 0 && <div className="roid-count" style={{ color: "var(--danger)" }}>requer: {t.requires.map((r) => `${r.name} nv${r.level}`).join(", ")}</div>}
               </div></div>

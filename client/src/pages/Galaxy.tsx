@@ -5,10 +5,10 @@ import { IntelReport } from "../components/IntelReport";
 import { UniverseMap } from "../components/UniverseMap";
 import type { Planet3D, Fleet3D } from "../components/GalaxyMap3D";
 
-// Mapa 3D do universo (navegação: universo → galáxia → sistema) — chunk pesado, lazy.
+// Mapa 3D da galáxia (setor → sistema → planeta) — chunk pesado, lazy.
 const UniverseMap3D = lazy(() => import("../components/UniverseMap3D"));
 
-// Converte os slots de uma galáxia (api.galaxy) nos planetas/frotas do mapa 3D.
+// Converte os slots de um sistema (api.galaxy) nos planetas/frotas do mapa 3D.
 function slotsToPlanets3D(d: Awaited<ReturnType<typeof api.galaxy>>, myCoords: string, sameGalaxy: boolean, myAllianceTag: string | null, canAttack: (sl: any) => boolean): Planet3D[] {
   return d.slots.filter((sl) => sl.occupied).map((sl) => {
     const coord = `${d.galaxy}:${d.system}:${sl.slot}`;
@@ -18,7 +18,7 @@ function slotsToPlanets3D(d: Awaited<ReturnType<typeof api.galaxy>>, myCoords: s
     else if (canAttack(sl)) status = "enemy";
     return {
       slot: sl.slot, name: sl.name ?? "", commander: sl.commander ?? "",
-      race: "Humanos", roids: sl.roids ?? 0, score: sl.score ?? 0,
+      roids: sl.roids ?? 0, score: sl.score ?? 0,
       status, coord, online: sl.online === true, skin: sl.skin ?? "terra",
     };
   });
@@ -82,6 +82,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
   useEffect(() => {
     if (!gotoCoords) { setGalaxy(g || 1); setSystem(s || 1); return; }
     const [gg, ss] = gotoCoords.split("#")[0].split(":").map(Number);
+    if (gotoCoords.includes("#3d#")) setGview("3d");
     // Aceita qualquer coord numérica (inclusive galáxias privadas/exílio com número
     // alto); o backend valida. O teto fixo 1..10/1..6 travava o pulo pra essas coords,
     // deixando na galáxia antiga ("não carrega a galáxia selecionada"). Só ignora NaN.
@@ -201,7 +202,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
   const myScore = view.planet.score;
   function attackRange(sl: any): { ok: boolean; why: string } | null {
     if (`${galaxy}:${system}:${sl.slot}` === myCoords) return null; // é você
-    if (sameGalaxy) return { ok: false, why: "Mesma galáxia (aliado) — só defesa" };
+    if (sameGalaxy) return { ok: false, why: "Mesmo sistema (aliado) — só defesa" };
     if (myAllianceTag && sl.allianceTag === myAllianceTag) return { ok: false, why: `Mesma aliança [${myAllianceTag}] — aliados não se atacam` };
     if (sl.protected) return { ok: false, why: "Sob proteção de novato" };
     if ((view.game?.tickNumber ?? 0) < 72) return { ok: false, why: "Proteção inicial do jogo (tick < 72)" };
@@ -210,11 +211,11 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
   }
 
   return (
-    <>
+    <div className="gw-galaxy-orbital">
       {gInvites.map((inv) => (
         <div className="panel" key={inv.galaxy} style={{ borderColor: "var(--accent)" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-            <div>🔒 Convite para a galáxia privada <b>"{inv.name}"</b> — quer entrar?</div>
+            <div>🔒 Convite para o sistema privado <b>"{inv.name}"</b> — quer entrar?</div>
             <div style={{ display: "flex", gap: 8 }}>
               <button disabled={busy} onClick={async () => { setBusy(true); try { await api.privateJoin(inv.galaxy); await loadInvites(); onChanged(); } finally { setBusy(false); } }}>aceitar e mudar pra lá</button>
               <button className="link" disabled={busy} style={{ color: "var(--danger)" }} onClick={async () => { setBusy(true); try { await api.privateDecline(inv.galaxy); await loadInvites(); } finally { setBusy(false); } }}>recusar</button>
@@ -223,17 +224,15 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
         </div>
       ))}
       <div className="panel">
-        {/* Cabeçalho da galáxia: nome e navegação CENTRALIZADOS (como o GW original) */}
+        {/* Cabeçalho do sistema: nome e navegação CENTRALIZADOS (como o GW original) */}
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
           <div style={{ textAlign: "center" }}>
             <h2 style={{ marginBottom: 2 }}>
-              ⭐ {data?.name ? data.name : `Galáxia ${galaxy}:${system}`}
-              {galaxy > 5 && <span className="roid-count" style={{ fontSize: 13, color: "var(--accent)", marginLeft: 8 }}>🔒 privada</span>}
+              ⭐ Sistema {galaxy}:{system}{data?.name && ` · ${data.name}`}
             </h2>
             <div className="roid-count">
-              {galaxy > 5
-                ? <span style={{ color: "var(--accent)" }}>Galáxia privada (setor {galaxy}) — só entra por convite.</span>
-                : <>Galáxia pública (setor {galaxy})</>}
+              Setor {galaxy} · Paralelo {system}
+              {galaxy > 5 && <span> · 🔒 Sistema privado · entrada por convite</span>}
               {" · "}Pontuação: <b style={{ color: "var(--text)" }}>{fmt(data?.score ?? 0)}</b> · Rank: <b style={{ color: "var(--text)" }}>{data?.rank ?? "—"}º</b>
               {data?.morale != null && <> · Moral: <b style={{ color: "var(--text)" }}>{data.morale}</b></>}
             </div>
@@ -241,7 +240,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
           <div className="galnav">
             <button className="galnav-vert" title="Setor +1" onClick={() => setGalaxy((v) => Math.min(10, v + 1))}>∧</button>
             <div className="galnav-coords">
-              <input type="number" min={1} max={10} value={galaxy} title="Setor (1-5 públicos · 6-10 privados)" onChange={(e) => setGalaxy(Math.max(1, Math.min(10, Number(e.target.value))))} />
+              <input type="number" min={1} max={10} value={galaxy} title="Setor" onChange={(e) => setGalaxy(Math.max(1, Math.min(10, Number(e.target.value))))} />
               <input type="number" min={1} max={6} value={system} title="Paralelo (1-6)" onChange={(e) => setSystem(Math.max(1, Math.min(6, Number(e.target.value))))} />
             </div>
             <div className="galnav-row">
@@ -253,11 +252,11 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
           </div>
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, margin: "8px 0" }}>
-          <div className="roid-count">seu planeta: {myCoords} · agentes que você tem: {(["P","M","T","D"] as const).filter(a=>agentsIHave[a]).join(" ") || "nenhum"}</div>
+          <div className="roid-count">Seu planeta {myCoords} · setor {myGalaxy} · paralelo {mySystem} · slot {myCoords.split(":")[2]} · agentes que você tem: {(["P","M","T","D"] as const).filter(a=>agentsIHave[a]).join(" ") || "nenhum"}</div>
           <div className="auth-tabs" style={{ margin: 0 }}>
-            <button className={gview === "universe" ? "active" : ""} onClick={() => setGalaxyView("universe")}>🌌 Universo</button>
+            <button className={gview === "universe" ? "active" : ""} onClick={() => setGalaxyView("universe")}>🌌 Galáxia</button>
             <button className={gview === "vizinhanca" ? "active" : ""} onClick={() => setGalaxyView("vizinhanca")}>🧭 Vizinhança</button>
-            <button className={gview === "map" ? "active" : ""} onClick={() => setGalaxyView("map")}>🗺️ Galáxia</button>
+            <button className={gview === "map" ? "active" : ""} onClick={() => setGalaxyView("map")}>🗺️ Sistema</button>
             <button className={gview === "3d" ? "active" : ""} onClick={() => setGalaxyView("3d")}>🪐 3D</button>
             <button className={gview === "list" ? "active" : ""} onClick={() => setGalaxyView("list")}>📋 Lista</button>
           </div>
@@ -266,14 +265,14 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
         {gview === "vizinhanca" && (
           <div>
             <div className="gmap-legend" style={{ marginBottom: 8 }}>
-              <span>🧭 Suas rotas rápidas (<b>+2t</b>): mesmo <b>setor</b> (S{galaxy}) ou mesmo <b>paralelo</b> (P{system}).</span>
+              <span>🧭 Suas rotas rápidas (<b>+2t</b>): mesmo <b>setor</b> (S{myGalaxy}) ou mesmo <b>paralelo</b> (P{mySystem}).</span>
               <span><i className="dot" style={{ background: "#4ea8ff" }} />você</span>
               <span><i className="dot" style={{ background: "#38d6a0" }} />tem aliado</span>
-              <span><i className="dot" style={{ background: "#cfe3f5" }} />ocupada</span>
+              <span><i className="dot" style={{ background: "#cfe3f5" }} />ocupado</span>
             </div>
             {!universe ? <div className="roid-count">Carregando…</div> : (
               <div className="universe-map-wrap">
-                <UniverseMap data={universe} mySetor={galaxy} mySystem={system} mode="vizinhanca"
+                <UniverseMap data={universe} mySetor={myGalaxy} mySystem={mySystem} mode="vizinhanca"
                   onOpen={(s, p) => { setGalaxy(s); setSystem(p); setGalaxyView("map"); }} />
               </div>
             )}
@@ -285,17 +284,17 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
             <div className="gmap-legend" style={{ marginBottom: 8 }}>
               <span><i className="dot" style={{ background: "#4ea8ff" }} />você</span>
               <span><i className="dot" style={{ background: "#38d6a0" }} />tem aliado</span>
-              <span><i className="dot" style={{ background: "#cfe3f5" }} />ocupada</span>
-              <span>· distância no TEC: <b>+0</b> sua galáxia · <b>+2</b> seu setor/paralelo (faixa verde) · <b>+4</b> cruzado</span>
+              <span><i className="dot" style={{ background: "#cfe3f5" }} />ocupado</span>
+              <span>· distância no TEC: <b>+0</b> seu sistema · <b>+2</b> seu setor/paralelo (faixa verde) · <b>+4</b> cruzado</span>
             </div>
-            {!universe ? <div className="roid-count">Carregando universo…</div> : (
+            {!universe ? <div className="roid-count">Carregando a galáxia…</div> : (
               <div className="universe-map-wrap">
-                <UniverseMap data={universe} mySetor={galaxy} mySystem={system} mode="full"
+                <UniverseMap data={universe} mySetor={myGalaxy} mySystem={mySystem} mode="full"
                   onOpen={(s, p) => { setGalaxy(s); setSystem(p); setGalaxyView("map"); }} />
               </div>
             )}
             <div className="roid-count" style={{ marginTop: 8, fontSize: 11 }}>
-              Clique numa galáxia pra abrir. Tamanho do ponto = nº de planetas. A <b style={{ color: "#38d6a0" }}>cruz verde</b> (seu setor e paralelo) chega em +2t; o resto em +4t.
+              Clique em uma estrela para abrir o sistema. Destinos no mesmo setor ou paralelo acrescentam 2 ticks ao TEC. Mudar os dois acrescenta 4 ticks.
             </div>
           </div>
         )}
@@ -327,7 +326,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
             <div>
               <div className="gmap-legend">
                 <span><i className="dot" style={{ background: "#4ea8ff" }} />você</span>
-                <span><i className="dot" style={{ background: "#38d6a0" }} />aliado (galáxia)</span>
+                <span><i className="dot" style={{ background: "#38d6a0" }} />aliado (sistema)</span>
                 <span><i className="dot" style={{ background: "#25d3ff" }} />aliado (tag)</span>
                 <span><i className="dot" style={{ background: "#ff6a6a" }} />alvo</span>
                 <span><i className="dot" style={{ background: "#8aa0b8" }} />protegido</span>
@@ -396,10 +395,10 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
                       </g>
                     );
                   })}
-                  {/* núcleo: sol da galáxia (imagem) — blend screen apaga o fundo preto */}
+                  {/* núcleo: sol do sistema (imagem) — blend screen apaga o fundo preto */}
                   <image href="/art/sol.jpg" x={cx - 46} y={cy - 46} width={92} height={92}
                     className="galaxy-sun" style={{ transformOrigin: `${cx}px ${cy}px` }} />
-                  <text x={cx} y={cy + 58} className="planet-label dim">galáxia {galaxy}:{system}</text>
+                  <text x={cx} y={cy + 58} className="planet-label dim">sistema {galaxy}:{system}</text>
                 </svg>
               </div>
               {/* painel do planeta selecionado */}
@@ -432,14 +431,17 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
         {gview === "3d" && (
           <div>
             <div className="gmap-legend" style={{ marginBottom: 8 }}>
-              <span><i className="dot" style={{ background: "#78beff" }} />sua galáxia</span>
+              <span><i className="dot" style={{ background: "#78beff" }} />seu sistema</span>
               <span><i className="dot" style={{ background: "#46dc96" }} />tem aliado</span>
-              <span><i className="dot" style={{ background: "#b496ff" }} />neutra</span>
-              <span>· scroll pra dar zoom · clique numa galáxia pra entrar no sistema</span>
+              <span><i className="dot" style={{ background: "#b496ff" }} />neutro</span>
+              <span>· role para ajustar o zoom · clique em uma estrela para abrir o sistema</span>
             </div>
-            {!universe ? <div className="roid-count" style={{ padding: 24 }}>Carregando o universo…</div> : (
+            {!universe ? <div className="roid-count" style={{ padding: 24 }}>Carregando a galáxia…</div> : (
               <Suspense fallback={<div className="roid-count" style={{ padding: 24 }}>Carregando o mapa 3D…</div>}>
                 <UniverseMap3D
+                  initialCoord={gotoCoords?.includes("#3d#") ? gotoCoords.split("#")[0] : undefined}
+                  fleets={fleets}
+                  tick={view.game?.tickNumber}
                   galaxies={universe.galaxies}
                   myCoord={myCoords}
                   onOpenGalaxy={async (setor, paralelo) => {
@@ -457,13 +459,19 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
                       return true;
                     };
                     const planets = slotsToPlanets3D(d, myCoords, sg, myTag, canAtk);
+                    const home = planets.find(p => p.status === "self");
+                    if (home) {
+                      home.shipyard = view.tech.some(t => t.key === "estaleirosOrbitais" && t.level > 0);
+                      home.producing = view.queue.some(q => q.kind === "ship");
+                    }
                     const fleets: Fleet3D[] = (await api.trafficAt(setor, paralelo)).fleets
                       .filter((f) => f.ships > 0)
                       .map((f) => {
                         const [og, os, oslot] = f.origin.split(":").map(Number);
                         const toSlot = Number(f.target.split(":")[2]);
                         const fromSlot = (og === setor && os === paralelo) ? oslot : null;
-                        return { fromSlot, toSlot, mission: f.mission === "attack" ? "attack" : "defense" } as Fleet3D;
+                        return { fromSlot, toSlot, mission: f.mission === "attack" ? "attack" : "defense",
+                          origin: f.origin, ticks: f.ticks, ships: f.ships, stationed: f.status === "engaged" || f.status === "garrison" } as Fleet3D;
                       });
                     return { planets, fleets, name: d.name ?? `${setor}:${paralelo}` };
                   }}
@@ -477,7 +485,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
         <div className="gal-list-retro gal-only-desktop">
           {/* Cabeçalho estilo original: "- Nome ⭐" + caixas Pontuação | Rank | Moral */}
           <div className="gal-head-retro">
-            <div className="gh-title">- {data?.name ?? `Galáxia ${galaxy}:${system}`} <span style={{ color: "#ffd23f" }}>⭐</span></div>
+            <div className="gh-title">- {data?.name ?? `Sistema ${galaxy}:${system}`} <span style={{ color: "#ffd23f" }}>⭐</span></div>
             <div className="gh-boxes">
               <div>Pontuação: <b>{fmt(data?.score ?? 0)}</b></div>
               <div>Rank: <b>{data?.rank ?? "—"}º</b></div>
@@ -514,7 +522,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
               return (
                 <tr key={sl.slot} className={isSelf ? "gal-me" : undefined}>
                   <td className="rank-num">{sl.slot}</td>
-                  <td title={sl.online == null ? "visível só na sua galáxia" : sl.online ? "online" : "offline"} style={{ fontWeight: 700 }}>
+                  <td title={sl.online == null ? "visível só no seu sistema" : sl.online ? "online" : "offline"} style={{ fontWeight: 700 }}>
                     {sl.online == null ? "—" : sl.online ? "On" : "Off"}
                   </td>
                   <td className="gal-col-opt" title={sl.idleMs == null ? "" : `inativo há ${idle(sl.idleMs)}`}>
@@ -574,7 +582,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
               return (
                 <tr key={sl.slot} style={isSelf ? { background: "rgba(79,124,255,0.12)" } : undefined}>
                   <td className="rank-num">{sl.slot}</td>
-                  <td title={sl.online == null ? "visível só na sua galáxia" : sl.online ? "online" : "offline"}>{sl.online == null ? "—" : sl.online ? "🟢" : "⚫"}</td>
+                  <td title={sl.online == null ? "visível só no seu sistema" : sl.online ? "online" : "offline"}>{sl.online == null ? "—" : sl.online ? "🟢" : "⚫"}</td>
                   <td className="roid-count">{sl.idleMs == null ? "—" : idle(sl.idleMs)}</td>
                   <td>
                     <span style={{ fontWeight: 700, color: sl.role ? ROLE_COLOR[sl.role] : undefined }}
@@ -678,7 +686,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
           </div>
           {sameGalaxy && (
             <div className="cost" style={{ color: "var(--carbonum)" }}>
-              🤝 Planetas da sua galáxia ({myGalaxy}:{mySystem}) são aliados — só é possível <b>defender</b>. Para atacar, mire em outra galáxia.
+              🤝 Planetas do seu sistema ({myGalaxy}:{mySystem}) são aliados — só é possível <b>defender</b>. Para atacar, selecione outro sistema.
             </div>
           )}
           <div className="cost" style={{ margin: "8px 0" }}>Escolha uma frota pronta na base para enviar:</div>
@@ -714,6 +722,6 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
         </div>
       )}
 
-    </>
+    </div>
   );
 }

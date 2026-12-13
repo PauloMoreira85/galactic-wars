@@ -438,7 +438,7 @@ export const api = {
         id: string;
         name: string;
         mission: string;
-        status: "idle" | "outbound" | "engaged" | "returning" | "scheduled";
+        status: "idle" | "outbound" | "engaged" | "returning" | "scheduled" | "garrison";
         idle: boolean;
         scheduled: boolean;
         launchIn: number;
