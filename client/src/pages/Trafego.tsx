@@ -1,135 +1,122 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, REFRESH_MS } from "../api";
+import "./radar.css";
 
-function fmt(n: number) {
-  return n.toLocaleString("pt-BR");
+type Traffic = Awaited<ReturnType<typeof api.traffic>>;
+type Fleet = Traffic["fleets"][number];
+type Filter = "all" | "attack" | "defense";
+const fmt = (n:number) => n.toLocaleString("pt-BR");
+const attack = (f:{mission:string}) => f.mission === "attack";
+const ticks = (n:number) => n === 1 ? "1 tick" : fmt(n)+" ticks";
+const bySlot = (a:string,b:string) => a.localeCompare(b,"pt-BR",{numeric:true});
+function timing(f:Pick<Fleet,"status"|"ticks">) {
+  if (f.status === "engaged") return "Em combate";
+  if (f.status === "garrison") return "No local";
+  if (f.status === "returning") return f.ticks ? "Retorno em "+ticks(f.ticks) : "Retornando";
+  return f.ticks ? "Em "+ticks(f.ticks) : "Chegando";
+}
+function order(a:Fleet,b:Fleet) {
+  return Number(attack(b))-Number(attack(a)) ||
+    Number(a.status==="outbound")-Number(b.status==="outbound") || a.ticks-b.ticks;
 }
 
-const STATUS: Record<string, string> = { outbound: "indo", engaged: "em combate", returning: "voltando", garrison: "defendendo" };
-
-// Tráfego: frotas chegando na seu sistema. Ataque = ⚔️, defesa/transporte = 🛡️.
-export function Trafego({ onGoto, systemCoord }: { systemCoord: string; onGoto?: (coords: string) => void }) {
-  const [data, setData] = useState<Awaited<ReturnType<typeof api.traffic>> | null>(null);
-  const [error, setError] = useState("");
-
-  // Coordenada clicável → abre a galáxia daquele planeta (quando onGoto existe).
-  const Coord = ({ c }: { c: string }) =>
-    onGoto
-      ? <button className="coord-link" title={`Ver o sistema ${c.split(":").slice(0,2).join(":")}`} onClick={() => onGoto(c)}>{c}</button>
-      : <span className="roid-count">{c}</span>;
-
-  const [onlyMine,setOnlyMine]=useState(false);
-  async function load() {
+export function Trafego({ onGoto, systemCoord }: { systemCoord:string; onGoto?:(coords:string)=>void }) {
+  const [data,setData] = useState<Traffic|null>(null);
+  const [error,setError] = useState(false);
+  const [onlyMine,setOnlyMine] = useState(false);
+  const [filter,setFilter] = useState<Filter>("all");
+  const request = useRef(0);
+  const load = useCallback(async()=>{
+    const id=++request.current;
     try {
-      setData(await api.traffic()); setError("");
-    } catch (e: any) {
-      setError(e.message ?? "Falha");
-    }
-  }
-  useEffect(() => {
+      const next=await api.traffic();
+      if(id===request.current) {setData(next); setError(false);}
+    } catch { if(id===request.current) setError(true); }
+  },[]);
+  useEffect(()=>{
     load();
-    const t = setInterval(load, REFRESH_MS);
-    return () => clearInterval(t);
-  }, []);
+    const timer=setInterval(load,REFRESH_MS);
+    return ()=>{request.current++; clearInterval(timer);};
+  },[load]);
 
-  if (error) return <div className="panel"><div className="error">{error}</div></div>;
-  if (!data) return <div className="panel"><div className="roid-count">Carregando tráfego...</div></div>;
+  const coord = (c:string) => onGoto
+    ? <button className="radar-coord" title={"Ver no mapa · "+c} onClick={()=>onGoto(c)}>{c}</button>
+    : <span>{c}</span>;
+  const warning = error && <div role="alert">
+    {data?"Radar desatualizado. Exibindo a última leitura.":"Não foi possível consultar o radar."}
+    <button onClick={load}>Tentar novamente</button>
+  </div>;
+  if (!data) return <section className="system-radar">{warning || <p role="status">Consultando radar…</p>}</section>;
 
-  return (
-    <>
-    <div className="panel">
-      <div className="page-filters">
-        <b>Chegadas · {data.galaxy}</b>
-        <label><input type="checkbox" checked={onlyMine} onChange={e=>setOnlyMine(e.target.checked)}/> Só meu planeta</label>
+  const myThreats=data.fleets.filter(f=>f.toMe && attack(f)).sort(order);
+  const next=myThreats.find(f=>f.status==="outbound");
+  const fighting=myThreats.filter(f=>f.status==="engaged").length;
+  const scope=data.fleets.filter(f=>!onlyMine || f.toMe);
+  const attacks=scope.filter(attack).length;
+  const filters:[Filter,string,number][]=[
+    ["all","Todas",scope.length],["attack","Ataques",attacks],["defense","Defesas",scope.length-attacks]
+  ];
+  const groups=new Map<string,Fleet[]>();
+  for (const f of scope) {
+    if(filter!=="all" && attack(f)!==(filter==="attack")) continue;
+    if(!groups.has(f.target)) groups.set(f.target,[]);
+    groups.get(f.target)!.push(f);
+  }
+  // O alerta pessoal não muda a ordem dos slots no radar.
+  const targets=[...groups.values()].sort(([a],[b])=>bySlot(a.target,b.target));
+  const moving=data.movements.reduce((n,m)=>n+m.fleets.length,0);
+
+  return <section className="system-radar" aria-label="Radar do sistema">
+    {warning}
+    <header className="radar-heading">
+      <div><small>Sistema {systemCoord}</small><h2>Radar de frotas</h2></div>
+      <div className="radar-alert" data-threat={!!myThreats.length} role="status">
+        <b>{myThreats.length ? "Seu planeta sob ataque" : "Sem ataques ao seu planeta"}</b>
+        {!!fighting && <span>{fighting} {fighting===1?"frota":"frotas"} em combate</span>}
+        {next && <span>{next.ticks?"Próximo ataque em "+ticks(next.ticks):"Ataque chegando"}</span>}
       </div>
-      <div className="cost" style={{ marginBottom: 10 }}>
-        Separado por planeta (slot): <span style={{ color: "var(--danger)" }}>− ataques</span> em cima, <span style={{ color: "var(--carbonum)" }}>+ defesas</span> embaixo — cada um por TEC.
-        {data.incomingToMe > 0 && (
-          <span style={{ color: "var(--danger)", marginLeft: 8 }}>⚠ {data.incomingToMe} ataque(s) vindo para você!</span>
-        )}
+    </header>
+    <div className="radar-tools">
+      <div role="group" aria-label="Filtrar chegadas">
+        {filters.map(([id,label,count])=><button key={id} aria-pressed={filter===id} onClick={()=>setFilter(id)}>
+          {label} <b>{count}</b>
+        </button>)}
       </div>
-      {!data.fleets.some(f=>!onlyMine || f.toMe) ? (
-        <div className="roid-count">Nenhuma frota em trânsito para {onlyMine ? "seu planeta" : "seu sistema"}.</div>
-      ) : (() => {
-        // Estilo GW original: SEPARADO POR SLOT. Cada planeta-alvo é um bloco, com
-        // seus ATAQUES (vermelho) em cima e DEFESAS (verde) embaixo, cada um por TEC.
-        const byTarget = new Map<string, { coord: string; name: string | null; toMe: boolean; fleets: typeof data.fleets }>();
-        for (const f of data.fleets) {
-          if (onlyMine && !f.toMe) continue;
-          if (!byTarget.has(f.target)) byTarget.set(f.target, { coord: f.target, name: f.targetName, toMe: f.toMe, fleets: [] });
-          byTarget.get(f.target)!.fleets.push(f);
-        }
-        // Blocos: o SEU planeta primeiro, depois por coord. Dentro, ataque antes de defesa, por TEC.
-        const blocos = [...byTarget.values()].sort((a, b) => (a.toMe ? -1 : b.toMe ? 1 : a.coord.localeCompare(b.coord)));
-
-        const linha = (f: typeof data.fleets[number], atk: boolean, idx: number) => (
-          // key precisa do índice: duas frotas do MESMO atacante, mesma origem e mesmo
-          // NOME de frota colidiam em (origin+fleetName) e o React renderizava só UMA —
-          // por isso "me atacando com 2 frotas" mostrava só 1 linha. idx desempata.
-          <tr key={f.origin + "|" + f.fleetName + "|" + idx} style={{ color: atk ? "var(--danger)" : "var(--carbonum)" }}>
-            <td>
-              <span style={{ fontFamily: "var(--mono)" }}>{atk ? "− " : "+ "}</span>
-              {f.originName ? <>{f.owner} <span style={{ opacity: 0.85 }}>de {f.originName}</span> </> : <>{f.owner} </>}
-              (<Coord c={f.origin} />)
-            </td>
-            <td>{f.fleetName}</td>
-            <td>{fmt(f.ships)}</td>
-            <td>{f.status === "engaged" ? "em combate" : f.status === "garrison" ? "✓ no local" : `${f.ticks}`}</td>
-          </tr>
-        );
-
-        return blocos.map((b) => {
-          const ataques = b.fleets.filter((f) => f.mission === "attack").sort((a, c) => a.ticks - c.ticks);
-          const defesas = b.fleets.filter((f) => f.mission !== "attack").sort((a, c) => a.ticks - c.ticks);
-          return (
-            <div key={b.coord} style={{ marginBottom: 16, border: b.toMe ? "1px solid var(--danger)" : "1px solid var(--border)", borderRadius: 8, padding: "8px 10px", background: b.toMe ? "rgba(255,80,80,0.06)" : undefined }}>
-              <div className="combat-ini" style={{ marginBottom: 4 }}>
-                {b.toMe ? "⭐ " : "🪐 "}{b.name ? <b>{b.name}</b> : null} <span className="roid-count">(<Coord c={b.coord} />)</span>
-                {b.toMe && <span style={{ color: "var(--danger)" }}> — SEU PLANETA</span>}
-              </div>
-              <table className="traffic-table">
-                <thead><tr><th>Origem</th><th>Frota</th><th>Naves</th><th>TEC</th></tr></thead>
-                <tbody>
-                  {ataques.map((f, i) => linha(f, true, i))}
-                  {defesas.map((f, i) => linha(f, false, i))}
-                </tbody>
-              </table>
-            </div>
-          );
-        });
-      })()}
+      <button aria-pressed={onlyMine} onClick={()=>setOnlyMine(!onlyMine)}>Só meu planeta</button>
     </div>
-
-    <div className="panel">
-      <h2>Movimentação do sistema {systemCoord}</h2>
-      <div className="cost" style={{ marginBottom: 10 }}>Todas as frotas em movimento dos planetas do seu sistema (ataque ou defesa).</div>
-      {data.movements.length === 0 ? (
-        <div className="roid-count">Nenhuma frota em movimento no sistema.</div>
-      ) : data.movements.map((m, i) => (
-        <div key={i} style={{ marginBottom: 14 }}>
-          <div className="combat-ini"><b>{m.planet}</b> <span className="roid-count">({m.owner}) · <Coord c={m.coords} /></span></div>
-          <table>
-            <thead><tr><th>Frota</th><th>Tipo</th><th>Destino</th><th>Naves</th><th>Espólio (M/C/P)</th><th>Estado</th></tr></thead>
-            <tbody>
-              {m.fleets.map((f, j) => {
-                const atk = f.mission === "attack";
-                const c = f.captured; const has = c.metalium || c.carbonum || c.plutonium;
-                return (
-                  <tr key={j}>
-                    <td>{f.name}</td>
-                    <td style={{ color: atk ? "var(--danger)" : "var(--carbonum)" }}>{atk ? "⚔️ ataque" : "🛡️ defesa"}</td>
-                    <td>{f.targetName ? <><b>{f.targetName}</b> <span className="roid-count">(<Coord c={f.target} />)</span></> : <Coord c={f.target} />}</td>
-                    <td>{fmt(f.ships)}</td>
-                    <td className="roid-count" style={has ? { color: "var(--carbonum)" } : undefined}>{has ? `${fmt(c.metalium)}/${fmt(c.carbonum)}/${fmt(c.plutonium)}` : "—"}</td>
-                    <td>{STATUS[f.status] ?? f.status}{f.status !== "engaged" && f.ticks > 0 ? ` · ${f.ticks}t` : ""}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      ))}
-    </div>
-    </>
-  );
+    {!targets.length && <p>{scope.length?"Nenhuma frota com esse filtro.":onlyMine?"Nenhuma frota para seu planeta.":"Nenhuma frota chegando ou em posição no sistema."}</p>}
+    {targets.map(group=>{
+      const target=group[0];
+      return <article key={target.target}>
+        <header><b>{target.targetName || "Planeta"}</b>{coord(target.target)}{target.toMe && <small>Seu planeta</small>}</header>
+        <div className="radar-row radar-labels"><span>Missão</span><span>Origem</span><span>Frota</span><span>Naves visíveis</span><span>Chegada / estado</span></div>
+        {group.sort(order).map((f,i)=><div className="radar-row" key={i} data-attack={attack(f)}>
+          <b>{attack(f)?"Ataque":"Defesa"}</b>
+          <div className="radar-source">{f.owner}{f.originName && <span> de {f.originName}</span>} {coord(f.origin)}</div>
+          <span className="radar-name">{f.fleetName}</span>
+          <span className="radar-count">{fmt(f.ships)}<span> naves visíveis</span></span>
+          <strong>{timing(f)}</strong>
+        </div>)}
+      </article>;
+    })}
+    <details className="radar-moves">
+      <summary>Movimentação do sistema · {moving} {moving===1?"frota":"frotas"}</summary>
+      {!moving && <p>Nenhuma frota em movimento.</p>}
+      {[...data.movements].sort((a,b)=>bySlot(a.coords,b.coords)).map(m=><article key={m.coords}>
+        <header><b>{m.planet}</b>{m.owner} {coord(m.coords)}</header>
+        <div className="radar-row radar-labels"><span>Missão</span><span>Alvo da missão</span><span>Frota</span><span>Naves visíveis</span><span>Estado</span></div>
+        {m.fleets.map((f,i)=>{
+          const c=f.captured;
+          return <div className="radar-row" key={i} data-attack={attack(f)}>
+            <b>{attack(f)?"Ataque":"Defesa"}</b>
+            <div className="radar-source">{f.targetName} {coord(f.target)}</div>
+            <span className="radar-name">{f.name}</span>
+            <span className="radar-count">{fmt(f.ships)}<span> naves visíveis</span></span>
+            <strong>{timing(f)}</strong>
+            {!!(c.metalium || c.carbonum || c.plutonium) && <small>Espólio · Metalium {fmt(c.metalium)} · Carbonum {fmt(c.carbonum)} · Plutonium {fmt(c.plutonium)}</small>}
+          </div>;
+        })}
+      </article>)}
+    </details>
+  </section>;
 }
