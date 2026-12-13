@@ -2,7 +2,7 @@ import { useUHD } from "./useUHD";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Line, OrbitControls, Stars } from "@react-three/drei";
-import { AdditiveBlending, CanvasTexture, Group, CubicBezierCurve3, MathUtils, Vector3 } from "three";
+import { AdditiveBlending, CanvasTexture, Group, CubicBezierCurve3, MathUtils, Vector3, Raycaster, PointLight } from "three";
 import { api } from "../api";
 import { shipModels } from "../shipModels";
 import { flightFormation } from "./flightFormation";
@@ -53,6 +53,8 @@ function Formation({ route, playing, follow, playback }: {
   route: RouteProps; playing: boolean; follow: boolean; playback: Playback;
 }) {
   const group = useRef<Group>(null);
+  const drive = useRef(0);
+  const reflection = useRef<PointLight>(null);
   const color = route.returning ? "#83ceff" : route.attack ? "#ff6a49" : "#38ffcd";
   const ships = useMemo(() => flightFormation(route), [route.units,route.models,route.count]);
   const points = useMemo(() => Array.from({length:121},(_,i)=>flightPoint(i/120,new Vector3())), []);
@@ -71,6 +73,8 @@ function Formation({ route, playing, follow, playback }: {
     flightPoint(elapsed,g.position);
     g.lookAt(flightPoint(elapsed+.0001,next));
     const t=MathUtils.smoothstep(progress,departure,arrival);
+    drive.current=Math.sin(Math.PI*t);
+    if (reflection.current) reflection.current.intensity=.06+.25*drive.current;
     const leaving=1-MathUtils.smoothstep(progress,.03,.41);
     const entering=MathUtils.smoothstep(progress,.60,arrival);
     g.rotateZ(Math.sin(t*Math.PI*2)*.16-.14*(entering+leaving));
@@ -85,10 +89,11 @@ function Formation({ route, playing, follow, playback }: {
   return <>
     {!follow && <Line points={points} color={color} dashed dashSize={0.12} gapSize={0.09} transparent opacity={0.65} />}
     <group ref={group}>
+      <pointLight ref={reflection} position={[0,.1,-.74]} color="#56cfff" distance={1.45} />
       {ships.map(({name,scale}, i) => {
         const row = Math.ceil(i/2);
         return <group key={i} position={[(i%2 ? -1 : 1)*0.53*row,(i%2 ? 0 : .16)*row,-0.48*row]} scale={scale}>
-          <Flagship name={name} color={color} />
+          <Flagship name={name} color={color} drive={drive} />
         </group>;
       })}
     </group>
@@ -112,11 +117,78 @@ export function exhaust() {
   return plume = new CanvasTexture(canvas);
 }
 
-export function Flagship({ name, color }: { name?: string; color: string }) {
+type Drive = {current:number};
+
+// Coordenadas locais dos bocais após a normalização em Vessel.
+const enginePorts: Record<string, [number,number,number][]> = {
+  "amon-ra": [[0,.063,-.562],[0,-.085,-.562],[-.127,-.014,-.536],[.127,-.014,-.536]],
+  thor: [[0,.035,-.49],[0,-.069,-.49],[-.112,-.022,-.487],[.112,-.022,-.487]],
+  artemis: [[-.19,-.13,-.464],[.19,-.13,-.464]],
+  rainha: [[0,.018,-.56]],
+  cerridwen: [[0,-.059,-.457],[-.14,0,-.435],[.14,0,-.435]],
+};
+
+// Localiza a popa uma vez, depois que a malha estiver montada e dimensionada.
+function FlightHull({model,slug,drive}:{model?:string;slug:string;drive:Drive}) {
+  const hull=useRef<Group>(null);
+  const jets=useRef<Group>(null);
+  const [ports,setPorts]=useState<Vector3[]>([]);
+  useLayoutEffect(()=>{
+    const body=hull.current!;
+    body.updateWorldMatrix(true,true);
+    if(model && enginePorts[model]) {
+      setPorts(enginePorts[model].map(p=>new Vector3(...p)));
+      return;
+    }
+    const ray=new Raycaster();
+    const direction=new Vector3(0,0,1).transformDirection(body.matrixWorld);
+    function hit(x:number) {
+      ray.set(body.localToWorld(new Vector3(x,0,-1)),direction);
+      const surface=ray.intersectObject(body,true)[0];
+      return surface && body.worldToLocal(surface.point);
+    }
+    const middle=hit(0);
+    const sides=[hit(-.135),hit(.135)].filter(p=>p && p.z<-.12);
+    setPorts(sides.length===2 && (!middle || sides.every(p=>p.z<middle.z-.04))
+      ? sides : middle ? [middle] : sides);
+  },[model,slug]);
+  useFrame(()=>{
+    if(jets.current) for(const jet of jets.current.children) jet.scale.z=.38+drive.current*1.25;
+  });
+  return <>
+    <group ref={hull}>{model ? <group scale={.36}><Vessel model={model} moving={false} /></group> : <ReliefShip slug={slug} />}</group>
+    {ports.map((p,i)=><sprite key={i} position={p} scale={ports.length===1 ? .28 : .21}>
+      <spriteMaterial map={exhaust()} blending={AdditiveBlending} depthWrite={false} transparent toneMapped={false}/>
+    </sprite>)}
+    {ports.length>0 && <group ref={jets}>
+      {ports.map((p,i)=><group key={i} position={p}><mesh position-z={-.21} rotation={[-Math.PI/2,0,0]}>
+        <cylinderGeometry args={[.003,ports.length===1 ? .063 : .044,.44,16,1,true]}/>
+        <shaderMaterial transparent depthWrite={false} blending={AdditiveBlending}
+          vertexShader={`varying float distanceAlong, edge;
+            void main(){
+              distanceAlong=uv.y;
+              vec4 view=modelViewMatrix*vec4(position,1.);
+              edge=max(0.,dot(normalize(normalMatrix*normal),normalize(-view.xyz)));
+              gl_Position=projectionMatrix*view;
+            }`}
+          fragmentShader={`varying float distanceAlong, edge;
+            void main(){
+              vec3 tint=mix(vec3(.84,1.,1.),vec3(.06,.43,1.),smoothstep(.0,.55,distanceAlong));
+              gl_FragColor=vec4(tint,pow(1.-distanceAlong,1.6)*smoothstep(.0,.83,edge));
+            }`}/>
+      </mesh></group>)}
+    </group>}
+  </>;
+}
+
+export function Flagship({ name, color, drive }: { name?: string; color: string; drive?:Drive }) {
   const marker = <Ship color={color} />;
   if (!name) return marker;
   const model = shipModels.get(name);
   const slug = name.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+  if (drive) return <SceneBoundary fallback={marker}><Suspense fallback={null}>
+    <FlightHull model={model} slug={slug} drive={drive}/>
+  </Suspense></SceneBoundary>;
   return <SceneBoundary fallback={marker}><Suspense fallback={marker}>
     {model ? <group scale={0.36}><Vessel model={model} moving={false} /></group> : <ReliefShip slug={slug} />}
     {!model && <sprite position={[0,0,-.46]} scale={.23}>
