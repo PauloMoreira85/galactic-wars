@@ -145,13 +145,13 @@ export function UniverseMap({
         {/* tooltip */}
         {hover && (
           <div className="umap-tip">
-            <div className="umap-tip-t">{hover.isMine ? "⭐ Seu sistema" : (hover.name || "Sistema")} <span>{hover.coord}</span></div>
+            <div className="umap-tip-t">{hover.isMine ? "⭐ Seu setor" : (hover.name || "Setor")} <span>{hover.coord}</span></div>
             <div className="umap-tip-r">
               {hover.planets > 0 ? `${hover.planets} planeta(s)` : "sem planetas"}
               {hover.hasAlly && " · 🤝 aliado"}
-              {!hover.isMine && ` · ${hover.distanceTicks === 0 ? "mesmo sistema" : `+${hover.distanceTicks} ticks no TEC`}`}
+              {!hover.isMine && ` · ${hover.distanceTicks === 0 ? "mesmo setor e paralelo" : `+${hover.distanceTicks} ticks no TEC`}`}
             </div>
-            <div className="umap-tip-go">clique para abrir →</div>
+            <div className="umap-tip-go">Ver lista de planetas →</div>
           </div>
         )}
       </div>
