@@ -1,5 +1,6 @@
 import { BUILDING_ART } from "../buildingArt";
 import { shipModels } from "../shipModels";
+import { ShipComparison } from "../components/ShipComparison";
 import { MapGuard } from "../components/MapGuard";
 import { OrbitSummary, type Radar } from "../components/OrbitSummary";
 import { useEffect, useRef, useState, Fragment, lazy, Suspense } from "react";
@@ -1231,6 +1232,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
                   <button aria-pressed={compact} onClick={()=>setCompact(true)}>Tabela</button>
                 </div>
               </div>
+              <ShipComparison units={view.units} onZoom={(src,alt)=>setZoom({src,alt})}/>
               <div className="dock-tools">
                 <select aria-label="Modelo de nave" value={shipModel} onChange={e=>setShipModel(e.target.value)}>
                   <option value="">Todos os modelos</option>
