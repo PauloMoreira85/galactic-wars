@@ -5,8 +5,10 @@ import { useEffect, useState } from "react";
 type Theme = "dark" | "light";
 
 function initialTheme(): Theme {
-  const saved = localStorage.getItem("gw-theme");
-  if (saved === "light" || saved === "dark") return saved;
+  try {
+    const saved = localStorage.getItem("gw-theme");
+    if (saved === "light" || saved === "dark") return saved;
+  } catch { return "dark"; }
   // Sem escolha salva: ESCURO (identidade do Galactic War, igual à landing).
   // Antes seguia o prefers-color-scheme do SO — quem tinha o sistema claro caía no
   // tema claro sem ter escolhido, e a /jogar abria clara quebrando a identidade.
@@ -24,7 +26,10 @@ apply(initialTheme());
 
 export function ThemeToggle() {
   const [theme, setTheme] = useState<Theme>(initialTheme);
-  useEffect(() => { apply(theme); localStorage.setItem("gw-theme", theme); }, [theme]);
+  useEffect(() => {
+    apply(theme);
+    try { localStorage.setItem("gw-theme", theme); } catch { /* Tema válido nesta página. */ }
+  }, [theme]);
   const toggle = () => setTheme((t) => (t === "light" ? "dark" : "light"));
   return (
     <button

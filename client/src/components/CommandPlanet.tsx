@@ -15,11 +15,11 @@ export default function CommandPlanet({skin}:{skin:string}) {
     const observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;update();});
     if(viewport.current) observer.observe(viewport.current);
     update();
-    reduce.addEventListener("change",update);
+    reduce.addEventListener?.("change",update);
     document.addEventListener("visibilitychange",update);
     return ()=>{
       observer.disconnect();
-      reduce.removeEventListener("change",update);
+      reduce.removeEventListener?.("change",update);
       document.removeEventListener("visibilitychange",update);
     };
   },[]);

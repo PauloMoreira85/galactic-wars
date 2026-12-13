@@ -3,10 +3,11 @@
 const TOKEN_KEY = "gw_token";
 
 export function getToken() {
-  return localStorage.getItem(TOKEN_KEY);
+  try { return localStorage.getItem(TOKEN_KEY); } catch { return null; }
 }
 export function setToken(t: string) {
-  localStorage.setItem(TOKEN_KEY, t);
+  try { localStorage.setItem(TOKEN_KEY, t); }
+  catch { throw new Error("Não foi possível salvar a sessão. Libere o armazenamento deste site no navegador e tente entrar novamente."); }
 }
 export function clearToken() {
   localStorage.removeItem(TOKEN_KEY);

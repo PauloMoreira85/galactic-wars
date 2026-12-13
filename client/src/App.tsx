@@ -1,18 +1,18 @@
 import { useState, lazy, Suspense } from "react";
 import { getToken, clearToken } from "./api";
 import { Auth } from "./pages/Auth";
-import { Dashboard } from "./pages/Dashboard";
-import { Ferramentas } from "./pages/Ferramentas";
-import { Admin } from "./pages/Admin";
 import { ResetPassword } from "./pages/ResetPassword";
-import { UiDemo } from "./pages/UiDemo";
 import { ThemeToggle } from "./components/ThemeToggle";
 
+const Dashboard = lazy(() => import("./pages/Dashboard").then(m=>({default:m.Dashboard})));
+const Ferramentas = lazy(() => import("./pages/Ferramentas").then(m=>({default:m.Ferramentas})));
+const Admin = lazy(() => import("./pages/Admin").then(m=>({default:m.Admin})));
+const UiDemo = lazy(() => import("./pages/UiDemo").then(m=>({default:m.UiDemo})));
 const GalaxyMap3D = lazy(() => import("./components/GalaxyMap3D"));
 const UniverseMap3D = lazy(() => import("./components/UniverseMap3D"));
 
 export default function App() {
-  return (<><ThemeToggle /><AppBody /></>);
+  return <><ThemeToggle /><Suspense fallback={<p role="status" style={{padding:24}}>Carregando o jogo…</p>}><AppBody /></Suspense></>;
 }
 
 // Galáxias fictícias pro teste do universo 3D (/universo3d, sem login).

@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 
 // Projeção ortográfica. Pré-calcula latitude, longitude e luz uma vez por tamanho.
 function renderer(canvas:HTMLCanvasElement, img:HTMLImageElement, skin:string) {
-  const n=Math.min(896,Math.max(256,Math.round(canvas.clientWidth*devicePixelRatio)));
+  const n=Math.min(matchMedia("(pointer: coarse)").matches ? 448 : 896,Math.max(256,Math.round(canvas.clientWidth*devicePixelRatio)));
   const atlas=document.createElement("canvas");
   atlas.width=2048; atlas.height=1024;
   const source=atlas.getContext("2d")!;
@@ -50,7 +50,8 @@ export function RotatingPlanet({skin}:{skin:string}) {
     function update(){
       window.clearTimeout(timer);
       if(!visible || document.hidden || !texture.naturalWidth)return;
-      draw ??= renderer(canvas,texture,skin);
+      try { draw ??= renderer(canvas,texture,skin); }
+      catch { return; } // Mantém a miniatura se o navegador recusar o canvas.
       const now=performance.now();
       if(last && !reduce.matches)angle=(angle+Math.min(200,now-last)/120000)%1;
       last=now;
@@ -63,14 +64,14 @@ export function RotatingPlanet({skin}:{skin:string}) {
     observer.observe(canvas);
     texture.onload=update;
     texture.src="/art/planets3d/uhd/"+skin+".webp";
-    reduce.addEventListener("change",update);
+    reduce.addEventListener?.("change",update);
     document.addEventListener("visibilitychange",update);
     return ()=>{
       texture.onload=null;
       observer.disconnect();
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange",update);
-      reduce.removeEventListener("change",update);
+      reduce.removeEventListener?.("change",update);
     };
   },[skin]);
   return <div className={"planet-backup "+(skin==="anelado"?"with-rings":"")}>

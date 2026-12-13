@@ -1,9 +1,9 @@
-import { useEffect, useState, Fragment } from "react";
+import { useEffect, useState, Fragment, lazy, Suspense } from "react";
 import { api, REFRESH_MS, type PlanetView } from "../api";
 import { ShipIcon } from "../components/ShipIcon";
 import { CoordLink } from "../components/CoordLink";
 import { Route3D } from "../components/Route3D";
-import { FleetMap } from "../components/FleetMap";
+const FleetMap = lazy(()=>import("../components/FleetMap").then(m=>({default:m.FleetMap})));
 
 function fmt(n: number) {
   return n.toLocaleString("pt-BR");
@@ -329,8 +329,10 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
               count={f.totalShips} label={f.name} missionInfo={missionInfo(f)} units={f.units}/>}
         </article>)}
       </div>
-      {tracked && <FleetMap fleet={tracked} fleets={fleets} home={view.planet.coords}
-        tick={view.game?.tickNumber} select={track} close={()=>track("")}/>}
+      {tracked && <Suspense fallback={<p id="fleet-map" role="status">Carregando mapa…</p>}>
+        <FleetMap fleet={tracked} fleets={fleets} home={view.planet.coords}
+          tick={view.game?.tickNumber} select={track} close={()=>track("")}/>
+      </Suspense>}
       <div className="panel">
         <h2>Distribuição de naves</h2>
         <details className="fleet-help">

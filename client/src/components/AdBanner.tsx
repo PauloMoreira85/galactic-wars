@@ -12,7 +12,17 @@ const CONTACT = "mailto:contato@galacticwar.com.br?subject=Patroc%C3%ADnio%20Gal
 // convite "seu anúncio aqui"; nos demais some.
 export function AdBanner({ variant = "strip", label = true, placement }: { variant?: "stack" | "strip" | "partners"; label?: boolean; placement?: AdPlacement }) {
   const [ads, setAds] = useState<Ad[]>([]);
-  useEffect(() => { api.ads(placement).then((d) => setAds(d.ads)).catch(() => {}); }, [placement]);
+  useEffect(() => {
+    let active = true;
+    api.ads(placement).then(data => {
+      if (!active) return;
+      setAds(Array.isArray(data?.ads) ? data.ads.filter(ad =>
+        typeof ad?.imageUrl === "string" && typeof ad.linkUrl === "string" &&
+        typeof ad.title === "string" && (!ad.caption || typeof ad.caption === "string")
+      ) : []);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [placement]);
 
   if (ads.length === 0) {
     if (variant !== "stack") return null;

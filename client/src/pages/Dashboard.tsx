@@ -14,17 +14,14 @@ import { api, clearToken, IS_RUR, MAIN_URL, RUR_URL, CAMPANHA_URL, REFRESH_MS, t
 import { CoordNavContext, CoordLink } from "../components/CoordLink";
 import { InfoHint } from "../components/InfoHint";
 import { VersionBadge } from "../components/VersionBadge";
-import { Galaxy } from "./Galaxy";
 import { Missoes } from "./Missoes";
 import { Trafego } from "./Trafego";
 import { Enquetes } from "./Enquetes";
-import { Frotas } from "./Frotas";
 import { Combats } from "./Combats";
 import { Votacao, FundoGalaxia, CargoCG, CargoME, CargoMG, CargoMD, InfoEconomia } from "./Governo";
 import { Noticias } from "./Noticias";
 import { Aliancas } from "./Aliancas";
 import { Ranking, Relacoes } from "./Ranking";
-import { Associados } from "./Associados";
 import { Museu } from "./Museu";
 import { Forum } from "./Forum";
 import { Chat } from "./Chat";
@@ -158,6 +155,9 @@ function BrandMark() {
 }
 
 const CommandPlanet = lazy(()=>import("../components/CommandPlanet"));
+const Galaxy = lazy(()=>import("./Galaxy").then(m=>({default:m.Galaxy})));
+const Frotas = lazy(()=>import("./Frotas").then(m=>({default:m.Frotas})));
+const Associados = lazy(()=>import("./Associados").then(m=>({default:m.Associados})));
 
 const symbols:Record<string,string> = {
   planeta:"dashboard", noticias:"news", missoes:"mission", galaxia:"galaxy", combates:"combat", trafego:"traffic",
@@ -256,10 +256,10 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
     }
     drawer.current?.querySelector<HTMLElement>(".nav-close")?.focus({preventScroll:true});
     document.addEventListener("keydown",onKey);
-    mobile.addEventListener("change",close);
+    mobile.addEventListener?.("change",close);
     return ()=>{
       document.removeEventListener("keydown",onKey);
-      mobile.removeEventListener("change",close);
+      mobile.removeEventListener?.("change",close);
       if (previous instanceof HTMLElement) previous.focus({preventScroll:true});
     };
   },[menuOpen]);
@@ -289,7 +289,16 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
     document.addEventListener("pointerdown",dismiss);
     return ()=>document.removeEventListener("pointerdown",dismiss);
   },[]);
-  const [showIntro, setShowIntro] = useState(() => localStorage.getItem("gw_intro_hidden") !== "1");
+  const [showIntro, setShowIntro] = useState(() => {
+    try { return localStorage.getItem("gw_intro_hidden") !== "1"; } catch { return true; }
+  });
+  function toggleIntro(visible:boolean) {
+    setShowIntro(visible);
+    try {
+      if (visible) localStorage.removeItem("gw_intro_hidden");
+      else localStorage.setItem("gw_intro_hidden","1");
+    } catch { /* Preferência temporária. */ }
+  }
   const [mktFrom, setMktFrom] = useState<Resource>("metalium");
   const [mktTo, setMktTo] = useState<Resource>("carbonum");
   const [mktAmt, setMktAmt] = useState(0);
@@ -892,10 +901,10 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
               <PlanetSky skin={planet.skin||"terra"} coords={planet.coords}/>
               <Approach radar={radar} home={planet.coords} onOpen={()=>setSection("trafego")}/>
               <div className="command-globe" aria-hidden="true">
-                <MapGuard key={planet.skin} fallback={thumbnail}>
-                  <Suspense fallback={thumbnail}>
+                <MapGuard key={planet.skin} fallback={<img src={"/art/planets3d/thumbs/"+(planet.skin || "terra")+".webp"} alt=""/>}>
+                  {matchMedia("(pointer: coarse)").matches ? thumbnail : <Suspense fallback={thumbnail}>
                     <CommandPlanet skin={planet.skin || "terra"}/>
-                  </Suspense>
+                  </Suspense>}
                 </MapGuard>
               </div>
               <div className="command-info">
@@ -949,7 +958,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
               <details className="panel intro-guide"><summary><SymbolIcon name="mission"/>Primeiros passos <span>Como jogar</span></summary>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>
                   <h2 style={{ margin: 0 }}>Guia do comandante</h2>
-                  <button className="link" onClick={() => { localStorage.setItem("gw_intro_hidden", "1"); setShowIntro(false); }}>ocultar</button>
+                  <button className="link" onClick={() => toggleIntro(false)}>ocultar</button>
                 </div>
                 <ol className="intro-steps">
                   <li>Em <b>Recursos</b>, escolha a quantidade de roids e clique em <b>Minerar</b>. Mais roids aumentam sua produção por tick.</li>
@@ -963,7 +972,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
                 <div className="roid-count">💡 A raça dos inimigos é segredo — descubra com um <b>Agente Padrão</b> (Inteligência). Tudo detalhado na <b>Árvore Tecnológica</b> (Ferramentas).</div>
               </details>
             ) : (
-              <button className="link" style={{ marginBottom: 12 }} onClick={() => { localStorage.removeItem("gw_intro_hidden"); setShowIntro(true); }}>Mostrar guia</button>
+              <button className="link" style={{ marginBottom: 12 }} onClick={() => toggleIntro(true)}>Mostrar guia</button>
             )}
             <details className="planet-more">
               <summary>Raça · {view.race.name}</summary>
