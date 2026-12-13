@@ -182,6 +182,8 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
   const classeOf = (name: string) => view.units.find((x) => x.name === name)?.classeLabel ?? "";
   // Raça da nave — pra agrupar com cabeçalho igual ao Hangar.
   const raceOf = (name: string) => view.units.find((x) => x.name === name)?.race ?? "";
+  const [distributionId, setDistributionId] = useState("");
+  const selectedFleet = fleets.find(f => f.id === distributionId) ?? fleets[0];
   const totalCols = 2 + fleets.length; // Naves + Base + 1 por frota (colSpan do cabeçalho de raça)
   const nextCost = view.planet.nextFleetSlotCost;
 
@@ -242,14 +244,20 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
         {fleets.length === 0 ? (
           <div className="roid-count">Nenhuma frota ainda. Crie uma abaixo.</div>
         ) : (
-          <div style={{ overflowX: "auto" }}>
+          <div className="fleet-distribution">
+            <label className="fleet-choose">Frota em exibição
+              <select value={selectedFleet.id} onChange={e => setDistributionId(e.target.value)}>
+                {fleets.map(f => <option key={f.id} value={f.id}>{f.name} · {fmt(f.totalShips)} naves</option>)}
+              </select>
+            </label>
+            <div className="fleet-scroll">
             <table className="fleet-grid">
               <thead>
                 <tr>
                   <th>Naves</th>
                   <th className="fleet-base-col">Base</th>
                   {fleets.map((f) => (
-                    <th key={f.id}>
+                    <th key={f.id} data-current={f.id === selectedFleet.id}>
                       <div style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
                         {f.name}
                         <button title="renomear esta frota" disabled={busy} onClick={() => renameFleetPrompt(f.id, f.name)}
@@ -283,9 +291,10 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
                   )}
                   <tr>
                     <td className="fg-name"><span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}><ShipIcon name={name} size={26} /><span><b>{name}</b> <span className="roid-count" style={{ fontSize: 10.5 }}>({classeOf(name)})</span><div className="roid-count" style={{ fontSize: 10.5, opacity: 0.85 }}>🎯 {alvosOf(name)}</div></span></span></td>
-                    <td className="fleet-base-col">{fmt(baseOf(name))}</td>
+                    <td className="fleet-base-col"><span className="fleet-caption">Base</span>{fmt(baseOf(name))}</td>
                     {fleets.map((f) => (
-                      <td key={f.id} className={!f.idle && !(f.units[name]) ? "fg-zero" : ""}>
+                      <td key={f.id} data-current={f.id === selectedFleet.id} className={!f.idle && !(f.units[name]) ? "fg-zero" : ""}>
+                        <span className="fleet-caption">{f.name}</span>
                         {f.idle ? (
                           <div style={{ display: "flex", gap: 3, alignItems: "center", justifyContent: "center" }}>
                             <button title="mover TUDO desta nave desta frota → Base (na hora)" disabled={busy || (f.units[name] ?? 0) <= 0}
@@ -306,7 +315,7 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
                 <tr className="fg-meta">
                   <td>Estado</td><td>—</td>
                   {fleets.map((f) => (
-                    <td key={f.id} style={{ color: f.idle ? "var(--muted)" : f.mission === "attack" ? "var(--danger)" : "var(--carbonum)" }}>
+                    <td key={f.id} data-current={f.id === selectedFleet.id} style={{ color: f.idle ? "var(--muted)" : f.mission === "attack" ? "var(--danger)" : "var(--carbonum)" }}>
                       {STATUS_LABEL[f.status] ?? f.status}
                       {f.scheduled ? <div className="roid-count"><CoordLink c={f.target} /> · parte em {f.launchIn}t</div>
                         : !f.idle && <div className="roid-count"><CoordLink c={f.target} /> · {f.ticksRemaining}t</div>}
@@ -319,20 +328,20 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
                 <tr className="fg-meta">
                   <td title="Total de naves nesta frota">Naves (total)</td><td>—</td>
                   {fleets.map((f) => (
-                    <td key={f.id} className="roid-count" style={{ fontWeight: 600, color: f.totalShips > 0 ? "var(--fg)" : "var(--muted)" }}>{fmt(f.totalShips)}</td>
+                    <td key={f.id} data-current={f.id === selectedFleet.id} className="roid-count" style={{ fontWeight: 600, color: f.totalShips > 0 ? "var(--fg)" : "var(--muted)" }}>{fmt(f.totalShips)}</td>
                   ))}
                 </tr>
                 <tr className="fg-meta">
                   <td title="Mesmo sistema / mesmo setor ou paralelo / setor e paralelo diferentes">Viagem (+0/+2/+4)</td><td>—</td>
                   {fleets.map((f) => (
-                    <td key={f.id} className="roid-count">{f.travel.galaxia}/{f.travel.setor}/{f.travel.universo}t<div>⛽{fmt(f.travel.fuel)}</div></td>
+                    <td key={f.id} data-current={f.id === selectedFleet.id} className="roid-count">{f.travel.galaxia}/{f.travel.setor}/{f.travel.universo}t<div>⛽{fmt(f.travel.fuel)}</div></td>
                   ))}
                 </tr>
                 <tr className="fg-meta">
                   <td>Espólio (M/C/P)</td><td>—</td>
                   {fleets.map((f) => {
                     const c = f.captured; const has = c.metalium || c.carbonum || c.plutonium;
-                    return <td key={f.id} className="roid-count" style={has ? { color: "var(--carbonum)" } : undefined}>
+                    return <td key={f.id} data-current={f.id === selectedFleet.id} className="roid-count" style={has ? { color: "var(--carbonum)" } : undefined}>
                       {has ? `${fmt(c.metalium)}/${fmt(c.carbonum)}/${fmt(c.plutonium)} roids` : "—"}
                     </td>;
                   })}
@@ -340,7 +349,7 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
                 <tr className="fg-meta">
                   <td>Ações</td><td>—</td>
                   {fleets.map((f) => (
-                    <td key={f.id}>
+                    <td key={f.id} data-current={f.id === selectedFleet.id}>
                       {!f.idle && f.canRecall ? (
                         f.scheduled ? (
                           <button disabled={busy} className="btn-danger" style={{ padding: "2px 8px", fontSize: 11 }}
@@ -355,6 +364,7 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
                 </tr>
               </tbody>
             </table>
+            </div>
           </div>
         )}
         {error && <div className="error" style={{ marginTop: 10 }}>{error}</div>}
@@ -382,7 +392,7 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
               {fleets.filter((f) => f.idle && f.id !== tFrom).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
             </select>
           </div>
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+          <div className="fleet-transfer-ships" style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
             {shipNames.filter((name) => availAt(tFrom, name) > 0).map((name) => (
               <div key={name} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2, border: "1px solid var(--border)", borderRadius: 8, padding: "6px 8px" }}>
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><ShipIcon name={name} size={22} /><span style={{ fontSize: 12 }}><b>{name}</b> <span className="roid-count" style={{ fontSize: 10 }}>({classeOf(name)})</span></span></span>

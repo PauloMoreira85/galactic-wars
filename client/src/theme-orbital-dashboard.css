@@ -378,5 +378,35 @@
  .command-ui .fleet-overview article { padding:12px; }
  .command-ui .fleet-overview article>button { padding:9px 6px; width:100%; }
  .command-ui .sec-frotas .fleet-grid td,.command-ui .sec-frotas .fleet-grid th { padding:8px; }
- .command-ui .sec-frotas .fleet-grid td:first-child { max-width:108px; white-space:normal; overflow-wrap:anywhere; }
+}
+.fleet-distribution { container: distribution / inline-size; }
+.fleet-scroll { overflow-x:auto; }
+.fleet-choose,.fleet-caption { display:none; }
+.fleet-grid .fg-name { min-width:180px; }
+@container distribution (max-width: 820px) {
+ .fleet-choose { display:grid; gap:6px; color:var(--deck-muted); font-size:13px; margin-bottom:12px; }
+ .fleet-choose select { min-height:44px; width:100%; min-width:0; margin:0; }
+ .fleet-grid,.fleet-grid thead,.fleet-grid tbody { display:block; }
+ .fleet-grid tr { display:grid; grid-template-columns:minmax(0,1fr) minmax(155px,1.7fr); align-items:stretch; }
+ .fleet-grid [data-current=false],.fleet-grid th:nth-child(-n+2),.fleet-grid .fg-meta td:nth-child(2) { display:none; }
+ .fleet-grid th[data-current=true],.fleet-grid .fg-name,.fleet-grid td[colspan] { grid-column:1/-1; }
+ .command-ui .sec-frotas .fleet-grid td:first-child:not([colspan]) {
+   position:static; border-right:0; min-width:0; max-width:none; text-align:left; white-space:normal; word-break:normal; overflow-wrap:break-word;
+ }
+ .command-ui .sec-frotas .fleet-grid :is(td,th) { padding:8px 5px; min-width:0; overflow-wrap:anywhere; }
+ .fleet-grid td.fg-name>span { width:100%; }
+ .fleet-grid td.fg-name b { font-size:15px; }
+ .command-ui .sec-frotas .fleet-grid .fg-name .roid-count { font-size:12px!important; }
+ .fleet-grid .fleet-base-col,.fleet-grid tr:not(.fg-meta) td[data-current=true] { display:flex; flex-direction:column; justify-content:center; gap:4px; }
+ .fleet-caption { display:block; font:600 12px system-ui; color:var(--deck-muted); }
+ .fleet-grid .fleet-base-col .fleet-caption { color:var(--carbonum); }
+ .fleet-grid button,.fleet-grid button:disabled { min-width:38px; min-height:38px; }
+ .fleet-grid td button { font-size:17px!important; }
+ .fleet-grid th button { font-size:13px!important; }
+ .fleet-grid td[data-current=true] span[style],.fleet-grid td.fleet-base-col { font:600 15px system-ui!important; font-variant-numeric:tabular-nums!important; }
+ .fleet-grid td.fg-zero { opacity:1; }
+}
+@media(max-width:960px) {
+ .fleet-transfer-ships > div { flex:1 1 130px; min-width:0; text-align:center; }
+ .fleet-transfer-ships :is(input,button) { min-height:38px; }
 }
