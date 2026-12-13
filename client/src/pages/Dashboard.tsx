@@ -334,6 +334,15 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
     } catch {}
   }, []);
 
+  // "⚔️ atacar" no Quadro de Ataque da aliança (ou !pego do chat) pede pra abrir a
+  // aba Frotas já com a coord do alvo nos campos de envio. A Frotas lê o preset
+  // gw_fleet_target do localStorage ao montar; aqui só trocamos de seção.
+  useEffect(() => {
+    const onGotoFrota = () => setSection("frotas");
+    window.addEventListener("gw:goto-frota", onGotoFrota);
+    return () => window.removeEventListener("gw:goto-frota", onGotoFrota);
+  }, []);
+
   async function refresh() {
     try {
       // SÓ o /me decide se o jogo carrega. Ranking/tráfego/mensagens são SECUNDÁRIOS:

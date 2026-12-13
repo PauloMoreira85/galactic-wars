@@ -71,6 +71,25 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
   }
   useEffect(() => { load(); const t = setInterval(load, REFRESH_MS); return () => clearInterval(t); }, []);
 
+  // Alvo pré-carregado: quando o jogador clica "⚔️ atacar" num alvo do Quadro de
+  // Ataque da aliança, gravamos gw_fleet_target no localStorage e abrimos esta aba.
+  // Aqui preenchemos as coords + ação=ataque e rolamos até o formulário de envio.
+  // O preset é consumido na hora (removido) pra não "grudar" numa próxima visita.
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("gw_fleet_target");
+      if (!raw) return;
+      localStorage.removeItem("gw_fleet_target");
+      const p = JSON.parse(raw) as { coord?: string; at?: number };
+      // Só aceita preset recente (até 2 min) pra não reabrir alvo antigo.
+      if (!p.coord || (p.at && Date.now() - p.at > 120_000)) return;
+      const m = /^(\d+):(\d+):(\d+)$/.exec(p.coord.trim());
+      if (!m) return;
+      setDGalaxy(m[1]); setDSystem(m[2]); setDSlot(m[3]); setDMission("attack");
+      setTimeout(() => document.getElementById("fg-enviar")?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
+    } catch {}
+  }, []);
+
   async function act(fn: () => Promise<any>) {
     setBusy(true); setError("");
     try {
@@ -357,7 +376,7 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
         </div>
       )}
 
-      <div className="panel">
+      <div className="panel" id="fg-enviar">
         <h2>🚀 Enviar frota</h2>
         <div className="cost" style={{ marginBottom: 10 }}>
           Digite as coordenadas do alvo, escolha a ação e a frota (carregada e na base).

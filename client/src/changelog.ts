@@ -14,6 +14,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.7.0",
+    date: "2026-12-13",
+    title: "Atacar direto do Quadro de Ataque da aliança",
+    changes: [
+      "Alianças: cada alvo do Quadro de Ataque agora tem o botão \"⚔️ atacar\" — abre a aba Frotas já com a coordenada do alvo preenchida e a ação em Ataque. Chega de copiar a coord na mão. (O \"🔍 intel\" segue abrindo a espionagem na Calculadora.)",
+    ],
+  },
+  {
     version: "1.6.2",
     date: "2026-12-13",
     title: "Correção: relatórios duplicados ao ser defendido",

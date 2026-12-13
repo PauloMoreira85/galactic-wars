@@ -9,6 +9,13 @@ function abrirCalcComHash(hash: string) {
   window.open("/ferramentas?tool=calculadora", "_blank", "noopener");
 }
 
+// Abre a aba Frotas (mesma página) já com a coord do alvo nos campos de envio e
+// a ação em "ataque". Guarda o alvo num preset lido pela Frotas ao montar.
+function atacarAlvo(coord: string) {
+  try { localStorage.setItem("gw_fleet_target", JSON.stringify({ coord, at: Date.now() })); } catch {}
+  window.dispatchEvent(new CustomEvent("gw:goto-frota"));
+}
+
 export function Aliancas() {
   const [a, setA] = useState<AllianceView | null>(null);
   const [error, setError] = useState("");
@@ -249,6 +256,8 @@ function QuadroAtaque() {
                     ))}
                   </td>
                   <td style={{ whiteSpace: "nowrap" }}>
+                    {/* Ação direta: abre a aba Frotas com a coord do alvo já no envio */}
+                    <button className="link" style={{ marginRight: 8 }} title="Abrir a aba Frotas com este alvo já preenchido pra enviar sua frota" onClick={() => atacarAlvo(t.coord)}>⚔️ atacar</button>
                     {/* Pegar / largar */}
                     {t.mineClaimed ? (
                       <button className="link" onClick={() => act(() => api.attackUnclaim(t.id))}>largar</button>
