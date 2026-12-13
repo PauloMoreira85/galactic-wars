@@ -12,6 +12,10 @@ import { pickCombatVideo } from "../components/combatVideo";
 import { BattleSummary } from "./BattleSummary";
 
 const roles={all:"Todos",attacker:"Ataque",defender:"Defesa","defense-sent":"Defendi","defense-received":"Recebi defesa"};
+type RecordRole = Exclude<keyof typeof roles,"all">;
+type Category = "all"|"battles"|"guards";
+const isBattle = (role:RecordRole)=>role==="attacker" || role==="defender";
+const normalize = (s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 const BattleReplay = lazy(()=>import("../components/BattleReplay"));
 
 function fmt(n: number) {
@@ -28,7 +32,9 @@ export function Combats() {
   const [loaded,setLoaded]=useState(false);
   const [listError,setListError]=useState(false);
   const [failure,setFailure]=useState("");
-  const [role,setRole]=useState("all");
+  const [category,setCategory]=useState<Category>("all");
+  const [role,setRole]=useState<RecordRole|null>(null);
+  const [sort,setSort]=useState("recent");
   const [query,setQuery]=useState("");
   const offset=useRef(0);
   function back(){
@@ -423,21 +429,52 @@ export function Combats() {
     );
   }
 
-  const results=list.filter(c=>(role==="all" || c.role===role) &&
-    [c.opponent,c.opponentCommander,c.opponentCoords,"#"+c.tick].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
-  const battles=results.filter(c=>c.role==="attacker" || c.role==="defender");
+  const terms=normalize(query).split(/\s+/).filter(Boolean);
+  const matches=list.filter(c=>{
+    const text=normalize([c.opponent,c.opponentCommander,c.opponentCoords,c.tick].join(" "));
+    return terms.every(term=>/^#\d+$/.test(term) ? term==="#"+c.tick : text.includes(term));
+  });
+  const battles=matches.filter(c=>isBattle(c.role)).length;
+  const categories:[Category,string,number][]=[
+    ["all","Todos",matches.length],["battles","Combates",battles],["guards","Guarnições",matches.length-battles]
+  ];
+  const results=matches.filter(c=>role ? role===c.role :
+    category==="all" || isBattle(c.role)===(category==="battles"));
+  results.sort((a,b)=>{
+    if(sort==="oldest") return a.tick-b.tick;
+    if(sort==="ours" || sort==="rivals"){
+      const field=sort==="ours"?"myLost":"oppLost";
+      return Number(isBattle(b.role))-Number(isBattle(a.role)) || b[field]-a[field] || b.tick-a.tick;
+    }
+    return b.tick-a.tick;
+  });
+  const reset=()=>{setRole(null);setQuery("");setCategory("all");setSort("recent");};
   return (
     <section className="battle-inbox">
-      <div className="battle-counter">
-        <div><small>Registros</small><strong>{fmt(results.length)}</strong></div>
-        <div><small>Combates</small><strong>{fmt(battles.length)}</strong></div>
-        <div><small>Guarnições</small><strong>{fmt(results.length-battles.length)}</strong></div>
+      <div className="battle-counter" role="group" aria-label="Tipo de registro">
+        {categories.map(([key,name,count])=><button key={key} aria-pressed={category===key}
+          onClick={()=>{setCategory(key);setRole(null);}}>
+          {name} <strong>{fmt(count)}</strong>
+        </button>)}
       </div>
       <div className="battle-toolbar">
-        <div className="battle-filters" role="group" aria-label="Filtrar por participação">
-          {Object.entries(roles).map(([id,title])=><button key={id} aria-pressed={role===id} onClick={()=>setRole(id)}>{title}</button>)}
-        </div>
-        <input type="search" aria-label="Buscar combates" placeholder="Planeta, líder, coordenada ou tick" value={query} onChange={e=>setQuery(e.target.value)}/>
+        <input type="search" aria-label="Buscar combates" placeholder="Planeta, líder, coordenada ou #tick" value={query} onChange={e=>setQuery(e.target.value)}/>
+        <select aria-label="Participação" value={role??"all"} onChange={e=>{
+          const value=e.target.value as keyof typeof roles;
+          setRole(value==="all"?null:value);
+        }}>
+          <option value="all">Participação</option>
+          {(Object.keys(roles) as (keyof typeof roles)[]).map(id=>id!=="all" &&
+            (category==="all" || isBattle(id)===(category==="battles")) &&
+            <option key={id} value={id}>{roles[id]}</option>)}
+        </select>
+        <select aria-label="Ordenar registros" value={sort} onChange={e=>setSort(e.target.value)}>
+          <option value="recent">Mais recentes</option>
+          <option value="oldest">Mais antigos</option>
+          <option value="ours">Nossas perdas ↓</option>
+          <option value="rivals">Perdas rivais ↓</option>
+        </select>
+        {(query || role || category!=="all" || sort!=="recent") && <button onClick={reset}>Limpar filtros</button>}
       </div>
       {listError && <div role="alert">Falha ao atualizar os registros. <button onClick={load}>Tentar novamente</button></div>}
       {failure && <div role="alert">{failure}</div>}
