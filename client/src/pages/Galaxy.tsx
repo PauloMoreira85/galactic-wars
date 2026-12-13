@@ -9,7 +9,8 @@ import type { Planet3D, Fleet3D } from "../components/GalaxyMap3D";
 import GalaxyMap3D from "../components/GalaxyMap3D";
 import UniverseMap3D from "../components/UniverseMap3D";
 import { SoftwareSector, SoftwareGalaxy } from "../components/SoftwareMaps";
-const views = [["universe", "Galáxia"], ["list", "Setor"], ["3d", "Setor 3D"]] as const;
+import "./galaxy.css";
+const views = [["universe", "Galáxia 3D"], ["3d", "Setor 3D"], ["list", "Setor"]] as const;
 type GalaxyView = typeof views[number][0];
 
 // Converte os slots de um sistema (api.galaxy) nos planetas/frotas do mapa 3D.
@@ -29,12 +30,6 @@ function slotsToPlanets3D(d: Awaited<ReturnType<typeof api.galaxy>>, myCoords: s
 }
 
 function fmt(n: number) {
-  return n.toLocaleString("pt-BR");
-}
-// Número curto pro celular: 2.548.766 -> "2,5M", 204 -> "204".
-function fmtShort(n: number) {
-  if (n >= 1_000_000) return (n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1).replace(".", ",") + "M";
-  if (n >= 10_000) return Math.round(n / 1000) + "k";
   return n.toLocaleString("pt-BR");
 }
 
@@ -104,6 +99,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
   }, [gotoCoords]);
 
   useEffect(() => {
+    setData(null);
     setTarget(null);
     loadSystem();
     // Atualiza sozinho o sistema visualizado (slots/pontuação/online) a cada 8s.
@@ -266,43 +262,54 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
           </div>
         </div>
       ))}
-      <div className="panel">
-        {gview !== "universe" && (
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
-          <div style={{ textAlign: "center" }}>
-            <h2 style={{ marginBottom: 2 }}>
-              Setor {galaxy} · Paralelo {system}{data?.name && ` · ${data.name}`}
-            </h2>
-            <div className="roid-count">
-              Setor {galaxy} · Paralelo {system}
-              {galaxy > 5 && <span> · 🔒 Setor privado · entrada por convite</span>}
-              {" · "}Pontuação: <b style={{ color: "var(--text)" }}>{fmt(data?.score ?? 0)}</b> · Rank: <b style={{ color: "var(--text)" }}>{data?.rank ?? "—"}º</b>
-              {data?.morale != null && <> · Moral: <b style={{ color: "var(--text)" }}>{data.morale}</b></>}
-            </div>
-          </div>
-          <div className="galnav">
-            <button className="galnav-vert" title="Setor +1" onClick={() => setGalaxy((v) => Math.min(10, v + 1))}>∧</button>
-            <div className="galnav-coords">
-              <input type="number" min={1} max={10} value={galaxy} title="Setor" onChange={(e) => setGalaxy(Math.max(1, Math.min(10, Number(e.target.value))))} />
-              <input type="number" min={1} max={6} value={system} title="Paralelo (1-6)" onChange={(e) => setSystem(Math.max(1, Math.min(6, Number(e.target.value))))} />
-            </div>
-            <div className="galnav-row">
-              <button title="Paralelo anterior" onClick={() => setSystem((v) => Math.max(1, v - 1))}>‹</button>
-              <button className="galnav-go" onClick={() => { void loadSystem(); }}>Visualizar</button>
-              <button title="Próximo paralelo" onClick={() => setSystem((v) => Math.min(6, v + 1))}>›</button>
-            </div>
-            <button className="galnav-vert" title="Setor -1" onClick={() => setGalaxy((v) => Math.max(1, v - 1))}>∨</button>
-          </div>
-        </div>
-        )}
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, margin: "8px 0" }}>
-          <div className="roid-count">Seu planeta {myCoords} · setor {myGalaxy} · paralelo {mySystem} · slot {myCoords.split(":")[2]} · agentes que você tem: {(["P","M","T","D"] as const).filter(a=>agentsIHave[a]).join(" ") || "nenhum"}</div>
-          <div className="auth-tabs" role="group" aria-label="Visualização da galáxia" style={{ margin: 0 }}>
+      <div className="panel stellar-page">
+        <div className="stellar-toolbar">
+          <div className="stellar-tabs" role="group" aria-label="Visualização da galáxia">
             {views.map(([id, label]) => (
-              <button key={id} aria-pressed={gview === id} className={gview === id ? "active" : ""} onClick={() => setGalaxyView(id)}>{label}</button>
+              <button key={id} aria-pressed={gview === id} onClick={() => { setFocus(undefined); setGalaxyView(id); }}>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                  {id === "list" ? <path d="M3 6h3m3 0h12M3 12h3m3 0h12M3 18h3m3 0h12"/> :
+                    id === "3d" ? <><circle cx="12" cy="12" r="7"/><ellipse cx="12" cy="12" rx="12" ry="3" transform="rotate(-28 12 12)"/></> :
+                    <path d="M2 15C1 4 17 0 18 10c1 7-11 9-9 2 1-3 6-2 5 1M22 9c1 11-15 15-16 5"/>}
+                </svg>{label}
+              </button>
             ))}
           </div>
+          <div className="stellar-home">
+            <button onClick={() => { setGalaxy(myGalaxy); setSystem(mySystem); setFocus(myCoords); if(gview==="universe") setGalaxyView("3d"); }}>
+              Meu planeta <b>{myCoords}</b>
+            </button>
+            <span>Agentes <b>{(["P","M","T","D"] as const).filter(a=>agentsIHave[a]).join(" ") || "—"}</b></span>
+          </div>
         </div>
+        {gview !== "universe" && <div className="stellar-summary">
+          <div className="stellar-name">
+            <small>Setor {galaxy} · Paralelo {system}{galaxy > 5 && " · Privado por convite"}</small>
+            <strong>{data?.name || (data ? "Sem nome" : "…")}</strong>
+          </div>
+          <div className="stellar-stats">
+            <span><small>Pontuação</small>{data ? fmt(data.score ?? 0) : "—"}</span>
+            <span><small>Rank</small>{data?.rank ? data.rank+"º" : "—"}</span>
+            <span><small>Moral</small>{data?.morale ?? "—"}</span>
+          </div>
+          <div className="stellar-coords">
+            {([["Setor", galaxy, setGalaxy, 10], ["Paralelo", system, setSystem, 6]] as const).map(([label, value, change, max]) => {
+              function move(next:number) {
+                setFocus(undefined);
+                change(Math.max(1, Math.min(max, next)));
+              }
+              return <div key={label}>
+                <small>{label}</small>
+                <div>
+                  <button aria-label={label+" anterior"} disabled={value<=1} onClick={()=>move(value-1)}>‹</button>
+                  <input aria-label={label} type="number" inputMode="numeric" min={1} max={max} value={value} onChange={e=>move(Number(e.target.value))}/>
+                  <button aria-label={"Próximo "+label.toLowerCase()} disabled={value>=max} onClick={()=>move(value+1)}>›</button>
+                </div>
+              </div>;
+            })}
+            <button title="Atualizar setor" aria-label="Atualizar setor" onClick={()=>void loadSystem()}>↻</button>
+          </div>
+        </div>}
 
         {gview === "universe" && <>
           {mapError && <div role="alert">{universe ? "Mapa desatualizado." : "Falha ao carregar a galáxia."}
@@ -347,144 +354,52 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
         })()}
         {gview !== "universe" && !data && !error && <div role="status">Carregando setor…</div>}
 
-        {gview === "list" && data && (<>
-        <div className="gal-list-retro gal-only-desktop">
-          {/* Cabeçalho estilo original: "- Nome ⭐" + caixas Pontuação | Rank | Moral */}
-          <div className="gal-head-retro">
-            <div className="gh-title">- {data?.name ?? `Setor ${galaxy} · Paralelo ${system}`} <span style={{ color: "#ffd23f" }}>⭐</span></div>
-            <div className="gh-boxes">
-              <div>Pontuação: <b>{fmt(data?.score ?? 0)}</b></div>
-              <div>Rank: <b>{data?.rank ?? "—"}º</b></div>
-              <div>Moral: <b>{data?.morale ?? "—"}</b></div>
+        {gview === "list" && data && (
+          <div className="stellar-roster">
+            <div className="stellar-line stellar-labels" aria-hidden="true">
+              {["Slot","Planeta e líder","Atividade","Roids","Pontuação","Rank","Alcance","Agentes","Ações"].map(label=><small key={label}>{label}</small>)}
             </div>
+            {data.slots.map(sl => {
+              if (!sl.occupied) return <div className="stellar-line stellar-vacant" key={sl.slot}><span>{sl.slot}</span>Slot livre</div>;
+              const coord = [galaxy,system,sl.slot].join(":");
+              const self = coord === myCoords;
+              const range = attackRange(sl);
+              const color = sl.role ? ROLE_COLOR[sl.role] : undefined;
+              return <article key={sl.slot} className={"stellar-line"+(self?" stellar-self":"")}>
+                <span className="stellar-slot">{sl.slot}</span>
+                <button className="stellar-world" title={"Abrir "+coord+" em 3D"} onClick={()=>navigate(galaxy,system,coord)}>
+                  <img src={"/art/planets3d/thumbs/"+(sl.skin || "terra")+".webp"} alt=""/>
+                  <span>
+                    <b style={{color}}>{sl.name}</b> [{sl.raceTag ?? "?"}] {sl.allianceTag && "{"+sl.allianceTag+"}"} {sl.protected && <span className="prot-badge" title="Proteção de novato">P</span>}
+                    <span style={{color}} title={sl.role ? ROLE_LABEL[sl.role] : undefined}>{sl.commander} {sl.role && ROLE_TAG[sl.role]}</span>
+                  </span>
+                </button>
+                <span className="stellar-presence" data-on={sl.online ?? false}>
+                  {sl.online == null ? "—" : sl.online ? "Online" : "Offline"}
+                  {sl.idleMs != null && <span title="Tempo inativo">{idle(sl.idleMs)}</span>}
+                </span>
+                <span className="stellar-rocks"><small>Roids</small>{fmt(sl.roids ?? 0)}</span>
+                <b className="stellar-points"><small>Pontuação</small>{fmt(sl.score ?? 0)}</b>
+                <span className="stellar-rank"><small>Rank</small>{sl.rank ? sl.rank+"º" : "—"}</span>
+                <span className="stellar-range" title={range?.why} data-ok={range?.ok}>
+                  {self ? "Você" : range?.ok ? "No alcance" : "Bloqueado"}
+                </span>
+                <div className="stellar-agents">
+                  {!self && (["P","M","T","D"] as const).map(a=>
+                    <button key={a} disabled={!agentsIHave[a]} title={agentsIHave[a] ? "Espionar com agente "+a : "Sem agentes "+a+" treinados"} onClick={()=>doSpy(sl.slot,a)}>{a}</button>)}
+                </div>
+                <div className="stellar-actions">
+                  {!self && <>
+                    <button onClick={()=>pickTarget(sl.slot,sl.name!)}>Frota</button>
+                    <button title="Mensagem privada" aria-label={"Mensagem para "+sl.commander} onClick={()=>onMessage?.(coord)}>
+                      <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><rect x="2" y="4" width="16" height="12" rx="2"/><path d="m3 5 7 6 7-6"/></svg>
+                    </button>
+                  </>}
+                </div>
+              </article>;
+            })}
           </div>
-        <table className="gal-list">
-          <thead>
-            <tr>
-              <th>Slot</th><th><span className="gal-th-full">Stat.</span><span className="gal-th-short">St</span></th><th className="gal-col-opt">Ativ.</th><th>Líder</th><th className="gal-col-opt"></th><th>Planeta</th>
-              <th>Roids</th><th><span className="gal-th-full">Pontuação</span><span className="gal-th-short">Pts</span></th><th>Rank</th>
-              <th className="gal-col-opt" title="🟢 pode atacar · 🔴 não pode">Alcance</th><th><span className="gal-th-full">Agentes</span><span className="gal-th-short">Ag</span></th><th className="gal-hide-mobile"></th>
-            </tr>
-          </thead>
-          <tbody>
-            {data?.slots.map((sl) => {
-              const isSelf = `${galaxy}:${system}:${sl.slot}` === myCoords;
-              if (!sl.occupied) return (
-                <tr key={sl.slot} className="gal-empty"><td className="rank-num">{sl.slot}</td><td colSpan={11} className="roid-count">— vazio —</td></tr>
-              );
-              // Cor da linha (como o original): você=azul, aliado da galáxia=verde, mesma
-              // tag=ciano, no alcance (alvo)=vermelho, protegido/fora=neutro.
-              const r = attackRange(sl);
-              let rowColor: string | undefined;
-              if (isSelf) rowColor = "#5cc8ff";
-              else if (sameGalaxy) rowColor = "#4bd47a";
-              else if (myAllianceTag && sl.allianceTag === myAllianceTag) rowColor = "#25d3ff";
-              else if (r?.ok) rowColor = "#ff6a6a";
-              // Nome do líder E do planeta na MESMA cor = a cor do CARGO na galáxia
-              // (CG amarelo, ME azul, MG vermelho, MD laranja); sem cargo = branco.
-              const roleColor = sl.role ? ROLE_COLOR[sl.role] : undefined;
-              // Barra de atividade (verde = ativo agora → some conforme inatividade).
-              const act = sl.idleMs == null ? null : Math.max(0, Math.min(1, 1 - sl.idleMs / (60 * 60 * 1000))); // 1h = vazio
-              return (
-                <tr key={sl.slot} className={isSelf ? "gal-me" : undefined}>
-                  <td className="rank-num">{sl.slot}</td>
-                  <td title={sl.online == null ? "visível só no seu sistema" : sl.online ? "online" : "offline"} style={{ fontWeight: 700 }}>
-                    {sl.online == null ? "—" : sl.online ? "On" : "Off"}
-                  </td>
-                  <td className="gal-col-opt" title={sl.idleMs == null ? "" : `inativo há ${idle(sl.idleMs)}`}>
-                    {act == null ? <span className="roid-count">—</span> : (
-                      <span className="act-bar"><span className="act-fill" style={{ width: `${Math.round(act * 100)}%`, background: act > 0.5 ? "#4bd47a" : act > 0.2 ? "#ffd23f" : "#ff8a3c" }} /></span>
-                    )}
-                  </td>
-                  <td>
-                    <span style={{ fontWeight: 700, color: roleColor }}
-                      title={sl.role ? ROLE_LABEL[sl.role] : undefined}>
-                      {sl.commander}
-                    </span>
-                    {sl.role && <span className="roid-count gal-role-tag" style={{ color: roleColor }}> {ROLE_TAG[sl.role]}</span>}
-                  </td>
-                  <td className="gal-col-opt roid-count" style={{ textAlign: "center" }}>{sl.preposition ?? "de"}</td>
-                  <td><div className="gal-planet-cell"><b style={{ color: roleColor }}>{sl.name}</b> <span className="roid-count">[{sl.raceTag ?? "?"}]</span>{sl.allianceTag && <span className="gal-atag" style={{ color: "var(--accent)" }}> {`{${sl.allianceTag}}`}</span>}{sl.protected && <span className="prot-badge" title="Proteção de novato — não pode ser atacado">P</span>}</div></td>
-                  <td><span className="gal-score-full">{fmt(sl.roids ?? 0)}</span><span className="gal-score-short">{fmtShort(sl.roids ?? 0)}</span></td>
-                  <td><span className="gal-score-full">{fmt(sl.score ?? 0)}</span><span className="gal-score-short">{fmtShort(sl.score ?? 0)}</span></td>
-                  <td className="roid-count">{sl.rank}º</td>
-                  <td className="gal-col-opt">{r == null ? <span className="roid-count">—</span> : <span title={r.why}>{r.ok ? "🟢" : "🔴"}</span>}</td>
-                  <td className="gal-agents">
-                    {isSelf ? <span className="roid-count">—</span> : (["P","M","T","D"] as const).map((a) => (
-                      <button key={a} disabled={!agentsIHave[a]} title={agentsIHave[a] ? `Espionar com agente ${a}` : `Sem agentes ${a} treinados — treine na Inteligência`}
-                        onClick={() => doSpy(sl.slot, a)} className="agent-link"
-                        style={{ opacity: agentsIHave[a] ? 1 : 0.3 }}>{a.toLowerCase()}</button>
-                    ))}
-                  </td>
-                  <td className="gal-hide-mobile">
-                    {!isSelf && (
-                      <span style={{ display: "inline-flex", gap: 6 }}>
-                        <button onClick={() => pickTarget(sl.slot, sl.name!)}>frota</button>
-                        <button title="Mensagem privada" onClick={() => onMessage?.(`${galaxy}:${system}:${sl.slot}`)}>✉</button>
-                      </span>
-                    )}
-                    {isSelf && <span className="roid-count">você</span>}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        </div>
-
-        {/* ===== Versão MOBILE da Lista (como era antes): tabela simples, botões de
-             agente delimitados. Some no desktop; a retrô acima some no mobile. ===== */}
-        <div className="gal-only-mobile" style={{ overflowX: "auto" }}>
-        <table>
-          <thead>
-            <tr><th>Slot</th><th>St</th><th>Ativ</th><th>Líder</th><th>Planeta</th><th>Roids</th><th>Pontuação</th><th>Rank</th><th title="🟢 pode atacar · 🔴 não pode">Alcance</th><th>Agentes</th><th></th></tr>
-          </thead>
-          <tbody>
-            {data?.slots.map((sl) => {
-              const isSelf = `${galaxy}:${system}:${sl.slot}` === myCoords;
-              if (!sl.occupied) return (
-                <tr key={sl.slot} style={{ opacity: 0.35 }}><td className="rank-num">{sl.slot}</td><td colSpan={10} className="roid-count">— vazio —</td></tr>
-              );
-              return (
-                <tr key={sl.slot} style={isSelf ? { background: "rgba(79,124,255,0.12)" } : undefined}>
-                  <td className="rank-num">{sl.slot}</td>
-                  <td title={sl.online == null ? "visível só no seu sistema" : sl.online ? "online" : "offline"}>{sl.online == null ? "—" : sl.online ? "🟢" : "⚫"}</td>
-                  <td className="roid-count">{sl.idleMs == null ? "—" : idle(sl.idleMs)}</td>
-                  <td>
-                    <span style={{ fontWeight: 700, color: sl.role ? ROLE_COLOR[sl.role] : undefined }}
-                      title={sl.role ? ROLE_LABEL[sl.role] : undefined}>
-                      {sl.commander}
-                    </span>
-                    {sl.role && <span className="roid-count" style={{ color: ROLE_COLOR[sl.role] }}> {ROLE_TAG[sl.role]}</span>}
-                  </td>
-                  <td><span className="roid-count">{sl.preposition ?? "de"} </span><b style={{ color: sl.role ? ROLE_COLOR[sl.role] : undefined }}>{sl.name}</b> <span className="roid-count">[{sl.raceTag ?? "?"}]</span>{sl.allianceTag && <span style={{ color: "var(--accent)" }}> {`{${sl.allianceTag}}`}</span>}{sl.protected && <span className="prot-badge" title="Proteção de novato — não pode ser atacado">P</span>}</td>
-                  <td>{fmt(sl.roids ?? 0)}</td>
-                  <td>{fmt(sl.score ?? 0)}</td>
-                  <td className="roid-count">{sl.rank}º</td>
-                  <td>{(() => { const r = attackRange(sl); return r == null ? <span className="roid-count">—</span> : <span title={r.why}>{r.ok ? "🟢" : "🔴"}</span>; })()}</td>
-                  <td>
-                    {isSelf ? <span className="roid-count">—</span> : (["P","M","T","D"] as const).map((a) => (
-                      <button key={a} disabled={!agentsIHave[a]} title={agentsIHave[a] ? `Espionar com agente ${a}` : `Sem agentes ${a} treinados — treine na Inteligência`}
-                        onClick={() => doSpy(sl.slot, a)}
-                        style={{ padding: "1px 6px", marginRight: 2, fontSize: 12, opacity: agentsIHave[a] ? 1 : 0.3 }}>{a}</button>
-                    ))}
-                  </td>
-                  <td>
-                    {!isSelf && (
-                      <span style={{ display: "inline-flex", gap: 6 }}>
-                        <button onClick={() => pickTarget(sl.slot, sl.name!)}>frota</button>
-                        <button title="Mensagem privada" onClick={() => onMessage?.(`${galaxy}:${system}:${sl.slot}`)}>✉</button>
-                      </span>
-                    )}
-                    {isSelf && <span className="roid-count">você</span>}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        </div>
-        </>)}
+        )}
         {/* Bandeira da galáxia — embaixo da lista, como no GW original. */}
         {gview !== "universe" && data?.flag && (
           <div style={{ textAlign: "center", marginTop: 14, borderTop: "1px solid var(--border)", paddingTop: 12 }}>
