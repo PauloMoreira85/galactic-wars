@@ -26,6 +26,7 @@ export function SoftwareGalaxy({galaxies,myCoord,fleets,onNavigate}:{
   const canvas=useRef<HTMLCanvasElement>(null);
   const [pin,setPin]=useState("");
   const [chosen,choose]=useState("");
+  const [motion,setMotion]=useState("");
   const [sector,setSector]=useState(0);
   const [ms,mp]=myCoord.split(":").map(Number);
   const sectors=Math.max(5,...galaxies.map(g=>g.setor));
@@ -72,15 +73,45 @@ export function SoftwareGalaxy({galaxies,myCoord,fleets,onNavigate}:{
       c.save(); c.translate(ox,oy);c.scale(1.5,1);
       glow(c,0,0,4*k,"#314586");glow(c,0,0,1.9*k,"#7f78df");glow(c,0,0,.72*k,"#ffc49c");
       c.fillStyle="white";c.beginPath();c.arc(0,0,k*.25,0,Math.PI*2);c.fill();c.restore();
-      function path(from:string,to:string,color:string){
+      function path(from:string,to:string,color:string,active=false){
         if(from===to||![from,to].every(coord=>galaxies.some(g=>g.coord===coord)))return;
         c.beginPath();
         for(const v of corridor(from,to,sectors,parallels))c.lineTo(ox+v.x*k,oy-v.y*k);
-        c.strokeStyle=color;c.lineWidth=2;c.stroke();c.lineWidth=1;
+        if(active){
+          c.save();c.globalCompositeOperation="source-over";
+          c.strokeStyle="#031223";c.lineWidth=6;c.stroke();c.restore();
+        }
+        c.strokeStyle=color;c.lineWidth=active?3:2;c.stroke();c.lineWidth=1;
       }
       if(pin) path(systemOf(myCoord),pin,"#ffe0a9");
-      for(const f of fleets)if(f.status!=="idle" && f.origin && f.target && f.totalShips>0)
-        path(systemOf(f.origin),systemOf(f.target),f.mission==="attack"?"#ff755aaa":"#64f7ceaa");
+      let route="";
+      for(const f of fleets)if(f.status!=="idle" && f.origin && f.target && f.totalShips>0) {
+        const back=f.status==="returning";
+        const from=systemOf(back?f.target:f.origin),to=systemOf(back?f.origin:f.target);
+        const color=back?"#40dfff":f.status==="scheduled"?"#ffce78":f.mission==="attack"?"#ff816e":"#54ebbe";
+        const end=galaxies.find(g=>g.coord===to);
+        if(!end)continue;
+        if(f.status==="engaged" || f.status==="garrison"){
+          const point=armPos(end.setor,end.paralelo,sectors,parallels);
+          c.beginPath();c.arc(ox+point.x*k,oy-point.y*k,small?8:14,0,Math.PI*2);
+          c.strokeStyle=color;c.stroke();continue;
+        }
+        if(from===to || !galaxies.some(g=>g.coord===from))continue;
+        if(f.status==="scheduled")c.setLineDash([5,5]);
+        path(from,to,color,f.id===selected?.id);
+        c.setLineDash([]);
+        if(f.id===selected?.id) {
+          for(const coord of [from,to]){
+            const [s,p]=coord.split(":").map(Number);
+            const a=pos(s,p);
+            c.beginPath();c.arc(a.x,a.y,small?7:12,0,Math.PI*2);
+            c.lineWidth=coord===to?2:1;c.stroke();c.lineWidth=1;
+          }
+        }
+        if(f.id===selected?.id && f.status!=="scheduled")
+          route=corridor(from,to,sectors,parallels).map((p,i)=>(i?"L":"M")+(ox+p.x*k)+" "+(oy-p.y*k)).join(" ");
+      }
+      setMotion(route);
       c.globalCompositeOperation="source-over";
       c.textAlign="center";c.font="bold "+(small?9:12)+"px monospace";
       hits.current=galaxies.map(g=>{
@@ -102,7 +133,7 @@ export function SoftwareGalaxy({galaxies,myCoord,fleets,onNavigate}:{
     }
     const resize=new ResizeObserver(draw);resize.observe(el);draw();
     return ()=>resize.disconnect();
-  },[galaxies,sectors,parallels,ms,mp,myCoord,pin,sector,fleets]);
+  },[galaxies,sectors,parallels,ms,mp,myCoord,pin,sector,fleets,selected?.id]);
   return <div className="g3d-wrap software-map">
     <canvas ref={canvas} aria-label="Galáxia em espiral" onClick={e=>{
       const {offsetX:x,offsetY:y}=e.nativeEvent;
@@ -110,6 +141,13 @@ export function SoftwareGalaxy({galaxies,myCoord,fleets,onNavigate}:{
       const hit=hits.current.slice().sort((a,b)=>dist(a)-dist(b))[0];
       if(hit && dist(hit)<23)onNavigate(hit.g.setor,hit.g.paralelo);
     }}/>
+    {motion && <svg aria-hidden="true" width="100%" height="100%" style={{position:"absolute",inset:0,pointerEvents:"none"}}>
+      <g style={{filter:"drop-shadow(0 0 4px #78deff)"}}>
+        <path fill="#95ddfa" d="M-18 0 -4 -2 -4 2Z"/>
+        <path fill="white" d="M8 0 -6 -4 -4 0 -6 4Z"/>
+        <animateMotion path={motion} dur="7s" rotate="auto" repeatCount="indefinite"/>
+      </g>
+    </svg>}
     {Array.from({length:sectors},(_,i)=><button className="sector-tag u3d-sector-btn" key={i} onClick={()=>{setSector(i+1);setPin("");}}><span>Setor </span>{i+1}</button>)}
     <div className="u3d-panel">
       <div className="u3d-panel-h">Galáxia</div>

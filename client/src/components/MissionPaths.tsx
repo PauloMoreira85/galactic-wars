@@ -20,7 +20,7 @@ function describe(f:Mission) {
     waiting ? "Partida" : attack ? "Ataque" : "Defesa";
   return {
     label, back, attack, waiting, arrived:combat || stationed,
-    color: back ? "#8dcaff" : waiting ? "#ffce78" : attack ? "#ff816e" : "#54ebbe",
+    color: back ? "#40dfff" : waiting ? "#ffce78" : attack ? "#ff816e" : "#54ebbe",
     from:back ? f.target : f.origin, to:back ? f.origin : f.target,
   };
 }
@@ -58,13 +58,22 @@ function Arc({ start,end,f,index,active,sector,sectors,parallels }: {
     group.scale.setScalar(Math.min(1,u*12,(1-u)*12)*(active?1.25:1));
   });
   return <>
+    {active && !arrived && <>
+      <Line points={points} color="#031223" lineWidth={6} transparent opacity={.9}
+        renderOrder={7} depthTest={false} depthWrite={false}/>
+      {[start,end].map((point,i)=><mesh key={i} position={point} renderOrder={9}>
+        <ringGeometry args={i ? [.55,.66,48] : [.42,.48,48]}/>
+        <meshBasicMaterial color={color} transparent depthTest={false} depthWrite={false} toneMapped={false}/>
+      </mesh>)}
+    </>}
     {!arrived && <Line points={points} color={color} dashed={waiting} dashSize={.26} gapSize={.17}
-      lineWidth={active ? 2.6 : 1.6} transparent opacity={active ? .98 : .62} depthWrite={false} />}
+      renderOrder={active?8:0} depthTest={!active} toneMapped={false}
+      lineWidth={active ? 3 : 1.6} transparent opacity={active ? .98 : .62} depthWrite={false} />}
     {!waiting && <group ref={head}>
       {arrived ? <mesh><torusGeometry args={[sector ? 2 : .68,.055,6,64]} />
         <meshBasicMaterial color={color} toneMapped={false} /></mesh> :
         <group rotation={[Math.PI/2,0,0]}>
-          <mesh><coneGeometry args={[.21,.72,5]} /><meshBasicMaterial color="#fff9eb" /></mesh>
+          <mesh renderOrder={10}><coneGeometry args={[.24,.78,5]} /><meshBasicMaterial transparent depthTest={false} depthWrite={false} color="#fff9eb" /></mesh>
           <mesh position={[0,-.8,0]} rotation={[Math.PI,0,0]}><coneGeometry args={[.14,1.2,5]} />
             <meshBasicMaterial color={color} transparent opacity={.78} depthWrite={false} /></mesh>
         </group>}

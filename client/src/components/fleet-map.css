@@ -1,0 +1,19 @@
+.command-ui .fleet-bridge article[data-tracked=true] {
+  border-color:var(--deck-accent);
+  background:linear-gradient(145deg,#16414b,#0b1726);
+}
+.command-ui .fleet-bridge article[data-status] { display:flex; flex-direction:column; gap:6px; }
+.command-ui .fleet-bridge article[data-status] > button { width:100%; margin:0; min-height:36px; }
+.command-ui .fleet-bridge article .track-fleet { margin-top:auto; background:var(--deck-accent); color:var(--deck-bg); }
+#fleet-map { scroll-margin-block:90px; margin-bottom:18px; }
+#fleet-map > header { display:flex; align-items:center; gap:10px 18px; flex-wrap:wrap; margin-bottom:12px; font-size:14px; }
+#fleet-map > header select { width:auto; max-width:100%; }
+#fleet-map > header button { margin:0 0 0 auto; }
+#fleet-map > small { display:block; color:var(--deck-muted); margin-top:8px; }
+#fleet-map .mission-panel { display:none; }
+#fleet-map .g3d-wrap { height:clamp(440px,62vh,800px); }
+@media(max-width:680px) {
+  .command-ui #fleet-map { padding:8px; }
+  #fleet-map > header { font-size:12px; gap:8px; }
+  #fleet-map > header button { padding:6px; }
+}

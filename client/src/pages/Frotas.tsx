@@ -3,6 +3,7 @@ import { api, REFRESH_MS, type PlanetView } from "../api";
 import { ShipIcon } from "../components/ShipIcon";
 import { CoordLink } from "../components/CoordLink";
 import { Route3D } from "../components/Route3D";
+import { FleetMap } from "../components/FleetMap";
 
 function fmt(n: number) {
   return n.toLocaleString("pt-BR");
@@ -18,6 +19,13 @@ const STATUS_LABEL: Record<string, string> = {
 export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () => void }) {
   const [fleets, setFleets] = useState<Awaited<ReturnType<typeof api.fleets>>["fleets"]>([]);
   const [busy, setBusy] = useState(false);
+  const [tracking, track] = useState("");
+  const [stale, setStale] = useState(false);
+  const tracked = fleets.find(f=>f.id===tracking && !f.idle);
+  function showMap(id:string) {
+    track(id);
+    requestAnimationFrame(()=>document.getElementById("fleet-map")?.scrollIntoView({block:"nearest"}));
+  }
   const [error, setError] = useState("");
   // Envio direto daqui: coordenadas + ação + ticks + frota.
   // Coordenadas como TEXTO: assim dá pra apagar o campo no celular (antes ficava
@@ -68,7 +76,9 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
     try {
       const f = (await api.fleets()).fleets;
       setFleets(f);
-    } catch {}
+      setStale(false);
+      track(id=>f.some(item=>item.id===id && !item.idle) ? id : "");
+    } catch { setStale(true); }
   }
   useEffect(() => { load(); const t = setInterval(load, REFRESH_MS); return () => clearInterval(t); }, []);
 
@@ -228,7 +238,8 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
           <button className="ops-primary" onClick={()=>jumpTo("fg-enviar")}>Enviar frota</button>
         </div>
       </div>
-      <div className="fleet-overview">
+      {stale && <div role="alert">Dados das frotas desatualizados. Tentando reconectar…</div>}
+      <div className="fleet-overview fleet-bridge">
         <article className="fleet-reserve">
           <header>
             <span className="fleet-state">Base · {view.planet.coords}</span>
@@ -251,7 +262,7 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
             </button>
           )}
         </article>
-        {fleets.map(f=><article key={f.id} data-status={f.status}>
+        {fleets.map(f=><article key={f.id} data-status={f.status} data-tracked={tracked?.id===f.id}>
           <div className="fleet-state">{STATUS_LABEL[f.status]}</div>
           <h3>{f.name}</h3>
           <b>{fmt(f.totalShips)} {f.totalShips===1?"nave":"naves"}</b>
@@ -261,11 +272,14 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
               {f.status!=="garrison" && <span>{f.scheduled?"Parte em ":""}{f.scheduled?f.launchIn:f.ticksRemaining}t</span>}
             </>}
           </div>
+          {!f.idle && <button className="track-fleet" aria-pressed={tracked?.id===f.id} onClick={()=>showMap(f.id)}>Ver no mapa</button>}
           {f.idle ? <button disabled={!f.totalShips || busy} onClick={()=>{setDFleet(f.id);jumpTo("fg-enviar");}}>Preparar envio</button> :
             <Route3D from={f.origin} to={f.target} returning={f.status==="returning"} attack={f.mission==="attack"}
               count={f.totalShips} label={f.name} models={Object.keys(f.units).filter(k=>f.units[k]>0)}/>}
         </article>)}
       </div>
+      {tracked && <FleetMap fleet={tracked} fleets={fleets} home={view.planet.coords}
+        tick={view.game?.tickNumber} select={track} close={()=>track("")}/>}
       <div className="panel">
         <h2>Distribuição de naves</h2>
         <details className="fleet-help">
@@ -388,6 +402,7 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
                       {STATUS_LABEL[f.status] ?? f.status}
                       {f.scheduled ? <div className="roid-count"><CoordLink c={f.target} /> · parte em {f.launchIn}t</div>
                         : !f.idle && <div className="roid-count"><CoordLink c={f.target} /> · {f.ticksRemaining}t</div>}
+                      {!f.idle && <button className="track-fleet" onClick={()=>showMap(f.id)}>Ver no mapa</button>}
                       {!f.idle && <Route3D from={f.origin} to={f.target} attack={f.mission === "attack"}
                         returning={f.status === "returning"} label={f.name + " · " + STATUS_LABEL[f.status]}
                         count={f.totalShips} models={Object.keys(f.units).filter(k => f.units[k] > 0)} />}
