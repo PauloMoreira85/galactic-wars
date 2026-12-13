@@ -269,9 +269,10 @@ export function Combats() {
           )}
         </details>
 
-        <details className="battle-expand">
-          <summary>Comparar todos os modelos lado a lado</summary>
-          <div style={{ overflowX: "auto" }}>
+        <details className="battle-expand battle-matrix" open={window.matchMedia("(max-width: 960px)").matches}>
+          <summary>Comparar naves lado a lado</summary>
+          <small className="battle-swipe">Deslize para ver defesa, ataque e suas naves.</small>
+          <div className="battle-scroll" role="region" aria-label="Naves por lado do combate" tabIndex={0}>
             <table className="fleet-grid">
               <thead>
                 <tr>
@@ -307,7 +308,7 @@ export function Combats() {
             </table>
           </div>
           <div className="roid-count" style={{ marginTop: 6, fontSize: 11, opacity: 0.8 }}>
-            As perdas incluem as naves assimiladas pelo inimigo, indicadas entre parênteses. PEM mostra as naves atingidas.
+            Perdidas inclui as naves assimiladas pelo inimigo (entre parênteses). PEM indica naves paralisadas.
           </div>
         </details>
 

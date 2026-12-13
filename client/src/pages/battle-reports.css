@@ -79,7 +79,41 @@
 .battle-expand { margin:12px 0; padding:12px 16px; }
 .battle-expand summary { color:var(--deck-accent); cursor:pointer; font-weight:600; }
 .battle-expand[open] summary { margin-bottom:12px; }
+.battle-scroll { overflow:auto; }
+.battle-swipe { display:none; }
 .battle-expand .fleet-grid { min-width:810px; }
+@media (max-width:1150px) {
+  .battle-matrix { padding:10px 6px; min-width:0; }
+  .battle-scroll { max-height:65dvh; }
+  /* A comparação preserva a tabela mesmo quando Frotas usa grade no celular. */
+  .battle-matrix .fleet-grid {
+    display:table;
+    min-width:100%; width:100%; border-collapse:separate; border-spacing:0;
+    font-variant-numeric:tabular-nums;
+  }
+  .battle-matrix .fleet-grid :is(th,td) {
+    padding:6px 4px; font-size:12px; text-align:center; letter-spacing:0; white-space:nowrap;
+  }
+  .battle-matrix .fleet-grid tbody { display:table-row-group; }
+  .battle-matrix .fleet-grid tr { display:table-row; }
+  .battle-matrix .fleet-grid thead th { display:table-cell; }
+  .battle-matrix .fleet-grid td.fg-zero { opacity:.4; }
+  .battle-matrix .fleet-grid td.fg-name b { font-size:inherit; }
+  .battle-matrix .fleet-grid thead {
+    display:table-header-group;
+    position:sticky; top:0; z-index:2; background:var(--deck-panel);
+  }
+  .battle-matrix .fleet-grid :is(.fg-name,th[rowspan]) {
+    position:sticky; left:0; z-index:1; background:var(--deck-panel);
+    min-width:0; text-align:left; border-right:1px solid var(--border);
+  }
+  .battle-matrix .fleet-grid tr > :is(td:nth-child(3n+4),th[colspan],th:nth-child(3n):not([colspan])) {
+    border-right:1px solid var(--border);
+  }
+}
+@media (max-width:740px) {
+  .battle-swipe { display:block; margin:0 4px 8px; color:var(--deck-muted); }
+}
 .sec-combates .battle-inbox [role=alert] { padding:12px; color:var(--danger); }
 @container battle (max-width:850px) {
   .battle-list article {
