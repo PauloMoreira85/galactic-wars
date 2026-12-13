@@ -204,9 +204,13 @@
  .command-queues button { padding:14px; }
 }
 @media(max-width:970px) {
- .command-ui .resource-bar { grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:12px; }
- .command-ui .resbar-item .resbar-prod { grid-column:auto; }
- .command-ui .resbar-item:nth-child(3) { border-left:0; }
+ .command-ui .resource-bar { grid-template-columns:.78fr repeat(3,minmax(0,1fr)); padding:5px 0; margin-bottom:8px; container: balances / inline-size; }
+ .command-ui .resbar-item { display:flex; flex-direction:column; justify-content:center; padding:0 2px; gap:2px; white-space:nowrap; }
+ .command-ui .resbar-item .command-icon { display:none; }
+ .command-ui .resbar-item .resbar-label { font-size:9px; letter-spacing:.06em; }
+ .command-ui .resbar-item .resbar-value { font-size:clamp(11px,3.7cqi,14px); }
+ .command-ui .resbar-item .resbar-prod { font-size:10px; }
+ .command-ui .content:not(.sec-planeta) .resbar-item .resbar-prod { display:none; }
  .command-info { width:100%; }
  .command-world:before { background:linear-gradient(90deg,#06111fed,transparent 87%),linear-gradient(0deg,#06111f 12%,transparent 65%); }
  .command-globe { width:64%; top:37%; right:-10%; }
@@ -228,10 +232,7 @@
  .command-ui .action-tab { font-size:11px; padding:5px 2px; width:auto; gap:2px; flex-direction:column; }
  .command-ui .action-tab .command-icon { width:18px; height:18px; }
  .command-ui .action-tabs .radar { width:12px; height:12px; padding:0; margin:0; }
- .command-ui .resource-bar { top:calc(50px + env(safe-area-inset-top, 0px)); padding:10px 0; margin-bottom:12px; }
- .command-ui .resbar-item { padding:0 9px; grid-template-columns:auto 1fr; }
- .command-ui .resbar-item .resbar-prod { grid-column:2; font-size:11px; }
- .command-ui .resbar-label { font-size:9px; }
+ .command-ui .resource-bar { top:calc(50px + env(safe-area-inset-top, 0px)); }
  .command-info { padding:22px 16px; }
  .command-world h1 { font-size:36px; max-width:62%; margin-top:20px; }
  .command-globe { width:72%; top:31%; right:-18%; }
@@ -286,7 +287,12 @@
 @media(max-width:760px) {
   .command-ui .content:not(.sec-planeta) .command-top { display:none; }
   .command-ui .content:not(.sec-planeta) .resource-bar { margin-top:6px; }
-  .command-ui .content:not(.sec-planeta) .resbar-item .resbar-prod { display:none; }
+}
+@container balances (min-width:440px) {
+  .command-ui .resbar-item { display:grid; grid-template-columns:auto auto; gap:2px 5px; }
+  .command-ui .resbar-item .command-icon { display:block; grid-row:1; width:16px; height:16px; }
+  .command-ui .resbar-item .resbar-label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .command-ui .resbar-item .resbar-prod { grid-column:1/-1; text-align:center; }
 }
 @media(max-width:365px){
   .command-ui .action-tabs { display:grid; grid-template-columns:repeat(3,1fr); }
@@ -374,7 +380,7 @@
 .command-ui .sec-frotas .fleet-grid th { background:var(--deck-bg); }
 .command-ui .sec-frotas .fleet-grid td:first-child:not([colspan]),.command-ui .sec-frotas .fleet-grid th:first-child { position:sticky; left:0; z-index:1; background:var(--deck-panel); border-right:1px solid var(--deck-line); }
 @media(max-width:760px) {
- .command-ui :is(.sec-frotas,.sec-tecnologia,.sec-naves) .panel { padding:13px; scroll-margin-top:148px; }
+ .command-ui :is(.sec-frotas,.sec-tecnologia,.sec-naves) .panel { padding:13px; scroll-margin-top:calc(102px + env(safe-area-inset-top, 0px)); }
  .command-ui .ops-switch button { padding:8px; font-size:12px; width:auto; }
  .ops-switch { gap:1px; }
  .command-ui .tech-stage { flex-wrap:wrap; align-items:start; gap:10px; }
