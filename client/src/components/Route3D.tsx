@@ -1,5 +1,6 @@
 import { lazy, Suspense, useRef, useState } from "react";
 import { CoordLink } from "./CoordLink";
+import "./voyage.css";
 
 const Voyage = lazy(() => import("./Voyage"));
 
@@ -11,6 +12,7 @@ export interface RouteProps {
   models?: string[];
   count?: number;
   returning?: boolean;
+  missionInfo?: string;
 }
 
 export function Route3D(props: RouteProps) {
@@ -22,12 +24,16 @@ export function Route3D(props: RouteProps) {
     <button type="button" className="route-open" onClick={() => { setOpen(true); dialog.current?.showModal(); }}>Rota 3D</button>
     <dialog className="route-dialog" ref={dialog} onClose={() => setOpen(false)} aria-label="Rota da frota">
       <form method="dialog"><button autoFocus>Fechar</button></form>
-      <strong style={{ color: route.attack ? "#ff8f78" : "#69f0c7" }}>
+      <strong style={{ color: route.returning ? "#83ceff" : route.attack ? "#ff8f78" : "#69f0c7" }}>
         {route.returning ? "Retorno" : route.attack ? "Ataque" : "Defesa"}
       </strong> · {route.label}
-      <p><CoordLink c={route.from} focus3D /> → <CoordLink c={route.to} focus3D /></p>
+      <div className="voyage-info">
+        <span><CoordLink c={route.from} focus3D /> → <CoordLink c={route.to} focus3D /></span>
+        {route.count != null && <span>{route.count.toLocaleString("pt-BR")} {route.count===1?"nave":"naves"}</span>}
+        {route.missionInfo && <b>{route.missionInfo}</b>}
+      </div>
       {open && <Suspense fallback={<p>Carregando rota…</p>}><Voyage {...route} /></Suspense>}
-      <small>Trajeto ilustrativo · aparências atuais · tempo e distâncias fora de escala</small>
+      <small>Simulação em tempo acelerado · formação e distâncias ilustrativas</small>
     </dialog>
   </>;
 }

@@ -12,15 +12,36 @@ import { WorldBoundary, RockyWorld, Ship } from "./OrbitalWorld";
 import { Vessel, SceneBoundary } from "./ShipScene";
 import type { RouteProps } from "./Route3D";
 
+const duration = 18;
+const departure = .16, arrival = .82;
+const transit = new CubicBezierCurve3(
+  new Vector3(-3.6,.35,1.85), new Vector3(-1.5,.35,1.85),
+  new Vector3(1.5,.35,1.85), new Vector3(3.6,.35,1.85)
+);
+// Os arcos orbitais e a curva de transferência têm a mesma velocidade nas junções.
+const angularRate = .76 * 3 * (transit.v1.x - transit.v0.x) / ((arrival-departure)*1.85);
+function flightPoint(progress:number, point:Vector3) {
+  if (progress < departure || progress >= arrival) {
+    const start = progress < departure;
+    const angle = (progress - (start ? departure : arrival)) * angularRate;
+    return point.set((start ? -3.6 : 3.6)+1.85*Math.sin(angle),.35,1.85*Math.cos(angle));
+  }
+  const u = (progress-departure)/(arrival-departure);
+  const t = .76*u + .24*MathUtils.smoothstep(u,0,1);
+  transit.getPoint(t,point);
+  point.y += .55*Math.sin(Math.PI*t)**2;
+  return point;
+}
+
 type Phase = { at:number; label:string; detail:string };
 function itinerary(from:string,to:string): Phase[] {
   const [sector,parallel]=from.split(":");
   const [end,ring]=to.split(":");
-  const steps=[{at:0,label:"Partida",detail:from}];
-  if(parallel!==ring) steps.push({at:.16,label:"Braço "+sector,detail:"Paralelo "+parallel+" → "+ring});
-  if(sector!==end) steps.push({at:parallel===ring ? .16 : .42,label:"Anel "+ring,detail:"Setor "+sector+" → "+end});
-  if(steps.length===1) steps.push({at:.16,label:"Voo local",detail:"Sistema "+sector+":"+parallel});
-  steps.push({at:.65,label:"Aproximação",detail:to},{at:.82,label:"Órbita",detail:to});
+  const steps=[{at:0,label:"Saída de órbita",detail:from}];
+  if(parallel!==ring) steps.push({at:departure,label:"Braço "+sector,detail:"Paralelo "+parallel+" → "+ring});
+  if(sector!==end) steps.push({at:parallel===ring ? departure : .42,label:"Anel "+ring,detail:"Setor "+sector+" → "+end});
+  if(steps.length===1) steps.push({at:departure,label:"Voo local",detail:"Sistema "+sector+":"+parallel});
+  steps.push({at:.65,label:"Aproximação",detail:to},{at:arrival,label:"Órbita",detail:to});
   return steps;
 }
 
@@ -39,41 +60,30 @@ function Formation({ route, playing, follow, playback }: {
     return names.sort((a,b) => classes.indexOf(shipClassOf(b)) - classes.indexOf(shipClassOf(a))
       || Number(shipModels.has(b)) - Number(shipModels.has(a)));
   }, [route.models]);
-  const path = useMemo(() => new CubicBezierCurve3(
-    new Vector3(-3.6,.35,1.85), new Vector3(-1.9,2.05,1.85),
-    new Vector3(1.5,.35,1.85), new Vector3(3.6,.35,1.85)
-  ), []);
-  const points = useMemo(() => path.getPoints(72), [path]);
+  const points = useMemo(() => Array.from({length:121},(_,i)=>flightPoint(i/120,new Vector3())), []);
   const next = useMemo(() => new Vector3(), []);
   const last = useRef(-1);
   useFrame(({ camera }, dt) => {
     const g = group.current;
     if (!g) return;
     if (playing) playback.time.current += Math.min(dt,.1);
-    const seconds=playback.time.current;
-    const progress=Math.min(1,seconds/15);
+    const elapsed=playback.time.current/duration;
+    const progress=Math.min(1,elapsed);
     let phase=0;
     while (phase+1<playback.phases.length && playback.phases[phase+1].at<=progress+1e-8) phase++;
     if (phase!==last.current) { last.current=phase; playback.select(phase); }
     if(playback.slider.current && playing) playback.slider.current.value=String(Math.round(progress*1000));
-    const u=Math.min(1,progress/.82);
-    // Velocidade tangencial contínua ao entrar em órbita.
-    const t=u*u*(3-2*u)*.56+u*.44;
-    const a=Math.max(0,seconds-15*.82)*(.44*6.3/(15*.82*1.85));
-    if(u<1) {
-      path.getPoint(t,g.position);
-      g.lookAt(path.getPoint(t+.0001,next));
-    } else {
-      g.position.set(3.6+1.85*Math.sin(a),.35,1.85*Math.cos(a));
-      g.lookAt(next.set(Math.cos(a),0,-Math.sin(a)).add(g.position));
-    }
-    g.rotateZ(Math.sin(t*Math.PI*2)*.16-.14*MathUtils.smoothstep(u,.78,1));
+    flightPoint(elapsed,g.position);
+    g.lookAt(flightPoint(elapsed+.0001,next));
+    const t=MathUtils.smoothstep(progress,departure,arrival);
+    const leaving=1-MathUtils.smoothstep(progress,.03,.41);
+    const entering=MathUtils.smoothstep(progress,.60,arrival);
+    g.rotateZ(Math.sin(t*Math.PI*2)*.16-.14*(entering+leaving));
     if(follow) {
-      const arrival=MathUtils.smoothstep(u,.68,1);
-      const angle=1.66-1.08*t+a;
-      camera.position.set(-3.25*Math.cos(angle),1.65+.55*Math.sin(t*Math.PI),3.25*Math.sin(angle)).add(g.position);
-      next.set(3.6,0,0).sub(g.position).multiplyScalar(.35*arrival).add(g.position);
-      next.x+=.05*(1-arrival);
+      const angle=1.66-1.08*t+.4*leaving+Math.max(0,elapsed-arrival)*angularRate;
+      const distance=3.25+.47*leaving;
+      camera.position.set(-distance*Math.cos(angle),1.65+.55*Math.sin(t*Math.PI),distance*Math.sin(angle)).add(g.position);
+      next.set(leaving ? -3.6 : 3.6,0,0).sub(g.position).multiplyScalar(.38*(entering+leaving)).add(g.position);
       camera.lookAt(next);
     }
   });
@@ -144,7 +154,7 @@ export default function Voyage(route: RouteProps) {
   const phases = useMemo(()=>itinerary(route.from,route.to),[route.from,route.to]);
   const [phase,select] = useState(0);
   function seek(fraction:number, play:boolean) {
-    time.current=fraction*15;
+    time.current=fraction*duration;
     if(slider.current) slider.current.value=String(Math.round(fraction*1000));
     setPlaying(play);
   }

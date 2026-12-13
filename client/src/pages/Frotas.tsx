@@ -14,6 +14,13 @@ const STATUS_LABEL: Record<string, string> = {
   scheduled: "agendada",
 };
 
+function missionInfo(f: Awaited<ReturnType<typeof api.fleets>>["fleets"][number]) {
+  if (f.status === "garrison" || f.status === "engaged") return STATUS_LABEL[f.status];
+  const ticks = f.scheduled ? f.launchIn : f.ticksRemaining;
+  const action = f.scheduled ? "Partida" : f.status === "returning" ? "Retorno à base" : "Chegada";
+  return ticks == null ? undefined : `${action} em ${ticks} ${ticks === 1 ? "tick" : "ticks"}`;
+}
+
 // Gerenciamento de frotas (estilo "Frotas sob o seu comando"): Base + frotas
 // persistentes nomeadas. Move naves entre a Base e cada frota idle.
 export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () => void }) {
@@ -319,7 +326,7 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
           {!f.idle && <button className="track-fleet" aria-pressed={tracked?.id===f.id} onClick={()=>showMap(f.id)}>Ver no mapa</button>}
           {f.idle ? <button disabled={!f.totalShips || busy} onClick={()=>{setDFleet(f.id);jumpTo("fg-enviar");}}>Preparar envio</button> :
             <Route3D from={f.origin} to={f.target} returning={f.status==="returning"} attack={f.mission==="attack"}
-              count={f.totalShips} label={f.name} models={Object.keys(f.units).filter(k=>f.units[k]>0)}/>}
+              count={f.totalShips} label={f.name} missionInfo={missionInfo(f)} models={Object.keys(f.units).filter(k=>f.units[k]>0)}/>}
         </article>)}
       </div>
       {tracked && <FleetMap fleet={tracked} fleets={fleets} home={view.planet.coords}
@@ -460,7 +467,7 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
                         : !f.idle && <div className="roid-count"><CoordLink c={f.target} /> · {f.ticksRemaining}t</div>}
                       {!f.idle && <button className="track-fleet" onClick={()=>showMap(f.id)}>Ver no mapa</button>}
                       {!f.idle && <Route3D from={f.origin} to={f.target} attack={f.mission === "attack"}
-                        returning={f.status === "returning"} label={f.name + " · " + STATUS_LABEL[f.status]}
+                        returning={f.status === "returning"} label={f.name} missionInfo={missionInfo(f)}
                         count={f.totalShips} models={Object.keys(f.units).filter(k => f.units[k] > 0)} />}
                     </td>
                   ))}
