@@ -1,6 +1,4 @@
 .planet-sky,.command-world .approach,.command-world .command-race img { display:none; }
-.orbit-backup-object { position:absolute; aspect-ratio:1; pointer-events:none; }
-.orbit-backup-object svg { width:100%; }
 @media(min-width:761px) {
   .command-ui.planet-overview .command-world::before,
   .command-ui.planet-overview .command-globe::before,
@@ -29,7 +27,6 @@
   .command-ui.planet-overview .command-world .command-globe {
     right:min(9%,165px); width:min(45%,clamp(340px,32vw,580px));
   }
-  .command-globe .command-render { left:-24%; width:148%; }
   .command-ui.planet-overview .command-world .command-info {
     position:relative; z-index:1; width:47%; pointer-events:none;
   }

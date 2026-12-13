@@ -4,7 +4,6 @@ import { ShipComparison } from "../components/ShipComparison";
 import { RotatingPlanet } from "../components/RotatingPlanet";
 import "./command-pages.css";
 import { MapGuard } from "../components/MapGuard";
-import { OrbitBackup } from "../components/OrbitBackup";
 import { PlanetSky, Approach } from "../components/PlanetSky";
 import { OrbitSummary, type Radar } from "../components/OrbitSummary";
 import { useEffect, useRef, useState, Fragment, lazy, Suspense } from "react";
@@ -872,9 +871,9 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
               <PlanetSky skin={planet.skin||"terra"} coords={planet.coords}/>
               <Approach radar={radar} home={planet.coords} onOpen={()=>setSection("trafego")}/>
               <div className="command-globe" aria-hidden="true">
-                <MapGuard key={planet.skin} fallback={<OrbitBackup skin={planet.skin||"terra"} units={view.units} shipyard={shipyard>0} producing={producing}/>}>
+                <MapGuard key={planet.skin} fallback={thumbnail}>
                   <Suspense fallback={thumbnail}>
-                    <CommandPlanet skin={planet.skin || "terra"} shipyard={shipyard>0} producing={producing} units={view.units}/>
+                    <CommandPlanet skin={planet.skin || "terra"}/>
                   </Suspense>
                 </MapGuard>
               </div>
