@@ -1,0 +1,91 @@
+.gw-community {
+  --surface:var(--deck-panel,var(--panel,#101d2c));
+  --base:var(--deck-bg,var(--bg,#080f1a));
+  --edge:var(--deck-line,var(--border,#26394a));
+  --ink:var(--deck-ink,var(--text,#edf5fc));
+  --quiet:var(--deck-muted,var(--muted,#9fb3c6));
+  --mark:var(--deck-accent,var(--accent,#71e1da));
+  container: community / inline-size;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:12px;
+  color:var(--ink);
+  font:13px/1.5 system-ui,sans-serif;
+  overflow-wrap:anywhere;
+}
+.gw-community :is(section,details,form) {
+  background:var(--surface);
+  border:1px solid var(--edge);
+  border-radius:9px;
+  min-width:0;
+}
+.gw-community :is(header,article > div,.poll-confirm,.community-admin > div) {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:8px;
+}
+.gw-community :is(section > header,article,summary,form,.community-admin,.community-poll,section > p) {padding:12px 16px}
+.gw-community strong {font-size:15px; margin-right:auto}
+.gw-community :is(small,p,label,summary) {font:inherit;color:var(--quiet);margin:0}
+.gw-community small {font-size:12px}
+.gw-community :is(summary,.community-poll label) {cursor:pointer}
+.gw-community :is(summary,b) {color:var(--mark)}
+.gw-community article {border-top:1px solid var(--edge)}
+.gw-community article p {margin-top:6px;color:var(--ink);white-space:pre-wrap;max-width:95ch}
+.gw-community :is(form,.community-admin,.community-poll) {display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+.gw-community :is(form,.community-admin) > button {justify-self:end}
+.gw-community :is(form,.community-admin) label {display:grid;gap:4px}
+.gw-community .community-admin > div input {flex:1}
+:is(.command-ui .content,.page-main,body) .gw-community :is(button,input:not([type=radio]),textarea) {
+  box-sizing:border-box;
+  min-width:0;
+  max-width:100%;
+  width:auto;
+  border-radius:6px;
+  background:var(--base);
+  color:var(--ink);
+  border:1px solid var(--edge);
+  padding:7px 11px;
+  font:inherit;
+  letter-spacing:normal;
+  text-transform:none;
+  box-shadow:none;
+}
+.gw-community textarea {resize:vertical}
+:is(.command-ui .content,body) .gw-community button:is(.community-primary,[aria-pressed=true]) {background:var(--mark);color:var(--base);font-weight:600}
+:is(.command-ui .content,body) .gw-community button:enabled:hover {border-color:var(--mark);cursor:pointer}
+.gw-community button:disabled {opacity:.55;cursor:default}
+.gw-community :focus-visible {outline:2px solid var(--mark);outline-offset:2px}
+:is(.command-ui .content,body) .gw-community :is([role=alert],button.community-danger) {color:var(--deck-danger,#ef7070)}
+:is(.command-ui .content,.page-main,body) .gw-community button.forum-row {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(110px,auto) minmax(180px,22%);
+  align-items:center;
+  gap:4px 14px;
+  background:transparent;
+  border:0;
+  border-top:1px solid var(--edge);
+  border-radius:0;
+  width:100%;
+  text-align:left;
+  padding:10px 16px;
+}
+.gw-community .forum-row:first-child {border-top:none}
+.gw-community .forum-row small {display:block}
+.gw-community .forum-row > small {text-align:right}
+.gw-community .forum-row:hover b {text-decoration:underline}
+.gw-community .community-poll label {display:flex;align-items:center;gap:10px;padding:7px 10px;background:var(--base);border-radius:6px;color:var(--ink)}
+:is(.command-ui .content,body) .gw-community .community-poll input[type=radio] {margin:0;width:16px;height:16px;min-height:0;flex:none;accent-color:var(--mark)}
+.gw-community .poll-confirm {justify-content:space-between}
+.gw-community .poll-result {display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-variant-numeric:tabular-nums}
+.gw-community progress {grid-column:1/-1;width:100%;height:7px;accent-color:var(--quiet)}
+.gw-community [data-mine=true] progress {accent-color:var(--mark)}
+@container community (max-width:600px) {
+  .gw-community > header strong {width:100%}
+  .gw-community > header input {flex:1 1 130px}
+  :is(.command-ui .content,.page-main,body) .gw-community button.forum-row {grid-template-columns:1fr 1.5fr;padding:10px}
+  .gw-community .forum-row > span:first-child {grid-column:1/-1}
+  .gw-community .community-poll label {min-height:40px}
+  .gw-community :is(input:not([type=radio]),textarea) {font-size:16px!important}
+}
