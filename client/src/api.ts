@@ -353,15 +353,15 @@ export const api = {
   sabotage: () => request<{
     all: { key: string; name: string; building: string; desc: string; ticks: number; plut: number }[];
     available: string[];
-    pending: { id: string; key: string; name: string; coords: string; commander: string | null; tec: number }[];
+    pending: { id: string; key: string; name: string; coords: string; commander: string | null; tec: number; refund: number }[];
     history: { id: string; key: string; name: string; target: string; coords: string; commander: string | null; success: boolean; detail: string; tick: number }[];
     busyKeys?: string[]; // tipos com sabotagem em andamento (não dá pra lançar outra do mesmo tipo)
     tick: number; cooldownLeft: number; cooldownUntilTick: number;
   }>("/game/sabotage"),
   sabotageRun: (galaxy: number, system: number, slot: number, key: string) =>
     request<{ success?: boolean; message?: string }>("/game/sabotage", { method: "POST", body: JSON.stringify({ galaxy, system, slot, key }) }),
-  sabotageCancel: (orderId: string) =>
-    request<{ ok: boolean; refund: number; message: string }>("/game/sabotage/cancel", { method: "POST", body: JSON.stringify({ orderId }) }),
+  sabotageCancel: (orderId: string, tick: number) =>
+    request<{ ok: boolean; refund: number; message: string }>("/game/sabotage/cancel", { method: "POST", body: JSON.stringify({ orderId, tick }) }),
 
   govName: (name: string) =>
     request<GovView>("/game/galaxy/name", { method: "POST", body: JSON.stringify({ name }) }),

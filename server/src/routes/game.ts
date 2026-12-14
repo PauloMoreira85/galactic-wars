@@ -32,7 +32,7 @@ import { almiranteOnPlayerMessage } from "../game/almirante/index.js";
 import { pushPublicKey, saveSubscription, removeSubscription, PUSH_ENABLED, pushChatUniverso } from "../game/push.js";
 import { checkMissions, missionsView } from "../game/missions.js";
 import { sendPM, inbox, sentbox, markRead, unreadCount, conversations, conversation } from "../game/pm.js";
-import { SABOTAGES, availableSabotages, executeSabotage, cancelSabotage, sabotageOdds, sabotageCatalog } from "../game/sabotage.js";
+import { SABOTAGES, availableSabotages, executeSabotage, cancelSabotage, sabotageRefund, sabotageOdds, sabotageCatalog } from "../game/sabotage.js";
 import { parseUnits, totalUnits } from "../game/unitmap.js";
 import {
   TECHS, TECH_BY_KEY, levelOf, upgradeCost, upgradeTicks, reqsMet, espionageLevel,
@@ -628,8 +628,7 @@ gameRouter.post("/spy", async (req: AuthedRequest, res) => {
   const { galaxy, system, slot, agent } = parsed.data;
   if (lvl < AGENTS[agent].level) return res.status(400).json({ error: `Pesquise mais Inteligência para o agente ${agent}` });
 
-  // Precisa ter o agente treinado. Manda `count` agentes (cada um = 1 tentativa);
-  // gasta todos os enviados, derem certo ou não.
+  // Uma tentativa consome um agente, mesmo se a operação falhar.
   const myAgents = parseAgents(me.agents);
   const have = myAgents[agent] ?? 0;
   if (have < 1) return res.status(400).json({ error: `Você não tem agentes ${agent} treinados (treine na Inteligência)` });
@@ -652,7 +651,10 @@ gameRouter.post("/spy", async (req: AuthedRequest, res) => {
 
   // Consome 1 agente do tipo, sempre.
   myAgents[agent] = have - 1;
-  await prisma.planet.update({ where: { id: me.id }, data: { agents: stringifyAgents(myAgents) } });
+  const consumed = await prisma.planet.updateMany({
+    where: { id: me.id, agents: me.agents }, data: { agents: stringifyAgents(myAgents) },
+  });
+  if (!consumed.count) return res.status(409).json({ error: "A quantidade de agentes mudou. Atualize e tente novamente." });
 
   // Sucesso = disputa AE (do espião) × AC (do alvo), pesada pelos roids do alvo.
   // UMA rolagem, conforme a fórmula do bgnweb: a chance depende da diferença entre
@@ -666,7 +668,7 @@ gameRouter.post("/spy", async (req: AuthedRequest, res) => {
   const myAE = myAgents["AE"] ?? 0;
   const myCoords = `${me.galaxy}:${me.system}:${me.slot}`;
   const succ = spySuccessChance(myAE, tgtCE, tgtRoids, target.user.race);
-  if (Math.random() > succ) {
+  if (Math.random() >= succ) {
     // Mensagem honesta: só avisa o alvo (e credita à CE dele) se o alvo TEM CE.
     // Sem AE / AE fraco não é "contra-espionagem do alvo".
     const chancePct = Math.round(succ * 100);
@@ -770,13 +772,16 @@ gameRouter.post("/spy", async (req: AuthedRequest, res) => {
   const hash = randomBytes(6).toString("hex").toUpperCase();
   // Notificar o alvo e salvar o relatório são SECUNDÁRIOS: se falharem, ainda
   // devolvemos o intel (não trava a espionagem por causa disso).
+  await addNews(target.id, tk, `🛰️ Você foi espionado (${AGENT_FULL_NAME[agent]}) por ${me.name} (${myCoords})`).catch(e => console.error("[spy] falha no aviso:", e));
   try {
-    await addNews(target.id, tk, `🛰️ Você foi espionado (${AGENT_FULL_NAME[agent]}) por ${me.name} (${myCoords})`);
     await prisma.spyReport.create({ data: {
       hash, spyPlanetId: me.id, targetPlanetId: target.id, targetName: target.name, targetCoords: `${target.galaxy}:${target.system}:${target.slot}`,
       agent, tick: tk, data: JSON.stringify(intel),
     } });
-  } catch (e) { console.error("[spy] aviso/relatório falhou (intel devolvido mesmo assim):", e); }
+  } catch (e) {
+    console.error("[spy] falha ao salvar relatório:", e);
+    return res.json({ intel });
+  }
   res.json({ intel, hash });
   } catch (e: any) {
     console.error("[spy] erro:", e);
@@ -1171,7 +1176,7 @@ gameRouter.get("/sabotage", async (req: AuthedRequest, res) => {
     return {
       id: o.id, key: o.key, name: nameOf(o.key),
       coords, commander: cmdByCoord.get(coords) ?? null,
-      tec: Math.max(0, o.resolveTick - tick), // Tempo Estimado de Chegada (ticks até o efeito)
+      tec: Math.max(0, o.resolveTick - tick), refund: sabotageRefund(o, tick),
     };
   });
   const history = logs.map((l) => {
@@ -1201,12 +1206,12 @@ gameRouter.post("/sabotage", async (req: AuthedRequest, res) => {
 
 // Cancelar/abortar uma sabotagem em andamento (devolve plutônio proporcional).
 gameRouter.post("/sabotage/cancel", async (req: AuthedRequest, res) => {
-  const p = z.object({ orderId: z.string() }).safeParse(req.body);
+  const p = z.object({ orderId: z.string(), tick: z.number().int().optional() }).safeParse(req.body);
   if (!p.success) return res.status(400).json({ error: "Pedido invalido" });
   const planet = await myPlanet(req.userId!);
   if (!planet) return res.status(404).json({ error: "Planeta nao encontrado" });
   try {
-    const r = await cancelSabotage(planet.id, p.data.orderId);
+    const r = await cancelSabotage(planet.id, p.data.orderId, p.data.tick);
     res.json(r);
   } catch (e: any) { res.status(400).json({ error: e.message ?? "Falha" }); }
 });

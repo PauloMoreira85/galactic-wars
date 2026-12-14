@@ -25,7 +25,7 @@ export function Sabotagem({view,onChanged,guide}:{view:PlanetView;onChanged:()=>
       setMsg(await fn());
       onChanged();
       await refresh();
-    } catch(e){setError(e instanceof Error?e.message:"Falha na operação.");}
+    } catch(e){setError(e instanceof Error?e.message:"Falha na operação.");await refresh();}
     finally{setBusy(false);}
   }
 
@@ -57,7 +57,7 @@ export function Sabotagem({view,onChanged,guide}:{view:PlanetView;onChanged:()=>
         <Target coords={coords} disabled={busy} change={next=>{setCoords(next);clear();}}/>
         <p>Escolha um planeta de outro sistema. A operação exige agentes de espionagem (AE) e pode ser repelida pela defesa do alvo. Cada tipo só pode ter uma operação em curso.</p>
         {selected ? <div className="op-submit">
-          <div><b>{selected.name}</b><small>{selected.plut.toLocaleString("pt-BR")} P · {selected.ticks} ticks
+          <div><b>{selected.name}</b><small>{selected.plut.toLocaleString("pt-BR")} P · {selected.ticks} ticks · conclusão no tick #{data.tick + selected.ticks}
             {stock<selected.plut && " · Plutonium insuficiente"}</small></div>
           <button className="op-primary" data-guide-focus="Localizar operação" disabled={busy || !valid(coords) || stock<selected.plut}
             onClick={()=>act(async()=>{
@@ -93,10 +93,10 @@ export function Sabotagem({view,onChanged,guide}:{view:PlanetView;onChanged:()=>
       {!data.pending.length && <p>Nenhuma operação em curso.</p>}
       {data.pending.map(p=><div className="op-row" key={p.id}>
         <b>{p.name}</b><span>{p.commander} <CoordLink c={p.coords}/></span>
-        <span>TEC · {p.tec} ticks</span>
-        <button className="op-stop" disabled={busy} onClick={()=>{
-          if(window.confirm("Abortar "+p.name+" em "+p.coords+"? O reembolso do plutônio é proporcional ao tempo restante."))
-            void act(async()=> (await api.sabotageCancel(p.id)).message ?? "Sabotagem abortada.");
+        <span>{p.tec ? `${p.tec} ${p.tec===1?"tick":"ticks"} · #${data.tick+p.tec}` : "Concluindo…"}</span>
+        <button className="op-stop" disabled={busy || p.tec===0} onClick={()=>{
+          if(window.confirm(`Abortar ${p.name} em ${p.coords}?\n\nReembolso no tick #${data.tick} de ${p.refund.toLocaleString("pt-BR")} Plutonium.`))
+            void act(async()=> (await api.sabotageCancel(p.id,data.tick)).message ?? "Sabotagem abortada.");
         }}>Abortar</button>
       </div>)}
     </section>}

@@ -1,4 +1,4 @@
-import { prisma, TX_OPTS } from "../db.js";
+import { prisma, TX_OPTS, withWrite } from "../db.js";
 import { ROID_PRODUCTION_PER_TICK, ATTACK_RANGE_MIN_PCT, isProtected } from "./constants.js";
 import { parseTech } from "./fleet.js";
 import { levelOf, TECH_BY_KEY, miningBonus } from "./tech.js";
@@ -81,7 +81,7 @@ export const SABOTAGES: SabotageDef[] = [
   { key: "roubo_recursos", name: "Roubo de Recursos", building: "sabInfiltracao", ticks: 8, plut: 18000, desc: "Rouba 10% dos recursos do alvo e destrói outros 10%.", category: "roubo" },
   { key: "vazamento", name: "Vazamento Radioativo", building: "sabEquipeMineracao", ticks: 10, plut: 90000, desc: "Reduz a produção do alvo em 75% por 6 ticks.", category: "economica" },
   { key: "virus", name: "Vírus Industrial", building: "sabProducaoAvancada", ticks: 12, plut: 70000, desc: "Paralisa a produção de naves do alvo por 10 ticks.", category: "tech" },
-  { key: "forjar_ordem", name: "Forjar Ordem", building: "sabProducaoAvancada", ticks: 6, plut: 180000, desc: "Faz TODAS as frotas do alvo recuarem (até as que já estão defendendo).", category: "informacao" },
+  { key: "forjar_ordem", name: "Forjar Ordem", building: "sabProducaoAvancada", ticks: 5, plut: 180000, desc: "Faz TODAS as frotas do alvo recuarem (até as que já estão defendendo).", category: "informacao" },
   { key: "roubo_tecnologia", name: "Roubo de Tecnologia", building: "sabAssimiladora", ticks: 16, plut: 150000, desc: "Copia uma tecnologia do alvo (ele NÃO perde a dele).", category: "tech" },
   { key: "boatos", name: "Boatos", building: "sabRedeBoatos", ticks: 8, plut: 40000, desc: "Espalha rumores e derruba a moral do alvo em 25.", category: "informacao" },
   { key: "intrigas", name: "Intrigas Internas", building: "sabIntrigas", ticks: 10, plut: 70000, desc: "Instala conflito interno: derruba a moral do alvo em 40.", category: "informacao" },
@@ -110,6 +110,10 @@ export function availableSabotages(techJson: string): string[] {
 }
 
 export async function executeSabotage(saboteurPlanetId: string, target: { galaxy: number; system: number; slot: number }, key: string) {
+  return withWrite(() => launchSabotage(saboteurPlanetId, target, key));
+}
+
+async function launchSabotage(saboteurPlanetId: string, target: { galaxy: number; system: number; slot: number }, key: string) {
   const def = SAB_BY_KEY[key];
   if (!def) throw new Error("Sabotagem desconhecida");
   const me = await prisma.planet.findUnique({ where: { id: saboteurPlanetId }, include: { user: { select: { username: true, race: true } } } });
@@ -135,7 +139,7 @@ export async function executeSabotage(saboteurPlanetId: string, target: { galaxy
 
   // SEM restrição de alcance: sabotagem pode ser mandada em QUALQUER planeta, independente
   // da pontuação (igual à espionagem). Pedido do FC — forte pode sabotar fraco e vice-versa.
-  const tick = (await prisma.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;
+  const tick = nowTickSab;
   // Regra (pedido do Lion): não pode ter DUAS sabotagens do MESMO tipo em andamento
   // ao mesmo tempo — nem em alvos diferentes. Cada tipo tem "cooldown" = o tempo que
   // ela leva pra concluir (os `ticks` da sabotagem). Mas pode usar TIPOS diferentes
@@ -150,18 +154,24 @@ export async function executeSabotage(saboteurPlanetId: string, target: { galaxy
 
   // Custo da operação: só PLUTONIUM, caro, pago AGORA (mesmo se a sabotagem falhar).
   if (me.plutonium < def.plut) throw new Error(`Plutonium insuficiente: a operação custa ${def.plut} (você tem ${me.plutonium})`);
-  await prisma.planet.update({ where: { id: me.id }, data: { plutonium: { decrement: def.plut } } });
+
 
   // A sabotagem é ENVIADA e leva `def.ticks` ticks pra concluir (como uma frota em
   // trânsito). O resultado (sucesso × barrada pela CE) NÃO é decidido agora — a
   // disputa AE×CE acontece no resolveTick (applySabotageEffect), usando a CE do alvo
-  // NAQUELE momento. No envio ninguém sabe se vai dar certo, e o alvo não é avisado.
+  // NAQUELE momento. O radar só informa que há uma operação em andamento.
   // A trava "mesmo tipo em preparo" (acima) impede mandar outra igual enquanto esta
   // não concluir — então não dá mais pra spammar a mesma sabotagem.
-  await prisma.sabotageOrder.create({ data: {
-    saboteurPlanetId: me.id, targetGalaxy: target.galaxy, targetSystem: target.system, targetSlot: target.slot,
-    key, launchTick: tick, resolveTick: tick + def.ticks,
-  } });
+  await prisma.$transaction(async tx => {
+    const debit = await tx.planet.updateMany({
+      where: { id: me.id, plutonium: { gte: def.plut } }, data: { plutonium: { decrement: def.plut } },
+    });
+    if (!debit.count) throw new Error("Plutonium insuficiente para a operação.");
+    await tx.sabotageOrder.create({ data: {
+      saboteurPlanetId: me.id, targetGalaxy: target.galaxy, targetSystem: target.system, targetSlot: target.slot,
+      key, launchTick: tick, resolveTick: tick + def.ticks,
+    } });
+  }, TX_OPTS);
   // Aviso ao ALVO durante o preparo (pedido do FC): o radar detecta a INFILTRAÇÃO em
   // andamento, mas NÃO revela qual sabotagem é nem quem a mandou — isso só aparece na
   // conclusão. Serve pra ele saber que está sob ataque e correr pra treinar CE.
@@ -174,17 +184,28 @@ export async function executeSabotage(saboteurPlanetId: string, target: { galaxy
 // Só o dono (saboteur) pode cancelar a própria ordem. Devolve o plutônio
 // proporcional ao tempo que ainda FALTAVA (igual ao cancelamento de treino/
 // construção) — a parte já "gasta" na infiltração não volta.
-export async function cancelSabotage(saboteurPlanetId: string, orderId: string) {
+export function sabotageRefund(order: { key: string; launchTick: number; resolveTick: number }, tick: number) {
+  const total = Math.max(1, order.resolveTick - order.launchTick);
+  const remaining = Math.max(0, Math.min(total, order.resolveTick - tick));
+  return Math.floor((SAB_BY_KEY[order.key]?.plut ?? 0) * remaining / total);
+}
+
+export async function cancelSabotage(saboteurPlanetId: string, orderId: string, expectedTick?: number) {
+  return withWrite(() => abortSabotage(saboteurPlanetId, orderId, expectedTick));
+}
+
+async function abortSabotage(saboteurPlanetId: string, orderId: string, expectedTick?: number) {
   const order = await prisma.sabotageOrder.findUnique({ where: { id: orderId } });
   if (!order || order.saboteurPlanetId !== saboteurPlanetId) throw new Error("Sabotagem não encontrada (ou não é sua).");
   const def = SAB_BY_KEY[order.key];
   const tick = (await prisma.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;
-  // Fração do tempo que ainda falta pra concluir (0..1). total = resolveTick - launchTick.
-  const total = Math.max(1, order.resolveTick - order.launchTick);
-  const restante = Math.max(0, Math.min(total, order.resolveTick - tick));
-  const refund = def ? Math.floor(def.plut * (restante / total)) : 0;
-  await prisma.sabotageOrder.delete({ where: { id: order.id } });
-  if (refund > 0) await prisma.planet.update({ where: { id: saboteurPlanetId }, data: { plutonium: { increment: refund } } });
+  if (tick >= order.resolveTick) throw new Error("O prazo da operação já terminou.");
+  if (expectedTick !== undefined && tick !== expectedTick) throw new Error("O tick mudou. Confira o reembolso e confirme novamente.");
+  const refund = sabotageRefund(order, tick);
+  await prisma.$transaction(async tx => {
+    await tx.sabotageOrder.delete({ where: { id: order.id } });
+    if (refund > 0) await tx.planet.update({ where: { id: saboteurPlanetId }, data: { plutonium: { increment: refund } } });
+  }, TX_OPTS);
   const coord = `${order.targetGalaxy}:${order.targetSystem}:${order.targetSlot}`;
   await addNews(saboteurPlanetId, tick, `🚫 Você abortou a sabotagem (${def?.name ?? order.key}) em ${coord}${refund > 0 ? ` — ${refund} P devolvidos` : ""}.`).catch(() => {});
   return { ok: true, refund, message: `Sabotagem abortada.${refund > 0 ? ` Reembolso: ${refund} de plutônio.` : ""}` };
@@ -209,7 +230,7 @@ async function applySabotageEffect(saboteurPlanetId: string, target: { galaxy: n
     const tgtRoids = tgt.roidMetalium + tgt.roidCarbonum + tgt.roidPlutonium;
     const myAE = parseAgents(saboteur.agents)["AE"] ?? 0;
     const succ = sabotageChance(myAE, saboteur.user.race, tgtCE, tgtRoids, tgt.user.race, def.category);
-    if (Math.random() > succ) {
+    if (Math.random() >= succ) {
       const chancePct = Math.round(succ * 100);
       let saboteurMsg: string, failDetail: string;
       if (myAE <= 0) {

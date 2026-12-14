@@ -23,18 +23,18 @@ Fonte: `server-src/game/agents.ts`, `sabotage.ts` e `tech.ts` do servidor do jog
 
 ## Sabotagem
 - Sabotagem prejudica o alvo: atrasa produção, rouba recurso/tecnologia etc. Também é barrada pelo CE de quem você ataca.
-- Não pode ter duas sabotagens do MESMO tipo em andamento ao mesmo tempo (nem em alvos diferentes). Tipos diferentes podem ir em paralelo.
+- Não pode ter duas sabotagens do MESMO tipo em andamento ao mesmo tempo (nem em alvos diferentes). O limite é de duas operações simultâneas.
 - Sabotagem custa só Plutonium, pago no lançamento (mesmo se falhar).
 - Lista de sabotagens (sabotage.ts), com tempo pra fazer efeito e custo em Plutonium:
-  - Explosão de Mina: reduz a produção de recursos do alvo em 50% por 4 ticks. 4 ticks, 15.000 P.
-  - Blackout Industrial: atrasa a produção de naves do alvo em 6 ticks. 4 ticks, 10.000 P.
-  - Roubo de Recursos: rouba 15% dos recursos do alvo e destrói outros 15%. 8 ticks, 18.000 P.
+  - Explosão de Mina: reduz a produção de recursos do alvo em 50% por 4 ticks. 4 ticks, 25.000 P.
+  - Blackout Industrial: paralisa a produção de naves por 4 ticks. Preparo de 4 ticks, 20.000 P.
+  - Roubo de Recursos: rouba 10% dos recursos do alvo e destrói outros 10%. 8 ticks, 18.000 P.
   - Vazamento Radioativo: reduz a produção do alvo em 75% por 6 ticks. 10 ticks, 90.000 P.
-  - Vírus Industrial: atrasa a produção de naves do alvo em 16 ticks. 12 ticks, 70.000 P.
-  - Forjar Ordem: faz TODAS as frotas do alvo recuarem (até as que já estão defendendo). 6 ticks, 180.000 P.
+  - Vírus Industrial: paralisa a produção de naves por 10 ticks. 12 ticks, 70.000 P.
+  - Forjar Ordem: faz TODAS as frotas do alvo recuarem (até as que já estão defendendo). 5 ticks, 180.000 P.
   - Roubo de Tecnologia: copia uma tecnologia do alvo (ele não perde a dele). 16 ticks, 150.000 P.
-  - Boatos: derruba a moral do alvo em 30. 8 ticks, 40.000 P.
-  - Intrigas Internas: derruba a moral do alvo em 60. 10 ticks, 70.000 P.
+  - Boatos: derruba a moral do alvo em 25. 8 ticks, 40.000 P.
+  - Intrigas Internas: derruba a moral do alvo em 40. 10 ticks, 70.000 P.
   - Suborno de Agentes: reduz pela metade a CE do alvo por 8 ticks. 12 ticks, 380.000 P.
   - Isolamento Militar: o alvo não recebe defesa de aliados por 8 ticks. 14 ticks, 500.000 P.
 
