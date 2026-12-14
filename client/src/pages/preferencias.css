@@ -51,6 +51,15 @@
   background:var(--deck-accent); color:var(--deck-bg); border-color:var(--deck-accent);
 }
 @media(min-width:761px) {
+  .command-ui[data-spacing=tight] { --row-pad:4px; --menu-height:32px; --bar-pad:5px; }
+  .command-ui[data-spacing=roomy] { --row-pad:12px; --menu-height:48px; --bar-pad:17px; }
+  .layout.command-ui:is([data-spacing=tight],[data-spacing=roomy]) {
+    & .stellar-nav .menu-link { padding-block:var(--row-pad); min-height:var(--menu-height); }
+    & .content .resource-bar { padding-block:var(--bar-pad); margin-bottom:var(--bar-pad); }
+    & .content :is(.rank-scroll,.fleet-grid) tbody td,
+    & .pref-center .pref-alerts label { padding-block:var(--row-pad); }
+    & .pref-center .pref-choice + .pref-choice { padding-top:var(--bar-pad); margin-top:var(--bar-pad); }
+  }
   .layout.command-ui[data-size=compact] { --ui-scale:.9; }
   .layout.command-ui[data-size=large] { --ui-scale:1.1; }
   .layout.command-ui[data-size]:not([data-size=normal]) {
@@ -68,7 +77,7 @@
 @container preferences (max-width:680px) {
   .pref-center nav button:last-child { grid-column:1/-1; }
   .pref-choice [role=group] { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); width:100%; }
-  .command-ui .content .pref-choice button { padding:6px 2px; font-size:11px; }
+  .command-ui .content .pref-center .pref-choice button { padding:6px 2px; font-size:11px; }
   .pref-center :is(section,details) { padding:13px; }
   .pref-center :is(.pref-pair,.pref-alerts,form) { grid-template-columns:minmax(0,1fr); }
   .command-ui .pref-center nav { display:grid; grid-template-columns:1fr 1fr; gap:6px; }

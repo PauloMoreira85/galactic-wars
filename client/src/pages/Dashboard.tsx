@@ -748,7 +748,8 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
   return (
     <CoordNavContext.Provider value={(c, focus3D) => { setGalaxyGoto(c + (focus3D ? "#3d#" : "#") + Date.now()); setSection("galaxia"); }}>
     <DisplayContext.Provider value={display}>
-    <div className="layout gw-dash-orbital command-ui planet-overview" data-wide={wide} data-size={display.settings.size}>
+    <div className="layout gw-dash-orbital command-ui planet-overview" data-wide={wide}
+      data-size={display.settings.size} data-spacing={display.settings.spacing}>
       {center.panel}
       {welcome && <Welcome commander={view.commander} planet={planet.name} coords={planet.coords}
         groupUrl={WHATSAPP_GROUP_URL} onDismiss={onDismissWelcome}
@@ -968,7 +969,9 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                   go({key,label:TITLES[key]});
                 }}/>}
             <CommandBrief key={planet.id} priority={center.priority} effects={view.sabotageEffects}
-              messages={unreadMsgs} news={newsUnread} ready={game.roundEnded ? 0 : view.tech.filter(available).length}
+              messages={display.settings.reminders.messages ? unreadMsgs : 0}
+              news={display.settings.reminders.news ? newsUnread : 0}
+              ready={!game.roundEnded && display.settings.reminders.ready ? view.tech.filter(available).length : 0}
               go={key=>go({key,label:TITLES[key]})} openReady={()=>{
                 setGuide(undefined); setTreeMode(false); setBranch(""); setTechFilter("ready"); setTechCat(false);
                 go({key:"tecnologia",label:TITLES.tecnologia});
