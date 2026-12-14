@@ -17,6 +17,18 @@
 }
 .command-ui .content .mission-guide button:hover { border-color:var(--deck-accent); }
 .command-ui .content .mission-guide button:first-child { color:var(--deck-accent); }
+.command-ui .content .mission-guide button:first-child:nth-last-child(3) {
+  background:var(--deck-gold); color:var(--deck-bg); border-color:transparent;
+}
+.command-ui .content [data-guide-action=true] [data-guide-focus]:enabled,
+.command-ui .content [data-guide-ship=true] [data-guide-focus]:enabled {
+  outline:2px solid var(--deck-gold); outline-offset:2px;
+}
+.command-ui .content :is([data-guide-action=true],[data-guided=true],[data-guide-ship=true]):focus,
+.command-ui .content :is([data-guide-action=true],[data-guided=true]) [data-guide-focus]:focus {
+  outline:3px solid var(--deck-gold); outline-offset:3px;
+  box-shadow:0 0 0 6px color-mix(in srgb,var(--deck-gold) 22%,transparent);
+}
 .command-ui .content :is(.mine-order,.study-detail)[data-guided=true],
 .command-ui .content :is([data-guide-ship=true],[data-guide-action=true]) {
   outline:2px solid var(--deck-gold); outline-offset:2px; border-radius:7px;

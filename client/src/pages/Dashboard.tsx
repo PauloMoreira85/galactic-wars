@@ -1149,7 +1149,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                     balance + planet.productionPerTick[key] > 30000000 &&
                       <small role="status">Só cabem mais {fmt(30000000-balance)}. A produção de um tick supera esse espaço.</small>}
                   <div className="mine-order" data-guided={planet.roids.total < miningGoal && limit > 0}>
-                    <input aria-label={"Quantidade de roids de "+label} type="number" min={1} max={1000} placeholder="1"
+                    <input data-guide-focus="Localizar quantidade" aria-label={"Quantidade de roids de "+label} type="number" min={1} max={1000} placeholder="1"
                       value={roidQty[key] || ""} onChange={e=>change(e.currentTarget.valueAsNumber)}/>
                     <button disabled={!limit} onClick={()=>change(limit)} aria-label={"Máximo de roids de "+label}>Máx.</button>
                     <button className="mine-buy" disabled={!count || busy!==null} onClick={()=>build(key,count)}>
@@ -1460,7 +1460,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                               />
                               <button aria-label={"Máximo de "+u.name} title={"Máximo: "+fmt(max)} disabled={!max || shipBusy!==null}
                                 onClick={()=>setQty({...qty,[u.name]:max})}>Máx.</button>
-                              <button aria-label={`Construir ${u.name}`} disabled={shipBusy !== null || amount>max} onClick={() => doBuildUnit(u.name)}>
+                              <button data-guide-focus="Localizar construção" aria-label={`Construir ${u.name}`} disabled={shipBusy !== null || amount>max} onClick={() => doBuildUnit(u.name)}>
                                 {shipBusy === u.name ? "..." : "Construir"}
                               </button>
                             </div>

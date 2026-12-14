@@ -78,12 +78,13 @@ export function Mensagens({ initialTo, guide }: { initialTo?: string; guide?: Gu
       {guide && <Guide {...guide} title="Mande uma mensagem" hint={sent ?
         "Mensagem enviada. Volte às missões para conferir seu progresso." :
         newMode && !newTo.trim() ? "Informe o nome do comandante ou as coordenadas do planeta de destino." :
-        openId || newMode ? "Confira o destinatário, escreva sua mensagem e clique em Enviar quando quiser." :
+        (openId || newMode) && text.trim() ? "Confira o destinatário e o texto. Clique em Enviar quando quiser." :
+        openId || newMode ? "Escreva a mensagem. Se Enviar com Enter estiver ativo, use Shift + Enter para pular uma linha." :
         "Escolha Nova conversa ou abra uma conversa existente. A missão exige enviar uma mensagem privada."}/>}
 
     <div className="pm-grid">
       <aside className="pm-list">
-        <button className="pm-primary" data-guide-action={!!guide && !sent && !openId && !newMode}
+        <button className="pm-primary" data-guide-focus="Localizar nova conversa" data-guide-action={!!guide && !sent && !openId && !newMode}
           disabled={busy} onClick={()=>choose(null,true)}>+ Nova conversa</button>
         <input type="search" aria-label="Filtrar conversas" placeholder="Nome ou coordenada" value={search} onChange={e=>setSearch(e.target.value)}/>
         <button aria-pressed={unread} onClick={()=>setUnread(!unread)}>Não lidas · {count}</button>
@@ -102,7 +103,7 @@ export function Mensagens({ initialTo, guide }: { initialTo?: string; guide?: Gu
         <button className="pm-back" disabled={busy} onClick={()=>choose(null)}>← Conversas</button>
         {newMode ? <label>Destinatário
           <input aria-label="Destinatário" placeholder="Comandante ou coordenada (2:1:3)" disabled={busy}
-            data-guide-action={!!guide && !sent && !newTo.trim()} value={newTo} onChange={e=>setNewTo(e.target.value)}/>
+            data-guide-focus="Localizar destinatário" data-guide-action={!!guide && !sent && !newTo.trim()} value={newTo} onChange={e=>setNewTo(e.target.value)}/>
         </label> : openId ? <>
           <header>{selected?.coords && <OfficeTag office={offices.get(selected.name)}/>}
             <strong>{selected?.name ?? "Conversa"}</strong> {selected?.coords && <CoordLink c={selected.coords}/>}
@@ -112,10 +113,11 @@ export function Mensagens({ initialTo, guide }: { initialTo?: string; guide?: Gu
         {(newMode || openId) && <>
           <div className="pm-compose">
             <textarea aria-label="Mensagem privada" value={text} rows={2} maxLength={1000} placeholder="Mensagem…"
-              data-guide-action={!!guide && !sent && (!newMode || !!newTo.trim())}
+              data-guide-focus="Localizar mensagem" data-guide-action={!!guide && !sent && !text.trim() && (!newMode || !!newTo.trim())}
               disabled={busy || (newMode && !newTo.trim())} onChange={e=>setText(e.target.value)}
               onKeyDown={e=>{if(e.key==="Enter" && enterToSend && !e.shiftKey && !e.nativeEvent.isComposing){e.preventDefault();send();}}}/>
-            <button className="pm-primary" disabled={busy || !text.trim() || (newMode && !newTo.trim())} onClick={send}>{busy?"Enviando…":"Enviar"}</button>
+            <button className="pm-primary" data-guide-focus="Localizar envio" data-guide-action={!!guide && !sent && !!text.trim() && (!newMode || !!newTo.trim())}
+              disabled={busy || !text.trim() || (newMode && !newTo.trim())} onClick={send}>{busy?"Enviando…":"Enviar"}</button>
           </div>
           <label><input type="checkbox" checked={enterToSend} onChange={e=>setEnterToSend(e.target.checked)}/> Enviar com Enter</label>
         </>}

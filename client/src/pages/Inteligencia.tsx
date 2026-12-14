@@ -151,7 +151,7 @@ export function Inteligencia({onChanged,guide}:{onChanged:()=>void; guide?:Guide
         <section className="op-block" data-guide-action={guide?.target === "spy" && canSpy && !report}>
           <header><h2>Reconhecimento</h2><span>Custo por tentativa · 1 agente</span></header>
           <Target coords={coords} disabled={busy} change={next=>{setCoords(next);setReport(undefined);setFeedback("");setError("");}}/>
-          <div className="op-agents">
+          <div className="op-agents" data-guide-focus={valid(coords) && (!agent || !count(agent))?"Escolher agente":undefined}>
             {(["P","M","T","D"] as const).map(k=><button key={k} disabled={busy || !count(k)}
               aria-pressed={agent===k} onClick={()=>{setAgent(k);setReport(undefined);setError("");setFeedback("");}}>
               <AgentIcon k={k} race={data.race} size={54}/>
@@ -159,7 +159,7 @@ export function Inteligencia({onChanged,guide}:{onChanged:()=>void; guide?:Guide
             </button>)}
           </div>
           <div className="op-submit"><span>{agent ? data.catalog.find(a=>a.key===agent)?.desc : "Selecione o tipo de agente para a missão."}</span>
-            <button className="op-primary" disabled={busy || !valid(coords) || !agent || !count(agent)} onClick={()=>{
+            <button className="op-primary" data-guide-focus="Localizar envio" disabled={busy || !valid(coords) || !agent || !count(agent)} onClick={()=>{
               if(!agent)return;
               void act(async()=>{
                 setReport(undefined);
@@ -201,9 +201,10 @@ export function Inteligencia({onChanged,guide}:{onChanged:()=>void; guide?:Guide
               {a.unlocked ? <>
                 {n>0 && <small>Total · {cost.map(c=>fmt(c*n)).join(" / ")}{!enough && " · Recursos insuficientes"}</small>}
                 <div className="op-train">
-                  <input type="number" min={0} step={1} inputMode="numeric" aria-label={"Quantidade de "+a.name} placeholder="0" disabled={busy}
+                  <input data-guide-focus={!n || !enough ? "Ajustar quantidade" : undefined}
+                    type="number" min={0} step={1} inputMode="numeric" aria-label={"Quantidade de "+a.name} placeholder="0" disabled={busy}
                     value={n || ""} onChange={e=>setQty({...qty,[a.key]:Math.max(0,Math.floor(Number(e.target.value)))})}/>
-                  <button className="op-primary" disabled={!n || !enough || busy} onClick={()=>act(async()=>{
+                  <button className="op-primary" data-guide-focus="Localizar treino" disabled={!n || !enough || busy} onClick={()=>act(async()=>{
                     await api.buildAgent(a.key,n);setQty({...qty,[a.key]:0});setFeedback("Treino iniciado · "+fmt(n)+" × "+a.key);
                   })}>Treinar</button>
                 </div>

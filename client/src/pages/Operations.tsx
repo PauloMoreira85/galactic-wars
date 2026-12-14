@@ -31,11 +31,12 @@ export type Coords=[string,string,string];
 export const valid=(coords:Coords)=>coords.every(c=>Number(c)>0) && Number(coords[2])<=15;
 
 export function Target({coords,change,disabled}:{coords:Coords;change:(next:Coords)=>void;disabled:boolean}) {
+  const missing=coords.findIndex((c,i)=>!(Number(c)>0) || (i===2 && Number(c)>15));
   return <fieldset className="op-target" disabled={disabled}>
     <legend>Planeta alvo</legend>
     {["Setor","Paralelo","Slot"].map((label,i)=><label key={label}>{label}
       <input inputMode="numeric" type="text" autoComplete="off" placeholder="—" value={coords[i]}
-        maxLength={i===2?2:3}
+        maxLength={i===2?2:3} data-guide-focus={i===missing?"Localizar "+label.toLowerCase():undefined}
         onPaste={e=>{
           const match=e.clipboardData.getData("text").trim().match(/^(\d{1,3}):(\d{1,3}):(\d{1,2})$/);
           if(match){e.preventDefault();change([match[1],match[2],match[3]]);}

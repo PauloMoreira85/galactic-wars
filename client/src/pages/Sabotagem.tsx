@@ -59,7 +59,7 @@ export function Sabotagem({view,onChanged,guide}:{view:PlanetView;onChanged:()=>
         {selected ? <div className="op-submit">
           <div><b>{selected.name}</b><small>{selected.plut.toLocaleString("pt-BR")} P · {selected.ticks} ticks
             {stock<selected.plut && " · Plutonium insuficiente"}</small></div>
-          <button className="op-primary" disabled={busy || !valid(coords) || stock<selected.plut}
+          <button className="op-primary" data-guide-focus="Localizar operação" disabled={busy || !valid(coords) || stock<selected.plut}
             onClick={()=>act(async()=>{
               const [g,s,slot]=coords.map(Number);
               const r=await api.sabotageRun(g,s,slot,selected.key);

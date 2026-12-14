@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, useState } from "react";
 import type { PlanetView, UnitItem } from "../api";
 import "./mission-guide.css";
 
@@ -33,17 +34,54 @@ export type GuideActions = {
   onDismiss: () => void;
 };
 
+// Procura apenas dentro da página da missão. Alguns painéis têm versões distintas
+// para celular e computador, por isso ignoramos os controles ocultos.
+function findStep(guide:HTMLElement|null) {
+  const content=guide?.closest("main");
+  if (!content) return;
+  const markers=content.querySelectorAll<HTMLElement>('[data-guide-action=true],[data-guided=true],[data-guide-ship=true]');
+  for (const panel of Array.from(markers)) {
+    if (!panel.getClientRects().length) continue;
+    const control=panel.querySelector<HTMLElement>('[data-guide-focus]:not(:disabled)');
+    if (control?.getClientRects().length) return control;
+    if (!panel.matches(":disabled")) return panel;
+  }
+}
+
 export function Guide({title, hint, onBack, onDismiss, restore, action = "Mostrar etapa"}: GuideActions & {
   title: string; hint: string; restore?: () => void; action?: string;
 }) {
-  return <aside className="mission-guide" aria-label="Guia da missão">
+  const ref=useRef<HTMLElement>(null);
+  const [label,setLabel]=useState("");
+  useLayoutEffect(()=>{
+    if (restore) return;
+    const sync=()=>{
+      const target=findStep(ref.current);
+      setLabel(target ? target.dataset.guideFocus || "Localizar etapa" : "");
+    };
+    sync();
+    window.addEventListener("resize",sync);
+    return ()=>window.removeEventListener("resize",sync);
+  });
+  function locate() {
+    const target=findStep(ref.current);
+    if (!target) return;
+    if (!target.matches("button,input,textarea,select,[tabindex]")) {
+      target.tabIndex=-1;
+      target.addEventListener("blur",()=>target.removeAttribute("tabindex"),{once:true});
+    }
+    target.focus({preventScroll:true});
+    target.scrollIntoView({block:"center",inline:"nearest"});
+  }
+  return <aside className="mission-guide" ref={ref} aria-label="Guia da missão">
     <div aria-live="polite">
       <small>Missão guiada</small>
       <strong>{title}</strong>
       <p>{hint}</p>
     </div>
     <div>
-      {restore && <button onClick={restore}>{action}</button>}
+      {restore ? <button onClick={restore}>{action}</button> :
+        label && <button type="button" onClick={locate}>{label}</button>}
       <button onClick={onBack}>Voltar às missões</button>
       <button onClick={onDismiss}>Encerrar guia</button>
     </div>

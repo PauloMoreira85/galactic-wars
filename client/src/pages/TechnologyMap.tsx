@@ -55,7 +55,8 @@ export function TechnologyMap({view,labels,branches,available,busy,upgrade,guide
               {cost[key]>planet.resources[key] && <small>Faltam {fmt(cost[key]-planet.resources[key])}</small>}
             </div>)}
           {occupied && t.reqsMet && <small>{building?"Construção":"Pesquisa"} em andamento na fila</small>}
-          <button disabled={!available(t) || busy!==null} onClick={()=>upgrade(t.key)}>
+          <button data-guide-focus={building?"Localizar construção":"Localizar pesquisa"}
+            disabled={!available(t) || busy!==null} onClick={()=>upgrade(t.key)}>
             {busy===t.key?"Iniciando…":building?"Construir":"Pesquisar"} · {t.ticks} {t.ticks===1?"tick":"ticks"}
           </button>
         </>}
