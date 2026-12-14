@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { OfficeTag, useSystemOffices } from "./Communication";
 import { api, REFRESH_MS } from "../api";
 import { CoordLink } from "../components/CoordLink";
 import { useEnterToSend } from "../hooks/useEnterToSend";
@@ -14,152 +15,144 @@ type Msgs = Awaited<ReturnType<typeof api.pmConversation>>["messages"];
 export function Mensagens({ initialTo, guide }: { initialTo?: string; guide?: GuideActions }) {
   const [sent,setSent] = useState(false);
   const [convs, setConvs] = useState<Convs>([]);
-  const [openId, setOpenId] = useState<string | null>(null); // otherId da conversa aberta
-  const [openName, setOpenName] = useState<string>("");
-  const [msgs, setMsgs] = useState<Msgs>([]);
-  const [text, setText] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  // Nova conversa (por coordenada) — quando não tenho o userId ainda.
-  const [newTo, setNewTo] = useState("");
-  const [newMode, setNewMode] = useState(false);
-  const boxRef = useRef<HTMLDivElement>(null);
-  const atBottom = useRef(true);
-  const [enterToSend, setEnterToSend] = useEnterToSend();
-
-  async function loadConvs() { try { setConvs((await api.pmConversations()).conversations); } catch (e: any) { setError(e.message ?? "Falha"); } }
-  async function loadMsgs(otherId: string) {
-    try { setMsgs((await api.pmConversation(otherId)).messages); } catch {}
-  }
-  useEffect(() => { loadConvs(); const t = setInterval(() => { loadConvs(); if (openId) loadMsgs(openId); }, REFRESH_MS); return () => clearInterval(t); }, [openId]);
-  useEffect(() => { const el = boxRef.current; if (el && atBottom.current) el.scrollTop = el.scrollHeight; }, [msgs]);
-
-  // Veio da Galáxia (botão ✉) com uma coordenada: abre modo "nova" já preenchido.
-  useEffect(() => { if (initialTo) { setNewTo(initialTo); setNewMode(true); setOpenId(null); } }, [initialTo]);
-
-  function openConv(otherId: string, name: string) {
-    setOpenId(otherId); setOpenName(name); setNewMode(false); atBottom.current = true;
-    loadMsgs(otherId); loadConvs();
-  }
-
-  async function send() {
-    const t = text.trim();
-    if (!t) return;
-    setBusy(true); setError("");
-    try {
-      // Conversa aberta → responde por uid; modo nova → envia pela coordenada.
-      const to = newMode ? newTo.trim() : `uid:${openId}`;
-      await api.pmSend(to, "", t, false);
-      setSent(true);
-      setText(""); atBottom.current = true;
-      await loadConvs();
-      if (newMode) {
-        // Após enviar a 1ª msg, acha a conversa recém-criada e abre.
-        const cs = (await api.pmConversations()).conversations;
-        setConvs(cs);
-        const c = cs.find((x) => x.coords === newTo.trim() || x.name === newTo.trim());
-        if (c) { setNewMode(false); openConv(c.otherId, c.name); }
-      } else if (openId) {
-        await loadMsgs(openId);
-      }
-    } catch (e: any) { setError(e.message ?? "Falha ao enviar"); }
-    finally { setBusy(false); }
-  }
-
+  const offices=useSystemOffices();
+  const [openId,setOpenId]=useState<string|null>(null);
+  const [newMode,setNewMode]=useState(!!initialTo);
+  const [newTo,setNewTo]=useState(initialTo || "");
   const [search,setSearch]=useState("");
-  return (
-    <div className="panel">
+  const [unread,setUnread]=useState(false);
+  const [failed,setFailed]=useState(false);
+  const [refresh,reload]=useState(0);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const [drafts,setDrafts]=useState<Record<string,string>>({});
+  const [enterToSend,setEnterToSend]=useEnterToSend();
+  const selected=convs.find(c=>c.otherId===openId);
+  const draftKey=openId ?? "new";
+  const text=drafts[draftKey] ?? "";
+  const setText=(value:string)=>setDrafts(prev=>({...prev,[draftKey]:value}));
+  const count=convs.filter(c=>c.unread>0).length;
+  const visible=convs.filter(c=>(!unread || c.unread>0) &&
+    (c.name+" "+(c.coords??"")).toLowerCase().includes(search.trim().toLowerCase()));
+  useEffect(()=>{
+    let active=true;
+    let timer:ReturnType<typeof setTimeout>;
+    async function load(){
+      try {
+        const result=await api.pmConversations();
+        if(active){setConvs(result.conversations);setFailed(false);}
+      } catch { if(active) setFailed(true); }
+      if(active) timer=setTimeout(load,REFRESH_MS);
+    }
+    load();
+    return ()=>{active=false;clearTimeout(timer);};
+  },[refresh,openId]);
+  useEffect(()=>{
+    if(initialTo){setNewTo(initialTo);setNewMode(true);setOpenId(null);setDrafts(prev=>({...prev,new:""}));}
+  },[initialTo]);
+
+  function choose(id:string|null,compose=false){
+    setOpenId(id);setNewMode(compose);setError("");
+  }
+  async function send(){
+    const to=newMode ? newTo.trim() : openId && "uid:"+openId;
+    if(busy || !text.trim() || !to) return;
+    setBusy(true);setError("");
+    try {
+      await api.pmSend(to,"",text.trim(),false);
+      setText("");setSent(true);
+      if(newMode){
+        try {
+          const {conversations}=await api.pmConversations();
+          setConvs(conversations);
+          const c=conversations.find(c=>c.coords===to || c.name.toLowerCase()===to.toLowerCase());
+          choose(c?.otherId??null);
+        } catch { choose(null); }
+        setNewTo("");
+      }
+      reload(n=>n+1);
+    } catch(e:any){setError(e.message || "Falha ao enviar.");}
+    finally {setBusy(false);}
+  }
+  return <div className="panel pm-hub" data-open={!!openId || newMode}>
       {guide && <Guide {...guide} title="Mande uma mensagem" hint={sent ?
         "Mensagem enviada. Volte às missões para conferir seu progresso." :
         newMode && !newTo.trim() ? "Informe o nome do comandante ou as coordenadas do planeta de destino." :
         openId || newMode ? "Confira o destinatário, escreva sua mensagem e clique em Enviar quando quiser." :
         "Escolha Nova conversa ou abra uma conversa existente. A missão exige enviar uma mensagem privada."}/>}
-      <div style={{ display: "flex", gap: 14, flexWrap: "wrap", alignItems: "flex-start" }}>
-        {/* Lista de conversas */}
-        <div style={{ flex: "1 1 240px", minWidth: 220, maxWidth: 340 }}>
-          <button data-guide-action={!!guide && !sent && !openId && !newMode} onClick={() => { setNewMode(true); setOpenId(null); setNewTo(""); }}
-            style={{ width: "100%", marginBottom: 8 }}>✍️ Nova conversa</button>
-          <input aria-label="Filtrar conversas" placeholder="Nome ou coordenada" type="search" value={search} onChange={e=>setSearch(e.target.value)}/>
-          <div className="conversations">
-            {convs.length === 0 && <div className="roid-count">Nenhuma conversa ainda.</div>}
-            {convs.filter(c=>(c.name+" "+(c.coords??"")).toLowerCase().includes(search.trim().toLowerCase())).map((c) => (
-              <button key={c.otherId} onClick={() => openConv(c.otherId, c.name)}
-                className={openId === c.otherId ? "active" : ""}
-                style={{
-                  textAlign: "left", padding: "8px 10px", borderRadius: 8,
-                  border: "1px solid var(--border)", background: openId === c.otherId ? "rgba(37,211,255,0.12)" : "var(--panel)",
-                  display: "flex", flexDirection: "column", gap: 2, width: "100%",
-                }}>
-                <div style={{ display: "flex", justifyContent: "space-between", gap: 6 }}>
-                  <b style={{ color: "var(--deck-ink)" }}>{c.name}</b>
-                  <span className="roid-count" style={{ fontSize: 10 }}>{hhmm(c.lastAt)}</span>
-                </div>
-                <div className="roid-count" style={{ fontSize: 12, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                  {c.lastMine && "você: "}{c.last}
-                </div>
-                {c.unread > 0 && <span style={{ alignSelf: "flex-start", fontSize: 10, background: "#ffb020", color: "#1a1205", borderRadius: 999, padding: "1px 7px", fontWeight: 800 }}>{c.unread} nova(s)</span>}
-              </button>
-            ))}
+
+    <div className="pm-grid">
+      <aside className="pm-list">
+        <button className="pm-primary" data-guide-action={!!guide && !sent && !openId && !newMode}
+          disabled={busy} onClick={()=>choose(null,true)}>+ Nova conversa</button>
+        <input type="search" aria-label="Filtrar conversas" placeholder="Nome ou coordenada" value={search} onChange={e=>setSearch(e.target.value)}/>
+        <button aria-pressed={unread} onClick={()=>setUnread(!unread)}>Não lidas · {count}</button>
+        {failed && <button onClick={()=>reload(n=>n+1)}>Falha ao atualizar. Tentar novamente</button>}
+        <div className="conversations">
+          {!visible.length && !failed && <span>Nenhuma conversa {search || unread ? "encontrada." : "ainda."}</span>}
+          {visible.map(c=><button key={c.otherId} disabled={busy} aria-pressed={openId===c.otherId} onClick={()=>choose(c.otherId)}>
+            <strong>{c.coords && <OfficeTag office={offices.get(c.name)}/>}{c.name}</strong>
+            <time title={when(c.lastAt)}>{hhmm(c.lastAt)}</time>
+            <span>{c.lastMine && "Você · "}{c.last}</span>
+            {!!c.unread && <b aria-label={c.unread+" não lidas"}>{c.unread}</b>}
+          </button>)}
+        </div>
+      </aside>
+      <section className="pm-thread">
+        <button className="pm-back" disabled={busy} onClick={()=>choose(null)}>← Conversas</button>
+        {newMode ? <label>Destinatário
+          <input aria-label="Destinatário" placeholder="Comandante ou coordenada (2:1:3)" disabled={busy}
+            data-guide-action={!!guide && !sent && !newTo.trim()} value={newTo} onChange={e=>setNewTo(e.target.value)}/>
+        </label> : openId ? <>
+          <header>{selected?.coords && <OfficeTag office={offices.get(selected.name)}/>}
+            <strong>{selected?.name ?? "Conversa"}</strong> {selected?.coords && <CoordLink c={selected.coords}/>}
+          </header>
+          <History key={openId} id={openId} refresh={refresh}/>
+        </> : <p role="status">{sent ? "Mensagem enviada." : "Abra uma conversa ou escreva para outro comandante."}</p>}
+        {(newMode || openId) && <>
+          <div className="pm-compose">
+            <textarea aria-label="Mensagem privada" value={text} rows={2} maxLength={1000} placeholder="Mensagem…"
+              data-guide-action={!!guide && !sent && (!newMode || !!newTo.trim())}
+              disabled={busy || (newMode && !newTo.trim())} onChange={e=>setText(e.target.value)}
+              onKeyDown={e=>{if(e.key==="Enter" && enterToSend && !e.shiftKey && !e.nativeEvent.isComposing){e.preventDefault();send();}}}/>
+            <button className="pm-primary" disabled={busy || !text.trim() || (newMode && !newTo.trim())} onClick={send}>{busy?"Enviando…":"Enviar"}</button>
           </div>
-        </div>
-
-        {/* Conversa aberta OU nova */}
-        <div style={{ flex: "2 1 360px", minWidth: 0 }}>
-          {newMode ? (
-            <div>
-              <div className="cost" style={{ marginBottom: 8 }}>Nova mensagem — digite a coordenada <b>setor:paralelo:slot</b> (ou o nome do comandante) do destino:</div>
-              <input data-guide-action={!!guide && !sent && !newTo.trim()} placeholder="ex: 2:1:3" value={newTo} onChange={(e) => setNewTo(e.target.value)} style={{ width: "100%", marginBottom: 8 }} />
-            </div>
-          ) : openId ? (
-            <div style={{ fontFamily: "Orbitron, sans-serif", fontSize: 15, color: "var(--deck-ink)", marginBottom: 8 }}>
-              {openName} {convs.find((c) => c.otherId === openId)?.coords && <span className="roid-count" style={{ fontSize: 12 }}>(<CoordLink c={convs.find((c) => c.otherId === openId)!.coords!} />)</span>}
-            </div>
-          ) : (
-            <div className="roid-count" style={{ padding: 20, textAlign: "center" }}>Escolha uma conversa ou clique em "Nova conversa".</div>
-          )}
-
-          {(openId || newMode) && (
-            <>
-              {!newMode && (
-                <div ref={boxRef}
-                  onScroll={(e) => { const el = e.currentTarget; atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40; }}
-                  style={{ height: 360, overflowY: "auto", background: "rgba(2,8,18,0.7)", border: "1px solid var(--border)", borderRadius: 8, padding: "10px 12px", display: "flex", flexDirection: "column", gap: 8 }}>
-                  {msgs.length === 0 ? <div className="roid-count">Sem mensagens ainda — mande a primeira. 👋</div>
-                    : msgs.map((m) => (
-                      <div key={m.id} style={{ alignSelf: m.mine ? "flex-end" : "flex-start", maxWidth: "80%" }}>
-                        <div style={{
-                          background: m.mine ? "rgba(37,211,255,0.16)" : "rgba(255,255,255,0.06)",
-                          border: `1px solid ${m.mine ? "var(--border-hi, var(--border))" : "var(--border)"}`,
-                          borderRadius: 10, padding: "7px 11px", whiteSpace: "pre-wrap", wordBreak: "break-word",
-                        }}>
-                          {m.subject && m.subject !== "(sem assunto)" && <div style={{ fontSize: 11, color: "var(--accent)", marginBottom: 2 }}>{m.subject}</div>}
-                          {m.body}
-                        </div>
-                        <div className="roid-count" style={{ fontSize: 10, textAlign: m.mine ? "right" : "left", marginTop: 1 }}>{hhmm(m.at)}</div>
-                      </div>
-                    ))}
-                </div>
-              )}
-              <div style={{ display: "flex", gap: 6, marginTop: 10, alignItems: "flex-end" }}>
-                <textarea value={text} onChange={(e) => setText(e.target.value)} rows={1}
-                  onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && enterToSend) { e.preventDefault(); send(); } }}
-                  placeholder={newMode ? "escreva a mensagem..." : enterToSend ? "mensagem... (Enter envia, Shift+Enter quebra linha)" : "mensagem... (Shift+Enter quebra linha)"}
-                  maxLength={1000} disabled={busy || (newMode && !newTo.trim())}
-                  style={{ flex: 1, margin: 0, resize: "none", minHeight: 38, maxHeight: 120, fontFamily: "inherit" }} />
-                <button onClick={send} disabled={busy || !text.trim() || (newMode && !newTo.trim())}>{busy ? "..." : "enviar"}</button>
-              </div>
-              <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 8, fontSize: 12, color: "var(--muted)", cursor: "pointer", userSelect: "none" }}>
-                <input type="checkbox" checked={enterToSend} onChange={(e) => setEnterToSend(e.target.checked)} style={{ margin: 0, width: "auto" }} />
-                Enviar com Enter
-              </label>
-            </>
-          )}
-          {error && <div className="error" style={{ marginTop: 8 }}>{error}</div>}
-        </div>
-      </div>
-      <div className="roid-count" style={{ marginTop: 10, fontSize: 11, opacity: 0.7 }}>
-        Última atualização: {when(new Date().toISOString())} · atualiza sozinho
-      </div>
+          <label><input type="checkbox" checked={enterToSend} onChange={e=>setEnterToSend(e.target.checked)}/> Enviar com Enter</label>
+        </>}
+        {error && <p role="alert">{error}</p>}
+      </section>
     </div>
-  );
+  </div>;
+}
+
+function History({id,refresh}:{id:string;refresh:number}){
+  const [msgs,setMsgs]=useState<Msgs>();
+  const [failed,setFailed]=useState(false);
+  const box=useRef<HTMLDivElement>(null);
+  const bottom=useRef(true);
+  useEffect(()=>{
+    let active=true;
+    let timer:ReturnType<typeof setTimeout>;
+    bottom.current=true;
+    async function load(){
+      try{
+        const result=await api.pmConversation(id);
+        if(active){setMsgs(result.messages);setFailed(false);}
+      }catch{if(active)setFailed(true);}
+      if(active) timer=setTimeout(load,REFRESH_MS);
+    }
+    load();
+    return ()=>{active=false;clearTimeout(timer);};
+  },[id,refresh]);
+  useEffect(()=>{if(box.current && bottom.current) box.current.scrollTop=box.current.scrollHeight;},[msgs]);
+  return <div className="pm-history" ref={box} onScroll={e=>{
+    const el=e.currentTarget;bottom.current=el.scrollHeight-el.scrollTop-el.clientHeight<40;
+  }}>
+    {failed && <p role="alert">Falha ao atualizar a conversa.</p>}
+    {!failed && !msgs?.length && <p>{msgs?"Nenhuma mensagem ainda.":"Carregando…"}</p>}
+    {msgs?.map(m=><div key={m.id} data-mine={m.mine}>
+      {m.subject && m.subject!=="(sem assunto)" && <strong>{m.subject}</strong>}
+      {m.body}<time title={when(m.at)}>{hhmm(m.at)}</time>
+    </div>)}
+  </div>;
 }

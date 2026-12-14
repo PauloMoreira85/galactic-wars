@@ -1,0 +1,61 @@
+.comm-office {
+  font:700 10px/1.5 system-ui; letter-spacing:.04em; border:1px solid currentColor;
+  border-radius:4px; padding:0 4px; display:inline-block; vertical-align:1px; margin-right:6px;
+}
+.command-ui .content .pm-hub { padding:12px; font:13px/1.45 system-ui; }
+.command-ui .content :is(.pm-hub,.room-chat).panel::before { content:none; }
+.command-ui .content .pm-thread label:has(input[type=checkbox]) { display:flex; align-items:center; margin:0; }
+.pm-grid { display:grid; grid-template-columns:minmax(215px,26%) minmax(0,1fr); gap:16px; }
+.pm-list,.pm-thread { min-width:0; display:flex; flex-direction:column; gap:8px; }
+.pm-thread header { display:flex; align-items:center; gap:6px; min-height:32px; }
+.pm-thread>p[role=status] { margin:auto; padding:40px 12px; text-align:center; color:var(--deck-muted); }
+.command-ui .pm-grid :is(button,input:not([type=checkbox]),textarea) {
+  margin:0; padding:7px 10px; background:var(--deck-bg); border:1px solid var(--deck-line);
+  border-radius:6px; color:var(--deck-ink); min-height:34px; min-width:0; font:13px/1.4 system-ui;
+}
+.command-ui .pm-grid input:not([type=checkbox]) { width:100%; box-sizing:border-box; }
+.command-ui .pm-grid input[type=checkbox] { width:auto; margin:0 4px 0 0; }
+.command-ui .pm-grid button:hover,.command-ui .pm-grid button[aria-pressed=true] { border-color:var(--deck-accent); }
+.command-ui .pm-grid button[aria-pressed=true] { background:color-mix(in srgb,var(--deck-accent) 10%,var(--deck-bg)); }
+.command-ui .pm-grid button.pm-primary { background:var(--deck-accent); color:var(--deck-bg); font-weight:650; }
+.command-ui .pm-grid .conversations { max-height:clamp(250px,100dvh - 410px,680px); scrollbar-width:thin; }
+.command-ui .pm-grid .conversations button {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; text-align:left; align-items:center;
+  gap:3px 6px; width:100%; background:transparent; border-color:transparent; white-space:normal;
+}
+.command-ui .pm-grid .conversations button:is(:hover,[aria-pressed=true]) { border-color:var(--deck-accent); background:var(--deck-bg); }
+.pm-grid .conversations button>span,.pm-grid .conversations strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pm-grid .conversations b { justify-self:end; border-radius:12px; padding:1px 6px; color:var(--deck-bg); background:var(--deck-accent); font-size:11px; }
+.pm-grid :is(time,label),.pm-grid .conversations button>span { font-size:12px; color:var(--deck-muted); }
+.pm-grid time { font-size:11px; }
+.pm-history {
+  height:clamp(250px,100dvh - 380px,720px); display:flex; flex-direction:column; gap:6px; padding:12px;
+  overflow:auto; scrollbar-width:thin; background:var(--deck-bg); border:1px solid var(--deck-line); border-radius:8px;
+}
+.pm-history>div {
+  flex:none; align-self:flex-start; max-width:85%; white-space:pre-wrap; overflow-wrap:anywhere; padding:6px 10px;
+  border-radius:8px; border:1px solid var(--deck-line); background:var(--deck-panel);
+}
+.pm-history>div[data-mine=true] { align-self:flex-end; background:color-mix(in srgb,var(--deck-accent) 12%,var(--deck-bg)); }
+.pm-history strong { display:block; }
+.pm-history time { margin-left:10px; white-space:nowrap; }
+.pm-compose { display:flex; gap:8px; align-items:stretch; }
+.command-ui .content .pm-compose textarea { flex:1; font:13px/1.4 system-ui; resize:vertical; max-height:160px; }
+.pm-grid .pm-back { display:none; }
+.command-ui .content .room-chat .auth-tabs { display:flex; flex-wrap:nowrap; max-width:none; gap:3px; }
+.command-ui .content .room-chat .auth-tabs button { min-width:0; font:600 12px system-ui; }
+.command-ui .content .room-chat .chat-body { font:13px/1.4 system-ui; }
+.command-ui .content .room-chat .chat-author { font-size:12px; }
+@media(max-width:760px) {
+  .pm-grid { display:block; }
+  .pm-hub[data-open=true] .pm-list,.pm-hub[data-open=false] .pm-thread { display:none; }
+  .command-ui .pm-grid .pm-back { display:block; align-self:start; }
+  .command-ui .pm-grid .conversations { max-height:52dvh; }
+  .command-ui .content .pm-grid :is(input:not([type=checkbox]),textarea) { font-size:16px; }
+  .pm-history { height:clamp(150px,100dvh - 430px,480px); padding:7px; }
+  .command-ui .content .room-chat .auth-tabs button { padding:7px 2px; flex:1; }
+  .command-ui .content .room-chat .auth-tabs button:first-child { flex:1.3; }
+  .command-ui .content .room-chat h2 { display:none; }
+  .command-ui .content .room-chat { padding:8px; }
+  .room-chat .chat-log { height:clamp(155px,100dvh - 375px,510px); padding:7px; gap:5px; }
+}

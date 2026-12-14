@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { useEnterToSend } from "../hooks/useEnterToSend";
 import "./chat.css";
+import { OfficeTag, useSystemOffices } from "./Communication";
 
 type Msg = { id: string; author: string; body: string; at: string };
 function hhmm(s: string) { return new Date(s).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); }
@@ -12,10 +13,10 @@ function nickColor(name: string) {
 }
 
 const ROOMS: { key: string; label: string }[] = [
-  { key: "universo", label: "🌌 Universal" },
-  { key: "galaxia", label: "🪐 Sistema" },
-  { key: "alianca", label: "🤝 Aliança" },
-  { key: "ataque", label: "⚔️ Ataque" },
+  { key: "universo", label: "Universal" },
+  { key: "galaxia", label: "Sistema" },
+  { key: "alianca", label: "Aliança" },
+  { key: "ataque", label: "Ataque" },
 ];
 
 // Renderiza o corpo da mensagem destacando menções (@Nome). Se um @ bate com
@@ -40,6 +41,15 @@ function renderBody(body: string, myName: string, onMention: (name: string) => v
 
 export function Chat({ myName = "", initialRoom = "universo" }: { myName?: string; initialRoom?: string }) {
   const [room, setRoom] = useState(initialRoom);
+  const offices = useSystemOffices();
+  useEffect(() => { setRoom(initialRoom); }, [initialRoom]);
+  return <Room key={room} room={room} setRoom={setRoom} myName={myName} offices={offices}/>;
+}
+
+function Room({room,setRoom,myName,offices}:{
+  room:string; setRoom:(name:string)=>void; myName:string; offices:ReturnType<typeof useSystemOffices>;
+}) {
+  const [sending,setSending] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [label, setLabel] = useState("");
   const [text, setText] = useState("");
@@ -50,24 +60,36 @@ export function Chat({ myName = "", initialRoom = "universo" }: { myName?: strin
   const [enterToSend, setEnterToSend] = useEnterToSend();
   const [loadingOld, setLoadingOld] = useState(false);
   const noMoreOld = useRef(false);
+  const revision = useRef(0);
 
   async function load() {
+    const current=++revision.current;
     try {
       const r = await api.chat(room);
+      if(current!==revision.current) return;
       // Só substitui se chegou msg nova (evita apagar o histórico que o usuário já rolou).
       setMsgs((prev) => {
         const last = r.messages[r.messages.length - 1]?.id;
         const prevLast = prev[prev.length - 1]?.id;
-        if (prev.length > r.messages.length && last === prevLast) return prev; // já tenho isso + histórico antigo
+        if (prevLast && last === prevLast) return prev;
+        const overlap=prev.findIndex(m=>m.id===r.messages[0]?.id);
+        if (overlap>0) return [...prev.slice(0,overlap),...r.messages];
         return r.messages;
       });
       setLabel(room === "galaxia" ? r.label.replace(/^Galáxia/, "Sistema") : r.label); setError("");
     }
-    catch (e: any) { setMsgs([]); setError(e.message ?? "Falha"); }
+    catch (e: any) { if(current===revision.current){setMsgs([]); setError(e.message ?? "Falha");} }
   }
-  // Trocar de sala pelo menu lateral (muda initialRoom) reflete na aba ativa.
-  useEffect(() => { setRoom(initialRoom); }, [initialRoom]);
-  useEffect(() => { atBottom.current = true; noMoreOld.current = false; load(); const t = setInterval(load, 3000); return () => clearInterval(t); }, [room]);
+  useEffect(() => {
+    let active=true;
+    let timer:ReturnType<typeof setTimeout>;
+    async function poll(){
+      await load();
+      if(active) timer=setTimeout(poll,3000);
+    }
+    poll();
+    return ()=>{active=false;revision.current++;clearTimeout(timer);};
+  }, [room]);
   useEffect(() => { const el = boxRef.current; if (el && atBottom.current) el.scrollTop = el.scrollHeight; }, [msgs]);
 
   // Rolar pra trás: carrega mensagens antigas quando chega perto do topo.
@@ -91,10 +113,18 @@ export function Chat({ myName = "", initialRoom = "universo" }: { myName?: strin
   useEffect(() => { api.chatSeen?.().catch(() => {}); }, [msgs]);
 
   async function send() {
-    if (!text.trim()) return;
+    if (sending || !text.trim()) return;
+    setSending(true);
     setError("");
-    try { const r = await api.chatSend(room, text); setMsgs(r.messages); setText(""); atBottom.current = true; }
+    try {
+      const r = await api.chatSend(room, text);
+      revision.current++;
+      const ids=new Set(r.messages.map(m=>m.id));
+      setMsgs(prev=>[...prev.filter(m=>!ids.has(m.id)),...r.messages]);
+      setText(""); atBottom.current = true;
+    }
     catch (e: any) { setError(e.message ?? "Falha"); }
+    finally { setSending(false); }
   }
 
   // Inserir "@Nome " no input e focar (usado por "responder" e por clicar numa menção).
@@ -145,17 +175,18 @@ export function Chat({ myName = "", initialRoom = "universo" }: { myName?: strin
           : msgs.length === 0 ? <div className="roid-count">Sem mensagens nesta sala ainda. 👋</div>
           : msgs.map((m) => {
             const mine = !!myName && m.author.toLowerCase() === myName.toLowerCase();
-            const citedMe = !mine && !!myName && new RegExp(`@${myName}\\b`, "i").test(m.body);
+            const citedMe = !mine && !!myName && m.body.split(/[^@\wÀ-ÿ._-]+/).some(p=>p.toLowerCase()==="@"+myName.toLowerCase());
             return (
               <div key={m.id} className="chat-line" data-mine={mine} data-cited={citedMe}>
                 <div className="chat-body">
                   {!mine && (
                     <span onClick={() => mention(m.author)} title={`mencionar ${m.author}`}
-                      className="chat-author" style={{ color: nickColor(m.author) }}>
+                      className="chat-author" data-office={offices.get(m.author)} style={{ color: offices.has(m.author) ? undefined : nickColor(m.author) }}>
+                      <OfficeTag office={offices.get(m.author)}/>
                       {m.author}
                     </span>
                   )}
-                  <span style={{ color: "var(--text)" }}>{renderBody(m.body, myName, mention)}</span>
+                  <span style={{ color: "var(--deck-ink)", whiteSpace:"pre-wrap" }}>{renderBody(m.body, myName, mention)}</span>
                 </div>
                 <div className="chat-meta">
                   <span className="roid-count" style={{ fontSize: 10 }}>{hhmm(m.at)}</span>
@@ -170,9 +201,9 @@ export function Chat({ myName = "", initialRoom = "universo" }: { myName?: strin
         <textarea ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} rows={1}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && enterToSend) { e.preventDefault(); send(); } }}
           aria-label="Mensagem" placeholder={error ? "Sala indisponível" : "Mensagem…"}
-          maxLength={400} disabled={!!error}
+          maxLength={400} disabled={sending || !!error}
           />
-        <button onClick={send} disabled={!!error || !text.trim()}>Enviar</button>
+        <button onClick={send} disabled={sending || !!error || !text.trim()}>Enviar</button>
       </div>
       <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 8, fontSize: 12, color: "var(--muted)", cursor: "pointer", userSelect: "none" }}>
         <input type="checkbox" checked={enterToSend} onChange={(e) => setEnterToSend(e.target.checked)} style={{ margin: 0, width: "auto" }} />
