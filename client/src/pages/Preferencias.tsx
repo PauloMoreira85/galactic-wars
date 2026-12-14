@@ -1,3 +1,4 @@
+import "./preferencias.css";
 import { useEffect, useState } from "react";
 import { api, type PlanetView, type RaceInfo } from "../api";
 import { enablePush, disablePush, pushSupported, pushPermission, pushUnsupportedReason } from "../push";
@@ -50,17 +51,39 @@ export function Preferencias({ view, onChanged }: { view: PlanetView; onChanged:
   const [delChecked, setDelChecked] = useState(false);
 
   // ===== Notificações push =====
-  const [pushOn, setPushOn] = useState(pushPermission() === "granted");
+  const [pushOn, setPushOn] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
   const [pushMsg, setPushMsg2] = useState("");
   // Preferências por TIPO de notificação (liga/desliga cada um).
   const [notif, setNotif] = useState<Record<string, boolean> | null>(null);
-  useEffect(() => { api.notifPrefs().then((r) => setNotif(r.on)).catch(() => {}); }, []);
+  const [checkingPush, setCheckingPush] = useState(true);
+  const [notifError, setNotifError] = useState("");
+  const [savingNotif, setSavingNotif] = useState(false);
+  async function loadNotif() {
+    setNotifError("");
+    try { setNotif((await api.notifPrefs()).on); }
+    catch { setNotifError("Não foi possível carregar os avisos."); }
+  }
+  useEffect(() => {
+    loadNotif();
+    async function checkSubscription() {
+      try {
+        if (pushSupported() && pushPermission() === "granted") {
+          const registration = await navigator.serviceWorker.getRegistration();
+          setPushOn(!!(await registration?.pushManager.getSubscription()));
+        }
+      } catch { setPushMsg2("Não foi possível verificar a inscrição deste dispositivo."); }
+      finally { setCheckingPush(false); }
+    }
+    checkSubscription();
+  }, []);
   async function toggleNotif(tag: string) {
-    if (!notif) return;
+    if (!notif || savingNotif) return;
     const next = { ...notif, [tag]: !notif[tag] };
-    setNotif(next);
-    try { await api.saveNotifPrefs(next); } catch {}
+    setNotif(next); setSavingNotif(true); setNotifError("");
+    try { await api.saveNotifPrefs(next); }
+    catch { setNotif(notif); setNotifError("Não foi possível salvar. A opção anterior foi restaurada."); }
+    finally { setSavingNotif(false); }
   }
   async function togglePush() {
     setPushBusy(true); setPushMsg2("");
@@ -97,15 +120,23 @@ export function Preferencias({ view, onChanged }: { view: PlanetView; onChanged:
   const [raceBusy, setRaceBusy] = useState(false);
   const canChangeRace = view.planet.protection.active;
 
-  useEffect(() => {
-    api.account().then((a) => {
+  const [accountReady, setAccountReady] = useState(false);
+  const [accountError, setAccountError] = useState(false);
+  async function loadAccount() {
+    setAccountError(false);
+    try {
+      const a = await api.account();
       setEmail(a.email);
       setWhatsapp(a.whatsapp ?? "");
       setPixKey(a.pixKey ?? "");
       setAvatar(a.avatar ?? null);
-    }).catch(() => {});
-    api.races().then((r) => setRaces(r.races)).catch(() => {});
-  }, []);
+      setAccountReady(true);
+    } catch { setAccountError(true); }
+  }
+  useEffect(() => { loadAccount(); }, []);
+  useEffect(() => {
+    if (canChangeRace) api.races().then(r => setRaces(r.races)).catch(() => setRaceErr("Não foi possível carregar as raças."));
+  }, [canChangeRace]);
 
   async function pickRace(key: string) {
     if (key === view.race.key) return;
@@ -187,228 +218,144 @@ export function Preferencias({ view, onChanged }: { view: PlanetView; onChanged:
     } catch (e: any) { setError(e.message ?? "Falha ao excluir"); setDelOpen(false); }
   }
 
-  const inp = { margin: 0, padding: "6px 10px" } as const;
+  const [section, setSection] = useState("Notificações");
+  const [pending, setPending] = useState(false);
+  async function run(action: () => Promise<void>) {
+    if (pending) return;
+    setPending(true);
+    try { await action(); } finally { setPending(false); }
+  }
 
-  return (
-    <>
-      <nav className="preference-index" aria-label="Seções de preferências">
-        {["Notificações","Raça","Meu perfil","E-mail","Alterar senha","Auto-exílio","Modo férias"].map((name,i)=>
-          <button key={name} onClick={()=>document.getElementById("pref-"+i)?.scrollIntoView({block:"start"})}>{name}</button>)}
-      </nav>
-      <div id="pref-0" className="panel">
-        <h2>Notificações</h2>
-        <div className="cost" style={{ marginBottom: 10 }}>
-          Receba um aviso no celular/computador quando <b>chegar um ataque</b> ou uma <b>mensagem</b> — mesmo com o jogo fechado. Ative abaixo e <b>escolha quais tipos</b> quer receber. Pra funcionar melhor no celular, <b>instale o app</b> na tela inicial antes (veja a página inicial).
+  return <div className="pref-center">
+    <nav aria-label="Seções de preferências">
+      {["Notificações", "Meu perfil", "Conta", "Planeta"].map(label =>
+        <button key={label} aria-pressed={section === label} onClick={() => {
+          if (section !== label) {
+            setSection(label); setError("");
+            setCur(""); setNw(""); setConfirm(""); setEmailPw("");
+            setPwErr(""); setPwMsg(""); setEmailErr(""); setEmailMsg("");
+          }
+        }}>{label}</button>)}
+    </nav>
+    {section === "Notificações" && <section>
+      <header>
+        <div><strong>Alertas neste dispositivo</strong>
+          <p>Receba avisos mesmo com o jogo fechado.</p></div>
+        {pushSupported() && <button className="pref-primary" disabled={pushBusy || checkingPush} onClick={togglePush}>
+          {pushBusy || checkingPush ? "Aguarde…" : pushOn ? "Desativar notificações" : "Ativar notificações"}
+        </button>}
+      </header>
+      {pushMsg && <p role="status">{pushMsg}</p>}
+      {!pushSupported() && (pushUnsupportedReason() === "ios-precisa-instalar" ?
+        <p>No iPhone ou iPad com iOS 16.4 ou superior, abra o Safari, toque em Compartilhar e escolha Adicionar à Tela de Início. Abra o jogo pelo ícone e ative as notificações aqui.</p> :
+        <p>Este navegador não oferece suporte a notificações push.</p>)}
+      <div className="pref-heading"><strong>Tipos de aviso</strong><span>{savingNotif ? "Salvando…" : "Salvamento automático"}</span></div>
+      {notifError && <p role="alert">{notifError} {!notif && <button onClick={loadNotif}>Tentar novamente</button>}</p>}
+      {notif ? <div className="pref-alerts">
+        {[
+          ["ataque", "Ataque chegando"], ["defesa", "Defesa a caminho"],
+          ["build", "Tecnologia ou construção concluída"], ["noticia", "Notícias e sabotagens"],
+          ["pm", "Mensagem privada"], ["alianca", "Chat da aliança e sala de ataque"],
+          ["chatuniverso", "Chat do universo"]
+        ].map(([tag,label]) => <label key={tag}>
+          {label}
+          <input type="checkbox" role="switch" disabled={savingNotif} checked={!!notif[tag]} onChange={() => toggleNotif(tag)}/>
+        </label>)}
+      </div> : !notifError && <p>Carregando avisos…</p>}
+    </section>}
+
+    {(section === "Meu perfil" || section === "Conta") && !accountReady &&
+      (accountError ? <p role="alert">Não foi possível carregar a conta. <button onClick={loadAccount}>Tentar novamente</button></p> : <p>Carregando conta…</p>)}
+    {section === "Meu perfil" && accountReady && <section>
+      <header>
+        <div className="pref-photo">
+          {avatar ? <img src={avatar} alt="Foto de perfil"/> : <span aria-hidden="true">{view.planet.name.slice(0,1)}</span>}
+          <div><strong>{view.planet.name}</strong><p>Tempo de jogo · {fmtOnline(view.onlineMs)}</p></div>
         </div>
-        {!pushSupported() ? (
-          pushUnsupportedReason() === "ios-precisa-instalar" ? (
-            <div className="roid-count" style={{ lineHeight: 1.5 }}>
-              📱 No <b>iPhone/iPad</b>, as notificações só funcionam com o jogo <b>instalado na tela inicial</b>:
-              <div style={{ marginTop: 6 }}>
-                1. No Safari, toque em <b>Compartilhar</b> (ícone de caixa com seta) → <b>Adicionar à Tela de Início</b>.<br />
-                2. Abra o Galactic War pelo <b>ícone</b> que apareceu na tela inicial.<br />
-                3. Volte aqui em Preferências e toque em <b>Ativar notificações</b>.
-              </div>
-              <div style={{ marginTop: 6, opacity: 0.8 }}>Requer iOS 16.4 ou mais novo.</div>
-            </div>
-          ) : (
-            <div className="roid-count">Seu navegador não suporta notificações push.</div>
-          )
-        ) : (
-          <>
-            <button disabled={pushBusy} onClick={togglePush}>
-              {pushBusy ? "..." : pushOn ? "🔕 Desativar notificações" : "🔔 Ativar notificações"}
-            </button>
-            {pushMsg && <div className="roid-count" style={{ marginTop: 8, color: pushOn ? "var(--carbonum)" : "var(--muted)" }}>{pushMsg}</div>}
-
-            {/* Personalizar quais tipos receber */}
-            {notif && (
-              <div style={{ marginTop: 14, borderTop: "1px solid var(--border)", paddingTop: 12 }}>
-                <div className="roid-count" style={{ marginBottom: 10 }}>Escolha o que quer receber:</div>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 4, maxWidth: 420 }}>
-                  {([
-                    ["ataque", "⚔️", "Ataque chegando"],
-                    ["defesa", "🛡️", "Defesa a caminho"],
-                    ["build", "🔬", "Tecnologia / construção pronta"],
-                    ["noticia", "📰", "Notícias (sabotagem sofrida, etc.)"],
-                    ["pm", "📩", "Mensagem privada"],
-                    ["alianca", "🤝", "Chat da aliança / Sala de ataque"],
-                    ["chatuniverso", "🌌", "Chat do Universo (pode ser barulhento)"],
-                  ] as const).map(([tag, icon, label]) => (
-                    <label key={tag} style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer", padding: "7px 10px", borderRadius: 8, background: "rgba(255,255,255,0.03)" }}>
-                      <input type="checkbox" checked={!!notif[tag]} onChange={() => toggleNotif(tag)} style={{ width: 18, height: 18, flexShrink: 0, margin: 0, cursor: "pointer" }} />
-                      <span style={{ fontSize: 17, width: 22, textAlign: "center", flexShrink: 0 }}>{icon}</span>
-                      <span>{label}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-            )}
-          </>
-        )}
-      </div>
-
-      {/* ===== Raça do round (trocável só na proteção de novato) ===== */}
-      <div id="pref-1" className="panel">
-        <h2>Raça</h2>
-        <div className="cost" style={{ marginBottom: 8 }}>
-          Sua raça atual é <b>{view.race.name}</b>.{" "}
-          {canChangeRace
-            ? <>Você está sob <b>proteção de novato</b> ({view.planet.protection.ticksLeft} ticks restantes) — dá pra trocar de raça. Trocar <b>recomeça seu planeta do zero</b>.</>
-            : <>A troca de raça só é liberada durante a <b>proteção de novato</b> (início do round).</>}
+        <div className="pref-buttons">
+          <label className="pref-file">Trocar foto<input type="file" accept="image/*" disabled={pending}
+            onChange={e => { setProfMsg(""); void run(() => pickAvatar(e)); }}/></label>
+          {avatar && <button disabled={pending} onClick={() => { setAvatar(null); setProfMsg(""); }}>Remover</button>}
         </div>
-        {canChangeRace && (
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            {races.map((r) => (
-              <button
-                key={r.key}
-                disabled={raceBusy || r.key === view.race.key}
-                onClick={() => pickRace(r.key)}
-                title={r.tagline}
-                className={r.key === view.race.key ? "section-active" : ""}
-              >
-                {r.key === view.race.key ? "✓ " : ""}{r.name}
-              </button>
-            ))}
-          </div>
-        )}
-        {raceMsg && <div className="cost" style={{ marginTop: 10, color: "var(--carbonum)" }}>{raceMsg}</div>}
-        {raceErr && <div className="error" style={{ marginTop: 10 }}>{raceErr}</div>}
-      </div>
+      </header>
+      <strong>Contato para premiação</strong>
+      <p>Estes dados são privados e usados apenas se você terminar o round entre os três primeiros.</p>
+      <form onSubmit={e => { e.preventDefault(); void run(saveProfile); }}>
+        <label>WhatsApp<input type="tel" autoComplete="tel" disabled={pending} value={whatsapp} onChange={e => {setWhatsapp(e.target.value); setProfMsg("");}}/></label>
+        <label>Chave Pix<input disabled={pending} value={pixKey} onChange={e => {setPixKey(e.target.value); setProfMsg("");}}/></label>
+        <button className="pref-primary" disabled={pending}>Salvar perfil</button>
+      </form>
+      {profMsg && <p role="status">{profMsg}</p>}
+      {profErr && <p role="alert">{profErr}</p>}
+    </section>}
 
-      {/* ===== Perfil: avatar + contato ===== */}
-      <div id="pref-2" className="panel">
-        <h2>Meu perfil</h2>
-        <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "flex-start" }}>
-          <div style={{ textAlign: "center" }}>
-            <div style={{ width: 96, height: 96, borderRadius: "50%", overflow: "hidden", border: "1px solid var(--border)", background: "var(--inset-strong)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-              {avatar ? <img src={avatar} alt="avatar" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <span style={{ fontSize: 40 }}>🪐</span>}
-            </div>
-            <div style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 4 }}>
-              <label className="link" style={{ cursor: "pointer" }}>
-                trocar foto
-                <input type="file" accept="image/*" onChange={pickAvatar} style={{ display: "none" }} />
-              </label>
-              {avatar && <button type="button" className="link" onClick={() => setAvatar(null)}>remover</button>}
-            </div>
-          </div>
-          <div style={{ flex: 1, minWidth: 240, display: "flex", flexDirection: "column", gap: 8 }}>
-            <div className="cost" style={{ marginBottom: 2 }}>
-              <b>Contato para premiação</b> (privado — usado só se você ficar no top-3 do round).
-            </div>
-            <input placeholder="WhatsApp (ex: 19 99999-9999)" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} style={inp} />
-            <input placeholder="Chave PIX (premiação)" value={pixKey} onChange={(e) => setPixKey(e.target.value)} style={inp} />
-            <button onClick={saveProfile} style={{ alignSelf: "flex-start" }}>Salvar perfil</button>
-            {profMsg && <div className="cost" style={{ color: "var(--carbonum)" }}>{profMsg}</div>}
-            {profErr && <div className="error">{profErr}</div>}
-            <div style={{ borderTop: "1px solid var(--border)", marginTop: 6, paddingTop: 8 }}>
-              <span className="roid-count">⏱️ Tempo no GW:</span> <b style={{ color: "var(--accent)" }}>{fmtOnline(view.onlineMs)}</b>
-              <div className="roid-count" style={{ fontSize: 11, opacity: 0.75 }}>tempo total que você passou com o jogo aberto 👀</div>
-            </div>
-          </div>
-        </div>
-      </div>
+    {section === "Conta" && <div className="pref-pair">
+      {accountReady && <section>
+        <strong>E-mail de recuperação</strong>
+        <p>Confirme a senha atual para trocar o e-mail.</p>
+        <form onSubmit={e => { e.preventDefault(); void run(changeEmail); }}>
+          <label>E-mail<input type="email" autoComplete="email" required disabled={pending} value={email} onChange={e => setEmail(e.target.value)}/></label>
+          <label>Senha atual<input type="password" autoComplete="current-password" required disabled={pending} value={emailPw} onChange={e => setEmailPw(e.target.value)}/></label>
+          <button disabled={pending || !email || !emailPw}>Salvar e-mail</button>
+        </form>
+        {emailMsg && <p role="status">{emailMsg}</p>}
+        {emailErr && <p role="alert">{emailErr}</p>}
+      </section>}
+      <section>
+        <strong>Senha de acesso</strong>
+        <p>Use pelo menos seis caracteres na nova senha.</p>
+        <form onSubmit={e => { e.preventDefault(); void run(changePassword); }}>
+          <label>Senha atual<input type="password" autoComplete="current-password" disabled={pending} value={cur} onChange={e => setCur(e.target.value)}/></label>
+          <label>Nova senha<input type="password" autoComplete="new-password" disabled={pending} value={nw} onChange={e => setNw(e.target.value)}/></label>
+          <label>Confirmar nova senha<input type="password" autoComplete="new-password" disabled={pending} value={confirm} onChange={e => setConfirm(e.target.value)}/></label>
+          <button disabled={pending || !cur || !nw || !confirm}>Alterar senha</button>
+        </form>
+        {pwMsg && <p role="status">{pwMsg}</p>}
+        {pwErr && <p role="alert">{pwErr}</p>}
+      </section>
+    </div>}
 
-      {/* ===== E-mail ===== */}
-      <div id="pref-3" className="panel">
-        <h2>E-mail</h2>
-        <div className="cost" style={{ marginBottom: 8 }}>Usado para recuperar a senha. Confirme com a senha atual para trocar.</div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 8, maxWidth: 320 }}>
-          <input type="email" placeholder="seu e-mail" value={email} onChange={(e) => setEmail(e.target.value)} style={inp} />
-          <input type="password" placeholder="senha atual (confirmar)" value={emailPw} onChange={(e) => setEmailPw(e.target.value)} style={inp} />
-          <button disabled={!email || !emailPw} onClick={changeEmail} style={{ alignSelf: "flex-start" }}>Salvar e-mail</button>
-        </div>
-        {emailMsg && <div className="cost" style={{ marginTop: 10, color: "var(--carbonum)" }}>{emailMsg}</div>}
-        {emailErr && <div className="error" style={{ marginTop: 10 }}>{emailErr}</div>}
-      </div>
-
-      {/* ===== Senha ===== */}
-      <div id="pref-4" className="panel">
-        <h2>Alterar senha</h2>
-        <div className="cost" style={{ marginBottom: 8 }}>Troque sua senha de acesso ao jogo.</div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 8, maxWidth: 320 }}>
-          <input type="password" placeholder="senha atual" value={cur} onChange={(e) => setCur(e.target.value)} style={inp} />
-          <input type="password" placeholder="nova senha (mín. 6)" value={nw} onChange={(e) => setNw(e.target.value)} style={inp} />
-          <input type="password" placeholder="confirmar nova senha" value={confirm} onChange={(e) => setConfirm(e.target.value)} style={inp} />
-          <button disabled={!cur || !nw || !confirm} onClick={changePassword} style={{ alignSelf: "flex-start" }}>Alterar senha</button>
-        </div>
-        {pwMsg && <div className="cost" style={{ marginTop: 10, color: "var(--carbonum)" }}>{pwMsg}</div>}
-        {pwErr && <div className="error" style={{ marginTop: 10 }}>{pwErr}</div>}
-      </div>
-
-      {/* ===== Auto-exílio ===== */}
-      <div id="pref-5" className="panel">
-        <h2>Auto-exílio</h2>
-        <div className="cost">
-          Faz o seu planeta cair num <b>sistema público aleatório</b>. Útil pra fugir de uma vizinhança ruim. Você perde os cargos de governo do sistema atual.
-        </div>
-        <div className="roid-row">
-          <div className="roid-label"><div>
-            <div><b>Exilar planeta</b></div>
-            <div className="roid-count">restam {view.planet.autoExiles} de 3 auto-exílios</div>
-          </div></div>
-          <button disabled={view.planet.autoExiles <= 0} onClick={doAutoExile}>
-            {view.planet.autoExiles > 0 ? "🪂 auto-exílio" : "sem exílios"}
+    {section === "Planeta" && <>
+      <section>
+        <header>
+          <div><strong>Modo férias</strong><p>{view.planet.onVacation ? "Seu planeta está de férias." : "Seu planeta está ativo."}</p></div>
+          <button disabled={pending} onClick={() => run(() => doVacation(!view.planet.onVacation))}>
+            {view.planet.onVacation ? "Encerrar férias" : "Entrar em modo férias"}
           </button>
-        </div>
-        {error && <div className="error" style={{ marginTop: 10 }}>{error}</div>}
+        </header>
+        <p>As férias pausam a produção, a mineração e as pesquisas. O planeta não pode atacar, ser atacado, espionar ou sabotar. Para entrar, mantenha todas as frotas na base e aguarde o fim de qualquer ataque contra você.</p>
+      </section>
+      {error && <p role="alert">{error}</p>}
+      <section>
+        <strong>Raça · {view.race.name}</strong>
+        {canChangeRace ? <>
+          <p>Restam {view.planet.protection.ticksLeft} ticks de proteção de novato. Trocar de raça reinicia seu planeta do zero.</p>
+          <div className="pref-buttons">{races.map(r => <button key={r.key} disabled={raceBusy || pending || r.key === view.race.key}
+            title={r.tagline} onClick={() => run(() => pickRace(r.key))}>{r.name}</button>)}</div>
+        </> : <p>Você só pode mudar de raça durante a proteção de novato.</p>}
+        {raceMsg && <p role="status">{raceMsg}</p>}
+        {raceErr && <p role="alert">{raceErr}</p>}
+      </section>
+      <details>
+        <summary>Auto-exílio · {view.planet.autoExiles} de 3 disponíveis</summary>
+        <p>Seu planeta vai para um sistema público aleatório e perde os cargos do sistema atual.</p>
+        <button disabled={pending || view.planet.autoExiles <= 0} onClick={() => run(doAutoExile)}>Exilar planeta</button>
+      </details>
+      <details className="pref-danger">
+        <summary>Excluir planeta</summary>
+        <p>A exclusão apaga a conta e o planeta, incluindo naves, roids, recursos, pontuação e cargos. Para voltar, será preciso criar outra conta.</p>
+        <button disabled={pending} onClick={() => {setDelChecked(false); setDelOpen(true);}}>Revisar exclusão</button>
+      </details>
+    </>}
+    {delOpen && <dialog aria-labelledby="delete-title" ref={el => { if (el && !el.open) el.showModal(); }}
+      onCancel={e => { if (pending) e.preventDefault(); else setDelOpen(false); }}>
+      <strong id="delete-title">Excluir {view.planet.name} e sua conta?</strong>
+      <p>Você perderá permanentemente suas naves, roids, recursos, pontuação e cargos. Esta ação não pode ser desfeita.</p>
+      <label><input type="checkbox" checked={delChecked} disabled={pending} onChange={e => setDelChecked(e.target.checked)}/>Confirmo a exclusão definitiva.</label>
+      <div className="pref-buttons">
+        <button disabled={pending} onClick={() => setDelOpen(false)}>Cancelar</button>
+        <button className="pref-danger" disabled={!delChecked || pending} onClick={() => run(doDeletePlanet)}>Excluir planeta</button>
       </div>
-
-      {/* ===== Modo férias ===== */}
-      <div id="pref-6" className="panel">
-        <h2>Modo férias</h2>
-        <div className="cost">
-          Congela o planeta: <b>não produz recursos, não minera, não evolui tecnologias</b> e <b>não pode atacar, ser atacado, espionar nem sabotar</b>. Fica assim até você tirar das férias. Pra entrar, não pode haver ataque contra você nem frotas suas fora da base.
-        </div>
-        <div style={{ marginTop: 10 }}>
-          {view.planet.onVacation ? (
-            <>
-              <div style={{ color: "var(--accent)", fontWeight: 700, marginBottom: 8 }}>🏖️ Seu planeta está DE FÉRIAS (congelado).</div>
-              <button onClick={() => doVacation(false)}>▶️ Tirar das férias</button>
-            </>
-          ) : (
-            <button onClick={() => doVacation(true)}>🏖️ Entrar em modo férias</button>
-          )}
-        </div>
-      </div>
-
-      {/* ===== Zona de perigo: excluir planeta ===== */}
-      <div className="panel" style={{ borderColor: "var(--danger)" }}>
-        <h2 style={{ color: "var(--danger)" }}>☠️ Excluir planeta</h2>
-        <div className="cost">
-          Apaga o seu planeta <b>para sempre</b> neste round — naves, roids, recursos, pontuação e cargos somem e <b>você sai do jogo</b>. <b style={{ color: "var(--danger)" }}>Não dá pra desfazer.</b> Pra voltar, teria que criar uma conta nova.
-        </div>
-        <div style={{ marginTop: 10 }}>
-          <button className="btn-danger" onClick={() => { setDelChecked(false); setDelOpen(true); }}>☠️ excluir meu planeta de vez</button>
-        </div>
-      </div>
-
-      {/* Modal de confirmação: 1 checkbox + confirmar */}
-      {delOpen && (
-        <div
-          onClick={() => setDelOpen(false)}
-          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000, padding: 16 }}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="panel"
-            style={{ borderColor: "var(--danger)", maxWidth: 420, width: "100%" }}
-          >
-            <h2 style={{ color: "var(--danger)", marginTop: 0 }}>☠️ Excluir planeta</h2>
-            <div className="cost">
-              Isso apaga o seu planeta <b>para sempre</b> neste round — naves, roids, recursos, pontuação e cargos somem e <b>você sai do jogo</b>. <b style={{ color: "var(--danger)" }}>Não dá pra desfazer.</b>
-            </div>
-            <label style={{ display: "flex", gap: 8, alignItems: "center", margin: "14px 0", cursor: "pointer" }}>
-              <input type="checkbox" checked={delChecked} onChange={(e) => setDelChecked(e.target.checked)} />
-              <span>Tenho certeza que quero excluir meu planeta.</span>
-            </label>
-            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
-              <button onClick={() => setDelOpen(false)}>Cancelar</button>
-              <button className="btn-danger" disabled={!delChecked} onClick={doDeletePlanet}>Excluir planeta</button>
-            </div>
-          </div>
-        </div>
-      )}
-    </>
-  );
+    </dialog>}
+  </div>;
 }
