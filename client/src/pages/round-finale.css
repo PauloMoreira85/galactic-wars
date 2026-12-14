@@ -1,0 +1,50 @@
+.command-ui .finale-bar,.round-finale footer {
+  display:flex; align-items:center; gap:10px; flex-wrap:wrap; color:var(--deck-muted); font:13px/1.4 system-ui;
+}
+.command-ui .finale-bar { padding:10px 0; border-bottom:1px solid var(--deck-line); }
+.finale-bar strong { color:var(--deck-ink); }
+.finale-bar span,.round-finale footer span { margin-right:auto; }
+.command-ui .content .round-finale {
+  box-sizing:border-box; width:min(940px,94vw); max-height:90dvh; margin:auto; padding:0;
+  background:var(--deck-bg); border:1px solid var(--deck-line); border-radius:14px; color:var(--deck-ink);
+  font:14px/1.45 system-ui; font-variant-numeric:tabular-nums; overflow:auto; overscroll-behavior:contain;
+}
+.round-finale::backdrop { background:#020610de; }
+.command-ui .round-finale header {
+  padding:26px; color:white; background:linear-gradient(100deg,#070e19fa,#0c162780),url(/art/galaxies/deep-field.webp) center/cover;
+}
+.command-ui .round-finale header small { color:#f9d491; text-transform:uppercase; letter-spacing:.16em; }
+.command-ui .round-finale header h2 { color:white; font:700 clamp(24px,3vw,34px)/1.15 system-ui; margin:6px 0 10px; }
+.command-ui .round-finale header p { color:#d2e0ee; font-size:14px; }
+.command-ui .content :is(.round-finale,.finale-bar) button {
+  padding:8px 14px; margin:0; background:var(--deck-panel); color:var(--deck-ink); border:1px solid var(--deck-line);
+  border-radius:7px; font:600 13px system-ui; letter-spacing:normal; text-transform:none; text-shadow:none;
+}
+.command-ui .content .round-finale header button { float:right; font-size:21px; padding:4px 11px; }
+.command-ui .content .round-finale footer button:last-child { color:var(--deck-bg); background:var(--deck-accent); }
+.command-ui .content :is(.round-finale,.finale-bar) button:hover { border-color:var(--deck-accent); }
+.finale-body { padding:20px 24px; }
+.finale-personal,.finale-podiums { display:grid; gap:12px; overflow-wrap:anywhere; }
+.finale-personal { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.finale-personal strong { display:block; font-size:18px; }
+.finale-podiums { grid-template-columns:repeat(3,minmax(0,1fr)); margin-top:18px; }
+.finale-podiums section { padding:14px; border:1px solid var(--deck-line); border-radius:9px; background:var(--deck-panel); }
+.command-ui .round-finale h3 { margin:0 0 10px; font:650 15px system-ui; letter-spacing:normal; color:var(--deck-ink); }
+.finale-place { display:flex; gap:12px; border-top:1px solid var(--deck-line); padding:10px 0; }
+.finale-place:last-child { padding-bottom:0; }
+.finale-place b { flex:none; }
+.finale-place[data-place="1"] :is(b,strong) { color:var(--deck-gold); font-size:16px; }
+.finale-body small { display:block; color:var(--deck-muted); font-size:12px; }
+.finale-place span { font-size:13px; }
+.round-finale footer { margin-top:18px; }
+.round-finale footer span { flex:1 1 270px; }
+@media(max-width:760px) {
+  .command-ui .round-finale header,.finale-body { padding:14px; }
+  .finale-personal { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .finale-podiums { grid-template-columns:1fr; }
+  .finale-place>div { display:grid; flex:1; grid-template-columns:1fr auto; gap:2px 8px; }
+  .finale-place span { grid-area:1/2; }
+  .finale-place small { grid-column:1/-1; }
+  .round-finale footer span { flex-basis:100%; }
+  .round-finale footer button { flex:1; }
+}

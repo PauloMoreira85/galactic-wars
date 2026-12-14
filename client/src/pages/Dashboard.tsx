@@ -26,6 +26,7 @@ import { Noticias } from "./Noticias";
 import { Aliancas } from "./Aliancas";
 import { Ranking, Relacoes } from "./Ranking";
 import { Museu } from "./Museu";
+import { RoundFinale } from "./RoundFinale";
 import { Forum } from "./Forum";
 import { Chat } from "./Chat";
 import { Mensagens } from "./Mensagens";
@@ -107,7 +108,7 @@ function useCountdown(view: PlanetView | null) {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
-  if (!view?.game.lastTickAt) return null;
+  if (!view?.game.lastTickAt || view.game.roundEnded) return null;
   const last = new Date(view.game.lastTickAt).getTime();
   const next = last + view.game.tickIntervalSeconds * 1000;
   const remaining = Math.max(0, Math.floor((next - now) / 1000));
@@ -132,16 +133,19 @@ function useRoundStatus(view: PlanetView | null) {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
-  if (!view?.game.roundStartAt) return null;
+  if (!view) return null;
+  if (view.game.roundEnded) {
+    const next = Date.parse(view.game.nextRoundStartAt ?? "");
+    if (!Number.isFinite(next) || next <= now) return null;
+    const at = new Date(next).toLocaleTimeString("pt-BR", {hour:"2-digit",minute:"2-digit",timeZone:"America/Sao_Paulo"});
+    return {label:"Próximo round",time:fmtDur(Math.ceil((next-now)/1000)),at};
+  }
+  if (!view.game.roundStartAt) return null;
   const start = new Date(view.game.roundStartAt).getTime();
   const end = start + view.game.roundTicks * view.game.tickIntervalSeconds * 1000;
   if (now < start) return { label: "Começa em", time: fmtDur(Math.floor((start - now) / 1000)) };
   if (now < end) return { label: "Termina em", time: fmtDur(Math.floor((end - now) / 1000)) };
-  // Round encerrado: conta pro próximo início agendado (o servidor calcula —
-  // respeita 1 ou vários rounds por dia). `at` = horário absoluto HH:MM (Brasília).
-  const next = view.game.nextRoundStartAt ? new Date(view.game.nextRoundStartAt).getTime() : start + 24 * 3600 * 1000;
-  const at = new Date(next).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
-  return { label: "Próximo round", time: fmtDur(Math.floor((next - now) / 1000)), at, ended: true };
+  return null;
 }
 
 type Section = "planeta" | "missoes" | "galaxia" | "frotas" | "trafego" | "tecnologia" | "naves" | "recursos" | "combates" | "votacao" | "cargoCG" | "cargoME" | "cargoMG" | "cargoMD" | "economia" | "noticias" | "aliancas" | "ranking" | "associados" | "preferencias" | "forum" | "forumgalaxia" | "chat" | "chatGalaxia" | "chatAlianca" | "chatAtaque" | "mensagens" | "sabotagem" | "intel" | "enquetes" | "museu";
@@ -343,6 +347,11 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
   const [roidQty, setRoidQty] = useState<Record<string, number>>({}); // qtd de roids a iniciar por recurso
   const countdown = useCountdown(view);
   const roundStatus = useRoundStatus(view);
+  useEffect(()=>{
+    if(view && !view.game.roundEnded) {
+      try { sessionStorage.removeItem("gw-finale-"+view.planet.id); } catch { /* sessão privada */ }
+    }
+  },[view?.planet.id,view?.game.roundEnded]);
   const [pmTo, setPmTo] = useState(""); // coordenada pré-preenchida ao mandar msg pela Galáxia
   const [galaxyGoto, setGalaxyGoto] = useState(""); // coord p/ abrir direto ao clicar no ranking
 
@@ -794,11 +803,9 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
 
       {/* ===== Conteúdo ===== */}
       <main className={`content sec-${section}`}>
-        {game.roundEnded && (
-          <div className="panel round-ended">
-            🏆 <b>Round encerrado!</b>{ranking[0] && <> Campeão: <b>{ranking[0].username}</b> — {ranking[0].planet} (<CoordLink c={ranking[0].coords} />)</>}. As ações estão congeladas.{roundStatus ? <> Próximo round começa às <b>{(roundStatus as any).at}</b> (em <b>{roundStatus.time}</b>).</> : " Aguarde o próximo round."}
-          </div>
-        )}
+        {game.roundEnded && <RoundFinale game={game} planetId={planet.id} key={game.roundStartAt ?? planet.id}
+          next={roundStatus?.at ? {at:roundStatus.at,time:roundStatus.time} : undefined}
+          onMuseum={()=>go({key:"museu",label:TITLES.museu})}/>}
 
         {/* Cabeçalho de status no topo, como no print da época */}
         <div className="command-top">

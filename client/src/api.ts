@@ -249,6 +249,11 @@ export const api = {
   races: () => request<{ races: RaceInfo[] }>("/auth/races"),
 
   hall: () => request<{ rounds: HallRound[] }>("/auth/hall"),
+  roundResults: () => request<{
+    total:number;
+    personal:Pick<HallChampion,"position"|"planet"|"score"|"roids"> | null;
+    top:HallChampion[]; alliances:HallGroup[]; galaxies:HallGroup[];
+  }>("/game/round-results"),
 
   register: (body: {
     email: string;

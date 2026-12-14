@@ -39,6 +39,7 @@ import {
 } from "../game/tech.js";
 import { config } from "../config.js";
 import { nextScheduledStart } from "../game/tick.js";
+import { roundResults } from "../game/hall.js";
 import { clientIp, trackIp, isLinked, linkedUserIds, MULTI_BLOCK_MSG } from "../game/ipguard.js";
 import bcrypt from "bcryptjs";
 
@@ -306,10 +307,22 @@ async function planetView(userId: string) {
       tickNumber: tick, lastTickAt: state?.lastTickAt ?? null, tickIntervalSeconds: config.tickIntervalSeconds,
       roundTicks: config.roundTicks, roundEnded: tick >= config.roundTicks,
       roundStartAt: state?.roundStartAt ?? null,
-      nextRoundStartAt: roundStartMs != null ? new Date(nextScheduledStart(roundStartMs)) : null,
+      nextRoundStartAt: config.dailySchedule && roundStartMs != null ? new Date(nextScheduledStart(roundStartMs)) : null,
     },
   };
 }
+
+gameRouter.get("/round-results", async (req: AuthedRequest, res, next) => {
+  try {
+    const results = await prisma.$transaction(async tx => {
+      const state = await tx.gameState.findUnique({where:{id:1}});
+      if (!state || state.tickNumber < config.roundTicks) return null;
+      return roundResults(tx, req.userId);
+    }, TX_OPTS);
+    if (!results) return res.status(409).json({error:"O round não está encerrado."});
+    res.set("Cache-Control","private, no-store").json(results);
+  } catch (error) { next(error); }
+});
 
 gameRouter.get("/me", async (req: AuthedRequest, res) => {
   // Acumula o TEMPO ONLINE: soma o intervalo desde o último ping, se for curto
