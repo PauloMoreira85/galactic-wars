@@ -1,0 +1,73 @@
+.round-opening {
+  width:100%; min-height:100dvh; padding:0 max(20px,calc((100vw - 1120px)/2)) 28px;
+  background:linear-gradient(120deg,#030914ab,#080e19f0),url(/art/galaxies/deep-field.webp) center/cover;
+  color:#f4f6fb; font:14px/1.5 system-ui; overflow-wrap:anywhere;
+}
+.round-opening,.round-opening * { box-sizing:border-box; }
+.round-opening>header { display:flex; align-items:center; gap:18px; padding:18px 0; border-bottom:1px solid #ffffff25; }
+.round-opening>header strong { text-transform:uppercase; letter-spacing:.14em; }
+.round-opening>header span { color:#c1cbd8; }
+.round-opening>header span:last-of-type { margin-left:auto; font-variant-numeric:tabular-nums; }
+.round-opening header b,.opening-portrait span,.race-deck section>small { color:#ffd190; }
+.round-opening button:not(.trailer-close) {
+  margin:0; padding:8px 14px; border:1px solid #465468; border-radius:6px; background:#0b1625;
+  color:#e3eaf5; font:600 13px system-ui; box-shadow:none; text-transform:none; letter-spacing:normal;
+}
+.round-opening button:enabled:hover { border-color:#ffd190; }
+.round-opening button:disabled { opacity:.65; }
+.round-opening>p { margin:40px 0; color:#f4f6fb; }
+.race-deck {
+  display:grid; grid-template-columns:39% minmax(0,1fr); margin:clamp(18px,4vh,44px) 0;
+  background:#0a121ff0; border:1px solid #334055; border-radius:14px; overflow:hidden;
+}
+.opening-portrait { position:relative; display:grid; align-items:end; background:#0c1726; }
+.opening-portrait>img { position:absolute; width:100%; height:100%; object-fit:cover; object-position:center 30%; }
+.opening-portrait>div { position:relative; display:grid; gap:3px; padding:110px 26px 26px; background:linear-gradient(transparent,#040a13f5); }
+.opening-portrait strong { font-size:clamp(26px,3vw,40px); line-height:1.1; }
+.race-deck section { padding:clamp(20px,3vw,40px); }
+.race-deck section>small { font:600 12px system-ui; letter-spacing:.07em; }
+.round-opening .race-deck h1 { margin:6px 0 20px; color:#fff; font:700 clamp(24px,2.5vw,32px)/1.2 system-ui; text-transform:none; letter-spacing:-.025em; }
+.race-options { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; }
+.round-opening .race-options button { display:grid; justify-items:center; gap:5px; min-width:0; padding:10px 1px; font-size:12px; white-space:normal; }
+.round-opening .race-options button[aria-pressed=true] { border-color:#ffd190; color:#ffd190; background:#30281f; }
+.race-options img { width:44px; height:44px; object-fit:contain; }
+.race-profile { margin:20px 0 14px; padding-bottom:14px; border-bottom:1px solid #ffffff26; }
+.race-traits { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:14px; }
+.race-traits strong { color:#99dfcb; }
+.race-traits>div+div strong { color:#ffbc9c; }
+.race-traits ul { margin:6px 0; padding-left:16px; font-size:13px; color:#d1dae5; }
+.race-traits li+li { margin-top:4px; }
+.race-profile>.trailer-btn { float:right; }
+.race-profile details { min-height:36px; }
+.race-profile summary { padding:8px 0; cursor:pointer; color:#cfdae8; font-size:13px; }
+.round-opening .race-deck p { margin:10px 0; color:#aabbd0; font:13px/1.5 system-ui; }
+.round-opening .race-deck [role=alert] { color:#ffb09e; }
+.round-opening button.race-confirm { background:#ffcb83; color:#121723; border:0; width:100%; padding:13px; font-size:15px; }
+.round-opening button.race-confirm:hover { background:#ffda9c; }
+.round-briefing { margin:0 0 14px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; padding:12px 16px;
+  border:1px solid var(--deck-line); border-radius:9px; background:var(--deck-panel); font:14px/1.45 system-ui; }
+.round-briefing>div { flex:1 1 285px; overflow-wrap:anywhere; }
+.round-briefing strong { margin-right:14px; }
+.round-briefing span { color:var(--deck-gold); font-variant-numeric:tabular-nums; }
+.command-ui .round-briefing p { margin:4px 0 0; font-size:13px; color:var(--deck-muted); }
+.command-ui .content .round-briefing :is(button,a) { margin:0; padding:9px; font:600 13px system-ui;
+  background:var(--deck-bg); color:var(--deck-accent); border:1px solid var(--deck-line); border-radius:6px; }
+.command-ui .content .round-briefing button:last-child { border:0; background:none; font-size:17px; margin-left:auto; }
+@media(max-width:800px) {
+  .round-opening { padding:0 12px 24px; }
+  .round-opening>header { gap:9px; padding:10px 0; font-size:12px; }
+  .round-opening>header span:first-of-type { display:none; }
+  .round-opening>header strong { letter-spacing:.05em; }
+  .round-opening>header button { padding:7px 9px; }
+  .race-deck { grid-template-columns:minmax(0,1fr); margin-top:12px; }
+  .opening-portrait { min-height:clamp(170px,45vw,225px); }
+  .opening-portrait>img { object-position:center top; }
+  .opening-portrait>div { padding:64px 14px 12px; font-size:13px; }
+  .race-deck section { padding:15px; }
+  .race-options { gap:3px; }
+  .round-opening .race-options button { font-size:clamp(10px,2.7vw,12px); padding:7px 0; }
+  .race-options img { width:32px; height:32px; }
+  .race-traits { gap:10px; }
+  .race-traits ul { padding-left:13px; font-size:12px; }
+  .round-briefing { padding:10px; gap:6px; }
+}

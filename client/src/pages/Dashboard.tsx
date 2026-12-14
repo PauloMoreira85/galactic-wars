@@ -34,7 +34,7 @@ import { Sabotagem } from "./Sabotagem";
 import { Inteligencia } from "./Inteligencia";
 import { Preferencias } from "./Preferencias";
 import { DisplayContext, useDisplaySettings } from "./DisplaySettings";
-import { RaceChoiceScreen } from "../components/RaceChoiceScreen";
+import { RaceChoiceScreen, RoundBriefing } from "../components/RaceChoiceScreen";
 import { AdBanner } from "../components/AdBanner";
 import { ShipIcon } from "../components/ShipIcon";
 import { ShipTimeline } from "../components/ShipTimeline";
@@ -108,7 +108,7 @@ function useCountdown(view: PlanetView | null) {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
-  if (!view?.game.lastTickAt || view.game.roundEnded) return null;
+  if (!view?.game.lastTickAt || view.game.roundEnded || Date.parse(view.game.roundStartAt ?? "")>now) return null;
   const last = new Date(view.game.lastTickAt).getTime();
   const next = last + view.game.tickIntervalSeconds * 1000;
   const remaining = Math.max(0, Math.floor((next - now) / 1000));
@@ -143,7 +143,7 @@ function useRoundStatus(view: PlanetView | null) {
   if (!view.game.roundStartAt) return null;
   const start = new Date(view.game.roundStartAt).getTime();
   const end = start + view.game.roundTicks * view.game.tickIntervalSeconds * 1000;
-  if (now < start) return { label: "Começa em", time: fmtDur(Math.floor((start - now) / 1000)) };
+  if (now < start) return { label: "Começa em", time: fmtDur(Math.ceil((start - now) / 1000)) };
   if (now < end) return { label: "Termina em", time: fmtDur(Math.floor((end - now) / 1000)) };
   return null;
 }
@@ -245,6 +245,8 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
   const [qty, setQty] = useState<Record<string, number>>({});
   const [shipBusy, setShipBusy] = useState<string | null>(null);
   const [section, setSection] = useState<Section>("planeta");
+  const [briefing,setBriefing] = useState<string|null>(null);
+  const raceRevision = useRef(0);
   const [guide, setGuide] = useState<{section:MenuItem["key"]; target:string}>();
   const guideTarget = guide?.section === section ? guide.target : undefined;
   const miningGoal = guideTarget === "roids15" ? 15 : guideTarget === "roids" ? 11 : 0;
@@ -390,7 +392,9 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
       // se qualquer um falhar, NÃO pode travar o jogo em "Carregando o universo..."
       // (bug: Promise.all([me, ranking]) — se o ranking desse 500, o view ficava null
       // pra sempre). Cada secundário tem seu próprio try isolado.
+      const revision = raceRevision.current;
       const v = await api.me();
+      if (revision !== raceRevision.current) return;
       setView(v);
       setLoadError("");
       setNewsUnread(v.newsUnread ?? 0);
@@ -564,7 +568,17 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
   }
 
   // Início de round: tela obrigatória de escolha de raça (bloqueia o jogo).
-  if (view.mustChooseRace) return <RaceChoiceScreen view={view} onChosen={refresh} onLogout={onLogout} />;
+  if (view.mustChooseRace) return <RaceChoiceScreen key={view.game.roundStartAt} view={view}
+    status={roundStatus} onLogout={onLogout} onChosen={next=>{
+      raceRevision.current++;
+      setView(next);
+      setRadar(null);
+      setStandings(undefined);
+      setGuide(undefined);
+      setBriefing(next.game.roundStartAt);
+      go({key:"planeta",label:TITLES.planeta});
+      void refresh();
+    }}/>;
 
   const { planet, game } = view;
   const guideActions = {
@@ -928,6 +942,14 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
 
         {section === "planeta" && (
           <>
+            {!welcome && !game.roundEnded && briefing && briefing===game.roundStartAt &&
+              <RoundBriefing view={view} status={roundStatus} groupUrl={WHATSAPP_GROUP_URL}
+                onDismiss={()=>setBriefing(null)}
+                onOpen={()=>{
+                  setBriefing(null);
+                  const key=IS_RUR?"tecnologia":"missoes";
+                  go({key,label:TITLES[key]});
+                }}/>}
             {view.sabotageEffects && view.sabotageEffects.length > 0 && (
               <div className="panel" style={{ borderColor: "var(--danger)", background: "rgba(255,80,80,0.06)" }}>
                 <h2 style={{ color: "var(--danger)" }}>💥 Sabotagens em vigor</h2>

@@ -1,73 +1,108 @@
 import { useEffect, useState } from "react";
-import { api, clearToken, type PlanetView, type RaceInfo } from "../api";
+import { api, IS_RUR, type PlanetView, type RaceInfo } from "../api";
 import { AdBanner } from "./AdBanner";
 import { TrailerButton } from "./TrailerButton";
+import "./round-opening.css";
 
-// Tela OBRIGATÓRIA de escolha de raça no início de cada round (ciclo diário).
-// Bloqueia o jogo até o player escolher. Pode escolher a mesma raça de novo.
-export function RaceChoiceScreen({ view, onChosen, onLogout }: {
-  view: PlanetView;
-  onChosen: () => void;
-  onLogout: () => void;
+type Timing = {label:string;time:string} | null;
+
+function RoundClock({game,status}:{game:PlanetView["game"];status:Timing}) {
+  if(game.roundEnded) return <span>Round encerrado{status && " · Próximo em "+status.time}</span>;
+  if(status?.label==="Começa em") return <span>Início em <b>{status.time}</b></span>;
+  return <span>Tick #{game.tickNumber} de {game.roundTicks}</span>;
+}
+
+export function RaceChoiceScreen({view,status,onChosen,onLogout}:{
+  view:PlanetView;
+  status:Timing;
+  onChosen:(next:PlanetView)=>void;
+  onLogout:()=>void;
 }) {
-  const [races, setRaces] = useState<RaceInfo[]>([]);
-  const [sel, setSel] = useState<string>(view.race.key);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
+  const [races,setRaces]=useState<RaceInfo[]>([]);
+  const [key,select]=useState(view.race.key);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const [failed,setFailed]=useState(false);
+  const [attempt,retry]=useState(0);
+  const current=races.find(r=>r.key===key) ?? races[0];
 
-  useEffect(() => {
-    api.races().then((r) => setRaces(r.races)).catch(() => {});
-  }, []);
+  useEffect(()=>{
+    let active=true;
+    api.races().then(({races})=>{
+      if(!races?.length) throw new Error();
+      if(active) setRaces(races);
+    }).catch(()=>{if(active)setFailed(true);});
+    return ()=>{active=false;};
+  },[attempt]);
 
-  async function confirm() {
-    setErr(""); setBusy(true);
-    try {
-      await api.changeRace(sel);
-      onChosen(); // recarrega a view → mustChooseRace vira false → entra no jogo
-    } catch (e: any) { setErr(e.message ?? "Falha ao escolher a raça"); }
-    finally { setBusy(false); }
+  async function confirm(){
+    if(!current || busy || view.game.roundEnded) return;
+    setBusy(true);
+    setError("");
+    try { onChosen(await api.changeRace(current.key)); }
+    catch(e){setError(e instanceof Error ? e.message : "Não foi possível confirmar. Tente novamente.");}
+    finally {setBusy(false);}
   }
 
-  const selName = races.find((r) => r.key === sel)?.name ?? sel;
-
-  return (
-    <div className="app" style={{ display: "block", padding: 24, maxWidth: 1100, margin: "0 auto" }}>
-      <div className="panel">
-        <h2 style={{ marginTop: 0 }}>🧬 Novo round — escolha sua raça</h2>
-        <div className="cost" style={{ marginBottom: 14 }}>
-          Começou um novo round! Escolha a raça que vai comandar hoje. Pode ser a mesma do round anterior.
-          Seu planeta começa do zero com a raça escolhida. <b>Você não joga até escolher.</b>
+  return <main className="round-opening">
+    <header>
+      <strong>Galactic War</strong>
+      <span>{IS_RUR?"Partida rápida":"Modo clássico"}</span>
+      <RoundClock game={view.game} status={status}/>
+      <button onClick={onLogout} disabled={busy}>Sair</button>
+    </header>
+    {view.game.roundEnded ? <p role="status">A escolha de raça será liberada na abertura do próximo round.</p> :
+      failed ? <p role="alert">Não foi possível carregar as raças. <button onClick={()=>{setFailed(false);retry(n=>n+1);}}>Tentar novamente</button></p> :
+      !current ? <p role="status">Carregando raças…</p> :
+      <div className="race-deck">
+        <div className="opening-portrait">
+          <img key={current.key} src={"/art/ui/orbital/race-portraits/"+current.key+".webp"} alt=""
+            onError={e=>{e.currentTarget.hidden=true;}}/>
+          <div aria-live="polite">
+            <strong>{current.name}</strong>
+            <span>{current.tagline}</span>
+          </div>
         </div>
-        <div className="race-grid">
-          {races.map((r) => (
-            <button
-              type="button"
-              key={r.key}
-              className={`race-card ${sel === r.key ? "selected" : ""}`}
-              onClick={() => setSel(r.key)}
-            >
-              <div className="race-name">{r.name}</div>
-              <div className="race-tagline">{r.tagline}</div>
-              <div className="race-lore">{r.lore}</div>
-              {(r.strengths?.length || r.weaknesses?.length) ? (
-                <div style={{ marginTop: 8, fontSize: 12, lineHeight: 1.5 }}>
-                  {(r.strengths ?? []).map((s, k) => <div key={`s${k}`} style={{ color: "var(--carbonum)" }}>+ {s}</div>)}
-                  {(r.weaknesses ?? []).map((s, k) => <div key={`w${k}`} style={{ color: "var(--plutonium)" }}>− {s}</div>)}
-                </div>
-              ) : null}
-              <TrailerButton raceKey={r.key} />
-            </button>
-          ))}
-        </div>
-        {err && <div className="error" style={{ marginTop: 12 }}>{err}</div>}
-        <div style={{ marginTop: 16, display: "flex", gap: 12, alignItems: "center" }}>
-          <button disabled={busy || !sel} onClick={confirm} style={{ fontSize: 16, padding: "10px 22px" }}>
-            {busy ? "Confirmando…" : `🚀 Comandar ${selName}`}
+        <section>
+          <small>{view.commander} · {view.planet.name}</small>
+          <h1>Escolha sua raça</h1>
+          <div className="race-options" role="group" aria-label="Raças">
+            {races.map(r=><button key={r.key} aria-pressed={current.key===r.key}
+              disabled={busy} onClick={()=>{select(r.key);setError("");}}>
+              <img src={"/art/races/"+r.key+".png"} alt=""/>{r.name}
+            </button>)}
+          </div>
+          <div className="race-profile" key={current.key}>
+            <div className="race-traits">
+              {[current.strengths,current.weaknesses].map((traits,i)=>!!traits?.length && <div key={i}>
+                <strong>{i?"Limitações":"Vantagens"}</strong>
+                <ul>{traits.map((trait,j)=><li key={j}>{trait}</li>)}</ul>
+              </div>)}
+            </div>
+            <TrailerButton raceKey={current.key} label="▶ Ver trailer"/>
+            <details><summary>História de {current.name}</summary><p>{current.lore}</p></details>
+          </div>
+          <p>{IS_RUR?"Você começa com recursos e tecnologias avançadas.":"Seu planeta começa com os recursos iniciais do round."} Confirmar reinicia o progresso do planeta.</p>
+          {error && <p role="alert">{error}</p>}
+          <button className="race-confirm" onClick={confirm} disabled={busy}>
+            {busy?"Confirmando…":"Comandar "+current.name+" →"}
           </button>
-          <button type="button" className="link" onClick={() => { clearToken(); onLogout(); }}>sair</button>
-        </div>
-      </div>
-      <AdBanner variant="strip" placement="round" />
+        </section>
+      </div>}
+    <AdBanner variant="strip" placement="round"/>
+  </main>;
+}
+
+export function RoundBriefing({view,status,onOpen,onDismiss,groupUrl}:{
+  view:PlanetView;status:Timing;onOpen:()=>void;onDismiss:()=>void;groupUrl:string;
+}){
+  return <section className="round-briefing" aria-label="Preparação do round">
+    <div><strong>{view.planet.name} · {view.planet.coords}</strong>
+      <RoundClock game={view.game} status={status}/>
+      <p>{IS_RUR?"Confira as tecnologias disponíveis e prepare sua primeira frota.":"Siga as missões para desenvolver a produção do seu planeta."}</p>
     </div>
-  );
+    <button onClick={onOpen}>{IS_RUR?"Ver tecnologias":"Ver missões"}</button>
+    <a href={groupUrl} target="_blank" rel="noopener noreferrer">WhatsApp do GW ↗</a>
+    <button onClick={onDismiss} aria-label="Fechar preparação">×</button>
+  </section>;
 }
