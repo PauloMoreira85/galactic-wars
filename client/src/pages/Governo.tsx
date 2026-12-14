@@ -1,3 +1,4 @@
+import "./economia.css";
 import "./diplomacia.css";
 import { useEffect, useState } from "react";
 import { api, REFRESH_MS, type GovView, type MgPlanet, type WarInfoPlanet, type WarMove } from "../api";
@@ -298,122 +299,135 @@ export function CargoCG() {
 // 💰 MINISTRO DA ECONOMIA (ME) — imposto, taxa/trava do mercado e doar
 // do fundo aos planetas (com teto por janela visível).
 // ===================================================================
+const fundKeys = ["metalium", "carbonum", "plutonium"] as const;
+const fundLabels = { metalium: "Metalium", carbonum: "Carbonum", plutonium: "Plutonium" };
+
+function RateSelect({label, value, change}: {label: string; value: number; change: (rate: number) => void}) {
+  return <label>{label}
+    <select value={value} onChange={e => change(Number(e.target.value))}>
+      {Array.from({length: 26}, (_, rate) => <option key={rate} value={rate}>{rate}%</option>)}
+    </select>
+  </label>;
+}
+
 export function CargoME() {
-  const { gov, error, okMsg, act } = useGov();
+  const { gov, error, okMsg, act, reload, setError } = useGov();
+  const [busy, setBusy] = useState(false);
   const [taxInput, setTaxInput] = useState<number | null>(null);
   const [feeInput, setFeeInput] = useState<number | null>(null);
   const [perMode, setPerMode] = useState<boolean | null>(null);
-  const [perTax, setPerTax] = useState<{ metalium: number; carbonum: number; plutonium: number } | null>(null);
+  const [perTax, setPerTax] = useState<GovView["taxPerResource"] | null>(null);
   const [donTo, setDonTo] = useState("");
-  const [don, setDon] = useState({ metalium: 0, carbonum: 0, plutonium: 0 });
+  const empty = { metalium: 0, carbonum: 0, plutonium: 0 };
+  const [don, setDon] = useState(empty);
 
-  if (!gov) return LOADING;
-  if (!gov.iAmME) return <div className="panel"><div className="roid-count">Você não é o Ministro da Economia. (Este menu só aparece pra quem ocupa o cargo.)</div></div>;
+  if (!gov) return error ? <div role="alert">{error} <button onClick={() => { setError(""); reload(); }}>Tentar novamente</button></div> : LOADING;
+  if (!gov.iAmME) return <p>Acesso reservado ao Ministro da Economia.</p>;
   const tax = taxInput ?? gov.taxRate;
   const fee = feeInput ?? gov.marketFee;
   const perRes = perMode ?? (gov.taxMode === "perResource");
   const per = perTax ?? gov.taxPerResource;
-  const clamp25 = (v: number) => Math.max(0, Math.min(25, Math.floor(Number(v) || 0)));
-  const sel = gov.members.find((m) => m.id === donTo);
+  const changed = perRes !== (gov.taxMode === "perResource") ||
+    (perRes ? fundKeys.some(k => per[k] !== gov.taxPerResource[k]) : tax !== gov.taxRate);
+  const sel = gov.members.find(m => m.id === donTo);
+  const limit = sel?.donation;
+  const total = don.metalium + don.carbonum + don.plutonium;
+  const exceeded = fundKeys.find(k => don[k] > gov.fund[k]);
+  const warning = exceeded ? "Saldo insuficiente de " + fundLabels[exceeded] + "." :
+    limit && total > limit.canReceive ? "O total ultrapassa o limite em " + fmt(total - limit.canReceive) + "." : "";
 
-  return (
-    <>
-      <div className="panel">
-        <h2>💰 Ministro da Economia</h2>
-        <div className="roid-row">
-          <div>Imposto do sistema (% da produção → fundo)</div>
-          <div style={{ display: "flex", gap: 10, fontSize: 12 }}>
-            <label style={{ display: "flex", gap: 4, alignItems: "center", cursor: "pointer" }}>
-              <input type="radio" checked={!perRes} onChange={() => setPerMode(false)} style={{ margin: 0 }} /> alíquota única
-            </label>
-            <label style={{ display: "flex", gap: 4, alignItems: "center", cursor: "pointer" }}>
-              <input type="radio" checked={perRes} onChange={() => setPerMode(true)} style={{ margin: 0 }} /> uma por recurso
-            </label>
-          </div>
-        </div>
-        {!perRes ? (
-          <div className="roid-row">
-            <div>Mesma alíquota pros 3 recursos</div>
-            <div style={{ display: "flex", gap: 6 }}>
-              <input type="number" min={0} max={25} value={tax} onChange={(e) => setTaxInput(clamp25(Number(e.target.value)))} style={{ width: 70, margin: 0, padding: "4px 6px" }} />
-              <button onClick={() => act(() => api.govTax(tax))}>aplicar</button>
-            </div>
-          </div>
-        ) : (
-          <div className="roid-row">
-            <div>Alíquota por recurso (%)</div>
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-              <label style={{ display: "flex", gap: 3, alignItems: "center", fontSize: 12 }}>
-                <span style={{ color: "var(--metalium)" }}>M</span>
-                <input type="number" min={0} max={25} value={per.metalium} onChange={(e) => setPerTax({ ...per, metalium: clamp25(Number(e.target.value)) })} style={{ width: 56, margin: 0, padding: "4px 6px" }} />
-              </label>
-              <label style={{ display: "flex", gap: 3, alignItems: "center", fontSize: 12 }}>
-                <span style={{ color: "var(--carbonum)" }}>C</span>
-                <input type="number" min={0} max={25} value={per.carbonum} onChange={(e) => setPerTax({ ...per, carbonum: clamp25(Number(e.target.value)) })} style={{ width: 56, margin: 0, padding: "4px 6px" }} />
-              </label>
-              <label style={{ display: "flex", gap: 3, alignItems: "center", fontSize: 12 }}>
-                <span style={{ color: "var(--plutonium)" }}>P</span>
-                <input type="number" min={0} max={25} value={per.plutonium} onChange={(e) => setPerTax({ ...per, plutonium: clamp25(Number(e.target.value)) })} style={{ width: 56, margin: 0, padding: "4px 6px" }} />
-              </label>
-              <button onClick={() => act(() => api.govTaxPerResource(per))}>aplicar</button>
-            </div>
-          </div>
-        )}
-        <div className="roid-row">
-          <div>Taxa do mercado (% que fica no fundo nas trocas)</div>
-          <div style={{ display: "flex", gap: 6 }}>
-            <input type="number" min={0} max={25} value={fee} onChange={(e) => setFeeInput(Math.max(0, Math.min(25, Math.floor(Number(e.target.value) || 0))))} style={{ width: 70, margin: 0, padding: "4px 6px" }} />
-            <button onClick={() => act(() => api.govMarketFee(fee))}>aplicar</button>
-          </div>
-        </div>
-        <div className="roid-row">
-          <div>Mercado do sistema: <b style={{ color: gov.marketLocked ? "#ff6b6b" : "#37e07a" }}>{gov.marketLocked ? "🔒 trancado" : "🔓 aberto"}</b></div>
-          <button onClick={() => act(() => api.govMarketLock(!gov.marketLocked))}>{gov.marketLocked ? "destrancar" : "trancar"}</button>
-        </div>
+  async function save(fn: () => Promise<GovView>, message: string) {
+    if (busy) return;
+    setBusy(true);
+    await act(fn, message);
+    setBusy(false);
+  }
+
+  return <div className="treasury">
+    <section>
+      <h3>Fundo do sistema</h3>
+      <div className="fund-balances">
+        {fundKeys.map(k => <div key={k}>
+          <span style={{color: "var(--" + k + ")"}}>{fundLabels[k]}</span>
+          <strong>{fmt(gov.fund[k])}</strong>
+          <small>Imposto atual · {gov.taxPerResource[k]}%</small>
+        </div>)}
       </div>
-
-      <div className="panel">
-        <h2>💰 Doar do fundo aos planetas</h2>
-        <div className="cost">
-          Cada planeta pode <b>receber até 50% do fundo por janela</b> (somando as doações, livre entre M/C/P). Quando a janela passa, pode receber mais 50%.
-          <div style={{ marginTop: 4, fontSize: 12 }}>
-            Fundo: <b>{fmt(gov.fund.metalium)}</b> M · <b>{fmt(gov.fund.carbonum)}</b> C · <b>{fmt(gov.fund.plutonium)}</b> P
-          </div>
-          {sel?.donation && (
-            <div style={{ marginTop: 6, fontSize: 12 }}>
-              <b>{sel.name}</b> nesta janela: recebeu <b style={{ color: "var(--carbonum)" }}>{fmt(sel.donation.recv)}</b> de <b>{fmt(sel.donation.cap)}</b> ·
-              {" "}pode receber mais <b style={{ color: "#3aa0ff" }}>{fmt(sel.donation.canReceive)}</b>
-              {sel.donation.resetIn > 0 && <span className="roid-count"> (janela zera em {sel.donation.resetIn}t)</span>}
-            </div>
-          )}
-        </div>
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", marginTop: 6 }}>
-          <select value={donTo} onChange={(e) => setDonTo(e.target.value)} style={{ background: "var(--inset-strong)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6, padding: "4px 8px" }}>
-            <option value="">planeta...</option>
-            {gov.members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+      <h3>Doar a um planeta</h3>
+      <p>Cada planeta pode receber até 50% do saldo atual do fundo por janela, somando os três recursos.</p>
+      <form onSubmit={e => {
+        e.preventDefault();
+        if (!sel || warning || !total) return;
+        const amounts = fundKeys.filter(k => don[k]).map(k => fmt(don[k]) + " " + fundLabels[k]).join(" · ");
+        if (!window.confirm("Doar " + amounts + " para " + sel.name + " (" + sel.coords + ")?")) return;
+        save(async () => {
+          const result = await api.govDonate(sel.id, don.metalium, don.carbonum, don.plutonium);
+          setDon(empty);
+          return result;
+        }, "Doação enviada a " + sel.name + " · " + amounts);
+      }}>
+        <label>Planeta
+          <select required disabled={busy} value={sel?.id ?? ""} onChange={e => { setDonTo(e.target.value); setDon(empty); }}>
+            <option value="">Escolha o destino</option>
+            {gov.members.map(m => <option key={m.id} value={m.id}>{m.coords} · {m.name}</option>)}
           </select>
-          <input type="number" min={0} placeholder="M" value={don.metalium || ""} onChange={(e) => setDon({ ...don, metalium: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} style={{ width: 80, margin: 0, padding: "4px 6px" }} />
-          <input type="number" min={0} placeholder="C" value={don.carbonum || ""} onChange={(e) => setDon({ ...don, carbonum: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} style={{ width: 80, margin: 0, padding: "4px 6px" }} />
-          <input type="number" min={0} placeholder="P" value={don.plutonium || ""} onChange={(e) => setDon({ ...don, plutonium: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} style={{ width: 80, margin: 0, padding: "4px 6px" }} />
-          <button disabled={!donTo} onClick={() => {
-            const alvo = gov.members.find((m) => m.id === donTo)?.name ?? "planeta";
-            const partes = [
-              don.metalium ? `${fmt(don.metalium)} M` : "",
-              don.carbonum ? `${fmt(don.carbonum)} C` : "",
-              don.plutonium ? `${fmt(don.plutonium)} P` : "",
-            ].filter(Boolean).join(" · ");
-            act(async () => {
-              const r = await api.govDonate(donTo, don.metalium, don.carbonum, don.plutonium);
-              setDon({ metalium: 0, carbonum: 0, plutonium: 0 });
-              return r;
-            }, `✅ Doação enviada a ${alvo}: ${partes || "0"}.`);
-          }}>doar</button>
+        </label>
+        {limit && <div className="fund-limit">
+          <span>Recebeu {fmt(limit.recv)} de {fmt(limit.cap)}</span>
+          <b>Pode receber mais {fmt(limit.canReceive)}</b>
+          {limit.resetIn > 0 && <span>Renova em {limit.resetIn}t</span>}
+        </div>}
+        <div className="fund-fields">
+          {fundKeys.map(k => <label key={k}>{fundLabels[k]}
+            <input type="number" inputMode="numeric" min={0} max={gov.fund[k]} placeholder="0"
+              disabled={!sel || busy} value={don[k] || ""} onChange={e => setDon({...don, [k]: Math.max(0, Math.floor(Number(e.target.value) || 0))})}/>
+          </label>)}
         </div>
-      </div>
-      {okMsg && <div className="success">{okMsg}</div>}
-      {error && <div className="error">{error}</div>}
-    </>
-  );
+        {warning && <p role="alert">{warning}</p>}
+        <footer><span>Total · <b>{fmt(total)}</b></span>
+          <button disabled={busy || !sel || !total || !!warning}>Doar recursos</button>
+        </footer>
+      </form>
+    </section>
+    <div className="fund-settings">
+      <section>
+        <h3>Imposto sobre a produção</h3>
+        <p>A parcela recolhida a cada tick vai para o fundo.</p>
+        <div className="fund-mode">
+          <button disabled={busy} aria-pressed={!perRes} onClick={() => setPerMode(false)}>Alíquota única</button>
+          <button disabled={busy} aria-pressed={perRes} onClick={() => setPerMode(true)}>Por recurso</button>
+        </div>
+        <div className="fund-fields">
+          {perRes ? fundKeys.map(k => <RateSelect key={k} label={fundLabels[k]} value={per[k]}
+            change={rate => setPerTax({...per, [k]: rate})}/>) :
+            <RateSelect label="Todos os recursos" value={tax} change={setTaxInput}/>}
+        </div>
+        <button disabled={busy || !changed} onClick={() => save(async () => {
+          const result = await (perRes ? api.govTaxPerResource(per) : api.govTax(tax));
+          setPerMode(null); setPerTax(null); setTaxInput(null);
+          return result;
+        }, "Imposto atualizado.")}>Aplicar imposto</button>
+      </section>
+      <section>
+        <h3>Mercado do sistema</h3>
+        <p>O fundo recebe {gov.marketFee}% das trocas.</p>
+        <div className="fund-fields">
+          <RateSelect label="Taxa do mercado" value={fee} change={setFeeInput}/>
+          <button disabled={busy || fee === gov.marketFee} onClick={() => save(async () => {
+            const result = await api.govMarketFee(fee);
+            setFeeInput(null);
+            return result;
+          }, "Taxa do mercado atualizada.")}>Aplicar taxa</button>
+        </div>
+        <footer>
+          <b>{gov.marketLocked ? "Trancado" : "Aberto"}</b>
+          <button disabled={busy} onClick={() => save(() => api.govMarketLock(!gov.marketLocked),
+            gov.marketLocked ? "Mercado aberto." : "Mercado trancado.")}>{gov.marketLocked ? "Destrancar" : "Trancar"}</button>
+        </footer>
+      </section>
+    </div>
+    {error ? <p role="alert">{error}</p> : okMsg && <p role="status">{okMsg}</p>}
+  </div>;
 }
 
 // ===================================================================

@@ -1,0 +1,36 @@
+.command-ui .content .treasury {
+  display:grid; grid-template-columns:minmax(0,1.35fr) minmax(340px,1fr);
+  gap:14px; font:13px/1.45 system-ui,sans-serif; color:var(--deck-ink);
+  font-variant-numeric:tabular-nums;
+}
+.treasury .fund-settings { display:grid; gap:14px; min-width:0; }
+.command-ui .treasury section { padding:16px; min-width:0; background:var(--deck-panel); border:1px solid var(--deck-line); border-radius:9px; }
+.command-ui .treasury section h3 { margin:0 0 6px; font:600 15px system-ui; color:var(--deck-ink); letter-spacing:normal; text-transform:none; }
+.command-ui .treasury p,.treasury small { margin:0 0 12px; color:var(--deck-muted); font:12px/1.45 system-ui; }
+.treasury .fund-balances { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin:14px 0 22px; }
+.fund-balances div { background:var(--deck-bg); border-radius:6px; padding:10px; }
+.fund-balances strong { font-size:clamp(14px,1.45vw,20px); display:block; overflow-wrap:anywhere; }
+.treasury :is(.fund-mode,.fund-fields,.fund-limit,footer) { display:flex; gap:8px; align-items:end; flex-wrap:wrap; margin:12px 0; }
+.treasury .fund-limit,.treasury footer { justify-content:space-between; align-items:center; color:var(--deck-muted); font-size:12px; }
+.command-ui .content .treasury footer { margin:14px 0 0; padding:12px 0 0; border-top:1px solid var(--deck-line); background:none; }
+.treasury b,.command-ui .treasury [role=status] { color:var(--deck-accent); }
+.command-ui .treasury [role=alert] { color:var(--danger); }
+.treasury > p { grid-column:1/-1; }
+.command-ui .content .treasury form { display:block; }
+.treasury label { display:grid; gap:4px; min-width:0; font:12px system-ui; color:var(--deck-muted); flex:1 1 76px; }
+.command-ui .content .treasury :is(input,select,button) {
+  min-width:0; width:100%; height:36px; margin:0; padding:0 8px;
+  background:var(--deck-bg); color:var(--deck-ink); border:1px solid var(--deck-line);
+  border-radius:6px; font:600 12px system-ui; text-transform:none; letter-spacing:normal;
+}
+.command-ui .content .treasury button { width:auto; padding:0 12px; }
+.command-ui .content .treasury button:is(:hover,[aria-pressed=true]) { color:var(--deck-accent); border-color:var(--deck-accent); }
+.command-ui .content .treasury form button { background:var(--deck-accent); color:#091824; }
+.treasury :disabled { opacity:.55; }
+@media(max-width:1100px) { .command-ui .content .treasury { grid-template-columns:minmax(0,1fr); } }
+@media(max-width:540px) {
+  .command-ui .treasury section { padding:12px; }
+  .treasury .fund-balances { grid-template-columns:1fr; }
+  .fund-balances div { display:grid; grid-template-columns:1fr auto; padding:6px 10px; }
+  .fund-balances small { margin:0; grid-column:1/-1; }
+}
