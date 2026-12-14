@@ -44,3 +44,26 @@
   .command-ui .content .war-office header button { margin:0; }
   .war-office section { font-size:12px; }
 }
+
+.war-office .war-counts {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); margin:0;
+  padding:12px 0; background:var(--deck-bg); border-block:1px solid var(--deck-line);
+}
+.war-counts > div { padding:0 15px; }
+.war-counts > div + div { border-left:1px solid var(--deck-line); }
+.war-counts dt { color:var(--deck-muted); font-size:12px; }
+.war-counts dd { font-size:19px; font-weight:650; margin:3px 0 0; }
+.war-counts [data-kind=attack] dd,.war-office .war-planet strong { color:var(--danger); }
+.war-counts [data-kind=defense] dd { color:var(--carbonum); }
+.war-filters { display:flex; flex-wrap:wrap; gap:6px; padding:10px 15px; }
+.command-ui .content .war-office .war-filters button { margin:0; }
+.war-office .war-gap { margin-left:auto; color:var(--deck-gold); font-size:12px; }
+@container war (max-width:540px) {
+  .war-office .war-counts { padding:8px 0; }
+  .war-counts > div { padding:0 8px; display:flex; flex-direction:column; justify-content:space-between; }
+  .war-counts dt { font-size:11px; }
+  .war-counts dd { font-size:15px; }
+  .war-filters { display:grid; grid-template-columns:1fr 1fr; padding:8px; }
+  .command-ui .content .war-office .war-filters button { font-size:11px; padding:5px; white-space:normal; height:auto; }
+  .war-office .war-gap { margin-left:0; }
+}

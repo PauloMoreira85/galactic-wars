@@ -518,9 +518,16 @@ function useWarReport<T>(request: () => Promise<T>) {
 
 function SystemForces() {
   const {data, notice} = useWarReport(api.mgFleets);
+  const forces = data?.planets.flatMap(p => p.fleets) ?? [];
+  const docked = forces.filter(f => f.status === "idle");
   return <section>
     <header><strong>Força militar do sistema</strong><span>Inclui naves invisíveis</span></header>
     {notice}
+    {data && data.planets.length > 0 && <dl className="war-counts">
+      <div><dt>Base · sem frota</dt><dd>{fmt(data.planets.reduce((n,p) => n + p.baseTotal, 0))}</dd></div>
+      <div><dt>Frotas na base · naves</dt><dd>{fmt(docked.reduce((n,f) => n + f.total, 0))}</dd></div>
+      <div><dt>Em missão ou agendadas</dt><dd>{fmt(forces.reduce((n,f) => n + (f.status === "idle" ? 0 : f.total), 0))}</dd></div>
+    </dl>}
     {data?.planets.length === 0 && <p>Nenhum planeta no sistema.</p>}
     {data?.planets.map(p => <details key={p.coords}>
       <summary>
@@ -558,24 +565,50 @@ function WarRow({move, attack, showShips}: {move: WarMove; attack: boolean; show
 
 function InfoGuerra({minister}: {minister: boolean}) {
   const {data, notice} = useWarReport(api.warInfo);
-  const [onlyAttacked, setOnlyAttacked] = useState(false);
+  const [filter, setFilter] = useState<"all" | "attacked" | "gap" | "defended">("all");
   const intel = minister && !!data?.canSeeShips;
   const planets = data?.planets ?? [];
-  const attacks = planets.reduce((n,p) => n + p.attacks.length, 0);
+  const attacks = planets.flatMap(p => p.attacks);
   const defenses = planets.reduce((n,p) => n + p.defenses.length, 0);
-  const visible = planets.filter(p => p.attacks.length || (!onlyAttacked &&
-    (p.defenses.length || (intel && (p.production.length || p.combats.length)))));
+  const incoming = attacks.filter(m => !m.engaged);
+  const next = incoming.length ? Math.min(...incoming.map(m => m.tec)) : null;
+  const rows = planets.map(p => {
+    const first = p.attacks.length ? Math.min(...p.attacks.map(m => m.tec)) : null;
+    const gap = first !== null && !p.defenses.some(m => m.engaged || m.status === "garrison" || m.tec <= first);
+    return {p, gap};
+  });
+  const filters = [
+    ["all", "Atividade", rows.filter(({p}) => p.attacks.length || p.defenses.length || (intel && (p.production.length || p.combats.length)))],
+    ["attacked", "Sob ataque", rows.filter(({p}) => p.attacks.length)],
+    ["gap", "Sem reforço a tempo", rows.filter(r => r.gap)],
+    ["defended", "Com defesa", rows.filter(({p}) => p.defenses.length)],
+  ] as const;
+  const visible = filters.find(([key]) => key === filter)![2];
   return <section>
     <header>
-      <strong>Informação de guerra</strong>
-      {data && <span>{attacks} {attacks === 1 ? "ataque" : "ataques"} · {defenses} {defenses === 1 ? "defesa" : "defesas"}</span>}
-      <button aria-pressed={onlyAttacked} onClick={() => setOnlyAttacked(!onlyAttacked)}>Só planetas sob ataque</button>
+      <strong>Radar do sistema</strong>
+      {intel && <span>O radar conta apenas as naves visíveis.</span>}
     </header>
     {!minister && <p>Como Comandante Geral, você vê os movimentos e o TEC. As quantidades são exclusivas do Ministro da Guerra.</p>}
     {notice}
-    {data && !visible.length && <p>{onlyAttacked ? "Nenhum planeta sob ataque." : "Nenhuma atividade para exibir."}</p>}
-    {visible.map(p => <article key={p.coords}>
-      <div className="war-planet"><CoordLink c={p.coords}/> <PlanetTag planet={p.planet} commander={p.commander} bold/></div>
+    {data && <>
+      <dl className="war-counts">
+        <div data-kind="attack"><dt>Frotas de ataque</dt><dd>{attacks.length}</dd></div>
+        <div data-kind="defense"><dt>Frotas de defesa</dt><dd>{defenses}</dd></div>
+        <div><dt>Próximo ataque</dt><dd>{next === null ? "—" : "TEC " + next + "t"}</dd></div>
+      </dl>
+      <div role="group" aria-label="Filtrar planetas" className="war-filters">
+        {filters.map(([key,label,list]) => <button key={key} aria-pressed={filter===key}
+          onClick={()=>setFilter(key)}>{label} · {list.length}</button>)}
+      </div>
+      {filter==="gap" && <p>Sem frota de defesa em posição ou prevista até o primeiro ataque. A defesa própria do planeta não entra nesta comparação.</p>}
+      {!visible.length && <p>{filter === "all" ? "Nenhuma atividade para exibir." : "Nenhum planeta neste filtro."}</p>}
+    </>}
+    {visible.map(({p,gap}) => <article key={p.coords}>
+      <div className="war-planet"><CoordLink c={p.coords}/> <PlanetTag planet={p.planet} commander={p.commander} bold/>
+        {p.attacks.some(m => m.engaged) && <strong>Em combate</strong>}
+        {gap && <span className="war-gap">{p.defenses.length ? "Reforço após o primeiro ataque" : "Sem reforço no radar"}</span>}
+      </div>
       {p.attacks.map((m,i) => <WarRow key={"a"+i} move={m} attack showShips={intel}/>)}
       {p.defenses.map((m,i) => <WarRow key={"d"+i} move={m} attack={false} showShips={intel}/>)}
       {intel && p.production.length + p.combats.length > 0 && <details>
