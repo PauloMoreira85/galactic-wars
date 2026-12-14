@@ -129,7 +129,8 @@ export default function Voyage(route: RouteProps) {
   const uhd = useUHD("rota");
   const [follow, setFollow] = useState(true);
   const [skins, setSkins] = useState<(string | undefined)[]>();
-  const [playing, setPlaying] = useState(true);
+  const [live,setLive]=useState(route.liveProgress!=null);
+  const [playing, setPlaying] = useState(route.liveProgress==null);
   const time = useRef(0);
   const slider = useRef<HTMLInputElement>(null);
   const plan = useMemo(()=>flightPlan(route.from,route.to),[route.from,route.to]);
@@ -143,7 +144,8 @@ export default function Voyage(route: RouteProps) {
   useEffect(() => {
     let active = true;
     const systems = new Map<string, ReturnType<typeof api.galaxy>>();
-    seek(0,true);
+    setLive(route.liveProgress!=null);
+    if(route.liveProgress==null) seek(0,true);
     select(0);
     setSkins(undefined);
     Promise.all([route.from, route.to].map(async coord => {
@@ -156,8 +158,25 @@ export default function Voyage(route: RouteProps) {
     })).then(result => { if (active) setSkins(result); });
     return () => { active = false; };
   }, [route.from, route.to]);
+  useEffect(()=>{
+    if(live && route.liveProgress!=null){
+      // A órbita final só começa quando o servidor confirma a chegada.
+      const p=route.liveProgress;
+      seek(p===1?1:p===0?0:departure+p*(arrival-departure),false);
+    }
+  },[live,route.liveProgress,route.from,route.to,skins]);
+  function replay(p:number,play:boolean){
+    setLive(false);
+    seek(p,play);
+  }
   if (!skins) return <p>Localizando planetas…</p>;
   return <>
+    <div className="voyage-mode">
+      <strong>{live?"Posição estimada pelo tick":"Simulação acelerada"}</strong>
+      {route.liveProgress!=null && (live
+        ? <button onClick={()=>replay(0,true)}>Simular viagem</button>
+        : <button onClick={()=>setLive(true)}>Voltar à posição atual</button>)}
+    </div>
     {lite ? <div className="route-space"><SoftwareVoyage route={route} skins={skins} playing={playing}
       time={time} slider={slider} select={select} finish={()=>setPlaying(false)}/></div> :
     <MapGuard fallback={null} onFailure={()=>setLite(true)}>
@@ -178,19 +197,19 @@ export default function Voyage(route: RouteProps) {
     <div className="voyage-track">
       <div className="voyage-steps">
         {phases.map((step,i)=><button key={step.at} type="button"
-          aria-current={i===phase?"step":undefined} onClick={()=>seek(step.at,playing)}>
+          aria-current={i===phase?"step":undefined} onClick={()=>replay(step.at,playing)}>
           {step.label}<small>{step.detail}</small>
         </button>)}
       </div>
       <input ref={slider} aria-label="Posição na animação" type="range" defaultValue={0} min={0} max={1000}
-        onChange={e=>seek(Number(e.currentTarget.value)/1000,false)}/>
+        onChange={e=>replay(Number(e.currentTarget.value)/1000,false)}/>
     </div>
     {skins.includes(undefined) && <small>Planeta sem dados exibido em cinza.</small>}
     <div className="world-actions">
       {lite ? <button onClick={()=>setLite(false)}>Tentar WebGL</button> : <><button onClick={() => setFollow(!follow)}>{follow ? "Visão geral" : "Seguir frota"}</button>
       {uhd.button}</>}
-      <button onClick={() => time.current>=duration ? seek(0,true) : setPlaying(!playing)}>{playing ? "Pausar" : "Continuar"}</button>
-      <button onClick={() => { seek(0,true); }}>Repetir viagem</button>
+      {!live && <><button onClick={() => time.current>=duration ? seek(0,true) : setPlaying(!playing)}>{playing ? "Pausar" : "Continuar"}</button>
+      <button onClick={() => { seek(0,true); }}>Repetir viagem</button></>}
     </div>
   </>;
 }

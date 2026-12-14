@@ -14,6 +14,7 @@ export interface RouteProps {
   count?: number;
   returning?: boolean;
   missionInfo?: string;
+  liveProgress?: number;
 }
 
 export function Route3D(props: RouteProps) {
@@ -34,7 +35,7 @@ export function Route3D(props: RouteProps) {
         {route.missionInfo && <b>{route.missionInfo}</b>}
       </div>
       {open && <Suspense fallback={<p>Carregando rota…</p>}><Voyage {...route} /></Suspense>}
-      <small>Simulação em tempo acelerado · formação e distâncias ilustrativas</small>
+      <small>Formação e distâncias ilustrativas</small>
     </dialog>
   </>;
 }

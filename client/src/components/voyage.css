@@ -22,3 +22,12 @@ dialog.route-dialog .route-space {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+.voyage-mode {
+  display:flex; align-items:center; gap:8px; justify-content:space-between;
+  clear:both; margin:6px 0; color:#e0ebf6; font:13px system-ui;
+}
+.route-dialog .voyage-mode button { margin:0; padding:6px 10px; }
+dialog.route-dialog[open] { max-height:94dvh; overflow:auto; }
+@media(min-width:761px){
+  dialog.route-dialog[open] { width:min(96vw,1100px,max(480px,calc((94dvh - 300px)*1.65))); }
+}

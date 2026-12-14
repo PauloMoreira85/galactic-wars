@@ -22,7 +22,7 @@ const Scene=location.search?SoftwareSector:GalaxyMap3D;
 function Test(){
  const [map,show]=React.useState(false);
  return map?<Scene name="Sistema 3:1" planets={[{coord:origin,name:"Rastafari",slot:1,status:"self",skin:"terra"}]} fleets={fleets}/>:
- <><button onClick={()=>show(true)}>Mapa</button><Route3D label="Frota 3" from={origin} to="4:1:1" units={ships} count={9467} attack/></>;
+ <><button onClick={()=>show(true)}>Mapa</button><Route3D label="Frota 3" from={origin} to="4:1:1" units={ships} count={9467} liveProgress={0} attack/></>;
 }
 createRoot(document.querySelector('#root')).render(<Test/>);
 `);
@@ -36,12 +36,16 @@ try{
   await page.goto('http://localhost/'+(lite?'?lite':''));
   await page.getByText("Rota 3D").click();
   await page.locator(lite?'canvas[aria-label="Rota orbital simplificada"]':'dialog canvas').first().waitFor();
+  await page.getByText("Posição estimada pelo tick").waitFor();
+  await page.getByText("Simular viagem").click();
   await page.getByText("Pausar",{exact:true}).click();
   await page.getByText("Salto",{exact:false}).first().click();
   assert.equal(await page.locator('dialog input[type=range]').inputValue(),'400');
   assert.equal(await page.getByText('Tentar WebGL').count(),lite?1:0);
   if(process.env.GW_CAPTURE)await page.waitForTimeout(300);
     if(process.env.GW_CAPTURE)await page.screenshot({path:'route-'+lite+'.jpg'});
+  await page.getByText('Voltar à posição atual').click();
+  await page.waitForFunction(()=>document.querySelector('dialog input[type=range]').value==='0');
   await page.getByText('Fechar',{exact:true}).click();
   await page.getByText('Mapa',{exact:true}).click();
   await page.locator('.flight-label').first().waitFor();

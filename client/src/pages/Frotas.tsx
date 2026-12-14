@@ -1,3 +1,4 @@
+import { progress } from "../components/liveRoutes";
 import { useEffect, useState, Fragment, lazy, Suspense } from "react";
 import { api, REFRESH_MS, type PlanetView } from "../api";
 import { ShipIcon } from "../components/ShipIcon";
@@ -378,7 +379,7 @@ export function Frotas({ view, onChanged, guide }: { view: PlanetView; onChanged
           {!f.idle && <button className="track-fleet" aria-pressed={tracked?.id===f.id} onClick={()=>showMap(f.id)}>Ver no mapa</button>}
           {f.idle ? <button disabled={!f.totalShips || busy} onClick={()=>{setDFleet(f.id);jumpTo("fg-enviar");}}>Preparar envio</button> :
             <Route3D from={f.origin} to={f.target} returning={f.status==="returning"} attack={f.mission==="attack"}
-              count={f.totalShips} label={f.name} missionInfo={missionInfo(f)} units={f.units}/>}
+              count={f.totalShips} label={f.name} missionInfo={missionInfo(f)} liveProgress={progress(f)} units={f.units}/>}
         </article>)}
       </div>
       {tracked && <Suspense fallback={<p id="fleet-map" role="status">Carregando mapa…</p>}>
@@ -542,7 +543,7 @@ export function Frotas({ view, onChanged, guide }: { view: PlanetView; onChanged
                         : !f.idle && <div className="roid-count"><CoordLink c={f.target} /> · {f.ticksRemaining}t</div>}
                       {!f.idle && <button className="track-fleet" onClick={()=>showMap(f.id)}>Ver no mapa</button>}
                       {!f.idle && <Route3D from={f.origin} to={f.target} attack={f.mission === "attack"}
-                        returning={f.status === "returning"} label={f.name} missionInfo={missionInfo(f)}
+                        returning={f.status === "returning"} label={f.name} missionInfo={missionInfo(f)} liveProgress={progress(f)}
                         count={f.totalShips} units={f.units} />}
                     </td>
                   ))}

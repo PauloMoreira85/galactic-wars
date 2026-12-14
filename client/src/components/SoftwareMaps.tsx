@@ -1,3 +1,5 @@
+import {shipMarker} from "./shipMarker";
+import {flightFormation} from "./flightFormation";
 import { FlightLabels } from "./FlightLabels";
 import { progress } from "./liveRoutes";
 import { useEffect, useRef, useState } from "react";
@@ -204,8 +206,9 @@ export function SoftwareSector({planets,fleets,name,initialCoord,retry}:{
   const canvas=useRef<HTMLCanvasElement>(null);
   const [focus,setFocus]=useState(initialCoord);
   const selected=planets.find(p=>p.coord===focus);
-  const scene=useRef({planets,fleets,selected});
-  scene.current={planets,fleets,selected};
+  const leaders=fleets.map(f=>f.ownUnits ? flightFormation({units:f.ownUnits,count:1,from:"",to:"",attack:f.mission==="attack",label:""})[0]?.name : undefined);
+  const scene=useRef({planets,fleets,selected,leaders});
+  scene.current={planets,fleets,selected,leaders};
   const hits=useRef<{x:number;y:number;coord:string}[]>([]);
   const camera=useRef({yaw:0,pitch:.77,zoom:1});
   const drag=useRef<{x:number;y:number;moved:boolean}|null>(null);
@@ -300,7 +303,7 @@ export function SoftwareSector({planets,fleets,name,initialCoord,retry}:{
         if(!photo.naturalWidth){c.fillStyle="#ffab32";c.fill();}
         c.fillStyle=disk;c.fill();c.restore();
 
-        for(const f of fleets){
+        for(const [i,f] of fleets.entries()){
           const edge={x:f.side===1?w:0,y:h*(f.lane??.5)};
           const end=f.exiting?edge:bodies.find(b=>b.p.slot===f.toSlot);
           if(!end)continue;
@@ -310,10 +313,11 @@ export function SoftwareSector({planets,fleets,name,initialCoord,retry}:{
           if(f.stationed){c.arc(end.x,end.y,20,0,7);c.stroke();continue;}
           const mx=(start.x+end.x)/2,my=(start.y+end.y)/2+h*((f.lane??.5)-.62);
           c.moveTo(start.x,start.y);c.quadraticCurveTo(mx,my,end.x,end.y);c.stroke();
-          const t=.09+.82*(f.progress??.5),u=1-t;
+          const trim=f.side ? .09:Math.min(.31,32/Math.max(1,Math.hypot(end.x-start.x,end.y-start.y)));
+          const t=trim+(1-2*trim)*(f.progress??.5),u=1-t;
           const x=u*u*start.x+2*u*t*mx+t*t*end.x,y=u*u*start.y+2*u*t*my+t*t*end.y;
           c.save();c.translate(x,y);c.rotate(Math.atan2(u*(my-start.y)+t*(end.y-my),u*(mx-start.x)+t*(end.x-mx)));
-          glow(c,-5,0,13,color);c.fillStyle="#fff";c.beginPath();c.moveTo(8,0);c.lineTo(-6,4);c.lineTo(-4,0);c.lineTo(-6,-4);c.fill();c.restore();
+          shipMarker(c,scene.current.leaders[i],f.ownUnits?13:8,color);c.restore();
         }
       }
       hits.current=[];

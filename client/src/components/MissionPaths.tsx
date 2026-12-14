@@ -117,7 +117,7 @@ export function MissionPanel({ missions, selected, choose, go }: {
     <div className="mission-ends">
       <span>{f.totalShips.toLocaleString("pt-BR")} {f.totalShips===1?"nave":"naves"}</span>
       <Route3D key={f.id+f.status} from={f.origin} to={f.target} label={f.name} attack={attack}
-        returning={back} count={f.totalShips} units={f.units}/>
+        returning={back} liveProgress={progress(f)} count={f.totalShips} units={f.units}/>
     </div>
     <small>Posição estimada por tick</small>
   </details>;

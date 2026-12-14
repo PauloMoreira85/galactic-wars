@@ -1,3 +1,4 @@
+import {shipMarker} from "./shipMarker";
 import {useEffect,useRef} from "react";
 import {Vector3} from "three";
 import {flightPoint,flightPlan} from "./flightPath";
@@ -85,15 +86,13 @@ export function SoftwareVoyage(props:Props){
       c.stroke();
       const [x,y]=point(p),[nx,ny]=point(p+.001);
       c.save();c.translate(x,y);c.rotate(Math.atan2(ny-y,nx-x));
-      const size=Math.max(5,w*.012);
+      const size=Math.max(8,w*.021);
       c.scale(size,size);
-      formation.forEach(({scale},i)=>{
+      formation.forEach(({scale,name},i)=>{
         const row=Math.ceil(i/2);
-        c.save();c.translate(-row*1.7,row*(i%2?1:-1));c.scale(scale,scale);
-        c.shadowColor=color;c.shadowBlur=10;c.fillStyle=color;
-        c.fillRect(-1.65,-.12,1.4,.24);
-        c.fillStyle="#edf8ff";c.beginPath();c.moveTo(1,0);c.lineTo(-.8,.58);
-        c.lineTo(-.5,0);c.lineTo(-.8,-.58);c.fill();c.restore();
+        c.save();c.translate(-row*1.65,row*(i%2?1.15:-1.15));
+        shipMarker(c,name,scale,color);
+        c.restore();
       });
       c.restore();
     }

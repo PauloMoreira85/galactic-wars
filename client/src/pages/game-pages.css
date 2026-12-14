@@ -117,6 +117,10 @@
 .study-line { display:grid; grid-template-columns:145px 1fr; align-items:center; gap:12px; }
 .command-ui .study-line h2 { margin:0; font:600 15px system-ui; color:var(--deck-ink); letter-spacing:0; text-transform:none; }
 .study-line small { display:block; margin-top:4px; color:var(--deck-muted); font:12px system-ui; }
+.study-groups { display:flex; flex-wrap:wrap; gap:14px 32px; min-width:0; }
+.study-group { min-width:0; }
+.study-kind { display:flex; align-items:center; gap:8px; margin-bottom:8px; font:600 13px system-ui; color:var(--deck-ink); }
+.study-kind span { font:12px system-ui; color:var(--deck-muted); }
 .study-nodes { gap:10px; }
 .command-ui .study-nodes button {
   display:grid; place-items:center; position:relative; width:clamp(32px,calc(5cqi - 18px),46px); aspect-ratio:1;
@@ -124,9 +128,6 @@
   background:color-mix(in srgb,var(--step) 9%,var(--deck-bg)); color:var(--step); box-shadow:none;
 }
 .command-ui .study-nodes button[data-step=locked] { border-color:var(--deck-line); background:var(--deck-panel); }
-.study-nodes button+button::before {
-  content:""; width:10px; height:1px; position:absolute; right:100%; background:var(--deck-line);
-}
 .command-ui .study-nodes button:is([aria-pressed=true],:enabled:hover) {
   background:var(--step); color:var(--deck-bg); outline:1px solid var(--step); outline-offset:2px;
 }
@@ -158,7 +159,6 @@
 @container (max-width:920px) {
   .study-line { grid-template-columns:1fr; }
   .study-line small { display:inline; margin-left:8px; }
-  .study-nodes button+button::before { display:none; }
   .command-ui .study-nodes button { width:39px; }
 }
 @container (max-width:650px) {
