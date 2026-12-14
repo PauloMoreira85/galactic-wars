@@ -1,14 +1,8 @@
 // Run from the repository root with node scripts/test-galaxy.mjs (Playwright + Chromium).
 // No game account, API server or database. All browser requests are intercepted.
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
-import { resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright';
-import { build } from 'vite';
+import { launchFixture } from './browser-fixture.mjs';
 
-const root = fileURLToPath(new URL('../client/', import.meta.url));
-const entry = resolve(root, 'test-galaxy.jsx').replaceAll('\\', '/');
 const source = `
 import React from 'react';
 import { createRoot } from 'react-dom/client';
@@ -57,13 +51,6 @@ createRoot(document.querySelector('#root')).render(
     </main>
   </div>);
 `;
-const bundle = await build({root, logLevel:'error', build:{write:false, rollupOptions:{input:entry}},
-  plugins:[{name:'galaxy-fixture',resolveId(id){if(id===entry)return entry;},load(id){if(id===entry)return source;}}]});
-const files = new Map(bundle.output.map(f=>['/'+f.fileName,f]));
-const html = `<meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<div id="root"></div><link rel="stylesheet" href="/${bundle.output.find(f=>f.fileName.endsWith('.css')).fileName}">
-<script type="module" src="/${bundle.output.find(f=>f.isEntry).fileName}"></script>`;
-const art = resolve(root,'public/art');
 // Sample the rendered canvas itself, so surrounding labels can't mask a blank map.
 async function checkScene(page,light){
   const selector=light?'.software-map canvas':'.g3d-wrap canvas[data-engine]';
@@ -85,22 +72,7 @@ async function checkScene(page,light){
   },selector,{polling:'raf',timeout:10000});
 }
 async function run(browser,width,height,light){
-  const page = await browser.newPage({viewport:{width,height},serviceWorkers:'block'});
-  page.setDefaultTimeout(10000);
-  const errors = [];
-  page.on('pageerror',e=>{errors.push(e.message);console.error(e.message);});
-  await page.route('**/*',route=>{
-    const url = new URL(route.request().url());
-    if(url.origin!=='http://localhost')return route.abort();
-    const path = decodeURIComponent(url.pathname);
-    if(path==='/' || path==='/fleets')return route.fulfill({contentType:'text/html',body:html});
-    const file=files.get(path);
-    if(file)return route.fulfill({contentType:file.type==='chunk'?'text/javascript':'text/css',body:file.code??file.source});
-    if(path.startsWith('/api/'))errors.push(path);
-    const asset = resolve(root,'public',path.slice(1));
-    if(asset.startsWith(art+sep) && existsSync(asset))return route.fulfill({path:asset});
-    return route.abort();
-  });
+  const {page,errors,context}=await browser.open(width,height);
   await page.addInitScript(noWebGL=>{
     const get=HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext=function(type,...args){
@@ -154,9 +126,9 @@ async function run(browser,width,height,light){
   assert.equal(await slot.inputValue(),'');
   assert.deepEqual(errors,[]);
   console.log(width,height,light?'sem WebGL':'WebGL','OK');
-  await page.close();
+  await context.close();
 }
-const browser=await chromium.launch({channel:existsSync(chromium.executablePath())?undefined:'chrome'});
+const browser=await launchFixture(source);
 try {
   await run(browser,1366,768,false);
   await run(browser,390,844,true);
