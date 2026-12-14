@@ -1,3 +1,46 @@
+.museum-nav,.hall-stage header,.hall-stage [role=group] { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.museum-nav { margin-bottom:14px; }
+.command-ui .content .museum-nav button {
+  margin:0; border:1px solid var(--deck-line); background:var(--deck-panel); color:var(--deck-ink);
+  padding:9px 12px; font:600 13px system-ui; border-radius:6px; letter-spacing:normal; text-transform:none;
+}
+.command-ui .content .museum-nav button[aria-pressed=true],
+.command-ui .content .gw-museum.hall button[aria-pressed=true] {
+  color:var(--deck-bg); background:var(--deck-accent); border-color:var(--deck-accent);
+}
+.hall-stage {
+  padding:clamp(14px,2vw,26px); border:1px solid var(--deck-line); border-radius:10px; color:#f0f5ff;
+  background:linear-gradient(105deg,#06101bf7,#0a1626b0),url(/art/galaxies/deep-field.webp) center/cover;
+}
+.hall-stage header { justify-content:space-between; margin-bottom:14px; }
+.hall-stage>strong { font-size:18px; }
+.hall-stage .hall-row { display:grid; align-items:center; grid-template-columns:40px minmax(0,1fr) auto; gap:12px; padding:15px 0; border-top:1px solid #bed0de38; overflow-wrap:anywhere; }
+.hall-row>b { text-align:center; font-size:18px; color:#c7d8ea; }
+.hall-row strong { font-size:16px; }
+.hall-row[data-place="1"] :is(b,strong) { color:#ffda91; font-size:clamp(18px,2vw,26px); }
+.hall-row[data-place="3"] b { color:#e7ae8c; }
+.hall-row img { float:left; width:42px; height:42px; object-fit:contain; margin-right:12px; }
+.hall-row[data-place="1"] img { width:60px; height:60px; }
+.hall-row small,.command-ui .hall-stage p { display:block; font-size:13px; color:#bacdde; }
+.command-ui .content .hall h3 { font:650 16px system-ui; margin:20px 0 5px; letter-spacing:normal; }
+.hall-records { margin-top:12px; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.hall-records>div { background:var(--deck-panel); border:1px solid var(--deck-line); border-radius:8px; padding:12px; }
+.hall-records small,.command-ui .content .hall>p { color:var(--deck-muted); font-size:12px; }
+.command-ui .content .gw-museum .hall-records button {
+  display:grid; gap:3px; text-align:left; width:100%; padding:6px 0; background:transparent;
+  border:0; white-space:normal; overflow-wrap:anywhere;
+}
+.hall-records button strong { font-size:17px; }
+.hall-records button span { color:var(--deck-accent); }
+.hall-records button:hover span { text-decoration:underline; }
+@container museum (max-width:650px) {
+  .hall-stage .hall-row { grid-template-columns:25px minmax(0,1fr); gap:5px 8px; padding:11px 0; }
+  .hall-row>strong { grid-column:2; }
+  .hall-row img { display:none; }
+  .hall-records { grid-template-columns:1fr; }
+  .hall-stage [role=group] { display:grid; grid-template-columns:repeat(3,1fr); width:100%; }
+  .command-ui .content .gw-museum .hall-stage button { padding:5px 2px; font-size:12px; }
+}
 .command-ui .content .gw-museum {
   container: museum / inline-size;
   color:var(--deck-ink); font:13px/1.45 system-ui,sans-serif; font-variant-numeric:tabular-nums;

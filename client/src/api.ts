@@ -122,7 +122,11 @@ export interface HallChampion {
   position: number; commander: string; planet: string; coords: string;
   race: string | null; roids: number; score: number;
 }
-export interface HallRound { round: number; endedAt: string; top: HallChampion[] }
+export interface HallGroup { position:number; name:string; code:string; members:number; score:number }
+export interface HallRound {
+  round: number; endedAt: string; top: HallChampion[];
+  alliances?: HallGroup[]; galaxies?: HallGroup[];
+}
 
 export interface PlanetView {
   commander: string;

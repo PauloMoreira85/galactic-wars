@@ -1407,7 +1407,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
           historyKey={`gw-ranking-${planet.id}-${view.game.roundStartAt}`}/>}
 
         {section === "associados" && <Associados onChanged={refresh} />}
-        {section === "museu" && <Museu />}
+        {section === "museu" && <Museu standings={rankFailed ? undefined : standings} />}
         {section === "preferencias" && <Preferencias view={view} onChanged={refresh} />}
 
         {section === "forum" && <Forum />}

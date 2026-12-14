@@ -687,6 +687,14 @@ model AllowedPair {
 
 // Hall da Fama: top-3 de cada round encerrado (persiste entre rounds).
 // Gravado pelo reset-round ANTES de apagar o universo.
+// Os grupos são congelados antes que o reset desfaça alianças e governos.
+model HallPodium {
+  round       Int    @id
+  snapshotKey String @unique
+  alliances   Json
+  galaxies    Json
+}
+
 model HallOfFame {
   id        String   @id @default(cuid())
   round     Int      // número sequencial do round (1, 2, 3, ...)

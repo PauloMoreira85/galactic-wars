@@ -1,5 +1,6 @@
 import "./museu.css";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { api, type HallRound } from "../api";
 
 // Museu GW — acervo de prints dos rounds do Galactic War ORIGINAL, resgatados do
 // Facebook da comunidade. Navega por round, com legenda/autor/data e lightbox.
@@ -32,7 +33,106 @@ function Picture({item}: {item: Item}) {
     <img src={"/" + item.src} loading="lazy" decoding="async" alt={item.caption || label(item.round)} onError={() => setFailed(true)}/>;
 }
 
-export function Museu() {
+type Standings = Awaited<ReturnType<typeof api.ranking>>;
+type Category = "top" | "alliances" | "galaxies";
+const categories = { top:"Planetas", alliances:"Alianças", galaxies:"Galáxias" };
+const races = new Map(Object.entries({humanos:"Humanos",daharan:"Daharan",mech:"c-Mech",rakshasa:"Rakshasa",insecta:"Insecta"}));
+const number = (n:number)=>n.toLocaleString("pt-BR");
+
+function entries(round:HallRound, category:Category) {
+  if (category==="top") return round.top.map(p=>({
+    position:p.position, title:p.planet, score:p.score, race:p.race,
+    info:[p.commander,p.coords,p.race && races.get(p.race),number(p.roids)+" asteroides"].filter(Boolean).join(" · ")
+  }));
+  return (round[category]??[]).map(g=>({
+    position:g.position,title:g.name,score:g.score,race:null,
+    info:[category==="alliances"?"["+g.code+"]":g.code,g.members+(g.members===1?" planeta":" planetas")].join(" · ")
+  }));
+}
+
+export function Museu({standings}:{standings?:Standings}) {
+  const [archive,setArchive]=useState(false);
+  return <>
+    <nav className="museum-nav" aria-label="Museu GW">
+      <button aria-pressed={!archive} onClick={()=>setArchive(false)}>Hall da Fama</button>
+      <button aria-pressed={archive} onClick={()=>setArchive(true)}>Acervo da comunidade</button>
+    </nav>
+    {archive ? <Archive/> : <Hall standings={standings}/>}
+  </>;
+}
+
+function Hall({standings}:{standings?:Standings}) {
+  const [rounds,setRounds]=useState<HallRound[]>();
+  const [attempt,retry]=useState(0);
+  const [failed,setFailed]=useState(false);
+  const [selected,select]=useState<number>();
+  const [category,choose]=useState<Category>("top");
+  useEffect(()=>{
+    let active=true;
+    api.hall().then(data=>{if(active)setRounds(data.rounds);}).catch(()=>{if(active)setFailed(true);});
+    return ()=>{active=false;};
+  },[attempt]);
+  if(failed) return <p role="alert">Não foi possível consultar os pódios. <button onClick={()=>{setFailed(false);retry(n=>n+1);}}>Tentar novamente</button></p>;
+  if(!rounds) return <p role="status">Carregando pódios…</p>;
+  const current=rounds.find(r=>r.round===selected)??rounds[0];
+  const podium=current ? entries(current,category) : [];
+  const records=(Object.keys(categories) as Category[]).map(key=>{
+    const results=rounds.flatMap(r=>entries(r,key).map(row=>({...row,round:r.round})));
+    const max=Math.max(...results.map(r=>r.score));
+    return {key,winners:results.filter(r=>r.score===max)};
+  });
+  return <div className="gw-museum hall">
+    <section className="hall-stage">
+      {!current ? <>
+        <strong>O primeiro pódio ainda não foi registrado.</strong>
+        <p>Ao encerrar o round, o jogo registra os três primeiros por pontuação em cada categoria.</p>
+        {!!standings?.ranking.length && <>
+          <h3>Planetas · Parcial do tick #{standings.tick}</h3>
+          {standings.ranking.slice(0,3).map((p,i)=><div className="hall-row" key={p.coords}>
+            <b>{i+1}º</b><div><strong>{p.planet}</strong><small>{p.username} · {p.coords}</small></div>
+            <strong>{number(p.score)} pts</strong>
+          </div>)}
+        </>}
+      </> : <>
+        <header>
+          <select aria-label="Round" value={current.round} onChange={e=>select(Number(e.target.value))}>
+            {rounds.map(r=><option key={r.round} value={r.round}>Round #{r.round} · {new Date(r.endedAt).toLocaleDateString("pt-BR")}</option>)}
+          </select>
+          <div role="group" aria-label="Pódio por categoria">
+            {(Object.keys(categories) as Category[]).map(key=><button key={key} aria-pressed={category===key}
+              onClick={()=>choose(key)}>{categories[key]}</button>)}
+          </div>
+        </header>
+        <div aria-live="polite">
+          {podium.map(p=><div className="hall-row" key={p.position} data-place={p.position}>
+            <b>{p.position}º</b>
+            <div>{p.race && races.has(p.race) && <img alt="" src={"/art/races/"+p.race+".png"}/>}
+              <strong>{p.title}</strong><small>{p.info}</small>
+            </div>
+            <strong>{number(p.score)} pts</strong>
+          </div>)}
+          {!podium.length && <p>Sem registro de {categories[category].toLowerCase()} neste round.</p>}
+        </div>
+      </>}
+    </section>
+    {current && <>
+      <h3>Recordes de pontuação</h3>
+      <p>{rounds.length===1 ? "Entre os pódios do único round registrado." : "Entre os pódios disponíveis dos últimos "+rounds.length+" rounds registrados."}</p>
+      <div className="hall-records">
+        {records.map(({key,winners})=><div key={key}>
+          <small>{categories[key]}</small>
+          {!winners.length && <p>Sem registro</p>}
+          {winners.map(w=><button key={w.round+"-"+w.position} onClick={()=>{choose(key);select(w.round);}}>
+            <strong>{number(w.score)} pts</strong>
+            <span>{w.title} · #{w.round} ↗</span>
+          </button>)}
+        </div>)}
+      </div>
+    </>}
+  </div>;
+}
+
+function Archive() {
   const [items, setItems] = useState<Item[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, retry] = useState(0);

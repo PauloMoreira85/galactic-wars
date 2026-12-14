@@ -13,8 +13,7 @@ import { seedBots } from "./bots.js";
 // `roundStartAt`: marca o início (08:00) do novo round no GameState. O motor de
 // ticks deriva o tick a partir daí. Se omitido, usa "agora" (uso manual via CLI).
 export async function softResetRound(roundStartAt?: Date) {
-  // Hall da Fama DESLIGADO durante o BETA (estamos em testes). Reative quando lançar.
-  // await snapshotHallOfFame();
+  await snapshotHallOfFame();
 
   // Apaga tabelas de round (mas NÃO users/planets/forum/HallOfFame/AccountIp).
   await prisma.news.deleteMany();

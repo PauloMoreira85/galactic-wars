@@ -25,12 +25,15 @@ authRouter.get("/races", (_req, res) => {
 
 // Hall da Fama (público — aparece na landing page).
 authRouter.get("/hall", async (_req, res) => {
-  // Só os rounds MAIS RECENTES — nunca a tabela inteira (senão a landing baixa
-  // dezenas de MB e trava o navegador). take = ~20 rounds (×3 posições).
-  const rows = await prisma.hallOfFame.findMany({ orderBy: [{ round: "desc" }, { position: "asc" }], take: 60 });
+  // Limita por round para nunca cortar um pódio ao meio.
+  const recent = await prisma.hallOfFame.groupBy({by:["round"],orderBy:{round:"desc"},take:20});
+  const where = {round:{in:recent.map(r=>r.round)}};
+  const rows = await prisma.hallOfFame.findMany({where, orderBy: [{ round: "desc" }, { position: "asc" }]});
+  const groups = await prisma.hallPodium.findMany({where,select:{round:true,alliances:true,galaxies:true}});
+  const podiums = new Map(groups.map(g=>[g.round,g]));
   const byRound = new Map<number, any>();
   for (const r of rows) {
-    if (!byRound.has(r.round)) byRound.set(r.round, { round: r.round, endedAt: r.endedAt, top: [] });
+    if (!byRound.has(r.round)) byRound.set(r.round, { round: r.round, endedAt: r.endedAt, top: [], ...podiums.get(r.round) });
     byRound.get(r.round).top.push({
       position: r.position, commander: r.commander, planet: r.planet,
       coords: r.coords, race: r.race, roids: r.roids, score: r.score,
