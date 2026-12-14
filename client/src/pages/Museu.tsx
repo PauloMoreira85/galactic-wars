@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import "./museu.css";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 // Museu GW — acervo de prints dos rounds do Galactic War ORIGINAL, resgatados do
 // Facebook da comunidade. Navega por round, com legenda/autor/data e lightbox.
@@ -17,130 +18,139 @@ function label(r: string): string {
   return r.replace(/-/g, " ");
 }
 
-export function Museu() {
-  const [items, setItems] = useState<Item[]>([]);
-  const [err, setErr] = useState("");
-  const [round, setRound] = useState<string>("");
-  const [lb, setLb] = useState<number | null>(null); // índice no round atual
-
-  useEffect(() => {
-    fetch("/museu/index.json")
-      .then((r) => { if (!r.ok) throw new Error("falha"); return r.json(); })
-      .then((d: Item[]) => { setItems(d); })
-      .catch(() => setErr("Não consegui carregar o acervo do museu."));
-  }, []);
-
-  // Agrupa por round preservando a ordem do index.json (já vem ordenado).
-  const { rounds, byRound } = useMemo(() => {
-    const rounds: string[] = []; const byRound: Record<string, Item[]> = {};
-    for (const it of items) { if (!byRound[it.round]) { byRound[it.round] = []; rounds.push(it.round); } byRound[it.round].push(it); }
-    return { rounds, byRound };
-  }, [items]);
-
-  useEffect(() => { if (!round && rounds.length) setRound(rounds[0]); }, [rounds, round]);
-
-  const list = byRound[round] ?? [];
-  const sub = useMemo(() => {
-    if (!list.length) return "";
-    const dates = list.map((x) => x.date).filter(Boolean).sort();
-    const authors = Array.from(new Set(list.map((x) => x.author).filter(Boolean)));
-    const parts: string[] = [`${list.length} imagem${list.length > 1 ? "s" : ""}`];
-    if (dates.length) { const a = dates[0].slice(0, 10), b = dates[dates.length - 1].slice(0, 10); parts.push(a + (b !== a ? " – " + b : "")); }
-    if (authors.length === 1) parts.push("por " + authors[0]);
-    return parts.join(" · ");
-  }, [list]);
-
-  // Teclado no lightbox.
-  useEffect(() => {
-    if (lb === null) return;
-    const h = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setLb(null);
-      else if (e.key === "ArrowLeft") setLb((i) => (i === null ? i : (i - 1 + list.length) % list.length));
-      else if (e.key === "ArrowRight") setLb((i) => (i === null ? i : (i + 1) % list.length));
-    };
-    window.addEventListener("keydown", h);
-    return () => window.removeEventListener("keydown", h);
-  }, [lb, list.length]);
-
-  if (err) return <div className="panel"><div className="error">{err}</div></div>;
-
-  return (
-    <div className="panel">
-      <h2>🏛️ Museu Galactic War</h2>
-      <div className="cost" style={{ marginBottom: 12 }}>
-        Prints dos rounds do <b>Galactic War original</b>, resgatados do Facebook da comunidade. Escolha um round pra ver o acervo. 📜
-      </div>
-
-      {/* Seletor de round — abas roláveis */}
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 14 }}>
-        {rounds.map((r) => (
-          <button key={r} onClick={() => { setRound(r); setLb(null); }}
-            className={round === r ? "" : ""}
-            style={{
-              margin: 0, padding: "6px 12px", fontSize: 13, borderRadius: 999,
-              border: round === r ? "1px solid var(--accent)" : "1px solid var(--border)",
-              background: round === r ? "rgba(37,211,255,0.18)" : "rgba(0,0,0,0.2)",
-              color: round === r ? "#eafcff" : "var(--text)", fontWeight: round === r ? 700 : 400, cursor: "pointer",
-            }}>
-            {label(r)} <span className="roid-count" style={{ fontSize: 11 }}>({(byRound[r] ?? []).length})</span>
-          </button>
-        ))}
-      </div>
-
-      {round && (
-        <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap", marginBottom: 12 }}>
-          <h3 style={{ margin: 0 }}>{label(round)}</h3>
-          <span className="roid-count">· {sub}</span>
-        </div>
-      )}
-
-      {/* Grade de miniaturas */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(190px, 1fr))", gap: 14 }}>
-        {list.map((it, i) => (
-          <div key={it.src} onClick={() => setLb(i)}
-            style={{ border: "1px solid var(--border)", borderRadius: 10, overflow: "hidden", cursor: "pointer", background: "var(--inset)", display: "flex", flexDirection: "column" }}>
-            <div style={{ aspectRatio: "4 / 3", background: "#060a14", overflow: "hidden" }}>
-              <img loading="lazy" src={"/" + it.src} alt={it.caption || ""} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
-            </div>
-            <div style={{ padding: "8px 10px" }}>
-              {it.caption && <div style={{ fontSize: 12.5, lineHeight: 1.35, marginBottom: 5 }}>{it.caption}</div>}
-              <div className="roid-count" style={{ fontSize: 11, display: "flex", gap: 8, flexWrap: "wrap" }}>
-                {it.date && <span>📅 {it.date.slice(0, 10)}</span>}
-                {it.author && <span>✍ {it.author}</span>}
-              </div>
-            </div>
-          </div>
-        ))}
-        {list.length === 0 && <div className="roid-count">Carregando acervo…</div>}
-      </div>
-
-      {/* Lightbox */}
-      {lb !== null && list[lb] && (
-        <div onClick={(e) => { if (e.target === e.currentTarget) setLb(null); }}
-          style={{ position: "fixed", inset: 0, zIndex: 50, background: "rgba(3,6,14,0.93)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
-          <button onClick={() => setLb(null)} style={{ position: "fixed", top: 16, right: 16, width: 42, height: 42, borderRadius: "50%", background: "rgba(14,22,48,0.85)", border: "1px solid var(--border)", color: "var(--text)", fontSize: 18, cursor: "pointer" }}>✕</button>
-          <button onClick={() => setLb((i) => (i === null ? i : (i - 1 + list.length) % list.length))} style={navBtn("left")}>‹</button>
-          <button onClick={() => setLb((i) => (i === null ? i : (i + 1) % list.length))} style={navBtn("right")}>›</button>
-          <div style={{ maxWidth: 1100, maxHeight: "94vh", display: "flex", flexDirection: "column", gap: 12 }}>
-            <img src={"/" + list[lb].src} alt={list[lb].caption || ""} style={{ maxWidth: "100%", maxHeight: "78vh", objectFit: "contain", border: "1px solid var(--border)", borderRadius: 10, background: "#060a14" }} />
-            {list[lb].caption && <div style={{ color: "var(--text)", fontSize: 15 }}>{list[lb].caption}</div>}
-            <div className="roid-count" style={{ fontSize: 13, display: "flex", gap: 14, flexWrap: "wrap", alignItems: "center" }}>
-              {list[lb].date && <span>📅 {list[lb].date}</span>}
-              {list[lb].author && <span>✍ {list[lb].author}</span>}
-              <span>{lb + 1} / {list.length}</span>
-              {list[lb].url && <a href={list[lb].url} target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent)" }}>ver no Facebook ↗</a>}
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
+function fold(text: string) {
+  return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }
 
-function navBtn(side: "left" | "right"): React.CSSProperties {
-  return {
-    position: "fixed", top: "50%", transform: "translateY(-50%)", [side]: 14,
-    width: 46, height: 46, borderRadius: "50%", background: "rgba(14,22,48,0.85)",
-    border: "1px solid var(--border)", color: "var(--text)", fontSize: 24, cursor: "pointer",
-  } as React.CSSProperties;
+function dateLabel(date: string) {
+  return date.slice(0,10).split("-").reverse().join("/");
+}
+
+function Picture({item}: {item: Item}) {
+  const [failed, setFailed] = useState(false);
+  return failed ? <span>Imagem indisponível</span> :
+    <img src={"/" + item.src} loading="lazy" decoding="async" alt={item.caption || label(item.round)} onError={() => setFailed(true)}/>;
+}
+
+export function Museu() {
+  const [items, setItems] = useState<Item[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, retry] = useState(0);
+  const [round, setRound] = useState("");
+  const [search, setSearch] = useState("");
+  const [index, setIndex] = useState<number | null>(null);
+  const [zoom, setZoom] = useState(false);
+  const top = useRef<HTMLDivElement>(null);
+  const viewer = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/museu/index.json", {signal: controller.signal})
+      .then(r => {
+        if (!r.ok) throw new Error();
+        return r.json();
+      })
+      .then(data => {
+        if (!Array.isArray(data)) throw new Error();
+        setItems(data);
+      })
+      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    return () => controller.abort();
+  }, [attempt]);
+
+  const collections = useMemo(() => {
+    const groups = new Map<string, Item[]>();
+    for (const item of items ?? []) {
+      if (!groups.has(item.round)) groups.set(item.round, []);
+      groups.get(item.round)!.push(item);
+    }
+    return Array.from(groups, ([id, entries]) => ({id, entries}));
+  }, [items]);
+
+  const query = fold(search.trim());
+  const overview = !round && !query;
+  const results = useMemo(() => collections.flatMap(({id,entries}) => {
+    if (round && round !== id) return [];
+    return entries.map((item, i) => ({item, number: i + 1})).filter(({item}) =>
+      !query || fold([label(id), item.caption, item.author, dateLabel(item.date)].join(" ")).includes(query));
+  }), [collections, round, query]);
+
+  const current = index === null ? undefined : results[index];
+  function choose(id: string) {
+    setRound(id);
+    setSearch("");
+    top.current?.scrollIntoView({block:"nearest"});
+  }
+  function move(delta: number) {
+    setZoom(false);
+    setIndex(i => i === null ? null : (i + delta + results.length) % results.length);
+  }
+
+  if (failed) return <p role="alert">Não foi possível carregar o acervo. <button onClick={() => {setFailed(false); retry(n => n + 1);}}>Tentar novamente</button></p>;
+  if (!items) return <p role="status">Carregando acervo…</p>;
+  if (!items.length) return <p>O acervo ainda não tem imagens.</p>;
+
+  return <div className="gw-museum">
+    <div className="museum-tools" ref={top}>
+      <div><strong>Acervo da comunidade</strong>
+        <span>{items.length} imagens · {collections.length} coleções</span>
+      </div>
+      <select aria-label="Coleção" value={round} onChange={e => choose(e.target.value)}>
+        <option value="">Todas as coleções</option>
+        {collections.map(c => <option key={c.id} value={c.id}>{label(c.id)} ({c.entries.length})</option>)}
+      </select>
+      <input type="search" aria-label="Buscar no acervo" placeholder="Round, autor ou legenda" value={search} onChange={e => setSearch(e.target.value)}/>
+    </div>
+    <div className="museum-line">
+      {overview ? <span>Imagens do Galactic War original reunidas pela comunidade no Facebook.</span> : <>
+        <button onClick={() => choose("")}>‹ Coleções</button>
+        <strong>{round ? label(round) : "Busca no acervo"}</strong>
+        <span role="status">{results.length} {results.length === 1 ? "imagem" : "imagens"}</span>
+        {query && <button onClick={() => setSearch("")}>Limpar busca</button>}
+      </>}
+    </div>
+    {!results.length && <p>Nenhuma imagem encontrada. Só parte do acervo tem autor e legenda.</p>}
+    <div className="museum-grid">
+      {overview ? collections.map(({id, entries}) => <button key={id} onClick={() => choose(id)}>
+        <div className="museum-thumb"><Picture item={entries[0]}/></div>
+        <div className="museum-label"><b>{label(id)}</b><span>{entries.length} {entries.length === 1 ? "imagem" : "imagens"}</span></div>
+      </button>) : results.map(({item, number},i) => <button key={item.src} onClick={() => {
+        setZoom(false); setIndex(i); viewer.current?.showModal();
+      }}>
+        <div className="museum-thumb"><Picture item={item}/></div>
+        <div className="museum-label"><b>{label(item.round)}</b><span>#{number}</span></div>
+        {item.caption && <div className="museum-caption">{item.caption}</div>}
+        {(item.author || item.date) && <small>{[item.author,dateLabel(item.date)].filter(Boolean).join(" · ")}</small>}
+      </button>)}
+    </div>
+    <dialog ref={viewer} aria-label="Imagem do acervo" onClose={() => setIndex(null)}
+      onClick={e => { if (e.target === e.currentTarget) viewer.current?.close(); }}
+      onKeyDown={e => {
+        if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+          e.preventDefault();
+          move(e.key === "ArrowLeft" ? -1 : 1);
+        }
+      }}>
+      {current && index !== null && <section>
+        <div className="museum-controls">
+          <strong>{label(current.item.round)} · #{current.number}</strong>
+          <button onClick={() => setZoom(!zoom)}>{zoom ? "Ajustar" : "Tamanho original"}</button>
+          <button onClick={() => viewer.current?.close()}>Fechar</button>
+        </div>
+        <div className="museum-frame" key={current.item.src} data-zoom={zoom}>
+          <Picture item={current.item}/>
+        </div>
+        <div className="museum-credit">
+          {current.item.caption && <p>{current.item.caption}</p>}
+          {[current.item.author, dateLabel(current.item.date), current.item.date.slice(11)].filter(Boolean).join(" · ")}
+          {current.item.url && <a target="_blank" rel="noopener noreferrer" href={current.item.url}>Ver no Facebook ↗</a>}
+        </div>
+        <div className="museum-controls">
+          <button disabled={results.length < 2} onClick={() => move(-1)}>‹ Anterior</button>
+          <span aria-live="polite">{index + 1} / {results.length}</span>
+          <button disabled={results.length < 2} onClick={() => move(1)}>Próxima ›</button>
+        </div>
+      </section>}
+    </dialog>
+  </div>;
 }

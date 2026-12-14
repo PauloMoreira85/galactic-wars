@@ -1,0 +1,52 @@
+.command-ui .content .gw-museum {
+  container: museum / inline-size;
+  color:var(--deck-ink); font:13px/1.45 system-ui,sans-serif; font-variant-numeric:tabular-nums;
+}
+.museum-tools,.museum-line,.museum-label,.museum-controls {
+  display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+}
+.museum-tools { padding:14px; background:var(--deck-panel); border:1px solid var(--deck-line); border-radius:9px; scroll-margin-top:140px; }
+.museum-tools > div { margin-right:auto; }
+.museum-tools strong { display:block; font-size:16px; }
+.museum-tools span,.museum-line,.museum-label span,.museum-credit,.museum-grid small { color:var(--deck-muted); font-size:12px; }
+.museum-line { margin:12px 0; }
+.museum-line strong { color:var(--deck-ink); font-size:14px; }
+.command-ui .content .gw-museum :is(button,input,select) {
+  margin:0; min-width:0; min-height:36px; max-width:100%; width:auto; padding:6px 12px;
+  background:var(--deck-bg); color:var(--deck-ink); border:1px solid var(--deck-line); border-radius:6px;
+  font:500 13px system-ui; text-shadow:none; text-transform:none; letter-spacing:normal; box-shadow:none;
+}
+.command-ui .content .gw-museum input { width:245px; }
+.museum-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:12px; }
+.command-ui .content .museum-grid button {
+  display:flex; flex-direction:column; align-items:stretch; justify-content:start;
+  padding:0; overflow:hidden; text-align:left; white-space:normal; background:var(--deck-panel); border-radius:8px;
+}
+.command-ui .content .gw-museum button:is(:hover,:focus-visible) { border-color:var(--deck-accent); }
+.museum-thumb { display:grid; place-items:center; aspect-ratio:16/10; background:#040811; overflow:hidden; }
+.museum-thumb img { width:100%; height:100%; min-height:0; object-fit:cover; object-position:top; }
+.museum-label { justify-content:space-between; padding:11px 12px; gap:5px; }
+.museum-label b { font-weight:600; }
+.museum-caption,.museum-grid small { padding:0 12px 10px; line-height:1.45; overflow-wrap:anywhere; }
+.museum-caption { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; padding-bottom:0; margin-bottom:8px; }
+.gw-museum dialog { width:min(96vw,1450px); max-height:96dvh; margin:auto; padding:0; background:var(--deck-panel); color:var(--deck-ink); border:1px solid var(--deck-line); border-radius:9px; }
+.gw-museum dialog::backdrop { background:#01040aeb; }
+.museum-controls { padding:10px; justify-content:space-between; }
+.museum-controls strong { margin-right:auto; }
+.museum-controls button:disabled { opacity:.5; }
+.museum-frame { display:flex; overflow:auto; background:#030609; max-height:65dvh; }
+.museum-frame img { display:block; margin:auto; max-width:100%; max-height:65dvh; object-fit:contain; }
+.museum-frame[data-zoom=true] img { flex:none; max-width:none; max-height:none; }
+.museum-credit { padding:10px 12px 0; max-height:12dvh; overflow:auto; overflow-wrap:anywhere; }
+.command-ui .museum-credit p { color:var(--deck-ink); margin:0 0 4px; font-size:13px; }
+.museum-credit a { color:var(--deck-accent); display:inline-block; margin-inline-start:8px; }
+@container museum (max-width:720px) {
+  .museum-tools > div { width:100%; }
+  .command-ui .content .gw-museum :is(select,input) { flex:1 1 180px; font-size:16px; min-height:40px; }
+  .museum-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .museum-label { padding:8px; font-size:12px; }
+  .museum-label span { font-size:11px; }
+  .museum-controls strong { width:100%; }
+  .museum-frame,.museum-frame img { max-height:54dvh; }
+  .museum-controls { gap:5px; }
+}
