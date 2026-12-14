@@ -1431,7 +1431,9 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
 
         {section === "noticias" && <Noticias guide={activeGuide} />}
 
-        {section === "aliancas" && <Aliancas guide={activeGuide} />}
+        {section === "aliancas" && <Aliancas guide={activeGuide} myPlanetId={planet.id}
+          onChat={()=>setSection("chatAlianca")}
+          onMessage={coords=>{setPmTo(coords);setSection("mensagens");}} />}
         {section === "ranking" && <Ranking data={standings} failed={rankFailed}
           historyKey={`gw-ranking-${planet.id}-${view.game.roundStartAt}`}/>}
 

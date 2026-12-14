@@ -83,3 +83,38 @@
 @container alliance (max-width:600px) {
   .alliance-hub .alliance-threats > div { grid-template-columns:1fr 1fr; }
 }
+
+.alliance-hub .tag-mast { display:flex; align-items:center; }
+.tag-mast svg { width:68px; flex:none; margin-right:6px; }
+.tag-mast > div:first-of-type { flex:1; min-width:0; }
+.tag-mast span { color:var(--deck-muted); }
+.tag-actions,.tag-options,.tag-options form {
+  display:flex; flex-wrap:wrap; align-items:end; gap:8px;
+}
+.tag-options { margin-top:12px; padding-top:12px; border-top:1px solid var(--deck-line); justify-content:space-between; }
+.tag-options label { display:grid; gap:3px; min-width:0; }
+.tag-options input[name=tag] { width:85px; text-transform:uppercase; }
+.command-ui .alliance-hub .tag-command summary { cursor:pointer; color:var(--deck-accent); font-weight:650; }
+.tag-command > div { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-top:12px; }
+.tag-command section { border-left:2px solid var(--deck-line); padding-left:12px; min-width:0; }
+.tag-command :is(span,strong,button) { display:block; }
+.tag-command strong { font-size:12px; color:var(--deck-muted); margin-bottom:4px; }
+.command-ui .tag-command section button.link { text-align:left; max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+.command-ui .alliance-hub .alliance-members header h2 { margin:0 auto 0 0; }
+.command-ui .alliance-members header :is(input,select),.command-ui .tag-options input {
+  min-width:0; max-width:100%; border:1px solid var(--deck-line); background:var(--deck-bg);
+  color:var(--deck-ink); border-radius:6px; font:13px system-ui; padding:6px 8px; height:34px;
+}
+.command-ui .alliance-members header input { flex:1 1 195px; }
+.command-ui .alliance-members td select { min-width:0; max-width:100%; }
+@container alliance (max-width:740px) {
+  .tag-command > div { grid-template-columns:repeat(2,1fr); }
+  .tag-mast svg { width:48px; }
+  .tag-actions,.command-ui .alliance-hub .alliance-members header h2 { flex-basis:100%; }
+  .tag-actions button { flex:auto; }
+  .command-ui .alliance-members header :is(input,select) { flex:1 1 100%; width:100%; }
+}
+@container alliance (min-width:741px) {
+  .command-ui .alliance-members header select { width:auto !important; }
+  .command-ui .alliance-members header input { max-width:320px; }
+}

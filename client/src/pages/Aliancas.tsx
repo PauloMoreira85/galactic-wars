@@ -48,7 +48,20 @@ function atacarAlvo(coord: string) {
   window.dispatchEvent(new CustomEvent("gw:goto-frota"));
 }
 
-export function Aliancas({guide}: {guide?: GuideActions}) {
+const commandRoles = ["lider", "alto_comando", "ac", "dc"];
+const roleNames: Record<string,string> = {
+  ...ROLE_LABEL, lider: "Líder (TL)", ac: "Comando de ataque (AC)", dc: "Comando de defesa (DC)",
+};
+
+export function Aliancas({guide, myPlanetId, onChat, onMessage}: {
+  guide?: GuideActions;
+  myPlanetId?: string;
+  onChat?: () => void;
+  onMessage?: (coords:string) => void;
+}) {
+  const [roleFilter, setRoleFilter] = useState("");
+  const [order, setOrder] = useState("");
+  const [options, setOptions] = useState(false);
   const [a, setA] = useState<AllianceView | null>(null);
   const [error, setError] = useState("");
   const [name, setName] = useState("");
@@ -108,46 +121,72 @@ export function Aliancas({guide}: {guide?: GuideActions}) {
     );
   }
 
-  const command=["dc","ac","lider","alto_comando"].includes(a.myRole??"");
+  const command=commandRoles.includes(a.myRole??"");
   const tabs=[["members","Membros"],["intel","Inteligência"],["board","Ataque"]];
   if(command) tabs.push(["movement","Movimentação"]);
   if(a.canInvite) tabs.push(["requests","Pedidos ("+(a.pending?.length??0)+")"]);
   const current=tabs.some(([key])=>key===tab)?tab:"members";
   const normalize=(s:string)=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
-  const members=(a.members??[]).filter(m=>normalize([m.commander,m.name,m.coords,ROLE_LABEL[m.role],m.role].join(" ")).includes(normalize(search.trim())));
+  const roster = a.members ?? [];
+  const query = normalize(search.trim());
+  const members = roster.filter(m => (!roleFilter || roleFilter === m.role) &&
+    normalize([m.commander, m.name, m.coords, roleNames[m.role], ROLE_LABEL[m.role], m.role].join(" ")).includes(query));
+  if (order === "name") members.sort((x,y) => x.commander.localeCompare(y.commander,"pt-BR"));
+  if (order === "coords") members.sort((x,y) => x.coords.localeCompare(y.coords,"pt-BR",{numeric:true}));
+  const hue = Array.from(a.tag ?? "").reduce((n,c) => (n*31+c.charCodeAt(0))%360, 0);
   return (
     <section className="alliance-hub" key={a.id}>
       {guide && <Guide {...guide} title="Você já faz parte de uma aliança" hint="Volte às missões para conferir seu progresso."/>}
       {warning}
       <div className="panel alliance-heading">
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <h2 style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-            {a.name} <span className="roid-count">[{a.tag}]</span>
-            {a.isLeader && (
-              <button title="mudar o nome e/ou a tag da aliança" style={{ fontSize: 12, padding: "2px 8px", marginLeft: 4 }}
-                onClick={() => {
-                  const novoNome = window.prompt("Nome da aliança:", a.name);
-                  if (novoNome == null) return;
-                  const n = novoNome.trim();
-                  if (!n) return;
-                  const novaTag = window.prompt("Tag (sigla) da aliança — 2 a 5 letras/números:", a.tag);
-                  if (novaTag == null) return; // cancelou a 2ª pergunta: aborta tudo
-                  const t = novaTag.trim().toUpperCase();
-                  if (n === a.name && t === a.tag) return; // nada mudou
-                  act(() => api.allianceRename(n, t));
-                }}>✏ renomear</button>
-            )}
-          </h2>
-          <button className="link" onClick={() => {if(window.confirm("Sair da aliança "+a.name+"?")) act(() => api.allianceLeave());}}>Sair da aliança</button>
+        <div className="tag-mast">
+          <svg viewBox="0 0 88 96" aria-hidden="true" style={{color:"hsl("+hue+" 76% 74%)"}}>
+            <path d="M44 3 83 17V57L73 73 44 93 15 73 5 57V17Z" stroke="currentColor" strokeWidth="2" fill="#08101c"/>
+            <path d="M12 33V22L44 10 76 22V33M12 58L44 81 76 58" fill="none" stroke="currentColor" opacity=".6"/>
+            <path d="M44 15l4 9 12 3-12 3-4 9-4-9-12-3 12-3zM30 63l14 6 14-6-14 12z" fill="currentColor"/>
+            <text x="44" y="56" fill="white" textAnchor="middle" fontSize={a.tag?.length===5?17:20} fontWeight="700" fontFamily="monospace">{a.tag}</text>
+          </svg>
+          <div>
+            <h2>{a.name}</h2>
+            <span>{roleNames[a.myRole!] ?? a.myRole} · {roster.length}/{a.maxMembers ?? 18} membros</span>
+          </div>
+          <div className="tag-actions">
+            {onChat && <button onClick={onChat}>Chat da aliança</button>}
+            <button aria-expanded={options} onClick={()=>setOptions(!options)}>Opções</button>
+          </div>
         </div>
-        <div className="cost">Seu cargo: <span>{ROLE_LABEL[a.myRole!] ?? a.myRole}</span> · {a.members!.length}/{a.maxMembers ?? 18} membros</div>
-        {error && <div className="error" style={{ marginTop: 8 }}>{error}</div>}
+        {options && <div className="tag-options">
+          {a.isLeader && <form key={a.name+"-"+a.tag} onSubmit={e=>{
+            e.preventDefault();
+            const data = new FormData(e.currentTarget);
+            const n = String(data.get("name")).trim();
+            const t = String(data.get("tag")).trim().toUpperCase();
+            if (n !== a.name || t !== a.tag) act(()=>api.allianceRename(n,t));
+          }}>
+            <label>Nome da aliança<input name="name" required minLength={3} maxLength={40} defaultValue={a.name}/></label>
+            <label>Tag<input name="tag" required pattern="[a-zA-Z0-9]{2,5}" title="2 a 5 letras ou números" maxLength={5} defaultValue={a.tag}/></label>
+            <button type="submit">Salvar</button>
+          </form>}
+          <button className="btn-danger" onClick={() => {if(window.confirm("Sair da aliança "+a.name+"?")) act(() => api.allianceLeave());}}>Sair da aliança</button>
+        </div>}
+        {error && <div className="error" role="alert">{error}</div>}
       </div>
 
       <div className="alliance-nav" role="group" aria-label="Seções da aliança">
         {tabs.map(([key,label])=><button key={key} aria-pressed={current===key} onClick={()=>setTab(key)}>{label}</button>)}
       </div>
       {command && !loadError && <PainelMovimentacao expanded={current==="movement"} onOpen={()=>setTab("movement")}/>}
+      {current==="members" && <details className="panel tag-command">
+        <summary>Equipe de comando</summary>
+        <div>{commandRoles.map(role=><section key={role}>
+          <strong>{roleNames[role]}</strong>
+          {roster.filter(m=>m.role===role).map(m=>
+            onMessage && m.planetId!==myPlanetId
+              ? <button className="link" key={m.planetId} aria-label={"Mensagem para "+m.commander} onClick={()=>onMessage(m.coords)}>{m.commander} ↗</button>
+              : <span key={m.planetId}>{m.commander}{myPlanetId===m.planetId && " (você)"}</span>)}
+          {!roster.some(m=>m.role===role) && <span>Vago</span>}
+        </section>)}</div>
+      </details>}
       <div hidden={current!=="members"}><MuralOrdens a={a} act={act} /></div>
 
       <div hidden={current!=="board"}><QuadroAtaque active={current==="board"}/></div>
@@ -176,8 +215,16 @@ export function Aliancas({guide}: {guide?: GuideActions}) {
 
 
       {current==="members" && <div className="panel alliance-members">
-        <header><h2>Membros · {members.length}</h2>
-          <input type="search" aria-label="Buscar membros" placeholder="Comandante, planeta, cargo ou coordenada" value={search} onChange={e=>setSearch(e.target.value)}/>
+        <header><h2>Membros · {members.length}/{roster.length}</h2>
+          <input type="search" aria-label="Buscar membros" placeholder="Nome, planeta ou coordenada" value={search} onChange={e=>setSearch(e.target.value)}/>
+          <select aria-label="Filtrar cargo" value={roleFilter} onChange={e=>setRoleFilter(e.target.value)}>
+            <option value="">Todos os cargos</option>
+            {ALLIANCE_ROLES.map(r=><option key={r} value={r}>{roleNames[r]}</option>)}
+          </select>
+          <select aria-label="Ordenar membros" value={order} onChange={e=>setOrder(e.target.value)}>
+            <option value="">Ordem original</option><option value="name">Comandante A–Z</option><option value="coords">Coordenada</option>
+          </select>
+          {(search || roleFilter) && <button onClick={()=>{setSearch("");setRoleFilter("")}}>Limpar filtros</button>}
         </header>
         {!members.length && <p>Nenhum membro encontrado.</p>}
         <table>
@@ -196,11 +243,15 @@ export function Aliancas({guide}: {guide?: GuideActions}) {
                   <td><CoordLink c={m.coords} /></td>
                   <td>
                     {a.canManage && !targetLocked ? (
-                      <select aria-label={"Cargo de "+m.commander} value={m.role} onChange={(e) => act(() => api.allianceRole(m.planetId, e.target.value))}
+                      <select aria-label={"Cargo de "+m.commander} value={m.role} onChange={e=>{
+                        const role=e.target.value;
+                        if(role==="lider" && !window.confirm("Transferir a liderança para "+m.commander+"? Você passará ao Alto Comando.")) return;
+                        act(()=>api.allianceRole(m.planetId,role));
+                      }}
                         style={{ background: "var(--inset-strong)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6, padding: "2px 6px" }}>
-                        {assignable.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+                        {assignable.map(r => <option key={r} value={r}>{r==="ac" ? "Ataque (AC)" : r==="dc" ? "Defesa (DC)" : roleNames[r]}</option>)}
                       </select>
-                    ) : <b>{ROLE_LABEL[m.role] ?? m.role}</b>}
+                    ) : <b>{roleNames[m.role] ?? m.role}</b>}
                   </td>
                   {a.canManage && <td>{canKick && <button
                     className="btn-danger"
@@ -229,7 +280,7 @@ function MuralOrdens({ a, act }: { a: AllianceView; act: (fn: () => Promise<Alli
         <h2>Ordens da aliança</h2>
         {a.canManage && !editing && <button className="link" onClick={() => { setText(a.orders ?? ""); setEditing(true); }}>editar</button>}
       </div>
-      {editing ? (
+      {editing && a.canManage ? (
         <div>
           <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={500} rows={3}
             placeholder="Ex: Alvo da semana: sistema 4:1. Defender 3:2:1 às 20h. Juntar frota pra MASS sexta."
