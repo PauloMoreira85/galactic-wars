@@ -27,6 +27,7 @@ const DEMO_GALAXIES = Array.from({ length: 30 }, (_, i) => {
 
 function AppBody() {
   const [authed, setAuthed] = useState(!!getToken());
+  const [welcome, setWelcome] = useState(false);
   // Mapa 3D de teste (dados fictícios) — rota isolada, sem login.
   if (window.location.pathname.replace(/\/+$/, "") === "/mapa3d") {
     return <Suspense fallback={<div style={{ padding: 24, color: "#9fb0c8" }}>Carregando o mapa 3D…</div>}>
@@ -58,7 +59,7 @@ function AppBody() {
     // /jogar (e /reset acima) abrem o login/cadastro real. A raiz "/" mostra a
     // landing estática (client/public/landing) — vitrine pra quem ainda não tem conta.
     if (p === "" ) { window.location.replace("/landing/index.html"); return null; }
-    return <Auth onAuthed={() => setAuthed(true)} />;
+    return <Auth onAuthed={registered => { setWelcome(registered); setAuthed(true); }} />;
   }
   // Painel de admin (anunciantes) — aba separada. O componente valida se é admin.
   if (window.location.pathname.replace(/\/+$/, "") === "/admin") return <Admin />;
@@ -67,5 +68,6 @@ function AppBody() {
   if (window.location.pathname.replace(/\/+$/, "") === "/ferramentas") {
     return <Ferramentas onClose={() => { window.location.href = "/"; }} />;
   }
-  return <Dashboard onLogout={() => { clearToken(); setAuthed(false); }} />;
+  return <Dashboard welcome={welcome} onDismissWelcome={() => setWelcome(false)}
+    onLogout={() => { clearToken(); setWelcome(false); setAuthed(false); }} />;
 }

@@ -5,7 +5,7 @@ import { AuthShell, AccessButton, PasswordField } from "./AuthShell";
 type Screen = "login" | "account" | "planet" | "forgot";
 const titles = { login:"Entrar", account:"Criar conta", planet:"Seu planeta", forgot:"Recuperar senha" };
 
-export function Auth({ onAuthed }: { onAuthed: () => void }) {
+export function Auth({ onAuthed }: { onAuthed: (registered: boolean) => void }) {
   const [screen, setScreen] = useState<Screen>(() =>
     new URLSearchParams(location.search).get("tab")==="cadastro" ? "account" : "login");
   const [login, setLogin] = useState("");
@@ -73,7 +73,7 @@ export function Auth({ onAuthed }: { onAuthed: () => void }) {
         try { (window as any).fbq?.("track", "CompleteRegistration"); } catch { /* pixel opcional */ }
       }
       setToken(res.token);
-      onAuthed();
+      onAuthed(screen === "planet");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não foi possível continuar. Tente novamente.");
     } finally { setBusy(false); }

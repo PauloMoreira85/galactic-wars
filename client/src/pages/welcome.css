@@ -1,0 +1,45 @@
+.command-ui dialog.gw-welcome {
+  position:fixed; inset:0; margin:auto; padding:0;
+  width:min(460px,92vw); max-height:90vh; max-height:90dvh;
+  overflow:auto; overscroll-behavior:contain; overflow-wrap:anywhere;
+  background:var(--deck-panel); color:var(--deck-ink);
+  border:1px solid var(--deck-line); border-radius:12px;
+  box-shadow:0 24px 90px #0008;
+  font:14px/1.5 system-ui,sans-serif;
+}
+.gw-welcome::backdrop { background:#020609c9; }
+.gw-welcome header {
+  position:relative; display:grid; align-content:end; gap:5px;
+  min-height:136px; padding:40px 44px 18px 22px;
+  background:linear-gradient(0deg,#030914ed,transparent 96%),url(/landing/assets/aurora.webp) 80% 53%/cover;
+}
+.gw-welcome header small { color:#ffda96; font:600 12px system-ui; letter-spacing:.05em; }
+.command-ui .gw-welcome h2,.command-ui .gw-welcome h3 {
+  margin:0; padding:0; border:0; text-shadow:none; text-transform:none; letter-spacing:0;
+  color:inherit; font:650 16px/1.25 system-ui,sans-serif;
+}
+.command-ui .gw-welcome h2 { color:white; font-size:24px; }
+.gw-welcome section { padding:18px 22px; border-bottom:1px solid var(--deck-line); }
+.gw-welcome section p { margin:6px 0 14px; font:inherit; color:var(--deck-muted); }
+.command-ui .gw-welcome :is(a,button) {
+  display:flex; justify-content:center; align-items:center; gap:10px;
+  box-sizing:border-box; margin:0; padding:10px; min-height:42px; width:100%;
+  font:600 14px system-ui; text-transform:none; letter-spacing:normal;
+  background:none; border:1px solid transparent; border-radius:6px; box-shadow:none;
+  color:var(--deck-muted); text-decoration:none; cursor:pointer;
+}
+.command-ui .gw-welcome header button {
+  position:absolute; top:8px; right:8px; padding:0; width:38px; min-height:38px;
+  background:#060b14b0; color:white; font-size:22px;
+}
+.command-ui .gw-welcome section button { background:var(--deck-accent); color:var(--deck-bg); }
+.command-ui .gw-welcome section a { background:#8de6b4; color:#0b3021; }
+.command-ui .gw-welcome > button { min-height:48px; font-size:13px; }
+.command-ui .gw-welcome :is(a,button):hover { text-decoration:underline; }
+.command-ui .gw-welcome :focus-visible { outline:2px solid currentColor; outline-offset:-4px; }
+@media(max-width:480px),(max-height:640px) {
+  .gw-welcome header { min-height:100px; padding:36px 44px 14px 16px; }
+  .command-ui .gw-welcome h2 { font-size:20px; }
+  .gw-welcome section { padding:14px 16px; }
+  .gw-welcome section p { margin-bottom:10px; font-size:13px; }
+}

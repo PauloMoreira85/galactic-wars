@@ -15,6 +15,7 @@ import { CoordNavContext, CoordLink } from "../components/CoordLink";
 import { InfoHint } from "../components/InfoHint";
 import { VersionBadge } from "../components/VersionBadge";
 import { Missoes } from "./Missoes";
+import { Welcome } from "./Welcome";
 import { Trafego } from "./Trafego";
 import { Enquetes } from "./Enquetes";
 import { Combats } from "./Combats";
@@ -212,7 +213,11 @@ const TITLES: Record<Section, string> = {
   museu: "Museu GW",
 };
 
-export function Dashboard({ onLogout }: { onLogout: () => void }) {
+export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
+  onLogout: () => void;
+  welcome: boolean;
+  onDismissWelcome: () => void;
+}) {
   const [view, setView] = useState<PlanetView | null>(null);
   const [ranking, setRanking] = useState<Awaited<ReturnType<typeof api.ranking>>["ranking"]>([]);
   const [error, setError] = useState("");
@@ -677,6 +682,9 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
   return (
     <CoordNavContext.Provider value={(c, focus3D) => { setGalaxyGoto(c + (focus3D ? "#3d#" : "#") + Date.now()); setSection("galaxia"); }}>
     <div className="layout gw-dash-orbital command-ui planet-overview" data-wide={wide}>
+      {welcome && <Welcome commander={view.commander} planet={planet.name} coords={planet.coords}
+        groupUrl={WHATSAPP_GROUP_URL} onDismiss={onDismissWelcome}
+        onMissions={() => { onDismissWelcome(); go({key:"missoes", label:TITLES.missoes}); }}/>}
       <div className="mobile-bar">
         <button aria-expanded={menuOpen} aria-controls="main-menu" className="mobile-bar-menu" onClick={()=>setMenuOpen(true)} aria-label="Abrir menu">☰</button>
         <button className="nav-home" onClick={()=>go(shortcuts[0])} aria-label="Meu planeta"><BrandMark/></button>
