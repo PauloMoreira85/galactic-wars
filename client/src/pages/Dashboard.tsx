@@ -32,6 +32,7 @@ import { Mensagens } from "./Mensagens";
 import { Sabotagem } from "./Sabotagem";
 import { Inteligencia } from "./Inteligencia";
 import { Preferencias } from "./Preferencias";
+import { DisplayContext, useDisplaySettings } from "./DisplaySettings";
 import { RaceChoiceScreen } from "../components/RaceChoiceScreen";
 import { AdBanner } from "../components/AdBanner";
 import { ShipIcon } from "../components/ShipIcon";
@@ -536,7 +537,8 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
     if (target && key === "tecnologia") setTreeMode(true);
     go({ key, label: key === "ferramentas" ? "Ferramentas" : TITLES[key] }, target === "tools");
   };
-  const center = useAlertCenter(view, radar, newsUnread, key=>go({key,label:TITLES[key]}));
+  const display = useDisplaySettings();
+  const center = useAlertCenter(view, radar, newsUnread, key=>go({key,label:TITLES[key]}),display.settings.alerts);
   if (!view) {
     if (loadError) return (
       <div className="app" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 12, alignItems: "flex-start" }}>
@@ -705,7 +707,8 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
 
   return (
     <CoordNavContext.Provider value={(c, focus3D) => { setGalaxyGoto(c + (focus3D ? "#3d#" : "#") + Date.now()); setSection("galaxia"); }}>
-    <div className="layout gw-dash-orbital command-ui planet-overview" data-wide={wide}>
+    <DisplayContext.Provider value={display}>
+    <div className="layout gw-dash-orbital command-ui planet-overview" data-wide={wide} data-size={display.settings.size}>
       {center.panel}
       {welcome && <Welcome commander={view.commander} planet={planet.name} coords={planet.coords}
         groupUrl={WHATSAPP_GROUP_URL} onDismiss={onDismissWelcome}
@@ -1442,6 +1445,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
       )}
 
     </div>
+    </DisplayContext.Provider>
     </CoordNavContext.Provider>
   );
 }

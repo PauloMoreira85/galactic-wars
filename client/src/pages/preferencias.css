@@ -43,6 +43,21 @@
 .pref-file input { position:absolute; inset:0; opacity:0; cursor:pointer; }
 .pref-photo :is(img,span) { display:grid; place-items:center; width:64px; height:64px; object-fit:cover; background:var(--deck-bg); color:var(--deck-accent); border-radius:50%; font-size:25px; }
 .pref-center summary { cursor:pointer; font-weight:600; }
+.pref-choice { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.pref-choice + .pref-choice { border-top:1px solid var(--deck-line); margin-top:16px; padding-top:16px; }
+.pref-choice>div:first-child { flex:1 1 290px; }
+.pref-choice [role=group] { display:flex; gap:5px; flex-wrap:wrap; }
+.command-ui .content .pref-center .pref-choice button[aria-pressed=true] {
+  background:var(--deck-accent); color:var(--deck-bg); border-color:var(--deck-accent);
+}
+@media(min-width:761px) {
+  .layout.command-ui[data-size=compact] { --ui-scale:.9; }
+  .layout.command-ui[data-size=large] { --ui-scale:1.1; }
+  .layout.command-ui[data-size]:not([data-size=normal]) {
+    zoom:var(--ui-scale); min-height:calc(100dvh / var(--ui-scale));
+  }
+  .layout.command-ui[data-size]:not([data-size=normal]) .sidebar { height:calc(100dvh / var(--ui-scale)); }
+}
 .command-ui .pref-center summary::marker,.command-ui .pref-center p[role=status] { color:var(--deck-accent); }
 .command-ui .content .pref-center :is(.pref-danger button,.pref-danger summary,button.pref-danger,p[role=alert]) { color:var(--danger); }
 .command-ui .content .pref-center details button { margin-top:12px; }
@@ -51,6 +66,9 @@
 .pref-center dialog label { display:flex; align-items:center; gap:8px; margin-block:16px; }
 .pref-center dialog input { margin:0; width:18px; height:18px; }
 @container preferences (max-width:680px) {
+  .pref-center nav button:last-child { grid-column:1/-1; }
+  .pref-choice [role=group] { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); width:100%; }
+  .command-ui .content .pref-choice button { padding:6px 2px; font-size:11px; }
   .pref-center :is(section,details) { padding:13px; }
   .pref-center :is(.pref-pair,.pref-alerts,form) { grid-template-columns:minmax(0,1fr); }
   .command-ui .pref-center nav { display:grid; grid-template-columns:1fr 1fr; gap:6px; }

@@ -1,6 +1,7 @@
 // Galáxia do Galactic War. Cada coordenada combina setor, paralelo e planeta.
 import { useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { GameCanvas as Canvas } from "./GameCanvas";
+import { useFrame, useThree } from "@react-three/fiber";
 import { armPos, corridor } from "./universeGeometry";
 import { OrbitControls, Html, Line } from "@react-three/drei";
 import * as THREE from "three";

@@ -10,7 +10,7 @@ const topics = [
 type Destination = typeof topics[number][1] | "trafego" | "frotas" | "recursos";
 type Entry = { id:string; title:string; detail:string; dest:Destination; read?:boolean; urgent?:boolean };
 
-export function useAlertCenter(view:PlanetView|null, radar:Radar|null, unread:number, go:(key:Destination)=>void) {
+export function useAlertCenter(view:PlanetView|null, radar:Radar|null, unread:number, go:(key:Destination)=>void, enabled:Record<Destination,boolean>) {
   const dialog = useRef<HTMLDialogElement>(null);
   const scope = view && "gw-alerts-" + view.planet.id + "-" + view.game.roundStartAt;
   const [seen,setSeen] = useState<string[]>([]);
@@ -63,7 +63,8 @@ export function useAlertCenter(view:PlanetView|null, radar:Radar|null, unread:nu
     if (value>=27000000) live.push({id:key+(value>=30000000?"-full":"-high"),title:key[0].toUpperCase()+key.slice(1),
       detail:value.toLocaleString("pt-BR")+" de 30.000.000 · "+Math.floor(value/300000)+"% da capacidade",dest:"recursos"});
   }
-  const all = [...live,...recent];
+  const groups = [live,recent].map(items=>items.filter(e=>enabled[e.dest]));
+  const all = groups.flat();
   const fresh = (e:Entry)=>!e.read && !seen.includes(e.id);
   const count = all.filter(fresh).length;
   function mark(items:Entry[]) {
@@ -72,7 +73,7 @@ export function useAlertCenter(view:PlanetView|null, radar:Radar|null, unread:nu
     try { localStorage.setItem(scope!,JSON.stringify(ids)); } catch { /* Navegação privada */ }
   }
   return {
-    bell:<button className="gw-bell" data-urgent={live.some(e=>e.urgent)} aria-label={"Avisos pessoais ("+count+")"} aria-haspopup="dialog"
+    bell:<button className="gw-bell" data-urgent={all.some(e=>e.urgent)} aria-label={"Avisos pessoais ("+count+")"} aria-haspopup="dialog"
       onClick={()=>{dialog.current?.showModal();if(failed) refresh(n=>n+1);}}>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M5 10a7 7 0 0 1 14 0c0 5 2 5 2 7H3c0-2 2-2 2-7ZM10 20q2 3 4 0"/></svg>
       {!!count && <b>{count}</b>}
@@ -81,7 +82,7 @@ export function useAlertCenter(view:PlanetView|null, radar:Radar|null, unread:nu
       <header><strong>Avisos pessoais</strong><button aria-label="Fechar avisos" onClick={()=>dialog.current?.close()}>×</button></header>
       {!!count && <button className="alerts-read" onClick={()=>mark(all)}>Marcar todos como lidos</button>}
       {!all.length && !failed && <p>Nenhum aviso no momento.</p>}
-      {[live,recent].map((items,i)=>items.length>0 && <section key={i}>
+      {groups.map((items,i)=>items.length>0 && <section key={i}>
         <h3>{i ? "Conclusões recentes" : "Agora"}</h3>
         {items.map((e,j)=><button className="alerts-entry" data-new={fresh(e)} data-urgent={e.urgent} key={e.id+j}
           onClick={()=>{mark([e]);dialog.current?.close();go(e.dest);}}>

@@ -1,5 +1,6 @@
 import "./preferencias.css";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
+import { BellPanel, DisplayContext, DisplayPanel } from "./DisplaySettings";
 import { api, type PlanetView, type RaceInfo } from "../api";
 import { enablePush, disablePush, pushSupported, pushPermission, pushUnsupportedReason } from "../push";
 
@@ -218,7 +219,8 @@ export function Preferencias({ view, onChanged }: { view: PlanetView; onChanged:
     } catch (e: any) { setError(e.message ?? "Falha ao excluir"); setDelOpen(false); }
   }
 
-  const [section, setSection] = useState("Notificações");
+  const display = useContext(DisplayContext);
+  const [section, setSection] = useState("Aparência");
   const [pending, setPending] = useState(false);
   async function run(action: () => Promise<void>) {
     if (pending) return;
@@ -228,7 +230,7 @@ export function Preferencias({ view, onChanged }: { view: PlanetView; onChanged:
 
   return <div className="pref-center">
     <nav aria-label="Seções de preferências">
-      {["Notificações", "Meu perfil", "Conta", "Planeta"].map(label =>
+      {["Aparência", "Notificações", "Meu perfil", "Conta", "Planeta"].map(label =>
         <button key={label} aria-pressed={section === label} onClick={() => {
           if (section !== label) {
             setSection(label); setError("");
@@ -237,9 +239,12 @@ export function Preferencias({ view, onChanged }: { view: PlanetView; onChanged:
           }
         }}>{label}</button>)}
     </nav>
+    {display.temporary && <p role="alert">Não foi possível salvar as preferências neste navegador. As mudanças valem só nesta sessão.</p>}
+    {section === "Aparência" && <DisplayPanel {...display}/>}
+    {section === "Notificações" && <BellPanel {...display}/>}
     {section === "Notificações" && <section>
       <header>
-        <div><strong>Alertas neste dispositivo</strong>
+        <div><strong>Notificações push</strong>
           <p>Receba avisos mesmo com o jogo fechado.</p></div>
         {pushSupported() && <button className="pref-primary" disabled={pushBusy || checkingPush} onClick={togglePush}>
           {pushBusy || checkingPush ? "Aguarde…" : pushOn ? "Desativar notificações" : "Ativar notificações"}

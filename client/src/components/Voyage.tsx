@@ -1,6 +1,7 @@
 import { useUHD } from "./useUHD";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { GameCanvas as Canvas } from "./GameCanvas";
+import { useFrame, useThree } from "@react-three/fiber";
 import { Line, OrbitControls, Stars } from "@react-three/drei";
 import { AdditiveBlending, CanvasTexture, Group, CubicBezierCurve3, MathUtils, Vector3, Raycaster, PointLight } from "three";
 import { api } from "../api";

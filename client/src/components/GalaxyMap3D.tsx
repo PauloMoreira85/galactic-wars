@@ -1,6 +1,7 @@
 // Sistema orbital. As animações ilustram o tráfego visível no radar.
 import { Suspense, type ComponentRef, useMemo, useRef, useState } from "react";
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { GameCanvas as Canvas } from "./GameCanvas";
+import { useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls, Stars, Html, Line, Instances, Instance } from "@react-three/drei";
 import { SolarStar } from "./SolarStar";
 import { OrbitalDock } from "./OrbitalDock";

@@ -1,6 +1,7 @@
 import { useUHD } from "./useUHD";
 import { Component, Suspense, useMemo, useRef, useState, type ReactNode } from "react";
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { GameCanvas as Canvas } from "./GameCanvas";
+import { useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls, Stars, useGLTF } from "@react-three/drei";
 import { Box3, Vector3, Group, Mesh, MeshStandardMaterial } from "three";
 

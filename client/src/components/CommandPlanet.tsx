@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useRef, useState } from "react";
-import { Canvas } from "@react-three/fiber";
+import { GameCanvas as Canvas } from "./GameCanvas";
 import { SceneBoundary } from "./ShipScene";
 import { PlanetUltra } from "./PlanetUltra";
 import { RotatingPlanet } from "./RotatingPlanet";
