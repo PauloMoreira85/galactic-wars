@@ -98,9 +98,11 @@ async function applyTicks(fromTick: number, toTick: number) {
   const t2 = Date.now();
   await processEffects(due, toTick);
   const t3 = Date.now();
-  await processBuildOrders(toTick);
+  // Entregas do estaleiro precedem o combate e a sabotagem do mesmo tick.
+  await processBuildOrders(toTick, fromTick + 1);
   const t4 = Date.now();
   for (let t = fromTick + 1; t <= toTick; t++) {
+    if (t > fromTick + 1) await processBuildOrders(t);
     // Forjar Ordem resolve ANTES do combate: a frota recuada não defende/ataca neste tick
     // (era o esperado — o alvo não deve lutar o tick em que leva a ordem falsa).
     await resolveSabotages(t, "recall");

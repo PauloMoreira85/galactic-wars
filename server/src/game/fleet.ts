@@ -115,7 +115,8 @@ export async function buildAgent(planetId: string, agentKey: string, quantity: n
   }, TX_OPTS));
 }
 
-export function orderRefund(order: BuildOrder, tick: number) {
+export function orderRefund(order: BuildOrder, tick: number, freezeUntil = 0) {
+  if (order.kind === "ship") tick = Math.max(tick, freezeUntil);
   const total = Math.max(1, order.completeTick - order.startTick);
   const remaining = Math.min(total, Math.max(0, order.completeTick - tick));
   // Multiplicar antes de dividir evita perder uma unidade por imprecisão (ex. 30000 × 13/24).
@@ -146,7 +147,11 @@ export async function cancelOrder(planetId: string, orderId: string) {
     if (!order || order.planetId !== planetId) throw new Error("Ordem nao encontrada");
     const tick = await currentTick();
     if (tick >= order.completeTick) throw new Error("O prazo já terminou. Aguarde a conclusão da ordem.");
-    const refund = orderRefund(order, tick);
+    const freeze = order.kind === "ship" ? await tx.planetEffect.findFirst({
+      where: { planetId, kind: "prodfreeze", expiresTick: { gt: tick } },
+      orderBy: { expiresTick: "desc" },
+    }) : null;
+    const refund = orderRefund(order, tick, freeze?.expiresTick);
     await tx.planet.update({ where: { id: planetId }, data: {
       metalium: { increment: refund.metalium }, carbonum: { increment: refund.carbonum }, plutonium: { increment: refund.plutonium },
     } });
@@ -156,8 +161,14 @@ export async function cancelOrder(planetId: string, orderId: string) {
 }
 
 // Resolve ordens cujo completeTick <= uptoTick.
-export async function processBuildOrders(uptoTick: number) {
-  const due = await prisma.buildOrder.findMany({ where: { completeTick: { lte: uptoTick } } });
+export async function processBuildOrders(uptoTick: number, shipTick = uptoTick) {
+  const due = await prisma.buildOrder.findMany({ where: shipTick === uptoTick
+    ? { completeTick: { lte: uptoTick } }
+    : { OR: [
+        { kind: "ship", completeTick: { lte: shipTick } },
+        { kind: { not: "ship" }, completeTick: { lte: uptoTick } },
+      ] }
+  });
   if (due.length === 0) return;
 
   // Guarda o último evento concluído por usuário (pra 1 push só, sem spam).

@@ -1,4 +1,4 @@
-import { prisma } from "../db.js";
+import { prisma, TX_OPTS } from "../db.js";
 import { ROID_PRODUCTION_PER_TICK, ATTACK_RANGE_MIN_PCT, isProtected } from "./constants.js";
 import { parseTech } from "./fleet.js";
 import { levelOf, TECH_BY_KEY, miningBonus } from "./tech.js";
@@ -14,6 +14,24 @@ import { galaxyId } from "./geo.js";
 import { hasActiveTreaty } from "./governance.js";
 
 export const SUBORNO_TICKS = 8; // duração do Suborno: CE cortada pela metade por 8 ticks
+
+// Deslocar os dois marcos mantém a duração original de cada lote. Durante
+// a pausa, o reembolso usa o tick de retomada como referência.
+export async function pauseShipProduction(planetId: string, tick: number, add: number) {
+  await prisma.$transaction(async tx => {
+    const existing = await tx.planetEffect.findFirst({
+      where: { planetId, kind: "prodfreeze", expiresTick: { gt: tick } },
+      orderBy: { expiresTick: "desc" },
+    });
+    const expiresTick = (existing?.expiresTick ?? tick) + add;
+    if (existing) await tx.planetEffect.update({ where: { id: existing.id }, data: { expiresTick } });
+    else await tx.planetEffect.create({ data: { planetId, kind: "prodfreeze", pct: 100, expiresTick } });
+    await tx.buildOrder.updateMany({
+      where: { planetId, kind: "ship", completeTick: { gt: tick } },
+      data: { startTick: { increment: add }, completeTick: { increment: add } },
+    });
+  }, TX_OPTS);
+}
 
 // Categoria da sabotagem (Fase 1 da proposta bgnweb, fórum t=38): dá especialização
 // racial. Cada raça tem bônus OFENSIVO (facilita a própria sabotagem) e DEFENSIVO
@@ -233,22 +251,7 @@ async function applySabotageEffect(saboteurPlanetId: string, target: { galaxy: n
     case "blackout":
     case "virus": {
       const add = key === "virus" ? 10 : 4;
-      // PARALISA a linha de produção de naves por `add` ticks: as ordens que JÁ
-      // estão em produção E as que o alvo colocar durante o congelamento. Efeito
-      // prodfreeze acumula a janela (se já havia um freeze, estende). buildUnit lê
-      // esse efeito e faz a ordem nova só começar a contar após o fim do freeze.
-      const existing = await prisma.planetEffect.findFirst({ where: { planetId: tgt.id, kind: "prodfreeze", expiresTick: { gt: tick } } });
-      const freezeUntil = Math.max(tick, existing?.expiresTick ?? tick) + add;
-      if (existing) await prisma.planetEffect.update({ where: { id: existing.id }, data: { expiresTick: freezeUntil } });
-      else await prisma.planetEffect.create({ data: { planetId: tgt.id, kind: "prodfreeze", pct: 100, expiresTick: freezeUntil } });
-      // Empurra as ordens de nave em curso pra concluírem só após o fim do congelamento.
-      const orders = await prisma.buildOrder.findMany({ where: { planetId: tgt.id, kind: "ship" } });
-      for (const o of orders) {
-        if (o.completeTick <= freezeUntil) {
-          const restante = Math.max(1, o.completeTick - o.startTick);
-          await prisma.buildOrder.update({ where: { id: o.id }, data: { startTick: freezeUntil, completeTick: freezeUntil + restante } });
-        }
-      }
+      await pauseShipProduction(tgt.id, tick, add);
       detail = `linha de produção de naves paralisada por ${add} ticks`; break;
     }
     case "boatos":
@@ -394,5 +397,9 @@ export async function processEffects(n: number, newTick: number) {
     await prisma.planet.update({ where: { id: p.id }, data: { agents: JSON.stringify(ag) } });
     await addNews(p.id, newTick, `🕵️ O suborno acabou: seus agentes de contra-espionagem (+${b.pct} CE) voltaram.`);
   }
-  await prisma.planetEffect.deleteMany({ where: { expiresTick: { lte: newTick } } });
+  // Em lote, uma segunda pausa pode estender a primeira antes do fim do intervalo.
+  await prisma.planetEffect.deleteMany({ where: {
+    expiresTick: { lte: newTick },
+    OR: [{ kind: { not: "prodfreeze" } }, { expiresTick: { lte: newTick - n + 1 } }],
+  } });
 }

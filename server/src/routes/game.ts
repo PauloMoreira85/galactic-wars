@@ -206,6 +206,10 @@ async function planetView(userId: string) {
     });
   }
 
+  // Sabotagens ATIVAS sofridas: efeitos em vigor no planeta (ficam visíveis enquanto
+  // duram). Mostra o que a sabotagem faz e quantos ticks faltam pra acabar.
+  const activeEffects = await prisma.planetEffect.findMany({ where: { planetId: planet.id, expiresTick: { gt: tick } } });
+  const freezeUntil = activeEffects.find(e => e.kind === "prodfreeze")?.expiresTick;
   const queue = orders.map((o) => ({
     id: o.id, kind: o.kind, shipClass: o.shipClass, key: o.techKey ?? null,
     // research | building (pra distinguir pesquisa de construção na fila) | null p/ naves
@@ -217,14 +221,11 @@ async function planetView(userId: string) {
       : `${TECH_BY_KEY[o.techKey ?? ""]?.name ?? o.techKey} (nv ${o.targetLevel})`,
     quantity: o.quantity,
     ticksRemaining: Math.max(0, o.completeTick - tick),
-    refund: o.kind === "tech" ? orderRefund(o, tick) : undefined,
+    refund: o.kind === "tech" || o.kind === "ship" ? orderRefund(o, tick, freezeUntil) : undefined,
   }));
 
   const roids = { metalium: planet.roidMetalium, carbonum: planet.roidCarbonum, plutonium: planet.roidPlutonium, total: totalRoids(planet) };
 
-  // Sabotagens ATIVAS sofridas: efeitos em vigor no planeta (ficam visíveis enquanto
-  // duram). Mostra o que a sabotagem faz e quantos ticks faltam pra acabar.
-  const activeEffects = await prisma.planetEffect.findMany({ where: { planetId: planet.id, expiresTick: { gt: tick } } });
   const sabotageEffects = activeEffects.map((e) => {
     let label: string;
     if (e.kind === "prodfreeze") label = "🏭 Linha de produção de naves paralisada";

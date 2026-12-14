@@ -515,7 +515,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
     const what = label ? `"${label}"` : "este item";
     const refund = view?.queue.find(item => item.id === id)?.refund;
     const detail = refund
-      ? `Reembolso estimado no tick #${view?.game.tickNumber}\n${fmt(refund.metalium)} Metalium e ${fmt(refund.carbonum)} Carbonum.\nO valor diminui a cada tick.`
+      ? `Reembolso estimado no tick #${view?.game.tickNumber}\n${fmt(refund.metalium)} Metalium e ${fmt(refund.carbonum)} Carbonum${refund.plutonium ? ` e ${fmt(refund.plutonium)} Plutonium` : ""}.\nO valor diminui conforme a produção avança.`
       : "O reembolso é proporcional ao tempo que ainda falta.";
     if (!window.confirm(`Cancelar ${what}?\n\n${detail}`)) return;
     setError("");
@@ -1348,7 +1348,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                 <h2 style={{ color: "var(--danger)", margin: 0 }}>🏭🚫 Produção de naves sabotada</h2>
                 <div className="roid-count" style={{ marginTop: 6 }}>
                   Sua linha de produção de naves está <b style={{ color: "#ffd9d9" }}>paralisada</b> por sabotagem (Blackout/Vírus Industrial).
-                  As naves na fila ficam <b>bloqueadas</b> e qualquer nave que você mandar construir agora <b>só começa</b> quando o congelamento acabar.
+                  Os lotes mantêm o progresso e o valor de reembolso durante a pausa. Novos lotes aguardam a retomada.
                   <br />Volta a produzir em <b style={{ color: "var(--danger)" }}>{freeze.ticksRemaining}t</b>.
                 </div>
               </div>
@@ -1376,7 +1376,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                         )}
                       </div>
                     </div>
-                    <button className="btn-danger" onClick={() => doCancel(q.id, q.label)} title="Cancelar — reembolso proporcional ao tempo que falta" style={{ padding: "2px 10px", fontSize: 11 }}>cancelar</button>
+                    <button className="btn-danger" disabled={q.ticksRemaining===0} onClick={() => doCancel(q.id, q.label)} title="Cancelar — reembolso proporcional ao tempo que falta" style={{ padding: "2px 10px", fontSize: 11 }}>{q.ticksRemaining===0?"Concluindo…":"Cancelar"}</button>
                   </div>
                 ))}
               </div>
