@@ -353,7 +353,14 @@
 .dock-gallery [data-class="Cr"] { --ship-inset:10px; }
 .dock-gallery [data-class="Na"] { --ship-inset:0px; }
 .dock-gallery [data-class="Ro"] { --ship-inset:34px; }
-.dock-model { color:var(--deck-accent); margin-left:9px; padding:2px 6px; border:1px solid #43c8d866; border-radius:4px; font:600 11px system-ui; }
+.dock-model { display:flex; gap:6px; flex-wrap:wrap; }
+.command-ui .content .dock-panel .dock-model button {
+  color:var(--deck-accent); background:transparent; padding:5px 8px; margin:0;
+  border:1px solid var(--deck-line); border-radius:5px; font:600 12px system-ui; min-height:32px;
+}
+.command-ui .content .dock-model button:hover { border-color:var(--deck-accent); }
+.command-ui .hangar-view { background:#030815 url('/art/galaxies/deep-field.webp') center/cover; }
+.command-ui .hangar-controls button { font:600 12px system-ui; margin:0; color:#def3ff; background:#0b1929ec; padding:7px 10px; }
 .dock-locked .ship-thumb { filter:saturate(.4); opacity:.65; }
 .command-ui .dock-panel .ship-compare { max-width:none; margin:6px 0 12px; }
 .command-ui .dock-panel .ship-compare>button,.command-ui .dock-panel .dock-specs {

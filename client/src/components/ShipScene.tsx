@@ -1,5 +1,5 @@
 import { useUHD } from "./useUHD";
-import { Component, Suspense, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, useCallback, Component, Suspense, useMemo, useRef, useState, type ReactNode } from "react";
 import { GameCanvas as Canvas } from "./GameCanvas";
 import { useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls, Stars, useGLTF } from "@react-three/drei";
@@ -43,22 +43,35 @@ export function Vessel({ model, moving }: { model: string; moving: boolean }) {
   return <group ref={rig}><primitive object={hull} /></group>;
 }
 
-export class SceneBoundary extends Component<{ children: ReactNode; fallback: ReactNode }> {
+export class SceneBoundary extends Component<{ children: ReactNode; fallback: ReactNode; onFailure?:()=>void }> {
+  componentDidCatch(){this.props.onFailure?.();}
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
   render() { return this.state.failed ? this.props.fallback : this.props.children; }
 }
 
-export default function ShipScene({ model, fallback }: { model: string; fallback: ReactNode }) {
+const HangarFlight=lazy(()=>import("./HangarFlight"));
+export default function ShipScene({ model, fallback, skin="terra", initialLaunch=false }: {
+  model:string; fallback:ReactNode; skin?:string; initialLaunch?:boolean;
+}) {
   const uhd = useUHD(model);
-  const [moving, setMoving] = useState(() => !matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const [moving, setMoving] = useState(() => initialLaunch || !matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [photo, setPhoto] = useState(false);
   const [failed, setFailed] = useState(false);
-  if (failed) return fallback;
+  const [launch,setLaunch]=useState(initialLaunch);
+  const [unavailable,setUnavailable]=useState(false);
+  const loadFailed=useCallback(()=>setUnavailable(true),[]);
+  const software=<Suspense fallback={<span>Carregando nave…</span>}>
+    <HangarFlight model={model} skin={skin} launch={launch} moving={moving} failed={loadFailed}/>
+  </Suspense>;
+  if(unavailable)return <div className="hangar-view" onClick={e=>e.stopPropagation()}>{fallback}
+    <div className="hangar-controls"><button onClick={()=>setUnavailable(false)}>Tentar carregar modelo 3D</button></div>
+  </div>;
   return (
     <SceneBoundary fallback={fallback}>
       <div className="hangar-view" onClick={e => e.stopPropagation()}>
-        {photo ? fallback : (
+        {photo ? fallback : launch || failed ? software : (
+          <SceneBoundary fallback={software} onFailure={()=>setFailed(true)}>
           <Canvas camera={{ position: [4.4, 2, 1.5], fov: 42 }} dpr={2}
             gl={{ antialias: true }}
             frameloop={moving ? "always" : "demand"}
@@ -76,12 +89,13 @@ export default function ShipScene({ model, fallback }: { model: string; fallback
               <Vessel model={model} moving={moving} />
             </Suspense>
             <OrbitControls enablePan={false} minDistance={2.4} maxDistance={9} />
-          </Canvas>
+          </Canvas></SceneBoundary>
         )}
         <div className="hangar-controls">
-          {!photo && uhd.button}
-          {!photo && <button onClick={() => setMoving(!moving)}>{moving ? "Pausar" : "Girar"}</button>}
-          <button onClick={() => setPhoto(!photo)}>{photo ? "Ver em 3D" : "Ver imagem"}</button>
+          {!photo && !launch && !failed && uhd.button}
+          {!photo && <button onClick={()=>{setLaunch(!launch);setMoving(true);}}>{launch?"Explorar em 3D":"Ver decolagem"}</button>}
+          {!photo && <button onClick={() => setMoving(!moving)}>{moving ? "Pausar" : launch ? "Continuar":"Girar"}</button>}
+          <button onClick={() => {setPhoto(!photo);setLaunch(false);}}>{photo ? "Ver em 3D" : "Ver imagem"}</button>
         </div>
       </div>
     </SceneBoundary>

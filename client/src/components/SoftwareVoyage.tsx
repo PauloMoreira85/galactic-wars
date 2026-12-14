@@ -2,7 +2,7 @@ import {shipMarker} from "./shipMarker";
 import {useEffect,useRef} from "react";
 import {Vector3} from "three";
 import {flightPoint,flightPlan} from "./flightPath";
-import {globe} from "./SoftwareMaps";
+import {globe} from "./softwareGlobe";
 import {flightFormation} from "./flightFormation";
 import type {RouteProps} from "./Route3D";
 

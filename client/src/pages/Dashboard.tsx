@@ -348,7 +348,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
   const [fgAmt, setFgAmt] = useState(0);
   const [fgErr, setFgErr] = useState("");
   const [fgBusy, setFgBusy] = useState(false);
-  const [zoom, setZoom] = useState<{ src: string; alt: string } | null>(null);
+  const [zoom, setZoom] = useState<{ src: string; alt: string; launch?:boolean } | null>(null);
   const [alerts, setAlerts] = useState({ underAttack: false, incomingDefense: false, galaxyUnderAttack: false });
   const [radar,setRadar] = useState<Radar | null>(null);
   const [unreadMsgs, setUnreadMsgs] = useState(0);
@@ -1458,7 +1458,11 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                       <td>
                         <div className="ship-cell" data-class={u.classe}>
                           <ArtImg src={u.img} alt={u.name} className="ship-thumb" placeholder="◇" onZoom={(s, a) => setZoom({ src: s, alt: a })} />
-                          <span><b>{u.name}</b>{shipModels.has(u.name) && <small className="dock-model">3D</small>}{u.roider && <span style={{ color: "var(--carbonum)" }}> ⛏️</span>}</span>
+                          <span><b>{u.name}</b>{u.roider && <span style={{ color: "var(--carbonum)" }}> ⛏️</span>}</span>
+                          {shipModels.has(u.name) && <div className="dock-model">
+                            <button type="button" onClick={()=>setZoom({src:u.img,alt:u.name})}>Ver em 3D</button>
+                            <button type="button" onClick={()=>setZoom({src:u.img,alt:u.name,launch:true})}>Ver decolagem</button>
+                          </div>}
                           {!compact && <small className="dock-stock">Base {fmt(u.count)} · Em frotas {fmt(u.total-u.count)}</small>}
                         </div>
                       </td>
@@ -1568,7 +1572,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
       {zoom && (
         <div className="lightbox" onClick={() => setZoom(null)}>
           <button className="lightbox-close" onClick={() => setZoom(null)} aria-label="Fechar">✕</button>
-          <HangarZoom {...zoom} />
+          <HangarZoom {...zoom} skin={planet.skin || "terra"}/>
           <div className="lightbox-cap">{zoom.alt}</div>
         </div>
       )}
@@ -1580,13 +1584,13 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
 }
 
 const ShipScene = lazy(() => import("../components/ShipScene"));
-function HangarZoom({ src, alt }: { src: string; alt: string }) {
+function HangarZoom({ src, alt, launch, skin }: { src: string; alt: string; launch?:boolean; skin:string }) {
   const model = shipModels.get(alt);
   const photo = <img src={src} alt={alt} onClick={e => e.stopPropagation()} />;
   if (!model) return photo;
   return (
     <Suspense fallback={photo}>
-      <ShipScene key={model} model={model} fallback={photo} />
+      <ShipScene initialLaunch={launch} skin={skin} key={model} model={model} fallback={photo} />
     </Suspense>
   );
 }
