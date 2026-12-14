@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {progress,systemFlights} from "../client/src/components/liveRoutes.ts";
+import {flightSystem,progress,systemFlights} from "../client/src/components/liveRoutes.ts";
 const fleet={id:"a",origin:"3:1:1",target:"4:2:3",mission:"defense",status:"outbound",
   units:{Artemis:5},totalShips:5,travelTicks:8,ticksRemaining:6};
 const home=(f,contacts=[])=>systemFlights("3:1",[f],contacts);
@@ -28,3 +28,15 @@ assert.equal(routes[1].ownUnits,undefined);
 assert.equal(routes[1].fromSlot,null);
 assert.equal(home({...local,status:"returning"})[0].fromSlot,4);
 console.log("OK: own departures, arrivals, recalls, defense, radar visibility");
+for(const status of ["outbound","returning"]){
+  for(let ticksRemaining=8;ticksRemaining>=0;ticksRemaining--){
+    const f={...fleet,status,ticksRemaining};
+    const route=flightSystem(f);
+    const expected=(status==="returning") === (ticksRemaining<=4) ? "3:1":"4:2";
+    assert.equal(route,expected);
+    assert.equal(systemFlights(route,[f],[]).length,1);
+    assert.equal(systemFlights(route=== "3:1"?"4:2":"3:1",[f],[]).length,0);
+  }
+}
+assert.equal(flightSystem({...fleet,status:"garrison"}),"4:2");
+assert.equal(flightSystem({...fleet,status:"scheduled"}),"3:1");

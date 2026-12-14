@@ -14,6 +14,11 @@ export function progress(f:Pick<Owned,"travelTicks"|"ticksRemaining"|"status">) 
   return Math.max(0,Math.min(1,1-f.ticksRemaining/f.travelTicks));
 }
 
+export function flightSystem(f:Pick<Owned,"origin"|"target"|"status"|"travelTicks"|"ticksRemaining">) {
+  const back=f.status==="returning";
+  return system((progress(f)<.5)!==back ? f.origin : f.target);
+}
+
 export function systemFlights(here:string, fleets:Owned[], radar:Contact[]):Fleet3D[] {
   const routes:Fleet3D[]=[];
   for(const f of fleets) {
@@ -25,8 +30,7 @@ export function systemFlights(here:string, fleets:Owned[], radar:Contact[]):Flee
     const stationed=f.status==="engaged" || f.status==="garrison";
     const p=progress(f);
     // Em viagens externas, cada sistema mostra a metade mais próxima.
-    if(exiting && (!local || stationed || p>=.5)) continue;
-    if(!local && p<.5) continue;
+    if(flightSystem(f)!==here) continue;
     routes.push({id:f.id,origin,returning,stationed,exiting,
       progress:exiting?p*2:local?p:p*2-1,
       fromSlot:local?slot(origin):null,toSlot:slot(exiting?origin:target),

@@ -1,9 +1,9 @@
-import { progress } from "./liveRoutes";
+import { flightSystem, systemFlights } from "./liveRoutes";
 import { useContext, useEffect, useState } from "react";
 import { api } from "../api";
 import { CoordLink, CoordNavContext } from "./CoordLink";
 import { MapGuard } from "./MapGuard";
-import GalaxyMap3D, { type Fleet3D, type Planet3D } from "./GalaxyMap3D";
+import GalaxyMap3D, { type Planet3D } from "./GalaxyMap3D";
 import UniverseMap3D from "./UniverseMap3D";
 import { SoftwareGalaxy, SoftwareSector } from "./SoftwareMaps";
 import { systemOf } from "./MissionPaths";
@@ -25,7 +25,9 @@ export function FleetMap({fleet,fleets,home,tick,select,close}:Props) {
   const to = back ? fleet.origin : fleet.target;
   const local = systemOf(from)===systemOf(to);
   const stationed = fleet.status==="engaged" || fleet.status==="garrison";
-  const location = local ? systemOf(to) : "";
+  const [follow,setFollow] = useState(false);
+  const following=follow && !fleet.scheduled;
+  const location = local || following ? flightSystem(fleet) : "";
   const [attempt,retry] = useState(0);
   const [error,setError] = useState(false);
   const [sector,setSector] = useState<Awaited<ReturnType<typeof api.galaxy>>>();
@@ -43,7 +45,7 @@ export function FleetMap({fleet,fleets,home,tick,select,close}:Props) {
 
   function scene() {
     if(error) return <div role="alert">Falha ao consultar o mapa. <button onClick={()=>retry(n=>n+1)}>Tentar novamente</button></div>;
-    if(!local && galaxy) {
+    if(!location && galaxy) {
       const props = {galaxies:galaxy.galaxies,myCoord:home,fleets:[fleet],
         onNavigate:(s:number,p:number,coord?:string)=>nav?.(coord ?? [s,p].join(":"),true)};
       const missing = [from,to].some(c=>!galaxy.galaxies.some(g=>g.coord===systemOf(c)));
@@ -52,22 +54,18 @@ export function FleetMap({fleet,fleets,home,tick,select,close}:Props) {
         <UniverseMap3D {...props} tick={tick}/>
       </MapGuard>;
     }
-    if(local && sector && [sector.galaxy,sector.system].join(":")===location) {
+    if(location && sector && [sector.galaxy,sector.system].join(":")===location) {
       const planets:Planet3D[] = sector.slots.filter(sl=>sl.occupied).map(sl=>{
         const coord = location+":"+sl.slot;
         return {slot:sl.slot,coord,name:sl.name??"",commander:sl.commander??"",
           skin:sl.skin??"terra",roids:sl.roids??0,score:sl.score,online:sl.online===true,
-          status:coord===home?"self":"ally"};
+          status:coord===home?"self":systemOf(home)===location?"ally":"neutral"};
       });
-      if(![from,to].every(c=>planets.some(p=>p.coord===c))) return <p>Um dos planetas já não está disponível no sistema.</p>;
-      const routes:Fleet3D[] = fleet.scheduled ? [] : [{
-        progress:progress(fleet), origin:from, fromSlot:Number(from.split(":")[2]),toSlot:Number(to.split(":")[2]),
-        ticks:fleet.ticksRemaining,ships:fleet.totalShips,stationed,ownUnits:fleet.units,returning:back,
-        mission:fleet.mission==="attack"?"attack":"defense"
-      }];
-      const props = {name:sector.name || location, planets, fleets:routes};
-      return <MapGuard key={fleet.id+attempt} fallback={<SoftwareSector {...props} retry={()=>retry(n=>n+1)}/>}>
-        <GalaxyMap3D {...props}/>
+      if(![from,to].filter(c=>systemOf(c)===location).every(c=>planets.some(p=>p.coord===c))) return <p>Um dos planetas já não está disponível no sistema.</p>;
+      const routes=systemFlights(location,[fleet],[]);
+      const props = {name:"Sistema "+location+(sector.name?" · "+sector.name:""), planets, fleets:routes};
+      return <MapGuard key={fleet.id+":"+location+":"+attempt} fallback={<SoftwareSector {...props} retry={()=>retry(n=>n+1)}/>}>
+        <GalaxyMap3D {...props} followId={following?fleet.id:undefined}/>
       </MapGuard>;
     }
     return <p role="status">Carregando mapa…</p>;
@@ -81,9 +79,11 @@ export function FleetMap({fleet,fleets,home,tick,select,close}:Props) {
       <span><CoordLink c={from} focus3D/> → <CoordLink c={to} focus3D/></span>
       {fleet.scheduled ? <span>Parte em {fleet.launchIn} ticks</span> :
         !stationed && <span>Chegada em {fleet.ticksRemaining} ticks</span>}
+      {!fleet.scheduled && <button type="button" className="follow-flight" aria-pressed={following}
+        onClick={()=>setFollow(!following)}>{following?"Visão geral":"Seguir frota"}</button>}
       <button onClick={close}>Fechar mapa</button>
     </header>
     {scene()}
-    <small>Trajeto ilustrativo · {local?"Sistema 3D":"Galáxia 3D"} · {fleet.mission==="attack"?"Ataque":"Defesa"}</small>
+    <small>{fleet.scheduled?"Partida agendada":stationed?"Em órbita":"Posição estimada por tick"} · {location?"Sistema "+location:"Galáxia 3D"} · {back?"Retorno":fleet.mission==="attack"?"Ataque":"Defesa"}</small>
   </section>;
 }

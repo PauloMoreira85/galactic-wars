@@ -17,3 +17,6 @@
   #fleet-map > header { font-size:12px; gap:8px; }
   #fleet-map > header button { padding:6px; }
 }
+#fleet-map > header .follow-flight { margin-left:auto; }
+#fleet-map > header .follow-flight + button { margin-left:0; }
+#fleet-map .follow-flight[aria-pressed=true] { border-color:var(--deck-accent); color:var(--deck-accent); }
