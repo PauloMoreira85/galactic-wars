@@ -23,7 +23,7 @@ import { createPrivateGalaxy, recreatePrivateGalaxy, invitePrivate, joinPrivate,
 import { effectiveTec, fuelByDistance, galaxyPenalty, travelTime } from "../game/travel.js";
 import { vote, banVote, banUnvote, appoint, setTax, setTaxPerResource, setMarketFee, setMarketLocked, donate, contributeToFund, govView, mgFleets, warInfo, economyInfo, setGalaxyName, setGalaxyFlag, proposeTreaty, acceptTreaty, cancelTreaty, hasActiveTreaty } from "../game/governance.js";
 import { planetScore } from "../game/score.js";
-import { clampMorale, moraleMult } from "../game/morale.js";
+import { clampMorale, moraleMult, history as moraleHistory } from "../game/morale.js";
 import { addNews, personalNews, readSpyIntel, recentNews } from "../game/news.js";
 import { createAlliance, renameAlliance, requestJoin, cancelJoinRequest, acceptRequest, rejectRequest, leaveAlliance, kickMember, setMemberRole, allianceView, allianceFleetsView, setOrders, attackBoardView, toggleAttackLock, addAttackTarget, removeAttackTarget, claimTarget, unclaimTarget, setTargetShared, shareIntel, allianceIntelView, unshareIntel, runAttackCommand, pushAlliance, allianceMateIds } from "../game/alliance.js";
 import { forumIndex, listTopics, createTopic, getTopic, reply as forumReply, deleteTopic, isForum } from "../game/forum.js";
@@ -32,7 +32,7 @@ import { almiranteOnPlayerMessage } from "../game/almirante/index.js";
 import { pushPublicKey, saveSubscription, removeSubscription, PUSH_ENABLED, pushChatUniverso } from "../game/push.js";
 import { checkMissions, missionsView } from "../game/missions.js";
 import { sendPM, inbox, sentbox, markRead, unreadCount, conversations, conversation } from "../game/pm.js";
-import { SABOTAGES, availableSabotages, executeSabotage, cancelSabotage, sabotageRefund, sabotageOdds, sabotageCatalog } from "../game/sabotage.js";
+import { SABOTAGES, availableSabotages, executeSabotage, cancelSabotage, sabotageRefund, sabotageOdds, sabotageCatalog, readiness } from "../game/sabotage.js";
 import { parseUnits, totalUnits } from "../game/unitmap.js";
 import {
   TECHS, TECH_BY_KEY, levelOf, upgradeCost, upgradeTicks, reqsMet, espionageLevel,
@@ -259,7 +259,8 @@ async function planetView(userId: string) {
       nextFleetSlotCost: nextFleetSlotCost(planet.fleetSlots),
       autoExiles: planet.autoExiles,
       onVacation: planet.onVacation,
-      morale: clampMorale(planet.morale),
+      morale: clampMorale(planet.morale), stealth: planet.stealth, readiness: readiness(planet),
+      alertBonus: planet.alertBonus, moraleHistory: moraleHistory(planet).reverse(),
       moralePct: Math.round(moraleMult(planet.morale) * 100), // % de produção pela moral
       protection: (() => {
         // Proteção = a de novato (createdTick+72) OU o escudo manual (shieldUntilTick), o que durar mais.
@@ -659,30 +660,26 @@ gameRouter.post("/spy", async (req: AuthedRequest, res) => {
   });
   if (!consumed.count) return res.status(409).json({ error: "A quantidade de agentes mudou. Atualize e tente novamente." });
 
-  // Sucesso = disputa AE (do espião) × AC (do alvo), pesada pelos roids do alvo.
-  // UMA rolagem, conforme a fórmula do bgnweb: a chance depende da diferença entre
-  // o AE (força ofensiva) e o AC do alvo — mandar mais agentes do TIPO não muda a
-  // chance (quem aumenta a chance é treinar mais AE). (Ajuste pedido pelo Felipe:
-  // a quantidade de agentes já está embutida na fórmula via AE, sem tentativas extras.)
+  const ownRoids = me.roidMetalium + me.roidCarbonum + me.roidPlutonium;
   const tkNow = (await prisma.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;
   const tgtAgents = parseAgents(target.agents);
   const tgtCE = tgtAgents["CE"] ?? 0;
   const tgtRoids = target.roidMetalium + target.roidCarbonum + target.roidPlutonium;
   const myAE = myAgents["AE"] ?? 0;
   const myCoords = `${me.galaxy}:${me.system}:${me.slot}`;
-  const succ = spySuccessChance(myAE, tgtCE, tgtRoids, target.user.race);
+  const succ = spySuccessChance(myAE, ownRoids, tgtCE, tgtRoids, target.user.race);
   if (Math.random() >= succ) {
     // Mensagem honesta: só avisa o alvo (e credita à CE dele) se o alvo TEM CE.
     // Sem AE / AE fraco não é "contra-espionagem do alvo".
     const chancePct = Math.round(succ * 100);
     if (myAE <= 0) {
-      return res.json({ failed: true, error: `Você não tem Agente de Espionagem (AE) — treine AE na Inteligência. Perdeu 1 agente ${agent}.` });
+      return res.json({ failed: true, error: `Você não tem Coordenador de Operação (CO) — treine CO na Inteligência. Perdeu 1 agente ${agent}.` });
     }
     if (tgtCE > 0) {
       await addNews(target.id, tkNow, `🛡️ Sua contra-espionagem barrou um ${AGENT_FULL_NAME[agent]} de ${me.name} (${myCoords})`);
       return res.json({ failed: true, error: `Espionagem barrada pela contra-espionagem do alvo (chance era ${chancePct}%). Perdeu 1 agente ${agent}.` });
     }
-    return res.json({ failed: true, error: `Espionagem falhou: AE insuficiente pro tamanho do alvo (chance era ${chancePct}%). Treine mais AE. Perdeu 1 agente ${agent}.` });
+    return res.json({ failed: true, error: `Espionagem falhou: operação frustrada (chance era ${chancePct}%). Treine mais CO. Perdeu 1 agente ${agent}.` });
   }
   // Naves do alvo = base (hangar) + TODAS as frotas dele (idle/atacando/defendendo).
   // (Sem isso, a pontuação/força espionada saía MUITO menor que a real quando o
@@ -695,6 +692,8 @@ gameRouter.post("/spy", async (req: AuthedRequest, res) => {
   if (agent === "P") {
     // Padrão: raça, pontuação, recursos em estoque, roids e qtd TOTAL de naves.
     intel.score = planetScore(target, units);
+    intel.raceKey = raceKey;
+    intel.readiness = readiness(target);
     intel.morale = clampMorale(target.morale);
     intel.resources = { metalium: target.metalium, carbonum: target.carbonum, plutonium: target.plutonium };
     intel.roids = { metalium: target.roidMetalium, carbonum: target.roidCarbonum, plutonium: target.roidPlutonium };
@@ -1194,7 +1193,7 @@ gameRouter.get("/sabotage", async (req: AuthedRequest, res) => {
   // do mesmo tipo até concluir. O front usa pra desabilitar o botão e mostrar "em
   // andamento". Pode usar os OUTROS tipos em paralelo.
   const busyKeys = [...new Set(orders.map((o) => o.key))];
-  res.json({ all: SABOTAGES, available, pending, history, tick, busyKeys, cooldownLeft: 0, cooldownUntilTick: 0 });
+  res.json({ stealth: planet.stealth, morale: clampMorale(planet.morale), readiness: readiness(planet), all: SABOTAGES, available, pending, history, tick, busyKeys, cooldownLeft: 0, cooldownUntilTick: 0 });
 });
 gameRouter.post("/sabotage", async (req: AuthedRequest, res) => {
   const p = z.object({ galaxy: z.number().int().min(1), system: z.number().int().min(1), slot: z.number().int().min(1).max(15), key: z.string() }).safeParse(req.body);
@@ -1984,20 +1983,20 @@ gameRouter.post("/tools/roidcap", (req, res) => {
 });
 
 // Calculadora de Sabotagem: prevê chance/custo no jogo atual (catálogo + odds).
-gameRouter.get("/tools/sabotage", (_req, res) => res.json({ sabotages: sabotageCatalog() }));
+gameRouter.get("/tools/sabotage", async (req: AuthedRequest, res) => {
+  const p = await myPlanet(req.userId!);
+  if (!p) return res.status(404).json({ error: "Planeta não encontrado" });
+  res.json({ sabotages: sabotageCatalog(), morale: clampMorale(p.morale), stealth: p.stealth });
+});
 gameRouter.post("/tools/sabotage-sim", async (req: AuthedRequest, res) => {
+  const points = z.number().int().min(0).max(100);
   const parsed = z.object({
-    key: z.string(),
-    attackerAE: z.number().int().min(0).max(1_000_000),
-    targetRoids: z.number().int().min(0).max(1_000_000),
-    targetRace: z.string(),
-    targetCE: z.number().int().min(0).max(1_000_000),
+    key: z.string(), morale: points, stealth: points, targetMorale: points, targetReadiness: points,
+    targetRace: z.enum(["humanos","daharan","rakshasa","mech","insecta"]),
   }).safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: "Dados inválidos" });
-  const { key, attackerAE, targetRoids, targetRace, targetCE } = parsed.data;
-  // Raça do sabotador (jogador logado) entra no bônus ofensivo racial (Fase 1 bgnweb).
+  if (!parsed.success) return res.status(400).json({ error: "Use valores de 0 a 100 e uma raça válida." });
   const meUser = await prisma.user.findUnique({ where: { id: req.userId! }, select: { race: true } });
-  const odds = sabotageOdds(key, attackerAE, targetRoids, targetRace, targetCE, meUser?.race ?? "humanos");
+  const odds = sabotageOdds(parsed.data, meUser?.race ?? "humanos");
   if (!odds) return res.status(400).json({ error: "Sabotagem desconhecida" });
   res.json(odds);
 });

@@ -68,7 +68,7 @@ async function resetPlanets(tx: Prisma.TransactionClient, start: Date) {
   await tx.planet.updateMany({
     where: { isBot: false },
     data: {
-      ...startingPlanet(), galaxy: { increment: offset }, morale: 100, createdTick: 0, autoExiles: 3,
+      ...startingPlanet(), galaxy: { increment: offset }, morale: 100, stealth: 100, alertBonus: 0, moraleHistory: "[]", roidMoraleTick: -1, roidMoraleGain: 0, createdTick: 0, autoExiles: 3,
       missionsDone: "[]", onVacation: false, shieldUsed: false, shieldUntilTick: 0,
       newsSeenAt: null, chatSeenAt: null, toolsSeenAt: null, galaxySeenAt: null,
     },

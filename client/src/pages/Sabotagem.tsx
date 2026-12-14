@@ -1,3 +1,4 @@
+import { SabotageHelp } from "../components/PlanetRules";
 import { useState } from "react";
 import { api, type PlanetView } from "../api";
 import { BUILDING_ART } from "../buildingArt";
@@ -48,6 +49,8 @@ export function Sabotagem({view,onChanged,guide}:{view:PlanetView;onChanged:()=>
       restore={tab !== 0 && !busy ? () => setTab(0) : undefined} action="Ver operações"/>}
     <OperationsBar stats={[["Liberadas",data.available.length],["Em curso",data.pending.length],["Plutonium",stock]]}
       tabs={["Operações","Em curso","Histórico"]} active={tab} disabled={busy} select={i=>{clear();setTab(i);}}/>
+    <div className="op-row"><b>Furtividade {data.stealth}/100</b><span>Moral {data.morale} · Prontidão {data.readiness}</span></div>
+    <SabotageHelp/>
     {warning}
     {error && <div role="alert" className="op-message">{error}</div>}
     {msg && <div role="status" className="op-message">{msg}</div>}
@@ -55,11 +58,11 @@ export function Sabotagem({view,onChanged,guide}:{view:PlanetView;onChanged:()=>
       <section className="op-block" data-guide-action={!!guide && !!selected}>
         <header><h2>Nova operação</h2><span>Tick #{data.tick}</span></header>
         <Target coords={coords} disabled={busy} change={next=>{setCoords(next);clear();}}/>
-        <p>Escolha um planeta de outro sistema. A operação exige agentes de espionagem (AE) e pode ser repelida pela defesa do alvo. Cada tipo só pode ter uma operação em curso.</p>
+        <p>Escolha outro sistema. Você pode preparar até duas operações de tipos diferentes ao mesmo tempo.</p>
         {selected ? <div className="op-submit">
-          <div><b>{selected.name}</b><small>{selected.plut.toLocaleString("pt-BR")} P · {selected.ticks} ticks · conclusão no tick #{data.tick + selected.ticks}
-            {stock<selected.plut && " · Plutonium insuficiente"}</small></div>
-          <button className="op-primary" data-guide-focus="Localizar operação" disabled={busy || !valid(coords) || stock<selected.plut}
+          <div><b>{selected.name}</b><small>{selected.plut.toLocaleString("pt-BR")} P · {selected.stealthCost} de furtividade · {selected.ticks} ticks · conclusão no tick #{data.tick + selected.ticks}
+            {data.stealth<selected.stealthCost && " · Furtividade insuficiente"}{stock<selected.plut && " · Plutonium insuficiente"}</small></div>
+          <button className="op-primary" data-guide-focus="Localizar operação" disabled={busy || !valid(coords) || stock<selected.plut || data.stealth<selected.stealthCost || data.pending.length>=2}
             onClick={()=>act(async()=>{
               const [g,s,slot]=coords.map(Number);
               const r=await api.sabotageRun(g,s,slot,selected.key);
@@ -79,7 +82,7 @@ export function Sabotagem({view,onChanged,guide}:{view:PlanetView;onChanged:()=>
             {BUILDING_ART.has(s.building) && <img className="op-illustration" src={"/art/buildings/"+s.building+".webp"} alt="" loading="lazy"/>}
             <div><small>{s.ticks} ticks · {s.plut.toLocaleString("pt-BR")} P</small><h3>{s.name}</h3></div>
           </header>
-          <p>{s.desc}</p>
+          <p>{s.desc}</p><small>Base {s.base}% · Custa {s.stealthCost} de furtividade</small>
           {ready(s.key) ? <button disabled={busy} aria-pressed={chosen===s.key} onClick={e=>{
             setChosen(s.key);clear();
             e.currentTarget.closest(".op-room")?.scrollIntoView({block:"start"});

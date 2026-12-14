@@ -101,6 +101,11 @@ model Planet {
   tech      String @default("{}")
   prodMul   Int    @default(100) // % de producao dos roids (100 = base)
   travelMul Int    @default(100) // % do tempo de viagem (100 = base, <100 = mais rapido)
+  stealth Int @default(100)
+  alertBonus Int @default(0)
+  roidMoraleTick Int @default(-1)
+  roidMoraleGain Int @default(0)
+  moraleHistory String @default("[]")
   morale    Int    @default(100) // moral (0-100); afeta a producao: ×(0.7 + 0.003×moral)
 
   // Vagas de frota compradas (permanentes). Limita quantas frotas simultaneas.
@@ -592,6 +597,7 @@ model SabotageCooldown {
 
 // Sabotagem em andamento: lançada agora, efeito aplicado em resolveTick (leva ticks).
 model SabotageOrder {
+  launchStealth Int @default(100)
   id               String @id @default(cuid())
   saboteurPlanetId String
   targetGalaxy     Int

@@ -1,15 +1,15 @@
 import { prisma, TX_OPTS, withWrite } from "../db.js";
 import { ROID_PRODUCTION_PER_TICK, ATTACK_RANGE_MIN_PCT, isProtected } from "./constants.js";
 import { parseTech } from "./fleet.js";
-import { levelOf, TECH_BY_KEY, miningBonus } from "./tech.js";
+import { espionageLevel, levelOf, TECH_BY_KEY, miningBonus } from "./tech.js";
 import { isRaceKey } from "./races.js";
 import { parseUnits, addUnits } from "./unitmap.js";
 import { planetScore } from "./score.js";
 import { addNews } from "./news.js";
 import { pushToUser } from "./push.js";
 import { finalize } from "./combat.js";
-import { parseAgents, spySuccessChance } from "./agents.js";
-import { addMorale } from "./morale.js";
+import { parseAgents } from "./agents.js";
+import { addMorale, clampMorale } from "./morale.js";
 import { galaxyId } from "./geo.js";
 import { hasActiveTreaty } from "./governance.js";
 
@@ -38,9 +38,9 @@ export async function pauseShipProduction(planetId: string, tick: number, add: n
 // (resiste melhor) em certas categorias. Regra: NÃO acumula — vale o MAIOR bônus.
 export type SabCategory = "economica" | "industrial" | "tech" | "informacao" | "inteligencia" | "militar" | "roubo";
 
-export interface SabotageDef { key: string; name: string; building: string; desc: string; ticks: number; plut: number; category: SabCategory }
+export interface SabotageDef { key: string; name: string; building: string; desc: string; ticks: number; plut: number; category: SabCategory; base: number; stealthCost: number }
 
-// Bônus OFENSIVO racial por categoria (multiplica a força de espionagem do sabotador).
+// Bônus OFENSIVO racial por categoria.
 // Ex: mech ataca "tech" 30% mais forte. "all" vale pra qualquer categoria (Daharan).
 const RACE_SAB_OFFENSE: Record<string, Partial<Record<SabCategory | "all", number>>> = {
   mech:     { tech: 0.30 },
@@ -49,7 +49,7 @@ const RACE_SAB_OFFENSE: Record<string, Partial<Record<SabCategory | "all", numbe
   humanos:  { informacao: 0.30 },
   insecta:  {},
 };
-// Resistência DEFENSIVA racial por categoria (multiplica a contra-espionagem do alvo).
+// Resistência DEFENSIVA racial por categoria.
 const RACE_SAB_DEFENSE: Record<string, Partial<Record<SabCategory | "all", number>>> = {
   mech:     { tech: 0.30, all: 0.20 },
   daharan:  {},
@@ -63,44 +63,51 @@ function raceBonus(table: Record<string, Partial<Record<SabCategory | "all", num
   return Math.max(r[cat] ?? 0, r["all"] ?? 0);
 }
 
-// Chance de sabotagem COM especialização racial (Fase 1). Aplica o bônus ofensivo do
-// sabotador (sobe o AE efetivo) e a resistência do alvo (sobe o CE efetivo), sem
-// acumular — cada lado usa só o maior bônus da sua raça naquela categoria.
-function sabotageChance(attackerAE: number, attackerRace: string, targetCE: number, targetRoids: number, targetRace: string, cat: SabCategory): number {
-  const off = raceBonus(RACE_SAB_OFFENSE, attackerRace, cat);
-  const def = raceBonus(RACE_SAB_DEFENSE, targetRace, cat);
-  return spySuccessChance(attackerAE * (1 + off), targetCE * (1 + def), targetRoids, targetRace, true);
+const research = ["pesqEscolaEspionagem", "pesqTreinamentoPadrao", "pesqEspecialistas", "pesqCaptacao", "pesqInfiltracao"];
+export function readiness(p: { tech: string; morale: number; alertBonus: number }) {
+  const levels = parseTech(p.tech);
+  const security = 6 * espionageLevel(levels);
+  const science = 2 * research.filter(k => levelOf(levels, k) > 0).length;
+  return Math.min(100, 30 + Math.round(0.3 * clampMorale(p.morale)) + security + science + p.alertBonus);
 }
+
 // Cada sabotagem exige a construção (tech) correspondente.
 //  `ticks` = tempo de CONCLUSÃO (lançada agora, efeito cai depois desses ticks).
 //  `plut`  = custo em PLUTONIUM pago no lançamento (mesmo se a sabotagem falhar).
 //            Sabotagem é cara e só gasta plutônio (nada de metal/carbono).
 export const SABOTAGES: SabotageDef[] = [
-  { key: "explosao_mina", name: "Explosão de Mina", building: "sabSistemasMineracao", ticks: 4, plut: 25000, desc: "Reduz a produção de recursos do alvo em 50% por 4 ticks.", category: "economica" },
-  { key: "blackout", name: "Blackout Industrial", building: "sabEquipeProducao", ticks: 4, plut: 20000, desc: "Paralisa a produção de naves do alvo por 4 ticks.", category: "industrial" },
-  { key: "roubo_recursos", name: "Roubo de Recursos", building: "sabInfiltracao", ticks: 8, plut: 18000, desc: "Rouba 10% dos recursos do alvo e destrói outros 10%.", category: "roubo" },
-  { key: "vazamento", name: "Vazamento Radioativo", building: "sabEquipeMineracao", ticks: 10, plut: 90000, desc: "Reduz a produção do alvo em 75% por 6 ticks.", category: "economica" },
-  { key: "virus", name: "Vírus Industrial", building: "sabProducaoAvancada", ticks: 12, plut: 70000, desc: "Paralisa a produção de naves do alvo por 10 ticks.", category: "tech" },
-  { key: "forjar_ordem", name: "Forjar Ordem", building: "sabProducaoAvancada", ticks: 5, plut: 180000, desc: "Faz TODAS as frotas do alvo recuarem (até as que já estão defendendo).", category: "informacao" },
-  { key: "roubo_tecnologia", name: "Roubo de Tecnologia", building: "sabAssimiladora", ticks: 16, plut: 150000, desc: "Copia uma tecnologia do alvo (ele NÃO perde a dele).", category: "tech" },
-  { key: "boatos", name: "Boatos", building: "sabRedeBoatos", ticks: 8, plut: 40000, desc: "Espalha rumores e derruba a moral do alvo em 25.", category: "informacao" },
-  { key: "intrigas", name: "Intrigas Internas", building: "sabIntrigas", ticks: 10, plut: 70000, desc: "Instala conflito interno: derruba a moral do alvo em 40.", category: "informacao" },
-  { key: "suborno", name: "Suborno de Agentes", building: "sabSuborno", ticks: 12, plut: 380000, desc: "Reduz pela metade a contra-espionagem (CE) do alvo por 8 ticks (depois os agentes voltam).", category: "inteligencia" },
-  { key: "isolamento", name: "Isolamento Militar", building: "sabIsolamento", ticks: 14, plut: 500000, desc: "Isola o alvo: ele não RECEBE defesa de aliados por 8 ticks.", category: "militar" },
+  { key: "explosao_mina", base: 70, stealthCost: 10, name: "Explosão de Mina", building: "sabSistemasMineracao", ticks: 4, plut: 25000, desc: "Reduz a produção de recursos do alvo em 50% por 4 ticks.", category: "economica" },
+  { key: "blackout", base: 70, stealthCost: 10, name: "Blackout Industrial", building: "sabEquipeProducao", ticks: 4, plut: 20000, desc: "Paralisa a produção de naves do alvo por 4 ticks.", category: "industrial" },
+  { key: "roubo_recursos", base: 65, stealthCost: 15, name: "Roubo de Recursos", building: "sabInfiltracao", ticks: 8, plut: 18000, desc: "Rouba 10% dos recursos do alvo e destrói outros 10%.", category: "roubo" },
+  { key: "vazamento", base: 55, stealthCost: 20, name: "Vazamento Radioativo", building: "sabEquipeMineracao", ticks: 10, plut: 90000, desc: "Reduz a produção do alvo em 75% por 6 ticks.", category: "economica" },
+  { key: "virus", base: 50, stealthCost: 20, name: "Vírus Industrial", building: "sabProducaoAvancada", ticks: 12, plut: 70000, desc: "Paralisa a produção de naves do alvo por 10 ticks.", category: "tech" },
+  { key: "forjar_ordem", base: 45, stealthCost: 25, name: "Forjar Ordem", building: "sabProducaoAvancada", ticks: 5, plut: 180000, desc: "Faz TODAS as frotas do alvo recuarem (até as que já estão defendendo).", category: "informacao" },
+  { key: "roubo_tecnologia", base: 40, stealthCost: 25, name: "Roubo de Tecnologia", building: "sabAssimiladora", ticks: 16, plut: 150000, desc: "Copia uma tecnologia do alvo (ele NÃO perde a dele).", category: "tech" },
+  { key: "boatos", base: 80, stealthCost: 5, name: "Boatos", building: "sabRedeBoatos", ticks: 8, plut: 40000, desc: "Espalha rumores e derruba a moral do alvo em 5.", category: "informacao" },
+  { key: "intrigas", base: 60, stealthCost: 15, name: "Intrigas Internas", building: "sabIntrigas", ticks: 10, plut: 70000, desc: "Instala conflito interno: derruba a moral do alvo em 10.", category: "informacao" },
+  { key: "suborno", base: 50, stealthCost: 20, name: "Suborno de Agentes", building: "sabSuborno", ticks: 12, plut: 380000, desc: "Reduz pela metade a contra-espionagem (CE) do alvo por 8 ticks (depois os agentes voltam).", category: "inteligencia" },
+  { key: "isolamento", base: 35, stealthCost: 30, name: "Isolamento Militar", building: "sabIsolamento", ticks: 14, plut: 500000, desc: "Isola o alvo: ele não RECEBE defesa de aliados por 8 ticks.", category: "militar" },
 ];
 const SAB_BY_KEY: Record<string, SabotageDef> = Object.fromEntries(SABOTAGES.map((s) => [s.key, s]));
 function raceOf(r: string) { return isRaceKey(r) ? r : "humanos"; }
 
-// Calculadora de Sabotagem: prevê o resultado no jogo ATUAL — disputa AE (sua
-// força de espionagem) × AC (contra-espionagem do alvo), pesada pelos roids do alvo.
-export function sabotageOdds(key: string, attackerAE: number, targetRoids: number, targetRace: string, targetCE: number, attackerRace = "humanos") {
-  const def = SAB_BY_KEY[key];
+export type Scenario = {
+  key: string; morale: number; stealth: number; targetMorale: number; targetReadiness: number; targetRace: string;
+};
+export function sabotageOdds(input: Scenario, attackerRace: string) {
+  const { key, morale, stealth, targetMorale, targetReadiness, targetRace } = input;
+  const def = SABOTAGES.find(s => s.key === key);
   if (!def) return null;
-  const success = sabotageChance(attackerAE, attackerRace, targetCE, targetRoids, targetRace, def.category);
-  return { key, name: def.name, plut: def.plut, ticks: def.ticks, success };
+  const off = raceBonus(RACE_SAB_OFFENSE, attackerRace, def.category);
+  const defense = raceBonus(RACE_SAB_DEFENSE, targetRace, def.category);
+  const racial = def.base * (off - defense);
+  const points = def.base + 0.2 * (morale - targetMorale) + 0.3 * (stealth - 75)
+    - 0.5 * (targetReadiness - 50) + racial;
+  const success = Math.min(90, Math.max(5, points)) / 100;
+  return { key, name: def.name, plut: def.plut, ticks: def.ticks, success, racial };
 }
 export function sabotageCatalog() {
-  return SABOTAGES.map((s) => ({ key: s.key, name: s.name, plut: s.plut, ticks: s.ticks }));
+  return SABOTAGES.map((s) => ({ key: s.key, name: s.name, plut: s.plut, ticks: s.ticks, base: s.base, stealthCost: s.stealthCost }));
 }
 
 // Sabotagens que o sabotador pode usar (com base nas construções).
@@ -156,27 +163,24 @@ async function launchSabotage(saboteurPlanetId: string, target: { galaxy: number
   if (me.plutonium < def.plut) throw new Error(`Plutonium insuficiente: a operação custa ${def.plut} (você tem ${me.plutonium})`);
 
 
-  // A sabotagem é ENVIADA e leva `def.ticks` ticks pra concluir (como uma frota em
-  // trânsito). O resultado (sucesso × barrada pela CE) NÃO é decidido agora — a
-  // disputa AE×CE acontece no resolveTick (applySabotageEffect), usando a CE do alvo
-  // NAQUELE momento. O radar só informa que há uma operação em andamento.
-  // A trava "mesmo tipo em preparo" (acima) impede mandar outra igual enquanto esta
-  // não concluir — então não dá mais pra spammar a mesma sabotagem.
+  // Reserva a furtividade anterior ao gasto. A segunda ordem já vê o saldo reduzido.
+  if (me.stealth < def.stealthCost) throw new Error("Furtividade insuficiente. Recupere 2 pontos por tick.");
   await prisma.$transaction(async tx => {
     const debit = await tx.planet.updateMany({
-      where: { id: me.id, plutonium: { gte: def.plut } }, data: { plutonium: { decrement: def.plut } },
+      where: { id: me.id, plutonium: { gte: def.plut }, stealth: me.stealth },
+      data: { plutonium: { decrement: def.plut }, stealth: { decrement: def.stealthCost } },
     });
-    if (!debit.count) throw new Error("Plutonium insuficiente para a operação.");
+    if (!debit.count) throw new Error("Saldo alterado. Atualize a operação.");
     await tx.sabotageOrder.create({ data: {
       saboteurPlanetId: me.id, targetGalaxy: target.galaxy, targetSystem: target.system, targetSlot: target.slot,
-      key, launchTick: tick, resolveTick: tick + def.ticks,
+      key, launchStealth: me.stealth, launchTick: tick, resolveTick: tick + def.ticks,
     } });
   }, TX_OPTS);
   // Aviso ao ALVO durante o preparo (pedido do FC): o radar detecta a INFILTRAÇÃO em
   // andamento, mas NÃO revela qual sabotagem é nem quem a mandou — isso só aparece na
-  // conclusão. Serve pra ele saber que está sob ataque e correr pra treinar CE.
-  await addNews(tgt.id, tick, `⚠️ Radar: atividade de espionagem inimiga detectada — uma sabotagem está em andamento contra você. Reforce a contra-espionagem (CE).`).catch(() => {});
-  pushToUser(tgt.userId, { title: "⚠️ Sabotagem em andamento", body: "Infiltração inimiga detectada no seu planeta — reforce a CE.", tag: "noticia", url: "/" }).catch(() => {});
+  // conclusão. Serve pra ele saber que está sob ataque e conferir sua prontidão.
+  await addNews(tgt.id, tick, `⚠️ Radar: sabotagem em andamento. Confira sua moral e prontidão em Planeta.`).catch(() => {});
+  pushToUser(tgt.userId, { title: "⚠️ Sabotagem em andamento", body: "Infiltração detectada. Confira sua prontidão.", tag: "noticia", url: "/" }).catch(() => {});
   return { success: true, message: `🕵️ ${def.name} enviada! A infiltração conclui em ${def.ticks} tick(s) — só então você saberá se deu certo.` };
 }
 
@@ -212,54 +216,33 @@ async function abortSabotage(saboteurPlanetId: string, orderId: string, expected
 }
 
 // Aplica o EFEITO de uma sabotagem já infiltrada (chamado quando o resolveTick chega).
-async function applySabotageEffect(saboteurPlanetId: string, target: { galaxy: number; system: number; slot: number }, key: string, tick: number): Promise<string> {
+async function applySabotageEffect(saboteurPlanetId: string, target: { galaxy: number; system: number; slot: number }, key: string, tick: number, stealth: number): Promise<string> {
   const def = SAB_BY_KEY[key];
   const tgt = await prisma.planet.findUnique({ where: { galaxy_system_slot: target }, include: { user: { select: { race: true } } } });
   if (!tgt) return ""; // alvo sumiu (reset/exílio) — efeito perdido
   // Identificação do sabotador pra notícia da vítima (quem fez + coordenada).
-  const saboteur = await prisma.planet.findUnique({ where: { id: saboteurPlanetId }, select: { name: true, galaxy: true, system: true, slot: true, userId: true, agents: true, user: { select: { race: true } } } });
+  const saboteur = await prisma.planet.findUnique({ where: { id: saboteurPlanetId }, select: { name: true, galaxy: true, system: true, slot: true, userId: true, morale: true, user: { select: { race: true } } } });
   const sabCoord = saboteur ? `${saboteur.galaxy}:${saboteur.system}:${saboteur.slot}` : "?";
   const sabNome = saboteur ? `${saboteur.name} (${sabCoord})` : "um inimigo desconhecido";
   const coordStr = `${target.galaxy}:${target.system}:${target.slot}`;
 
-  // ===== Disputa AE×CE AGORA (no fim do preparo), com a CE ATUAL do alvo =====
-  // O resultado só é decidido aqui — assim CE treinada durante o preparo conta, e o
-  // envio não revela nada. Se a sabotagem falhar, nenhum efeito é aplicado.
-  if (def && saboteur) {
-    const tgtCE = parseAgents(tgt.agents)["CE"] ?? 0;
-    const tgtRoids = tgt.roidMetalium + tgt.roidCarbonum + tgt.roidPlutonium;
-    const myAE = parseAgents(saboteur.agents)["AE"] ?? 0;
-    const succ = sabotageChance(myAE, saboteur.user.race, tgtCE, tgtRoids, tgt.user.race, def.category);
-    if (Math.random() >= succ) {
-      const chancePct = Math.round(succ * 100);
-      let saboteurMsg: string, failDetail: string;
-      if (myAE <= 0) {
-        saboteurMsg = `❌ Sua sabotagem (${def.name}) em ${tgt.name} (${coordStr}) falhou: você não tem Agente de Espionagem (AE). Treine AE na Inteligência.`;
-        failDetail = "sem Agente de Espionagem (AE)";
-      } else if (tgtCE > 0) {
-        saboteurMsg = `🛡️ Sua sabotagem (${def.name}) em ${tgt.name} (${coordStr}) foi barrada pela contra-espionagem do alvo (chance era ${chancePct}%).`;
-        failDetail = "barrada pela contra-espionagem do alvo";
-      } else {
-        saboteurMsg = `❌ Sua sabotagem (${def.name}) em ${tgt.name} (${coordStr}) falhou: AE insuficiente pro tamanho do alvo (chance era ${chancePct}%). Treine mais AE.`;
-        failDetail = "AE insuficiente (alvo sem contra-espionagem)";
-      }
-      // O alvo só é avisado se a CE DELE barrou (não vaza quando foi só falta de força).
-      if (tgtCE > 0) {
-        await addNews(tgt.id, tick, `🛡️ Sua contra-espionagem barrou uma tentativa de sabotagem de ${sabNome} (${def.name})`).catch(() => {});
-      }
-      await prisma.sabotageLog.create({ data: {
-        saboteurPlanetId, targetGalaxy: target.galaxy, targetSystem: target.system, targetSlot: target.slot,
-        targetName: tgt.name, key, success: false, detail: failDetail, tick,
-      } }).catch(() => {});
-      await addNews(saboteurPlanetId, tick, saboteurMsg).catch(() => {});
-      pushToUser(saboteur.userId, { title: "Sabotagem falhou", body: saboteurMsg, tag: "noticia", url: "/" }).catch(() => {});
-      return ""; // falhou: sem efeito
-    }
-    // Sucesso: +moral pela sabotagem (nível = posição na cadeia). Antes isso era dado
-    // no envio; agora só quando ela de fato dá certo.
-    const tier = SABOTAGES.findIndex((s) => s.key === key) + 1;
-    await addMorale(saboteurPlanetId, tier).catch(() => {});
+  if (!saboteur || !def) return "";
+  const odds = sabotageOdds({ key, stealth, morale: clampMorale(saboteur.morale),
+    targetMorale: clampMorale(tgt.morale), targetReadiness: readiness(tgt), targetRace: tgt.user.race }, saboteur.user.race)!;
+  if (Math.random() >= odds.success) {
+    const failDetail = "Operação frustrada";
+    const saboteurMsg = `Sua sabotagem (${def.name}) em ${tgt.name} (${coordStr}) falhou.`;
+    await addNews(tgt.id, tick, `Sua segurança impediu uma sabotagem de ${sabNome} (${def.name}).`);
+    await prisma.sabotageLog.create({ data: {
+      saboteurPlanetId, targetGalaxy: target.galaxy, targetSystem: target.system, targetSlot: target.slot,
+      targetName: tgt.name, key, success: false, detail: failDetail, tick,
+    } }).catch(() => {});
+    await addNews(saboteurPlanetId, tick, saboteurMsg).catch(() => {});
+    pushToUser(saboteur.userId, { title: "Sabotagem falhou", body: saboteurMsg, tag: "noticia", url: "/" }).catch(() => {});
+    return ""; // falhou: sem efeito
   }
+  // Alerta temporário. Repetições renovam os 15 pontos em vez de empilhar.
+  await prisma.planet.update({ where: { id: tgt.id }, data: { alertBonus: 15 } });
 
   let detail = "";
   switch (key) {
@@ -276,14 +259,11 @@ async function applySabotageEffect(saboteurPlanetId: string, target: { galaxy: n
       detail = `linha de produção de naves paralisada por ${add} ticks`; break;
     }
     case "boatos":
-      // Derruba a moral do alvo (boatos = -25). BUG antigo: não havia case, então a
-      // sabotagem cobrava plutônio e "dava certo" sem efeito nenhum. Agora aplica.
-      await addMorale(tgt.id, -25).catch(() => {});
-      detail = "moral do alvo caiu 25"; break;
-    case "intrigas":
-      // Conflito interno (-40 de moral). Mesmo bug do boatos: não tinha efeito.
-      await addMorale(tgt.id, -40).catch(() => {});
-      detail = "moral do alvo caiu 40"; break;
+    case "intrigas": {
+      const change = await addMorale(tgt.id, key === "boatos" ? -5 : -10, def.name, tick);
+      detail = change ? `moral do alvo caiu ${-change}` : "moral já no mínimo";
+      break;
+    }
     case "roubo_recursos": {
       // Rouba 10% dos recursos do alvo (vai pro saboteur) e destrói outros 10% (perda total
       // de 20% do estoque do alvo). Era 15%+15%=30% — muito over num hit só.
@@ -378,12 +358,12 @@ const RECALL_SABOTAGES = new Set(["forjar_ordem"]);
 //          "rest" resolve todas as outras (depois do combate);
 //          undefined (default) resolve TODAS — compatível com chamadas antigas.
 export async function resolveSabotages(tick: number, phase?: "recall" | "rest") {
-  const due = await prisma.sabotageOrder.findMany({ where: { resolveTick: { lte: tick } } });
+  const due = await prisma.sabotageOrder.findMany({ where: { resolveTick: { lte: tick } }, orderBy: [{resolveTick:"asc"},{launchTick:"asc"},{id:"asc"}] });
   for (const o of due) {
     if (phase === "recall" && !RECALL_SABOTAGES.has(o.key)) continue;
     if (phase === "rest" && RECALL_SABOTAGES.has(o.key)) continue;
     try {
-      await applySabotageEffect(o.saboteurPlanetId, { galaxy: o.targetGalaxy, system: o.targetSystem, slot: o.targetSlot }, o.key, tick);
+      await applySabotageEffect(o.saboteurPlanetId, { galaxy: o.targetGalaxy, system: o.targetSystem, slot: o.targetSlot }, o.key, tick, o.launchStealth);
     } catch (e) { console.error("[sabotage] falha ao resolver:", e); }
     await prisma.sabotageOrder.delete({ where: { id: o.id } }).catch(() => {});
   }

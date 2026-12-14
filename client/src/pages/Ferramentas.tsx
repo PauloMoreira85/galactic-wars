@@ -1,3 +1,4 @@
+import { SabotageHelp } from "../components/PlanetRules";
 import "./combat-planner.css";
 import { CombatScenarios, raidEstimate } from "./CombatScenarios";
 import "./tools-hub.css";
@@ -736,10 +737,15 @@ function SabotagemCalc() {
   const {data,notice}=useToolData(api.toolSabotages);
   const [chosen,setKey]=useState("");
   const [busy,setBusy]=useState(false);
-  const [myAE, setMyAE] = useState(0);
-  const [tgtRoids, setTgtRoids] = useState(20);
-  const [tgtRace, setTgtRace] = useState("humanos");
-  const [tgtCE, setTgtCE] = useState(0);
+  const [ownM,setOwnM]=useState<number>();
+  const [ownS,setOwnS]=useState<number>();
+  const [targetMorale,setTargetMorale]=useState(100);
+  const [targetReadiness,setTargetReadiness]=useState(60);
+  const [tgtRace,setTgtRace]=useState("humanos");
+  const scans=useToolData(api.spyReports);
+  const reports=scans.data?.reports.filter(r=>r.agent==="P" && r.intel?.readiness!=null && r.intel?.morale!=null) ?? [];
+  const morale=ownM ?? data?.morale ?? 100;
+  const stealth=ownS ?? data?.stealth ?? 100;
   const [res, setRes] = useState<Awaited<ReturnType<typeof api.sabotageSim>> | null>(null);
   const [err, setErr] = useState("");
 
@@ -750,22 +756,23 @@ function SabotagemCalc() {
   async function run() {
     if(busy || !key) return;
     setBusy(true); setErr(""); setRes(null);
-    try { setRes(await api.sabotageSim({ key, attackerAE: myAE, targetRoids: tgtRoids, targetRace: tgtRace, targetCE: tgtCE })); }
+    try { setRes(await api.sabotageSim({ key, morale, stealth, targetMorale, targetReadiness, targetRace: tgtRace })); }
     catch (e: any) { setErr(e.message ?? "Falha"); }
     finally { setBusy(false); }
   }
-  const pct = (n: number) => `${Math.round(n * 100)}%`;
+  const pct = (n: number) => `${(n*100).toLocaleString("pt-BR",{maximumFractionDigits:1})}%`;
   const num = (label: string, val: number, set: (n: number) => void) => (
     <label key={label} className="roid-count" style={{ display: "block" }}>
       {label}
-      <input type="text" inputMode="numeric" value={val} onChange={(e) => set(Math.max(0, Math.floor(Number(e.target.value.replace(/\D/g, "")) || 0)))} style={{ width: "100%", marginTop: 4, padding: "6px 8px" }} />
+      <input type="text" inputMode="numeric" value={val} onChange={(e) => set(Math.min(100,Number(e.target.value.replace(/\D/g,""))||0))} style={{ width: "100%", marginTop: 4, padding: "6px 8px" }} />
     </label>
   );
 
   return (
     <div className="panel">
       <h2>Simular sabotagem</h2>
-      <p>Compare sua espionagem com a contraespionagem do alvo. A simulação não consome recursos.</p>
+      <p>A simulação não gasta recursos. A moral e a prontidão podem mudar entre o scan e a conclusão.</p>
+      <SabotageHelp/>
       <fieldset className="tool-form" disabled={busy} onChange={()=>{setRes(null);setErr("");}}>
         <label className="roid-count" style={{ display: "block" }}>
           Sabotagem
@@ -774,20 +781,36 @@ function SabotagemCalc() {
           </select>
         </label>
         <label className="roid-count" style={{ display: "block" }}>
+          Importar scan padrão
+          <select value="" onChange={e=>{
+            const scan=reports.find(r=>r.id===e.target.value);
+            if(!scan)return;
+            setTargetMorale(scan.intel.morale);
+            setTargetReadiness(scan.intel.readiness);
+            setTgtRace(scan.intel.raceKey ?? SAB_RACES.find(([,name])=>name.toLowerCase()===String(scan.intel.race).toLowerCase())?.[0] ?? "humanos");
+          }}>
+            <option value="">{reports.length?"Carregar dados de um relatório":"Sem scan compatível · use os campos abaixo"}</option>
+            {reports.map(r=><option key={r.id} value={r.id}>{r.targetName} · {r.targetCoords} · tick {r.tick}</option>)}
+          </select>
+        </label>
+        <label className="roid-count">
           Raça do alvo
           <select value={tgtRace} onChange={(e) => setTgtRace(e.target.value)} style={{ width: "100%", marginTop: 4, padding: "6px 8px", background: "var(--inset-strong)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6 }}>
             {SAB_RACES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </select>
         </label>
-        {num("Seu AE (espionagem)", myAE, setMyAE)}
-        {num("Roids do alvo (total)", tgtRoids, setTgtRoids)}
-        {num("AC do alvo (contra-esp.)", tgtCE, setTgtCE)}
+        {num("Sua moral",morale,setOwnM)}
+        {num("Furtividade no envio",stealth,setOwnS)}
+        {num("Moral do alvo",targetMorale,setTargetMorale)}
+        {num("Prontidão do alvo",targetReadiness,setTargetReadiness)}
       </fieldset>
-      {operation && <p>Missão real · {fmt(operation.plut)} de Plutonium · {operation.ticks} ticks. O custo se aplica mesmo em caso de falha.</p>}
-      <button disabled={busy || !operation} onClick={run}>{busy?"Calculando…":"Calcular chance"}</button>
+      {operation && <p>Base {operation.base}% · {operation.stealthCost} de furtividade · {fmt(operation.plut)} de Plutonium · {operation.ticks} ticks. O custo se aplica mesmo em caso de falha.</p>}
+      {operation && stealth<operation.stealthCost && <p role="status">Furtividade insuficiente para enviar. Você pode simular outro saldo.</p>}
+      <button disabled={busy || !operation || stealth<operation.stealthCost} onClick={run}>{busy?"Calculando…":"Calcular chance"}</button>
       {err && <p role="alert">{err}</p>}
       {res && <section className="tool-odds" role="status">
         <b>{res.name} · {pct(res.success)} de sucesso</b>
+        <span>Ajuste racial líquido · {res.racial.toLocaleString("pt-BR",{maximumFractionDigits:1})} pontos percentuais</span>
         <progress max={1} value={res.success} aria-label="Chance de sucesso"/>
         <span>Falha · {pct(1-res.success)}</span>
       </section>}
@@ -1020,7 +1043,7 @@ function Espionagem() {
           {data && <span>{visible.length} de {reports.length} relatórios</span>}
         </div>
         {!data ? notice : !reports.length ? (
-          <div className="roid-count">Nenhuma ainda. Use os agentes P/M/T/D na aba Galáxia — cada missão gera um código.</div>
+          <div className="roid-count">Nenhuma ainda. Use os agentes AP/AM/AT/AD na aba Galáxia — cada missão gera um código.</div>
         ) : (
           <div className="tool-table"><table>
             <thead><tr><th>Tick</th><th>Alvo</th><th>Coord.</th><th>Agente</th><th>Código</th><th></th></tr></thead>
@@ -1054,7 +1077,7 @@ function Espionagem() {
 function Glossario() {
   const [query,setQuery]=useState("");
   const GROUPS: { title: string; keys: string[] }[] = [
-    { title: "Inteligência & Sabotagem", keys: ["AE", "CE", "AC", "AM", "AD"] },
+    { title: "Inteligência & Sabotagem", keys: ["CO", "CE", "AP", "AM", "AT", "AD"] },
     { title: "Combate & Frotas", keys: ["TEC", "PEM", "CMA", "roider"] },
     { title: "Economia e sistema", keys: ["roid", "CG"] },
   ];

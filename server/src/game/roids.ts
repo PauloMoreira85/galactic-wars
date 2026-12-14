@@ -1,3 +1,4 @@
+import { moraleChange } from "./morale.js";
 import { prisma, TX_OPTS, withWrite } from "../db.js";
 import { ResourceKey, nextRoidCost } from "./constants.js";
 
@@ -40,6 +41,9 @@ export async function buildRoid(planetId: string, resource: ResourceKey, count =
     }
     if (built === 0) throw new Error("Recursos insuficientes para iniciar a mineração do roid");
 
+    const tick = (await tx.gameState.findUnique({where:{id:1}}))?.tickNumber ?? 0;
+    const used = planet.roidMoraleTick === tick ? planet.roidMoraleGain : 0;
+    const gain = Math.min(built, 5 - used);
     return tx.planet.update({
       where: { id: planetId },
       data: {
@@ -47,7 +51,8 @@ export async function buildRoid(planetId: string, resource: ResourceKey, count =
         carbonum: { decrement: spent.carbonum },
         plutonium: { decrement: spent.plutonium },
         [field]: { increment: built },
-        morale: { increment: built }, // +1 moral por roid iniciado
+        roidMoraleTick: tick, roidMoraleGain: used + gain,
+        ...moraleChange(planet, gain, "Roids iniciados", tick),
       },
     });
   }, TX_OPTS));

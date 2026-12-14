@@ -1,3 +1,4 @@
+import "../components/planet-rules.css";
 import { BUILDING_ART } from "../buildingArt";
 import { shipModels } from "../shipModels";
 import { affordableShips, ShipComparison } from "../components/ShipComparison";
@@ -894,8 +895,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
             <div className="sh-cell"><span>Moral <InfoHint title="Moral">
               A <b>moral</b> vai de <b>0 a 100</b> e começa cheia (100). Ela mexe na sua <b>produção de recursos</b>:
               moral 100 = produção normal; conforme cai, você produz menos (lá embaixo, moral 0, você produz só 70%).<br /><br />
-              Você <b>perde</b> moral com o tempo (−1 a cada 5 ticks) e ao <b>atacar quem é bem mais fraco</b>.
-              Você <b>recupera</b> roidando/atacando quem é forte, pesquisando, criando frota, sabotando.<br /><br />
+              A moral também afeta sabotagens. Abra “Estabilidade planetária” no Planeta para ver regras e histórico.<br />
               O número <b>entre parênteses ({planet.moralePct}%)</b> é quanto da sua produção a moral está rendendo agora.
             </InfoHint></span><b style={{ color: planet.morale >= 100 ? "#37e07a" : planet.morale >= 70 ? "var(--text)" : "#ff6b6b" }}>{planet.morale} <span style={{ fontWeight: 400, opacity: 0.7, fontSize: 12 }}>({planet.moralePct}%)</span></b></div>
           </div></details>
@@ -1018,6 +1018,16 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                 </div>
               </div>
             </section>
+            <details className="gw-rules">
+              <summary>Estabilidade planetária · Moral {planet.morale} · Prontidão {planet.readiness} · Furtividade {planet.stealth}</summary>
+              <p><b>Como funciona a moral?</b> Você começa com 100. Cada ponto acrescenta 0,3 ponto percentual à produção mínima de 70%. Hoje sua produção pela moral é de {planet.moralePct}%. A moral também melhora suas sabotagens e a prontidão do planeta.</p>
+              <p>Pesquisa ou construção concluída +2, roid iniciado +1 (máximo +5 por tick), nova frota +10. Assumir o comando geral dá +10 e perder o cargo tira 10.</p>
+              <p>Ao fim do cerco, vitória dá 5 e derrota tira 3. Capturar roids dá a vitória ao ataque. Sem captura, vence o planeta defensor. Boatos tira 5 e Intrigas Internas tira 10.</p>
+              <p>A cada 5 ticks, a moral se aproxima de 70 em um ponto. Em férias, moral, alerta e furtividade ficam congelados. As regras de prontidão e furtividade ficam em Sabotagem.</p>
+              <b>Últimas mudanças de moral</b>
+              {!planet.moraleHistory?.length ? <p>Ainda não houve alteração.</p> : <ol>{planet.moraleHistory.map((h,i)=>
+                <li key={i}><span>Tick {h.tick}</span><span>{h.reason}</span><b>{h.delta>0?"+":""}{h.delta}</b></li>)}</ol>}
+            </details>
             <OrbitSummary view={view} radar={radar} shipyard={shipyard} producing={producing}
               go={setSection} openOrbit={coord=>{setGalaxyGoto(coord+"#3d#"+Date.now());setSection("galaxia");}}/>
             <div className="command-heading">
@@ -1071,7 +1081,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                 </details>
                 <details><summary>Inteligência e sabotagem</summary>
                   <ul className="intro-steps">
-                    <li><b>Inteligência</b>: treine agentes <b>P/M/T/D</b> pra espionar (gasta 1 por missão). Pra se defender, treine <b>Contra-Espionagem (CE)</b>: a disputa é <b>AE do atacante vs seu CE</b> — quanto mais CE acima do AE dele, menor a chance de ele passar (com o dobro de CE você bloqueia a grande maioria; nunca é 100%). Sabotagem tem <b>cooldown de 5 ticks</b> entre tentativas.</li>
+                    <li><b>Inteligência</b> · Treine CO para espionar e CE para defender. Use o Agente Padrão para conhecer a moral e a prontidão antes de sabotar.</li>
                     <li><b>Sabotagem</b> prejudica o alvo (atrasa produção, rouba recurso/tecnologia…) — também é barrada pelo CE de quem você ataca.</li>
                   </ul>
                   <div className="roid-count">💡 A raça dos inimigos é segredo — descubra com um <b>Agente Padrão</b> (Inteligência). Tudo detalhado na <b>Árvore Tecnológica</b> (Ferramentas).</div>

@@ -39,7 +39,7 @@ Regras da árvore:
 | # | Item | Tipo | O que faz | Custo (M = C) | Ticks |
 |---|---|---|---|---|---|
 | 1 | Escola de Espionagem | Pesquisa | Treinamento básico de agentes. | 2.500 | 12 |
-| 2 | Central de Inteligência | Construção | Treina Coordenadores de Operações e Contra-Espionagem. Habilita o programa de espionagem (revela a raça do alvo) — mas para espionar de fato você precisa treinar e gastar Agentes de Espionagem (AE). | 10.000 | 12 |
+| 2 | Central de Inteligência | Construção | Treina CO e CE. A missão consome apenas o agente enviado. | 10.000 | 12 |
 | 3 | Treinamento padrão | Pesquisa | Treina agentes para infiltração em planetas inimigos. | 15.000 | 24 |
 | 4 | Formação do Serviço Secreto | Construção | Agentes Padrão: raça. pontuação. recursos. roids e qtd de naves + status online. | 20.000 | 36 |
 | 5 | Treinamento de especialistas | Pesquisa | Escola de agentes especializados em capacidade militar. | 35.000 | 48 |
@@ -65,9 +65,9 @@ Regras da árvore:
 | 11 | Roubo tecnológico | Pesquisa | Infiltra um cientista nos laboratórios do alvo. | 150.000 | 36 |
 | 12 | Equipe Assimiladora | Construção | Roubo de Tecnologia: copia uma tecnologia do alvo (ele mantém a dele). | 250.000 | 48 |
 | 13 | Guerra Psicológica | Pesquisa | Técnicas para minar a moral de uma população inimiga. | 180.000 | 48 |
-| 14 | Rede de Boatos | Construção | Boatos: espalha rumores e derruba a moral do alvo (−30). | 300.000 | 48 |
+| 14 | Rede de Boatos | Construção | Boatos: espalha rumores e derruba a moral do alvo (−5). | 300.000 | 48 |
 | 15 | Agitação Social | Pesquisa | Métodos para fomentar conflitos internos no alvo. | 240.000 | 48 |
-| 16 | Célula de Intrigas | Construção | Intrigas Internas: instala conflito interno e derruba a moral do alvo (−60). | 380.000 | 60 |
+| 16 | Célula de Intrigas | Construção | Intrigas Internas: instala conflito interno e derruba a moral do alvo (−10). | 380.000 | 60 |
 | 17 | Rede de Suborno | Pesquisa | Contatos para comprar a lealdade de agentes inimigos. | 320.000 | 60 |
 | 18 | Equipe de Suborno | Construção | Suborno de Agentes: reduz pela metade a contra-espionagem (CE) do alvo por 8 ticks (depois os agentes voltam). | 480.000 | 60 |
 | 19 | Bloqueio Orbital | Pesquisa | Táticas para cercar e isolar um planeta inimigo. | 420.000 | 72 |

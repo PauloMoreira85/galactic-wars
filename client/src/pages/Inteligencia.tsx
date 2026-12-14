@@ -1,3 +1,4 @@
+import "../components/planet-rules.css";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { Guide, type GuideActions } from "./MissionGuide";
@@ -144,8 +145,15 @@ export function Inteligencia({onChanged,guide}:{onChanged:()=>void; guide?:Guide
         hint={trainingMission ? trainingHint : spyHint}
         restore={tab !== showTab && !busy && !report ? () => select(showTab) : undefined}
         action={showTab ? "Abrir treinamento" : "Abrir reconhecimento"}/>}
-      <OperationsBar stats={[["Espionagem · AE",count("AE")],["Defesa · CE",data.protection?.ce??count("CE")],["Em treino",data.training.reduce((n,t)=>n+t.quantity,0)]]}
+      <OperationsBar stats={[["Espionagem · CO",count("AE")],["Defesa · CE",data.protection?.ce??count("CE")],["Em treino",data.training.reduce((n,t)=>n+t.quantity,0)]]}
         tabs={["Espionar","Treinamento","Relatórios"]} active={tab} select={select} disabled={busy}/>
+      <details className="gw-rules">
+        <summary>Como funciona a espionagem?</summary>
+        <p>Com {fmt(data.protection.roids)} roids, sua referência é <b>{fmt(Math.ceil(data.protection.roids/2))} CO</b> e <b>{fmt(data.protection.needed)} CE</b>. A referência acompanha o tamanho do planeta e não garante sucesso.</p>
+        <p>Os Coordenadores de Operação (antigos AE) são sua força ofensiva. Cada lado divide seus agentes pelos próprios roids. Rakshasa recebe +30% na contraespionagem. Dobrar os roids mantendo os agentes reduz a cobertura pela metade.</p>
+        <p>Com coberturas efetivas iguais e positivas, a chance é 50%. Com o dobro da cobertura do alvo, chega a 89%. O limite é 95%. Sem CO, a chance é zero.</p>
+        <p>CO e CE permanecem no planeta. A tentativa consome um agente da missão mesmo se falhar. Padrão (AP) revela moral e prontidão, Militar (AM) detalha naves, Transmissão (AT) mostra notícias e Duplo (AD) mostra frotas.</p>
+      </details>
       {warning}
       {tab===0 && <>
         <section className="op-block" data-guide-action={guide?.target === "spy" && canSpy && !report}>
@@ -155,7 +163,7 @@ export function Inteligencia({onChanged,guide}:{onChanged:()=>void; guide?:Guide
             {(["P","M","T","D"] as const).map(k=><button key={k} disabled={busy || !count(k)}
               aria-pressed={agent===k} onClick={()=>{setAgent(k);setReport(undefined);setError("");setFeedback("");}}>
               <AgentIcon k={k} race={data.race} size={54}/>
-              <span><b>{roles[k]}</b><small>{k} · {fmt(count(k))} em estoque</small></span>
+              <span><b>{roles[k]}</b><small>A{k} · {fmt(count(k))} em estoque</small></span>
             </button>)}
           </div>
           <div className="op-submit"><span>{agent ? data.catalog.find(a=>a.key===agent)?.desc : "Selecione o tipo de agente para a missão."}</span>
@@ -170,11 +178,11 @@ export function Inteligencia({onChanged,guide}:{onChanged:()=>void; guide?:Guide
               });
             }}>{busy?"Aguarde…":"Espionar"+(valid(coords)?" "+coords.join(":"):"")}</button>
           </div>
-          {!count("AE") && <p>Treine agentes de espionagem (AE) para ter chance de sucesso.</p>}
+          {!count("AE") && <p>Treine Coordenadores de Operação (CO) para ter chance de sucesso.</p>}
         </section>
         {notice}{result}
         <details className="op-block"><summary>Como funciona a contra-espionagem?</summary>
-          <p>Seus agentes de contra-espionagem (CE) defendem o planeta. A chance de sucesso depende da relação entre o AE do atacante e o seu CE. A tentativa consome um agente mesmo quando é repelida.</p>
+          <p>Treine CE para defender seus dados e CO para melhorar seus scans. A sabotagem tem defesa própria.</p>
           <p>Com forças iguais, a referência de sucesso do atacante é de 50% para espionagem e 33% para sabotagem. Com metade da sua força, cai para cerca de 11% e 6%, respectivamente.</p>
         </details>
       </>}
@@ -195,7 +203,7 @@ export function Inteligencia({onChanged,guide}:{onChanged:()=>void; guide?:Guide
             const cost=[a.cost.metalium,a.cost.carbonum,a.cost.plutonium];
             const enough=(Object.keys(a.cost) as (keyof AgentCat["cost"])[]).every(k=>a.cost[k]*n<=data.resources[k]);
             return <article key={a.key} className="op-block" data-guide-action={trainingMission && !trained && !queued && a === candidate}>
-              <header>{portrait(a.key,72)}<div><small>{a.key} · {fmt(a.count)} em estoque</small><h3>{a.name}</h3></div></header>
+              <header>{portrait(a.key,72)}<div><small>{a.key==="AE"?"CO":a.key} · {fmt(a.count)} em estoque</small><h3>{a.name}</h3></div></header>
               <p>{a.desc}</p>
               <div className="op-metrics"><span>Metalium / Carbonum / Plutonium</span><b>{cost.map(fmt).join(" / ")} · {a.ticks}t</b></div>
               {a.unlocked ? <>

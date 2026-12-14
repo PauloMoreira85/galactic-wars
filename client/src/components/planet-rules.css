@@ -1,0 +1,15 @@
+.gw-rules {
+  margin: 10px 0;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text);
+  background: var(--inset-strong);
+}
+.gw-rules > summary { padding: 11px 0; cursor: pointer; font-weight: 600; }
+.gw-rules > p { margin: 0 0 12px; max-width: 85ch; }
+.gw-rules > ol { padding: 0; list-style: none; max-width: 44rem; }
+.gw-rules li { display: grid; grid-template-columns: 6em 1fr 3em; padding: 5px 0; border-top: 1px solid var(--border); }
+.gw-rules li b { text-align: right; }

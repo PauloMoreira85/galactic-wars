@@ -20,6 +20,8 @@ function intelToText(intel: any): string {
   if (intel.score != null) L.push(`Pontuação: ${fmt(intel.score)}`);
   if (intel.resources) L.push(`Recursos: ${fmt(intel.resources.metalium)}M · ${fmt(intel.resources.carbonum)}C · ${fmt(intel.resources.plutonium)}P`);
   if (intel.roids) L.push(`Roids: ${fmt(intel.roids.metalium)}M · ${fmt(intel.roids.carbonum)}C · ${fmt(intel.roids.plutonium)}P`);
+  if (intel.morale != null) L.push("Moral: "+intel.morale);
+  if (intel.readiness != null) L.push("Prontidão: "+intel.readiness);
   if (intel.totalShips != null) L.push(`Total de naves: ${fmt(intel.totalShips)}`);
   if (intel.ships) {
     for (const x of intel.ships) L.push(`  ${shipLabel(x.name)}: ${fmt(x.count)}`);
@@ -93,6 +95,8 @@ export function IntelReport({ intel }: { intel: any }) {
       {intel.roids && (
         <div className="roid-count">Roids: {fmt(intel.roids.metalium)} M · {fmt(intel.roids.carbonum)} C · {fmt(intel.roids.plutonium)} P</div>
       )}
+      {intel.morale != null && <div className="roid-count">Moral · {intel.morale}/100</div>}
+      {intel.readiness != null && <div className="roid-count">Prontidão · {intel.readiness}/100</div>}
       {intel.totalShips != null && (
         <div className="roid-count">Total de naves: {fmt(intel.totalShips)} (use agente M p/ detalhar)</div>
       )}

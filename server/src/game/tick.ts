@@ -5,7 +5,7 @@ import { processFleets, launchScheduledFleets } from "./galaxy.js";
 import { processProduction } from "./economy.js";
 import { processEffects, resolveSabotages } from "./sabotage.js";
 import { addNews } from "./news.js";
-import { decayAndClampMorale, MORALE_DECAY_EVERY } from "./morale.js";
+import { recoverOperations, decayAndClampMorale, MORALE_DECAY_EVERY } from "./morale.js";
 import { softResetRound } from "./round.js";
 import { runBotsTick, runBotCombat } from "./bots.js";
 import { finalizePendingDeletes } from "./deleteplanet.js";
@@ -103,6 +103,7 @@ async function applyTicks(fromTick: number, toTick: number) {
   const t4 = Date.now();
   for (let t = fromTick + 1; t <= toTick; t++) {
     if (t > fromTick + 1) await processBuildOrders(t);
+    await recoverOperations();
     // Forjar Ordem resolve ANTES do combate: a frota recuada não defende/ataca neste tick
     // (era o esperado — o alvo não deve lutar o tick em que leva a ordem falsa).
     await resolveSabotages(t, "recall");
@@ -111,7 +112,7 @@ async function applyTicks(fromTick: number, toTick: number) {
     await resolveSabotages(t, "rest");
     await finalizePendingDeletes(t); // remove planetas "abandonados" sem mais combate
     await runBotsTick(t); // RUR: bots ativos crescem (no-op fora do RUR)
-    if (t % MORALE_DECAY_EVERY === 0) await decayAndClampMorale(); // moral decai -1 a cada 5 ticks
+    if (t % MORALE_DECAY_EVERY === 0) await decayAndClampMorale(t);
     // Frotas agendadas (delay) partem no FIM do tick (pedido do FC): depois de processar
     // viagens/combate deste tick. Assim a agendada do tick das 20h "sai às 20:58", não às
     // 20:00 — ela não participa do combate/viagem DESTE tick, começa a valer no próximo.

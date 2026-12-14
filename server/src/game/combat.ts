@@ -805,7 +805,20 @@ export async function resolveSiege(target: { galaxy: number; system: number; slo
       .filter((r) => r.before > 0 || r.lost > 0 || r.pem > 0);
   const raidRows = Object.keys(st.aActive).filter((n) => st.aActive[n] > 0 && roiderCargo(n) > 0)
     .map((n) => ({ name: n, active: st.aActive[n], cargo: roiderCargo(n), capacity: st.aActive[n] * roiderCargo(n) }));
+  // Propaga o início quando ondas se sobrepõem e a primeira frota já saiu.
+  let siegeStart = Math.min(...engaged.map(f => f.battleStartTick ?? tick));
+  if (engaged.some(f => f.battleTicksDone > 0)) {
+    const previous = await prisma.battleReport.findFirst({
+      where: { defenderPlanetId: def.id, winner: "engaged", tick: tick - 1 },
+      select: { report: true },
+    });
+    if (previous) {
+      const start = JSON.parse(previous.report).siegeStart;
+      if (Number.isInteger(start) && start > 0 && start < siegeStart) siegeStart = start;
+    }
+  }
   const baseReport = {
+    siegeStart,
     defenderRace: raceTable(raceOf(def.user.race)),
     attacker: rows(st.atkInit, st.aLost, st.aPem, st.aPemHit, dAssim),
     defender: rows(st.defInit, st.dLost, st.dPem, st.dPemHit, aAssim),
@@ -948,14 +961,18 @@ export async function resolveSiege(target: { galaxy: number; system: number; slo
       report: JSON.stringify({ ...baseReport, allyDefense: true, defendedCoords: `${def.galaxy}:${def.system}:${def.slot}`, defendedName: def.name, assimByYouDefender: assimRows(myAssim), yourSide: yourSideRows(garr.filter((f) => f.ownerPlanetId === allyId).map((f) => f.id)) }),
     }});
   }
-  // Moral do combate (canon): atacar planeta MAIS FORTE (+7/tick); atacar alvo
-  // bem mais fraco = bullying (−1/tick); defensor perdendo roids p/ bem mais forte (+3/tick).
-  const ratio = combatScore(aActive) / Math.max(1, combatScore(dActive)); // ataque/defesa
-  for (const ownerId of atkOwners) {
-    if (ratio < 1) await addMorale(ownerId, 7);
-    else if (ratio > 2) await addMorale(ownerId, -1);
+  // Uma decisão por cerco. Captura em qualquer tick dá vitória ao ataque.
+  if (aindaEngajados === 0) {
+    const reports = await prisma.battleReport.findMany({
+      where: { defenderPlanetId: def.id, winner: "engaged", tick: { gte: siegeStart, lte: tick } },
+      select: { attackerPlanetId: true, capturedMetalium: true, capturedCarbonum: true, capturedPlutonium: true },
+    });
+    const won = reports.some(r => r.capturedMetalium + r.capturedCarbonum + r.capturedPlutonium > 0);
+    for (const id of new Set(reports.map(r => r.attackerPlanetId))) {
+      await addMorale(id, won ? 5 : -3, won ? "Vitória ofensiva" : "Derrota ofensiva", tick);
+    }
+    await addMorale(def.id, won ? -3 : 5, won ? "Derrota defensiva" : "Vitória defensiva", tick);
   }
-  if (ratio > 2) await addMorale(def.id, 3);
 
   const origem = atkCoordsList.length ? ` (de ${atkCoordsList.join(", ")})` : "";
   await addNews(def.id, tick, `🛡️ Combate no seu planeta${origem} — ${atkContribs.length} frota(s) atacante(s); você perdeu ${totalUnits(st.dLost)} nave(s), inimigo perdeu ${totalUnits(st.aLost)}`);

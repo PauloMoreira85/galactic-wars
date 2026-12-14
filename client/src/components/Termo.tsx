@@ -1,11 +1,12 @@
 // Glossário central dos jargões do jogo. Usado pelo <Termo> pra mostrar um
 // tooltip explicativo pro novato em qualquer tela.
 export const GLOSSARIO: Record<string, string> = {
-  AE: "Agente de Espionagem — força ofensiva dos seus agentes (P/M/T/D) numa missão. Compete contra o CE do alvo.",
-  CE: "Contra-Espionagem — agentes de defesa. Barram espiões e sabotadores inimigos. Quanto mais CE acima do AE do atacante, menor a chance dele passar.",
-  AC: "Agente de Contra-Espionagem — o mesmo que CE (defesa contra espiões/sabotadores).",
-  AM: "Ataque (Militar) — na calculadora, o lado atacante. Você pode importar a frota de uma espionagem.",
-  AD: "Defesa — na calculadora, o lado defensor. Pode importar a frota espionada do alvo.",
+  CO: "Coordenadores de Operação. A força ofensiva de espionagem depende dos CO por roid do próprio planeta.",
+  CE: "Contraespionagem. A defesa contra scans depende dos CE por roid do alvo. Rakshasa tem bônus de 30%.",
+  AP: "Agente Padrão. Mostra a moral e a prontidão para simular sabotagens.",
+  AT: "Agente de Transmissão. Mostra notícias recentes do alvo.",
+  AM: "Agente Militar na espionagem. Ataque (Militar) — na calculadora, o lado atacante. Você pode importar a frota de uma espionagem.",
+  AD: "Agente Duplo na espionagem. Defesa — na calculadora, o lado defensor. Pode importar a frota espionada do alvo.",
   TEC: "Tempo de viagem da frota em ticks. Cai com a pesquisa de Deslocamento (naves mais rápidas chegam antes).",
   PEM: "Pulso Eletromagnético — paralisa naves inimigas por um tick (elas sobrevivem, mas não atiram).",
   CMA: "Capacidade Máxima de Assimilação — quanto de naves inimigas suas assimiladoras conseguem converter.",

@@ -82,9 +82,9 @@ const DESLOCAMENTO = track("tec", [
 // definem o nível de espionagem (INTEL_TIERS).
 const INTELIGENCIA = track("espionagem", [
   { key: "pesqEscolaEspionagem", name: "Escola de Espionagem", kind: "research", desc: "Treinamento básico de agentes.", cost: 2500, ticks: 12 },
-  { key: "centralInteligencia", name: "Central de Inteligência", kind: "building", desc: "Treina Coordenadores de Operações e Contra-Espionagem. Habilita o programa de espionagem (revela a raça do alvo) — mas para espionar de fato você precisa treinar e gastar Agentes de Espionagem (AE).", cost: 10000, ticks: 12 },
+  { key: "centralInteligencia", name: "Central de Inteligência", kind: "building", desc: "Treina Coordenadores de Operação (CO) e Contraespionagem (CE). A missão consome apenas o agente enviado.", cost: 10000, ticks: 12 },
   { key: "pesqTreinamentoPadrao", name: "Treinamento padrão", kind: "research", desc: "Treina agentes para infiltração em planetas inimigos.", cost: 15000, ticks: 24 },
-  { key: "servicoSecreto", name: "Formação do Serviço Secreto", kind: "building", desc: "Agentes Padrão: raça, pontuação, recursos, roids e qtd de naves + status online.", cost: 20000, ticks: 36 },
+  { key: "servicoSecreto", name: "Formação do Serviço Secreto", kind: "building", desc: "Agentes Padrão: raça, pontuação, recursos, roids, moral, prontidão e qtd de naves + status online.", cost: 20000, ticks: 36 },
   { key: "pesqEspecialistas", name: "Treinamento de especialistas", kind: "research", desc: "Escola de agentes especializados em capacidade militar.", cost: 35000, ticks: 48 },
   { key: "agentesMilitares", name: "Agentes Militares", kind: "building", desc: "Revelam QUAIS e quantas naves o alvo tem (Rakshasa: só roiders).", cost: 50000, ticks: 60 },
   { key: "pesqCaptacao", name: "Investimento em Captação", kind: "research", desc: "Interceptação de frequências de notícias militares.", cost: 75000, ticks: 72 },
@@ -108,9 +108,9 @@ const SABOTAGEM = track("sabotagem", [
   { key: "pesqRouboTec", name: "Roubo tecnológico", kind: "research", desc: "Infiltra um cientista nos laboratórios do alvo.", cost: 150000, ticks: 36 },
   { key: "sabAssimiladora", name: "Equipe Assimiladora", kind: "building", desc: "Roubo de Tecnologia: copia uma tecnologia do alvo (ele mantém a dele).", cost: 250000, ticks: 48 },
   { key: "pesqGuerraPsicologica", name: "Guerra Psicológica", kind: "research", desc: "Técnicas para minar a moral de uma população inimiga.", cost: 180000, ticks: 48 },
-  { key: "sabRedeBoatos", name: "Rede de Boatos", kind: "building", desc: "Boatos: espalha rumores e derruba a moral do alvo (−30).", cost: 300000, ticks: 48 },
+  { key: "sabRedeBoatos", name: "Rede de Boatos", kind: "building", desc: "Boatos: espalha rumores e derruba a moral do alvo (−5).", cost: 300000, ticks: 48 },
   { key: "pesqAgitacao", name: "Agitação Social", kind: "research", desc: "Métodos para fomentar conflitos internos no alvo.", cost: 240000, ticks: 48 },
-  { key: "sabIntrigas", name: "Célula de Intrigas", kind: "building", desc: "Intrigas Internas: instala conflito interno e derruba a moral do alvo (−60).", cost: 380000, ticks: 60 },
+  { key: "sabIntrigas", name: "Célula de Intrigas", kind: "building", desc: "Intrigas Internas: instala conflito interno e derruba a moral do alvo (−10).", cost: 380000, ticks: 60 },
   { key: "pesqRedeSuborno", name: "Rede de Suborno", kind: "research", desc: "Contatos para comprar a lealdade de agentes inimigos.", cost: 320000, ticks: 60 },
   { key: "sabSuborno", name: "Equipe de Suborno", kind: "building", desc: "Suborno de Agentes: reduz pela metade a contra-espionagem (CE) do alvo por 8 ticks (depois os agentes voltam).", cost: 480000, ticks: 60 },
   { key: "pesqBloqueioOrbital", name: "Bloqueio Orbital", kind: "research", desc: "Táticas para cercar e isolar um planeta inimigo.", cost: 420000, ticks: 72 },

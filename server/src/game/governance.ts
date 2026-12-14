@@ -61,8 +61,8 @@ async function recomputeCG(galaxy: number) {
   if (st.cgPlanetId !== top) {
     await prisma.galaxyState.update({ where: { galaxy }, data: { cgPlanetId: top, mePlanetId: null, mgPlanetId: null, mdPlanetId: null } });
     // Moral: quem assume o posto de Comandante da Galaxia ganha +10; quem perde, -10.
-    if (st.cgPlanetId) await addMorale(st.cgPlanetId, -10);
-    if (top) await addMorale(top, 10);
+    if (st.cgPlanetId) await addMorale(st.cgPlanetId, -10, "Saída do comando");
+    if (top) await addMorale(top, 10, "Comandante Geral");
   }
 }
 

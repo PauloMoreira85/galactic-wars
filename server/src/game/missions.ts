@@ -57,11 +57,11 @@ export const MISSIONS: MissionDef[] = [
   { key: "m_combate", title: "Primeiro combate", desc: "📍 Envie uma frota de ataque a um inimigo, ou defenda um aliado atacado. O relatório aparece em Menu ☰ → Combates — lá você vê os tiros e as perdas de cada lado.", reward: { m: 20000, c: 20000, roidM: 1, roidC: 1 }, done: (c) => c.hadCombat },
 
   // ---- Inteligência e sabotagem ----
-  { key: "m_intel", title: "Central de Inteligência", desc: "📍 Tecnologia → trilha 'Inteligência'. Construa a 'Central de Inteligência' — destrava treinar agentes pra espionar, sabotar e se defender.", reward: { p: 10000 }, done: (c) => (c.tech.centralInteligencia ?? 0) >= 1 },
-  { key: "m_agente", title: "Treine um agente", desc: "📍 Menu ☰ → Inteligência. Treine seu primeiro agente. Agentes são a sua espionagem e sabotagem — e também sua defesa contra espiões inimigos.", reward: { p: 15000 }, done: (c) => Object.values(c.agents).reduce((a, b) => a + (b || 0), 0) >= 1 },
-  { key: "m_ce", title: "Contra-Espionagem", desc: "📍 Menu ☰ → Inteligência. Treine agentes de Contra-Espionagem (AC) — eles barram os espiões e sabotadores que o inimigo mandar contra você.", reward: { p: 15000 }, done: (c) => (c.agents.CE ?? 0) >= 1 },
+  { key: "m_intel", title: "Central de Inteligência", desc: "📍 Tecnologia → trilha 'Inteligência'. Construa a 'Central de Inteligência' — libera CO e CE e aumenta a prontidão.", reward: { p: 10000 }, done: (c) => (c.tech.centralInteligencia ?? 0) >= 1 },
+  { key: "m_agente", title: "Treine um agente", desc: "📍 Menu ☰ → Inteligência. Treine seu primeiro agente. CO melhora seus scans. CE protege seus dados.", reward: { p: 15000 }, done: (c) => Object.values(c.agents).reduce((a, b) => a + (b || 0), 0) >= 1 },
+  { key: "m_ce", title: "Contra-Espionagem", desc: "📍 Menu ☰ → Inteligência. Treine Contraespionagem (CE) para dificultar os scans inimigos.", reward: { p: 15000 }, done: (c) => (c.agents.CE ?? 0) >= 1 },
   { key: "m_espionar", title: "Espione um inimigo", desc: "📍 Menu ☰ → Inteligência → 'Espionar'. Digite a coordenada do alvo pra ver roids, naves e tecnologia dele. O relatório fica salvo em Ferramentas → Espionagens. Saber o que o outro tem é meio caminho pra vencer.", reward: { m: 12000, p: 12000 }, done: (c) => c.spied },
-  { key: "m_sabotar", title: "Faça uma sabotagem", desc: "📍 Menu ☰ → Inteligência → 'Sabotar'. Escolha o alvo e o que atacar (recursos, naves em construção, etc.). A sabotagem leva alguns ticks pra fazer efeito. É guerra sem enviar frota.", reward: { m: 15000, p: 15000 }, done: (c) => c.sabotaged },
+  { key: "m_sabotar", title: "Faça uma sabotagem", desc: "📍 Menu ☰ → Sabotagem. Confira o plutônio e a furtividade. Antes de enviar, use um scan padrão para verificar a prontidão do alvo.", reward: { m: 15000, p: 15000 }, done: (c) => c.sabotaged },
 
   // ---- Comunidade e política ----
   { key: "m_msg", title: "Mande uma mensagem", desc: "📍 Menu ☰ → Mensagens → 'Nova conversa'. Digite a coordenada de outro comandante e escreva (estilo chat, Enter envia). Diplomacia vence tanto quanto frota.", reward: { m: 8000, c: 8000 }, done: (c) => c.sentPM },

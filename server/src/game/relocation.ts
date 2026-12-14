@@ -51,7 +51,7 @@ async function move(tx: Prisma.TransactionClient, p: Planet, to: Coords, volunta
   await leaveGalaxy(tx, p.id, galaxyId(p.galaxy, p.system));
   await tx.planet.update({
     where: { id: p.id },
-    data: { ...to, ...(voluntary ? { autoExiles: { decrement: 1 }, morale: { increment: 10 } } : {}) },
+    data: { ...to, ...(voluntary ? { autoExiles: { decrement: 1 } } : {}) },
   });
   await fixFleetsAfterMove(p.id, p, to, tx);
   if (voluntary) {

@@ -160,6 +160,8 @@ export interface PlanetView {
     onVacation: boolean;
     morale: number;
     moralePct: number;
+    readiness: number; stealth: number; alertBonus: number;
+    moraleHistory: {tick: number; delta: number; reason: string}[];
     protection: { active: boolean; ticksLeft: number };
   };
   agents: {
@@ -351,7 +353,8 @@ export const api = {
     request<{ hash: string; targetName: string; targetCoords: string; agent: string; tick: number; intel: any }>(`/game/spy/lookup/${encodeURIComponent(hash)}`),
 
   sabotage: () => request<{
-    all: { key: string; name: string; building: string; desc: string; ticks: number; plut: number }[];
+    stealth: number; morale: number; readiness: number;
+    all: { base: number; stealthCost: number; key: string; name: string; building: string; desc: string; ticks: number; plut: number }[];
     available: string[];
     pending: { id: string; key: string; name: string; coords: string; commander: string | null; tec: number; refund: number }[];
     history: { id: string; key: string; name: string; target: string; coords: string; commander: string | null; success: boolean; detail: string; tick: number }[];
@@ -648,9 +651,9 @@ export const api = {
   roidcapCalc: (atkScore: number, defScore: number, roids?: number) =>
     request<{ ratePct: number; saque: number | null; roids: number | null }>("/game/tools/roidcap", { method: "POST", body: JSON.stringify({ atkScore, defScore, roids }) }),
   toolSabotages: () =>
-    request<{ sabotages: { key: string; name: string; plut: number; ticks: number }[] }>("/game/tools/sabotage"),
-  sabotageSim: (body: { key: string; attackerAE: number; targetRoids: number; targetRace: string; targetCE: number }) =>
-    request<{ key: string; name: string; plut: number; ticks: number; success: number }>("/game/tools/sabotage-sim", { method: "POST", body: JSON.stringify(body) }),
+    request<{ morale: number; stealth: number; sabotages: { base: number; stealthCost: number; key: string; name: string; plut: number; ticks: number }[] }>("/game/tools/sabotage"),
+  sabotageSim: (body: { key: string; morale: number; stealth: number; targetMorale: number; targetRace: string; targetReadiness: number }) =>
+    request<{ key: string; name: string; plut: number; ticks: number; success: number; racial: number }>("/game/tools/sabotage-sim", { method: "POST", body: JSON.stringify(body) }),
   toolPlanets: () =>
     request<{ planets: { name: string; commander: string; coords: string; galaxy: number; roids: number; score: number; protected: boolean }[]; totalUsers: number }>("/game/tools/planets"),
   spyReports: () =>

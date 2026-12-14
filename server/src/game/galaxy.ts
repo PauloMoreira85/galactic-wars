@@ -1,3 +1,4 @@
+import { moraleChange } from "./morale.js";
 import type { Fleet } from "@prisma/client";
 import { prisma, TX_OPTS, withWrite } from "../db.js";
 import { pushToUser } from "./push.js";
@@ -39,7 +40,7 @@ export async function createFleet(planetId: string) {
     }
     await tx.planet.update({
       where: { id: planetId },
-      data: { metalium: { decrement: cost.metalium }, carbonum: { decrement: cost.carbonum }, fleetSlots: { increment: 1 }, morale: { increment: 10 } },
+      data: { metalium: { decrement: cost.metalium }, carbonum: { decrement: cost.carbonum }, fleetSlots: { increment: 1 }, ...moraleChange(planet, 10, "Nova frota", (await tx.gameState.findUnique({where:{id:1}}))?.tickNumber ?? 0) },
     });
     const fleet = await tx.fleet.create({
       data: {
