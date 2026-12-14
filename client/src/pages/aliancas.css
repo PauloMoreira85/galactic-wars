@@ -1,0 +1,72 @@
+.alliance-hub {
+  container: alliance / inline-size;
+  font:13px/1.5 system-ui; color:var(--deck-ink);
+  font-variant-numeric:tabular-nums; overflow-wrap:anywhere;
+}
+.alliance-hub [hidden] { display:none; }
+.command-ui .content .alliance-hub .panel::before { content:none; }
+.command-ui .content .alliance-hub .panel h2 { text-shadow:none; text-transform:none; letter-spacing:normal; }
+.command-ui .alliance-hub .panel {
+  min-width:0; background:var(--deck-panel); border:1px solid var(--deck-line) !important;
+  border-radius:10px; margin:0 0 12px; padding:16px;
+}
+.command-ui .content .alliance-hub .panel.alliance-heading {
+  background:linear-gradient(105deg,var(--deck-panel) 20%,transparent),url(/art/galaxies/deep-field.webp) center/cover;
+}
+.alliance-hub .panel>div:first-child,.alliance-hub .panel h2 { flex-wrap:wrap; gap:8px; }
+.command-ui .alliance-hub .panel h2 {
+  margin:0 0 6px; padding:0; border:none; font:650 16px system-ui; color:var(--deck-ink);
+}
+.command-ui .alliance-hub .alliance-heading h2 { font-size:21px; }
+.alliance-nav,.alliance-scan,.alliance-members header,.alliance-report header {
+  display:flex; gap:6px; align-items:center; flex-wrap:wrap;
+}
+.alliance-nav,.alliance-members header { margin-bottom:12px; }
+.alliance-members header,.alliance-report header { justify-content:space-between; }
+.command-ui .alliance-hub :is(button,input,select,textarea) {
+  max-width:100%; min-width:0; margin:0; min-height:34px; padding:6px 10px;
+  background:var(--deck-bg); color:var(--deck-ink); border:1px solid var(--deck-line);
+  border-radius:6px; box-shadow:none; font:550 13px system-ui; text-transform:none; letter-spacing:normal;
+}
+.command-ui .alliance-hub button { width:auto; }
+.command-ui .alliance-hub button:hover { border-color:var(--deck-accent); }
+.command-ui .alliance-hub button:disabled { opacity:.48; }
+.command-ui .content .alliance-hub :is(.alliance-nav button[aria-pressed=true],.alliance-scan>button:first-child) {
+  background:var(--deck-accent); color:var(--deck-bg);
+}
+.command-ui .alliance-hub .alliance-nav button[aria-pressed=false] { background:var(--deck-panel); color:var(--deck-ink); }
+.command-ui .alliance-hub :is(.btn-danger,.alliance-scans article>.link) { color:var(--danger); background:none; border-color:transparent; }
+.command-ui .alliance-members header input { width:min(100%,350px); }
+.alliance-scans article {
+  display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto auto;
+  gap:12px; padding:12px 0; align-items:center; border-top:1px solid var(--deck-line);
+}
+.alliance-scans article>div>small { display:block; color:var(--deck-muted); font-size:12px; }
+.alliance-hub dialog.alliance-report {
+  margin:auto; width:min(94vw,820px); max-height:85vh; max-height:85dvh; padding:0 16px 16px;
+  background:var(--deck-panel); color:var(--deck-ink); text-align:left; white-space:normal;
+  font:14px/1.5 system-ui; border:1px solid var(--deck-line); border-radius:12px;
+}
+.alliance-report::backdrop { background:#02070dd9; }
+.alliance-report header { position:sticky; top:0; background:var(--deck-panel); padding:12px 0; z-index:3; }
+.alliance-report header b { flex:1; min-width:0; }
+@container alliance (max-width:740px) {
+  .command-ui .alliance-hub .panel { padding:10px; }
+  .alliance-nav button { flex:auto; }
+  .alliance-scans article { grid-template-columns:minmax(0,1fr) auto; gap:8px; }
+  .alliance-scans article>div:nth-child(2) { text-align:right; }
+  .command-ui .alliance-hub button { font-size:12px; padding:6px 8px; min-height:38px; }
+  .command-ui .alliance-members thead { display:none; }
+  .command-ui .alliance-members :is(table,tbody) { display:block; width:100%; min-width:0; }
+  .command-ui .alliance-members tbody tr {
+    display:grid; grid-template-columns:minmax(0,1fr) auto; gap:5px;
+    grid-template-areas:"leader coord" "planet coord" "role action";
+    border-top:1px solid var(--deck-line); padding:10px 0;
+  }
+  .command-ui .alliance-members tbody tr td { display:block; padding:0; border:0; white-space:normal; }
+  .alliance-members td:nth-child(1) { grid-area:leader; font-weight:bold; }
+  .alliance-members td:nth-child(2) { grid-area:planet; }
+  .alliance-members td:nth-child(3) { grid-area:coord; }
+  .alliance-members td:nth-child(4) { grid-area:role; }
+  .alliance-members td:nth-child(5) { grid-area:action; }
+}

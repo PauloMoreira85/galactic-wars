@@ -259,7 +259,16 @@ function Calculadora() {
       } else if (p?.defHash) { setHash(String(p.defHash)); setTimeout(() => loadHash(String(p.defHash)), 0); }
     } catch {}
   }
-  useEffect(() => { consumePreset(); }, []);
+  // Cada aba recebe seu próprio scan, sem disputar o preset das outras abas.
+  const imported=useRef(false);
+  useEffect(() => {
+    if (imported.current) return;
+    imported.current=true;
+    const scan=new URLSearchParams(location.hash.slice(1)).get("scan");
+    if(!scan) { consumePreset(); return; }
+    history.replaceState(history.state,"",location.pathname+location.search);
+    void loadHash(scan);
+  }, []);
   // Se a calculadora já está montada e chega um "exportar pra calc", reprocessa o preset.
   useEffect(() => {
     const h = () => consumePreset();
