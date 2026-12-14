@@ -15,7 +15,7 @@ import { CoordNavContext, CoordLink } from "../components/CoordLink";
 import { InfoHint } from "../components/InfoHint";
 import { VersionBadge } from "../components/VersionBadge";
 import { Missoes } from "./Missoes";
-import { MiningGuide } from "./MissionGuide";
+import { firstShip, MiningGuide, ShipGuide } from "./MissionGuide";
 import { Welcome } from "./Welcome";
 import { Trafego } from "./Trafego";
 import { Enquetes } from "./Enquetes";
@@ -237,12 +237,13 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
   const [qty, setQty] = useState<Record<string, number>>({});
   const [shipBusy, setShipBusy] = useState<string | null>(null);
   const [section, setSection] = useState<Section>("planeta");
-  const [guideTarget, setGuideTarget] = useState<string>();
+  const [guide, setGuide] = useState<{section:MenuItem["key"]; target:string}>();
+  const guideTarget = guide?.section === section ? guide.target : undefined;
+  const miningGoal = guideTarget === "roids15" ? 15 : guideTarget === "roids" ? 11 : 0;
+  const shipOrder = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (guideTarget && section !== (guideTarget === "roids" ? "recursos" : "tecnologia")) {
-      setGuideTarget(undefined);
-    }
-  }, [section, guideTarget]);
+    if (guide && section !== guide.section) setGuide(undefined);
+  }, [section, guide]);
   const [menuOpen,setMenuOpen] = useState(false);
   const [expanded,setExpanded] = useState<string | null>(null);
   const drawer = useRef<HTMLElement>(null);
@@ -546,7 +547,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
   const { planet, game } = view;
   const guideActions = {
     onBack: () => go({ key:"missoes", label:TITLES.missoes }),
-    onDismiss: () => setGuideTarget(undefined),
+    onDismiss: () => setGuide(undefined),
   };
   const shipyard = view.tech.find(t=>t.key==="estaleirosOrbitais")?.level ?? 0;
   const producing = view.queue.some(q=>q.kind==="ship") && !view.sabotageEffects?.some(s=>s.kind==="prodfreeze");
@@ -1036,7 +1037,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
 
         {section === "recursos" && (
           <section className="economy">
-            {guideTarget === "roids" && <MiningGuide {...guideActions} total={planet.roids.total}
+            {miningGoal > 0 && <MiningGuide {...guideActions} goal={miningGoal} total={planet.roids.total}
               canMine={RES_META.some(({key}) => planet.resources[key] >= roidCost(key))}/>}
             <div className="mine-head">
               <h2>Mineração</h2>
@@ -1064,7 +1065,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                     <div><dt>Próximo roid</dt><dd>{fmt(roidCost(key))}</dd></div>
                   </dl>
                   {balance>=30000000 && <small role="status">Estoque cheio. A produção excedente será perdida.</small>}
-                  <div className="mine-order" data-guided={guideTarget === "roids" && planet.roids.total < 11 && limit > 0}>
+                  <div className="mine-order" data-guided={planet.roids.total < miningGoal && limit > 0}>
                     <input aria-label={"Quantidade de roids de "+label} type="number" min={1} max={1000} placeholder="1"
                       value={roidQty[key] || ""} onChange={e=>change(e.currentTarget.valueAsNumber)}/>
                     <button disabled={!limit} onClick={()=>change(limit)} aria-label={"Máximo de roids de "+label}>Máx.</button>
@@ -1138,7 +1139,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
             <div className="study-modes">
               <div className="ops-switch" role="group" aria-label="Exibição de tecnologias">
                 <button aria-pressed={treeMode} onClick={()=>setTreeMode(true)}>Árvore</button>
-                <button aria-pressed={!treeMode} onClick={()=>{setGuideTarget(undefined); setTreeMode(false);}}>Lista</button>
+                <button aria-pressed={!treeMode} onClick={()=>{setGuide(undefined); setTreeMode(false);}}>Lista</button>
               </div>
               <span>Uma pesquisa e uma construção podem avançar ao mesmo tempo.</span>
               <details><summary>Bônus ativos</summary>
@@ -1193,8 +1194,22 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
             (shipFilter==="all" || (shipFilter==="open" && u.unlocked) || (shipFilter==="owned" && u.total>0) ||
              (shipFilter==="locked" && !u.unlocked && !u.captured) || (shipFilter==="captured" && u.captured)));
           const freeze = view.sabotageEffects?.find((s) => s.kind === "prodfreeze");
+          const suggested = guideTarget === "ship" ? firstShip(view) : undefined;
           return (
           <>
+            {guideTarget === "ship" && <ShipGuide {...guideActions} view={view} unit={suggested}
+              quantity={suggested ? qty[suggested.name] || 1 : 1}
+              locate={() => {
+                if (!suggested) return;
+                if (!visibleUnits.includes(suggested)) {
+                  setShipModel(suggested.name); setShipClasses([]); setShipFilter("all");
+                }
+                requestAnimationFrame(() => shipOrder.current?.scrollIntoView({ block:"center", inline:"nearest" }));
+              }}
+              factory={() => {
+                setGuide({section:"tecnologia", target:"fundicaoCacas"}); setTreeMode(true);
+                go({key:"tecnologia", label:TITLES.tecnologia});
+              }}/>}
             {freeze && (
               <div className="panel" style={{ borderColor: "var(--danger)", background: "rgba(255,80,80,0.08)" }}>
                 <h2 style={{ color: "var(--danger)", margin: 0 }}>🏭🚫 Produção de naves sabotada</h2>
@@ -1305,7 +1320,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                       <td>
                         {u.unlocked ? (
                           <div>
-                            <div style={{ display: "flex", gap: 6 }}>
+                            <div ref={suggested === u ? shipOrder : undefined} data-guide-ship={suggested === u} style={{ display: "flex", gap: 6 }}>
                               <input
                                 aria-label={`Quantidade de ${u.name}`} type="number" min={1} placeholder="1" value={qty[u.name] || ""}
                                 onChange={(e) => setQty({ ...qty, [u.name]: e.target.value === "" ? 0 : Math.max(1, Math.floor(Number(e.target.value))) })}
@@ -1349,15 +1364,15 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
 
         {section === "missoes" && <Missoes groupUrl={WHATSAPP_GROUP_URL}
           onOpen={(key, target) => {
-            setGuideTarget(target);
+            setGuide(target ? {section:key, target} : undefined);
             if (target && key === "tecnologia") setTreeMode(true);
             go({ key, label: key === "ferramentas" ? "Ferramentas" : TITLES[key] });
           }} />}
         {section === "enquetes" && <Enquetes />}
 
-        {section === "galaxia" && <Galaxy view={view} gotoCoords={galaxyGoto} onChanged={refresh} onMessage={(c) => { setPmTo(c); setSection("mensagens"); }} />}
+        {section === "galaxia" && <Galaxy view={view} guide={guideTarget === "galaxy" ? guideActions : undefined} gotoCoords={galaxyGoto} onChanged={refresh} onMessage={(c) => { setPmTo(c); setSection("mensagens"); }} />}
 
-        {section === "frotas" && <Frotas view={view} onChanged={refresh} />}
+        {section === "frotas" && <Frotas view={view} guide={guideTarget === "fleet" ? guideActions : undefined} onChanged={refresh} />}
 
         {section === "trafego" && <Trafego systemCoord={planet.coords.split(":").slice(0,2).join(":")} onGoto={(c) => { setGalaxyGoto(c + "#" + Date.now()); setSection("galaxia"); }} />}
 

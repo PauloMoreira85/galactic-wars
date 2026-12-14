@@ -12,6 +12,21 @@ const destinations = {
 };
 type Destination = keyof typeof destinations;
 
+const chapters = [
+  { name: "Primeiros passos", keys: ["m_fundicao", "m_news", "m_galaxia", "m_roids5", "m_calc"] },
+  { name: "Economia do planeta", keys: ["m_carbonum_pesq", "m_carbonum_build", "m_plutonium", "m_roids15", "m_mina_profunda"] },
+  { name: "Naves e frotas", keys: ["m_fabrica", "m_nave1", "m_frota", "m_desloc", "m_envio", "m_combate"] },
+  { name: "Inteligência e sabotagem", keys: ["m_intel", "m_agente", "m_ce", "m_espionar", "m_sabotar"] },
+  { name: "Comunidade e governo", keys: ["m_msg", "m_voto", "m_alianca"] },
+];
+
+const titles: Record<string,string> = {
+  m_fundicao: "Construa a Fundição de Metalium", m_voto: "Vote no seu sistema",
+  m_roids5: "Chegue a 11 roids", m_roids15: "Chegue a 15 roids",
+  m_fabrica: "Construa as Indústrias de Naves", m_nave1: "Construa sua primeira nave",
+  m_calc: "Conheça as Ferramentas", m_galaxia: "Explore a galáxia",
+};
+
 const guide: Record<string, [Destination, string] | undefined> = {
   m_fundicao: ["tecnologia", "Na trilha Mineração, construa a Fundição de Metalium."],
   m_roids5: ["recursos", "Minere asteroides até ter 11 roids. Cada um produz recursos a cada tick."],
@@ -20,12 +35,12 @@ const guide: Record<string, [Destination, string] | undefined> = {
   m_plutonium: ["tecnologia", "Construa o Reator de geração rápida para produzir combustível para as frotas."],
   m_roids15: ["recursos", "Continue minerando até alcançar 15 roids no total."],
   m_mina_profunda: ["tecnologia", "Pesquise Ruptura nuclear de baixo custo para liberar as minas profundas."],
-  m_calc: ["ferramentas", "Abra a calculadora para simular o custo de uma pesquisa ou construção."],
+  m_calc: ["ferramentas", "Abra Ferramentas em outra aba. Lá você pode simular o custo de uma pesquisa ou construção."],
   m_fabrica: ["tecnologia", "Na trilha Naves, construa as Indústrias de Naves."],
   m_nave1: ["naves", "Escolha um modelo no hangar e construa sua primeira nave."],
-  m_frota: ["frotas", "Selecione Criar frota. Depois, transfira naves da base para ela."],
+  m_frota: ["frotas", "Crie sua primeira frota. A transferência de naves pode ficar para depois."],
   m_desloc: ["tecnologia", "Em Deslocamento, pesquise Propulsores de alta velocidade."],
-  m_galaxia: ["galaxia", "Abra a galáxia e encontre os planetas vizinhos pelas coordenadas."],
+  m_galaxia: ["galaxia", "Abra o mapa da galáxia. Aproveite para conhecer os planetas do seu sistema."],
   m_envio: ["frotas", "Escolha uma frota, informe o destino e envie para defesa ou ataque."],
   m_combate: ["frotas", "Participe de um combate atacando ou defendendo um aliado. Veja o resultado em Combates."],
   m_intel: ["tecnologia", "Construa a Central de Inteligência para liberar o treinamento de agentes."],
@@ -34,7 +49,7 @@ const guide: Record<string, [Destination, string] | undefined> = {
   m_espionar: ["intel", "Informe as coordenadas do alvo e envie um agente de reconhecimento."],
   m_sabotar: ["sabotagem", "Escolha o alvo e o tipo de operação e envie um agente."],
   m_msg: ["mensagens", "Inicie uma conversa pelas coordenadas de outro comandante e envie uma mensagem."],
-  m_news: ["noticias", "Confira os últimos eventos do seu planeta."],
+  m_news: ["noticias", "Abra Notícias para acompanhar o que acontece no seu planeta."],
   m_voto: ["votacao", "Vote para escolher o Comandante Geral (CG) do seu sistema."],
   m_alianca: ["aliancas", "Crie uma aliança ou entre em uma existente para jogar com outros comandantes."],
 };
@@ -49,7 +64,13 @@ export function Missoes({ groupUrl, onOpen }: { groupUrl: string; onOpen: (key: 
   const { data, failed, retry } = useCommandFeed(api.missions);
   const [pending, setPending] = useState(false);
   const missions = data?.missions ?? [];
-  const remaining = missions.filter(m => !m.done);
+  const byKey = new Map(missions.map(m => [m.key, m]));
+  const groups = chapters.map(({name, keys}) => ({
+    name, tasks: keys.map(key => byKey.get(key)).filter((m): m is Mission => !!m),
+  }));
+  const extra = missions.filter(m => !chapters.some(c => c.keys.includes(m.key)));
+  if (extra.length) groups.push({name:"Outras missões", tasks:extra});
+  const remaining = groups.flatMap(group => group.tasks).filter(m => !m.done);
   const done = missions.length - remaining.length;
   const next = remaining[0];
 
@@ -59,7 +80,7 @@ export function Missoes({ groupUrl, onOpen }: { groupUrl: string; onOpen: (key: 
     return <article key={m.key} data-next={m === next} data-done={m.done}>
       <div>
         {m === next && <small>Próxima missão</small>}
-        <strong>{m.key === "m_voto" ? "Vote no seu sistema" : m.key === "m_fundicao" ? "Fundição de Metalium" : m.title}</strong>
+        <strong>{titles[m.key] ?? m.title}</strong>
         {!m.done && <p>{step?.[1] ?? m.desc}</p>}
         <span>{m.done ? "Recebido" : "Recompensa"} · {rewardLabel(m.reward)}</span>
       </div>
@@ -82,9 +103,17 @@ export function Missoes({ groupUrl, onOpen }: { groupUrl: string; onOpen: (key: 
         <progress aria-label="Missões concluídas" max={missions.length} value={done}/>
         <button aria-pressed={pending} onClick={() => setPending(!pending)}>Só pendentes · {remaining.length}</button>
       </div>
-      {next ? task(next) : <p role="status">Você concluiu todas as missões!</p>}
-      {next && <p>As recompensas entram automaticamente quando você conclui cada missão.</p>}
-      {(pending ? remaining : missions).filter(m => m !== next).map(task)}
+      {next ? <p>Você pode fazer outras missões enquanto espera uma construção. As recompensas entram automaticamente.</p>
+        : <p role="status">Você concluiu todas as missões!</p>}
+      {groups.map(({name,tasks}) => {
+        const visible = tasks.filter(m => !pending || !m.done);
+        if (!visible.length) return null;
+        return <details className="mission-chapter" key={name} open={tasks.includes(next)}>
+          <summary>{name}<span>{tasks.filter(m => m.done).length} / {tasks.length}</span></summary>
+          {tasks.includes(next) && task(next)}
+          {visible.filter(m => m !== next).map(task)}
+        </details>;
+      })}
     </>}
   </section>;
 }

@@ -1,4 +1,5 @@
 import "./cargos.css";
+import { GalaxyGuide, type GuideActions } from "./MissionGuide";
 import { useEffect, useRef, useState } from "react";
 import { api, REFRESH_MS, type PlanetView } from "../api";
 import { CoordLink } from "../components/CoordLink";
@@ -37,7 +38,7 @@ function fmt(n: number) {
 const ROLE_TAG: Record<string, string> = { cg: "(CG)", mg: "(MG)", me: "(ME)", md: "(MD)" };
 const ROLE_LABEL: Record<string, string> = { cg: "Comandante Geral", mg: "Ministro da Guerra", me: "Ministro da Economia", md: "Ministro da Diplomacia" };
 
-export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: PlanetView; onChanged: () => void; onMessage?: (coords: string) => void; gotoCoords?: string }) {
+export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide }: { view: PlanetView; onChanged: () => void; onMessage?: (coords: string) => void; gotoCoords?: string; guide?: GuideActions }) {
   // Coordenadas do proprio planeta como ponto de partida da navegacao.
   const [g, s] = view.planet.coords.split(":").map(Number);
   const [initialSector,initialParallel] = (gotoCoords ?? "").split("#")[0].split(":").map(Number);
@@ -261,9 +262,10 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
           </div>
         </div>
       ))}
+      {guide && <GalaxyGuide {...guide} mode={gview}/>}
       <div className="panel stellar-page">
         <div className="stellar-toolbar">
-          <div className="stellar-tabs" role="group" aria-label="Visualização da galáxia">
+          <div className="stellar-tabs" data-guide-action={!!guide} role="group" aria-label="Visualização da galáxia">
             {views.map(([id, label]) => (
               <button key={id} aria-pressed={gview === id} onClick={() => { setFocus(undefined); setGalaxyView(id); }}>
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">

@@ -1,6 +1,7 @@
 import { useEffect, useState, Fragment, lazy, Suspense } from "react";
 import { api, REFRESH_MS, type PlanetView } from "../api";
 import { ShipIcon } from "../components/ShipIcon";
+import { FleetGuide, type GuideActions } from "./MissionGuide";
 import { CoordLink } from "../components/CoordLink";
 import { Route3D } from "../components/Route3D";
 const FleetMap = lazy(()=>import("../components/FleetMap").then(m=>({default:m.FleetMap})));
@@ -23,7 +24,7 @@ function missionInfo(f: Awaited<ReturnType<typeof api.fleets>>["fleets"][number]
 
 // Gerenciamento de frotas (estilo "Frotas sob o seu comando"): Base + frotas
 // persistentes nomeadas. Move naves entre a Base e cada frota idle.
-export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () => void }) {
+export function Frotas({ view, onChanged, guide }: { view: PlanetView; onChanged: () => void; guide?: GuideActions }) {
   const [fleets, setFleets] = useState<Awaited<ReturnType<typeof api.fleets>>["fleets"]>([]);
   const [busy, setBusy] = useState(false);
   const [tracking, track] = useState("");
@@ -297,11 +298,12 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
   const jumpTo=(id:string)=>document.getElementById(id)?.scrollIntoView({block:"start"});
   return (
     <>
+      {guide && <FleetGuide {...guide} view={view}/>}
       <div className="ops-head fleet-navigation">
         <span>{view.planet.fleetSlots} de 5 frotas</span>
         <div className="ops-switch">
           {fleets.length>0 && <button onClick={()=>jumpTo("fg-transferir")}>Transferir</button>}
-          <button onClick={()=>jumpTo("fg-criar")}>Criar frota</button>
+          <button data-guide-action={!!guide && !view.planet.fleetSlots} onClick={()=>jumpTo("fg-criar")}>Criar frota</button>
           <button className="ops-primary" onClick={()=>jumpTo("fg-enviar")}>Enviar frota</button>
         </div>
       </div>
@@ -664,9 +666,11 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
         )}
       </div>
 
-      <div className="panel" id="fg-criar">
+      <div className="panel" id="fg-criar" data-guide-action={!!guide && !view.planet.fleetSlots}>
         <h2>Criar frota</h2>
-        <div className="cost">Gasta recursos para criar uma frota e usa quando quiser. Custo ×5 a cada nova frota (máx 5).</div>
+        {guide && view.planet.fleetSlots > 0
+          ? <p role="status">Primeira frota criada. <button onClick={guide.onBack}>Voltar às missões</button></p>
+          : <div className="cost">Cada nova frota custa cinco vezes o valor da anterior. Limite de 5 frotas.</div>}
         <div className="roid-row">
           <div className="roid-label"><div>
             <div><b>Criar frota #{view.planet.fleetSlots + 1}</b></div>

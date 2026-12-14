@@ -17,7 +17,8 @@
 }
 .command-ui .content .mission-guide button:hover { border-color:var(--deck-accent); }
 .command-ui .content .mission-guide button:first-child { color:var(--deck-accent); }
-.command-ui .content :is(.mine-order,.study-detail)[data-guided=true] {
+.command-ui .content :is(.mine-order,.study-detail)[data-guided=true],
+.command-ui .content :is([data-guide-ship=true],[data-guide-action=true]) {
   outline:2px solid var(--deck-gold); outline-offset:2px; border-radius:7px;
 }
 .command-ui .content .study-detail[data-guided=true] .study-order button:enabled,
@@ -28,3 +29,13 @@
   .command-ui .content .mission-guide { padding:12px; }
   .command-ui .content .mission-guide button { min-height:40px; }
 }
+.command-ui .content .mission-chapter {
+  margin:0; padding:0; background:none; border:0; border-top:1px solid var(--deck-line);
+}
+.command-ui .content .mission-chapter > summary {
+  display:list-item; padding:14px 16px; cursor:pointer; color:var(--deck-ink);
+  font:600 14px/1.4 system-ui; letter-spacing:normal; text-transform:none;
+}
+.command-ui .content .mission-chapter > summary::marker { color:var(--deck-accent); }
+.command-ui .content .mission-chapter > summary span { float:right; margin-left:6px; }
+.command-ui .content .mission-chapter > summary:hover { background:var(--deck-bg); }
