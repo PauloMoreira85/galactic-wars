@@ -1,110 +1,92 @@
-import { prisma } from "../db.js";
+import type { Prisma } from "@prisma/client";
+import { prisma, TX_OPTS } from "../db.js";
 import { STARTING, SLOTS_PER_SYSTEM, GALAXIES, RUR_PREFILL, RUR_START_RESOURCES, RUR_BOTS_PER_GALAXY } from "./constants.js";
 import { galaxyDecompose, galaxyId, NUM_SETORES } from "./geo.js";
-import { snapshotHallOfFame } from "./hall.js";
+import { recordPodium } from "./hall.js";
 import { prefillTechPenultimate } from "./tech.js";
 import { seedBots } from "./bots.js";
 
-// SOFT RESET (compartilhado): novo round MANTENDO contas e planetas (mesmas
-// coordenadas), zerando TODO o progresso (recursos, roids, naves, tecnologias,
-// agentes, frotas, alianças, governos, mensagens...). NÃO apaga contas, fórum
-// nem Hall da Fama. Registra o top-3 no Hall antes de zerar.
-//
-// `roundStartAt`: marca o início (08:00) do novo round no GameState. O motor de
-// ticks deriva o tick a partir daí. Se omitido, usa "agora" (uso manual via CLI).
-export async function softResetRound(roundStartAt?: Date) {
-  await snapshotHallOfFame();
+// Mesma configuração no reset, no cadastro e na escolha de raça.
+export function startingPlanet() {
+  return {
+    ...STARTING,
+    ...(RUR_PREFILL ? { metalium: RUR_START_RESOURCES, carbonum: RUR_START_RESOURCES, plutonium: RUR_START_RESOURCES } : {}),
+    tech: JSON.stringify(RUR_PREFILL ? prefillTechPenultimate() : {}),
+    shipCaca: 0, shipCorveta: 0, shipFragata: 0, shipDestroyer: 0, shipCruzador: 0, shipNavemae: 0,
+    roider1: 0, roider2: 0, units: "{}", agents: "{}", researchTier: 0,
+    prodMul: 100, travelMul: 100, fleetSlots: 0,
+  };
+}
 
+// O pódio, a redistribuição e o novo relógio são confirmados juntos.
+export async function softResetRound(roundStartAt?: Date) {
+  return prisma.$transaction(async tx => {
+    const start = roundStartAt ?? new Date();
+    const current = await tx.gameState.findUnique({ where: { id: 1 } });
+    if (roundStartAt && current?.roundStartAt?.getTime() === start.getTime()) return 0;
+    await recordPodium(tx);
+    return resetPlanets(tx, start);
+  }, TX_OPTS);
+}
+
+async function resetPlanets(tx: Prisma.TransactionClient, start: Date) {
   // Apaga tabelas de round (mas NÃO users/planets/forum/HallOfFame/AccountIp).
-  await prisma.news.deleteMany();
-  await prisma.spyReport.deleteMany();
-  await prisma.planetEffect.deleteMany();
-  await prisma.sabotageCooldown.deleteMany();
-  await prisma.sabotageOrder.deleteMany();
-  await prisma.donationCooldown.deleteMany();
-  await prisma.galaxyVote.deleteMany();
-  await prisma.galaxyInvite.deleteMany();
-  await prisma.galaxyTreaty.deleteMany();
-  await prisma.galaxyState.deleteMany();
-  await prisma.chatMessage.deleteMany();
-  await prisma.privateMessage.deleteMany();
-  await prisma.battleReport.deleteMany();
-  await prisma.allianceInvite.deleteMany();
-  await prisma.allianceMember.deleteMany();
-  await prisma.alliance.deleteMany();
-  await prisma.fleet.deleteMany();
-  await prisma.buildOrder.deleteMany();
+  await tx.news.deleteMany();
+  await tx.spyReport.deleteMany();
+  await tx.planetEffect.deleteMany();
+  await tx.sabotageLog.deleteMany();
+  await tx.sabotageCooldown.deleteMany();
+  await tx.sabotageOrder.deleteMany();
+  await tx.donationLog.deleteMany();
+  await tx.galaxyBanVote.deleteMany();
+  await tx.donationCooldown.deleteMany();
+  await tx.galaxyVote.deleteMany();
+  await tx.galaxyInvite.deleteMany();
+  await tx.galaxyTreaty.deleteMany();
+  await tx.galaxyState.deleteMany();
+  await tx.chatMessage.deleteMany();
+  await tx.privateMessage.deleteMany();
+  await tx.battleReport.deleteMany();
+  await tx.attackClaim.deleteMany();
+  await tx.attackTarget.deleteMany();
+  await tx.attackBoard.deleteMany();
+  await tx.allianceIntel.deleteMany();
+  await tx.allianceInvite.deleteMany();
+  await tx.allianceMember.deleteMany();
+  await tx.alliance.deleteMany();
+  await tx.fleet.deleteMany();
+  await tx.buildOrder.deleteMany();
 
   // Bots do round anterior (RUR): apaga antes de re-semear (cascade apaga o Planet).
-  await prisma.user.deleteMany({ where: { planet: { isBot: true } } });
+  await tx.user.deleteMany({ where: { planet: { isBot: true } } });
 
-  // RUR: no reset o jogador começa com a árvore quase pronta (penúltimo nível) e um
-  // empurrão de recursos, pra fechar as últimas techs rápido no round curto.
-  const prefillTech = RUR_PREFILL ? JSON.stringify(prefillTechPenultimate()) : JSON.stringify({});
-  // RUR: recursos iniciais ABSOLUTOS (2 milhões de cada por padrão). Fora do RUR,
-  // os valores normais do STARTING.
-  const startMet = RUR_PREFILL ? RUR_START_RESOURCES : STARTING.metalium;
-  const startCar = RUR_PREFILL ? RUR_START_RESOURCES : STARTING.carbonum;
-  const startPlu = RUR_PREFILL ? RUR_START_RESOURCES : STARTING.plutonium;
-
-  // Zera cada planeta REAL para o estado inicial (mantém id, dono, nome e coordenadas).
-  const reset = await prisma.planet.updateMany({
+  const all = await tx.planet.findMany({
+    where: { isBot: false }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, galaxy: true },
+  });
+  // Reserva posições acima das coordenadas antigas, inclusive de jogadores ainda fora do mapa.
+  const offset = all.reduce((max, p) => Math.max(max, p.galaxy), 1000 + all.length) + 1;
+  await tx.planet.updateMany({
     where: { isBot: false },
     data: {
-      metalium: startMet, carbonum: startCar, plutonium: startPlu,
-      roidMetalium: STARTING.roidMetalium, roidCarbonum: STARTING.roidCarbonum, roidPlutonium: STARTING.roidPlutonium,
-      shipCaca: 0, shipCorveta: 0, shipFragata: 0, shipDestroyer: 0, shipCruzador: 0, shipNavemae: 0,
-      roider1: 0, roider2: 0,
-      units: "{}", agents: "{}", researchTier: 0,
-      tech: prefillTech,
-      prodMul: 100, travelMul: 100, morale: 100, fleetSlots: 0, createdTick: 0, autoExiles: 3,
+      ...startingPlanet(), galaxy: { increment: offset }, morale: 100, createdTick: 0, autoExiles: 3,
+      missionsDone: "[]", onVacation: false, shieldUsed: false, shieldUntilTick: 0,
+      newsSeenAt: null, chatSeenAt: null, toolsSeenAt: null, galaxySeenAt: null,
     },
   });
-
-  // Re-acomoda os planetas REAIS no universo compacto (setor:paralelo:slot).
-  const all = await prisma.planet.findMany({ where: { isBot: false }, orderBy: { createdAt: "asc" }, select: { id: true } });
-  // 1º passo: estaciona TODOS em coords temporárias ÚNICAS (setor 900, fora do
-  // universo). Sem isso, reatribuir direto colide com a constraint única
-  // (galaxy,system,slot), pois as coordenadas antigas ainda existem.
-  //
-  // Importante: cada planeta vai pra um SETOR temporário próprio (1000 + i). O
-  // jogo real só usa setores 1..30, e resets abortados antigos deixavam resíduos
-  // em 900/x — então 1000+i (um setor distinto por planeta) nunca é ocupado por
-  // ninguém. Nenhum update colide com a posição atual de outro: elimina o P2002
-  // que travava o reset e congelava o round inteiro em "encerrado".
+  await tx.user.updateMany({ where: { planet: { isBot: false } }, data: { raceRound: null } });
+  const bots = RUR_BOTS_PER_GALAXY > 0;
+  const open = Math.min(GALAXIES, Math.max(2, Math.ceil(all.length / SLOTS_PER_SYSTEM)));
   for (let i = 0; i < all.length; i++) {
-    await prisma.planet.update({ where: { id: all[i].id }, data: { galaxy: 1000 + i, system: 1, slot: 1 } });
+    const { setor, paralelo } = galaxyDecompose((i % open) + 1);
+    const waiting = bots || i >= GALAXIES * SLOTS_PER_SYSTEM;
+    const coords = waiting ? { galaxy: 1000 + i, system: 1, slot: 1 }
+      : { galaxy: setor, system: paralelo, slot: Math.floor(i / open) + 1 };
+    await tx.planet.update({ where: { id: all[i].id }, data: coords, select: { id: true } });
   }
-  const bots = RUR_BOTS_PER_GALAXY;
-  if (bots > 0) {
-    // RUR com bots: os jogadores reais FICAM NO LIMBO (setor 1000+i, invisível no
-    // mapa 1..30) — não ocupam galáxia nenhuma até LOGAR e escolher a raça do
-    // round (quando allocateRurSlot dá a eles o slot 1 de uma galáxia). Assim o
-    // universo não fica cheio de player inativo com 6 roids: só quem entra aparece.
-    // (Nada a fazer aqui: o passo 1 acima já deixou todos em 1000+i.)
-  } else {
-    // 2º passo (padrão): coordenadas finais compactas (nenhuma colide — setor 1..30).
-    const open = Math.min(GALAXIES, Math.max(2, Math.ceil(all.length / SLOTS_PER_SYSTEM)));
-    for (let i = 0; i < all.length; i++) {
-      const galId = (i % open) + 1;
-      const slot = Math.floor(i / open) + 1;
-      const { setor, paralelo } = galaxyDecompose(galId);
-      await prisma.planet.update({ where: { id: all[i].id }, data: { galaxy: setor, system: paralelo, slot } });
-    }
-  }
-
-  // RUR: semeia os bots que preenchem as galáxias (slots 2+), deixando vaga pro player.
-  if (bots > 0) await seedBots();
-
-  // Reinicia o relógio do round (tick #0) e arma o início do novo round.
-  const start = roundStartAt ?? new Date();
-  await prisma.gameState.upsert({
-    where: { id: 1 },
-    update: { tickNumber: 0, lastTickAt: start, roundStartAt: start },
-    create: { id: 1, tickNumber: 0, lastTickAt: start, roundStartAt: start },
-  });
-
-  return reset.count;
+  if (bots) await seedBots(tx);
+  const clock = { tickNumber: 0, lastTickAt: start, roundStartAt: start };
+  await tx.gameState.upsert({ where: { id: 1 }, update: clock, create: { id: 1, ...clock } });
+  return all.length;
 }
 
 // RUR: aloca a coordenada do jogador no momento em que ele LOGA e escolhe a raça.
@@ -112,12 +94,15 @@ export async function softResetRound(roundStartAt?: Date) {
 // que já têm bots, pra nascer perto de inimigos). Se todas as galáxias já têm um
 // real no slot 1, cai no primeiro slot livre de qualquer galáxia (divide galáxia).
 // Retorna null se o universo estiver realmente cheio (não deveria acontecer).
-export async function allocateRurSlot(): Promise<{ galaxy: number; system: number; slot: number } | null> {
+export async function allocateRurSlot(tx: Prisma.TransactionClient = prisma): Promise<{ galaxy: number; system: number; slot: number } | null> {
   // Planetas já posicionados no universo real (1..GALAXIES). Limbo (1000+) fica de fora.
-  const placed = await prisma.planet.findMany({
+  const placed = await tx.planet.findMany({
     where: { galaxy: { gte: 1, lte: NUM_SETORES } },
     select: { galaxy: true, system: true, slot: true, isBot: true },
   });
+  const privateSystems = new Set((await tx.galaxyState.findMany({
+    where: { isPrivate: true }, select: { galaxy: true },
+  })).map(g => g.galaxy));
   const taken = new Set<string>();
   const realInGal = new Set<number>(); // galId que já tem um PLAYER real
   const hasBot = new Set<number>();     // galId que tem bot (bom lugar pra nascer)
@@ -133,6 +118,7 @@ export async function allocateRurSlot(): Promise<{ galaxy: number; system: numbe
   const prefer: number[] = [];
   const rest: number[] = [];
   for (let galId = 1; galId <= GALAXIES; galId++) {
+    if (privateSystems.has(galId)) continue;
     if (realInGal.has(galId)) continue;
     const { setor, paralelo } = galaxyDecompose(galId);
     if (taken.has(`${setor}:${paralelo}:1`)) continue; // slot 1 já ocupado (ex. bot) — pula
@@ -147,6 +133,7 @@ export async function allocateRurSlot(): Promise<{ galaxy: number; system: numbe
   // Fallback: todas as galáxias já têm real no slot 1 — divide galáxia, primeiro
   // slot livre (2..SLOTS_PER_SYSTEM) de qualquer galáxia.
   for (let galId = 1; galId <= GALAXIES; galId++) {
+    if (privateSystems.has(galId)) continue;
     const { setor, paralelo } = galaxyDecompose(galId);
     for (let slot = 1; slot <= SLOTS_PER_SYSTEM; slot++) {
       if (!taken.has(`${setor}:${paralelo}:${slot}`)) return { galaxy: setor, system: paralelo, slot };

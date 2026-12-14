@@ -6,6 +6,7 @@
 // máximo, se mexem entre si) e não entram em ranking de premiação / Hall da Fama.
 //
 // Tudo é gated por env (ver constants.ts): só roda quando RUR_BOTS_PER_GALAXY>0.
+import type { Prisma } from "@prisma/client";
 import { prisma } from "../db.js";
 import { GALAXIES, SLOTS_PER_SYSTEM, RUR_BOTS_PER_GALAXY, RUR_BOT_TOTAL, RUR_BOT_ACTIVE_RATIO, RUR_BOT_ACT_EVERY, ATTACK_RANGE_MIN_PCT, NEWBIE_PROTECTION_TICKS } from "./constants.js";
 import { galaxyDecompose, galaxyId } from "./geo.js";
@@ -65,10 +66,8 @@ function profileFleet(race: (typeof RACE_KEYS)[number], profile: BotProfile): Re
   return units;
 }
 
-// Cria os bots que preenchem as galáxias. Assume que os jogadores reais já estão
-// no SLOT 1 de cada galáxia (round.ts), então os bots vão nos slots 2..(1+bots),
-// respeitando o teto SLOTS_PER_SYSTEM. Deixa o slot do jogador livre.
-export async function seedBots(): Promise<number> {
+// Reserva o primeiro slot de cada sistema para os jogadores que entrarem no RUR.
+export async function seedBots(tx: Prisma.TransactionClient = prisma): Promise<number> {
   const perGalaxy = Math.min(RUR_BOTS_PER_GALAXY, Math.max(0, SLOTS_PER_SYSTEM - 1));
   if (perGalaxy <= 0) return 0;
   const tech = JSON.stringify(prefillTechPenultimate());
@@ -92,7 +91,7 @@ export async function seedBots(): Promise<number> {
           : { m: rand(8, 18), c: rand(6, 14), p: rand(3, 10) };
       // User fake (email/username únicos). Senha impossível de logar (bot não entra).
       try {
-        await prisma.user.create({
+        await tx.user.create({
           data: {
             email: `bot-${tag}@rur.local`,
             username: `${pick(BOT_NAMES)}-${tag}`,
@@ -115,10 +114,11 @@ export async function seedBots(): Promise<number> {
           },
         });
         created++;
-      } catch { /* colisão de coord/username rara — ignora esse slot */ }
+      } catch (error: any) {
+        if (error.code !== "P2002") throw error;
+      }
     }
   }
-  console.log(`[bots] ${created} bot(s) semeado(s) no RUR (${perGalaxy}/galáxia).`);
   return created;
 }
 

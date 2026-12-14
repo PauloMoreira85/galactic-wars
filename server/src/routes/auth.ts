@@ -2,11 +2,12 @@ import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { randomBytes } from "node:crypto";
-import { prisma } from "../db.js";
+import { prisma, withWrite } from "../db.js";
 import { signToken, requireAuth, type AuthedRequest } from "../auth.js";
 import { sendMail } from "../email.js";
 import { clientIp, recordIp } from "../game/ipguard.js";
-import { STARTING, SLOTS_PER_SYSTEM, GALAXIES } from "../game/constants.js";
+import { RUR_BOTS_PER_GALAXY, RUR_PREFILL, SLOTS_PER_SYSTEM, GALAXIES } from "../game/constants.js";
+import { allocateRurSlot, startingPlanet } from "../game/round.js";
 import { galaxyId, galaxyDecompose, NUM_SETORES, NUM_PARALELOS } from "../game/geo.js";
 import { RACE_KEYS, publicRaces, type RaceKey } from "../game/races.js";
 import { unitsOfRace, CLASS_LABEL } from "../game/catalog.js";
@@ -159,40 +160,35 @@ authRouter.post("/register", async (req, res) => {
     }
 
     // Com raça: fluxo do round normal — cria o planeta e entra no round.
-    const coords = await allocateSlot();
-    const gs = await prisma.gameState.findUnique({ where: { id: 1 } });
-    const tick = gs?.tickNumber ?? 0;
+    const user = await withWrite(async () => {
+      const coords = RUR_BOTS_PER_GALAXY > 0 ? await allocateRurSlot() : await allocateSlot();
+      if (!coords) return null;
+      const gs = await prisma.gameState.findUnique({ where: { id: 1 } });
+      const tick = gs?.tickNumber ?? 0;
 
-    const user = await prisma.user.create({
-      data: {
-        email,
-        username,
-        password: hash,
-        race,
-        // Já escolheu a raça do round atual no registro — não cai na tela obrigatória.
-        raceRound: gs?.roundStartAt ?? null,
-        fullName: fullName.trim(),
-        whatsapp: whatsapp.trim(),
-        planet: {
-          create: {
-            name: planetName?.trim() || `Planeta de ${username}`,
-            preposition: preposition ?? "de",
-            ...coords,
-            metalium: STARTING.metalium,
-            carbonum: STARTING.carbonum,
-            plutonium: STARTING.plutonium,
-            roidMetalium: STARTING.roidMetalium,
-            roidCarbonum: STARTING.roidCarbonum,
-            roidPlutonium: STARTING.roidPlutonium,
-            createdTick: tick,
-            // Sem tech inicial: Centro de Mineração e Central de Inteligência são
-            // construções LIVRES (1ª de cada trilha, sem pesquisa). Naves,
-            // Deslocamento e Sabotagem começam na pesquisa (sem pré-requisito).
-            tech: JSON.stringify({}),
+      return prisma.user.create({
+        data: {
+          email,
+          username,
+          password: hash,
+          race,
+          // Já escolheu a raça do round atual no registro — não cai na tela obrigatória.
+          raceRound: gs?.roundStartAt ?? null,
+          fullName: fullName.trim(),
+          whatsapp: whatsapp.trim(),
+          planet: {
+            create: {
+              name: planetName?.trim() || `Planeta de ${username}`,
+              preposition: preposition ?? "de",
+              ...coords,
+              ...startingPlanet(),
+              createdTick: RUR_PREFILL || RUR_BOTS_PER_GALAXY > 0 ? 0 : tick,
+            },
           },
         },
-      },
+      });
     });
+    if (!user) return res.status(409).json({ error: "Universo cheio. Tente novamente quando houver uma vaga." });
     await recordIp(user.id, clientIp(req));
     return res.json({ token: signToken(user.id), username: user.username });
   } catch (e: any) {

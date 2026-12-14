@@ -5,13 +5,12 @@ import { NEWBIE_PROTECTION_TICKS } from "./constants.js";
 export const MAX_NAME_CHANGES = 3;
 export const SHIELD_TICKS = NEWBIE_PROTECTION_TICKS; // escudo manual dura 72 ticks (igual à proteção de novato)
 
-// Ativa o ESCUDO manual (72 ticks) — recurso de uso ÚNICO por planeta. Enquanto
-// ativo, ninguém pode atacar o planeta. Não é cumulativo e não se reseta.
+// Escudo manual de uso único por planeta a cada round.
 export async function activateShield(userId: string) {
   const user = await prisma.user.findUnique({ where: { id: userId }, include: { planet: true } });
   if (!user?.planet) throw new Error("Planeta nao encontrado");
   const p = user.planet;
-  if (p.shieldUsed) throw new Error("Você já usou seu escudo de proteção (é 1 vez só).");
+  if (p.shieldUsed) throw new Error("Você já usou o escudo neste round.");
   const tick = (await prisma.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;
   // Se ainda está sob proteção de novato, o escudo só começa quando ela acabar
   // (não desperdiça ticks por cima da proteção que já existe).

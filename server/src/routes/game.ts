@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma, TX_OPTS, withWrite } from "../db.js";
 import { requireAuth, requireAdmin, type AuthedRequest } from "../auth.js";
-import { RESOURCES, nextRoidCost, nextFleetSlotCost, MARKET_FEE, NEWBIE_PROTECTION_TICKS, ATTACK_RANGE_MIN_PCT, STARTING, isProtected, RUR_PREFILL, RUR_START_RESOURCES } from "../game/constants.js";
+import { RESOURCES, nextRoidCost, nextFleetSlotCost, MARKET_FEE, NEWBIE_PROTECTION_TICKS, ATTACK_RANGE_MIN_PCT, isProtected } from "../game/constants.js";
 import { production, tradeResources } from "../game/economy.js";
 import { buildRoid, totalRoids } from "../game/roids.js";
 import { RACES, isRaceKey, RACE_KEYS } from "../game/races.js";
@@ -11,7 +11,7 @@ import { startUpgrade, buildUnit, buildAgent, parseTech, cancelOrder, orderRefun
 import { AGENTS, AGENT_KEYS, AGENT_FULL_NAME, isAgentKey, parseAgents, stringifyAgents, isShielded, ceNeeded, spySuccessChance, ROIDS_POR_CE } from "../game/agents.js";
 import { recallPlayerFleet, recallPreview, createFleet, setFleetComposition, transferUnits, renameFleet, dispatchFleet, viewSystem, galaxyTraffic, viewedTraffic, type ShipCounts } from "../game/galaxy.js";
 import { galaxyId, galaxyDecompose, NUM_SETORES, NUM_PARALELOS } from "../game/geo.js";
-import { allocateRurSlot } from "../game/round.js";
+import { allocateRurSlot, startingPlanet } from "../game/round.js";
 import { BATTLE_TICKS, simulateCombat, roidCapRate } from "../game/combat.js";
 import { unitsOfRace, isUnitUnlocked, CLASS_LABEL, unitByName, shipImage, radarVisibleCount, isInvisibleShip, raceTable } from "../game/catalog.js";
 import { UNIT_TABLE } from "../game/unitTable.js";
@@ -36,7 +36,7 @@ import { SABOTAGES, availableSabotages, executeSabotage, cancelSabotage, sabotag
 import { parseUnits, totalUnits } from "../game/unitmap.js";
 import {
   TECHS, TECH_BY_KEY, levelOf, upgradeCost, upgradeTicks, reqsMet, espionageLevel,
-  travelReductionTicks, prefillTechPenultimate,
+  travelReductionTicks,
 } from "../game/tech.js";
 import { config } from "../config.js";
 import { nextScheduledStart } from "../game/tick.js";
@@ -331,8 +331,15 @@ gameRouter.get("/me", async (req: AuthedRequest, res) => {
   }).catch(() => {});
   trackIp(req.userId!, clientIp(req)); // anti multi-conta (1 escrita por IP/processo)
   // Verifica/concede missões de novato cumpridas (recompensa automática).
-  const myP = await prisma.planet.findUnique({ where: { userId: req.userId! }, select: { id: true } });
-  if (myP) await withWrite(() => checkMissions(myP.id)).catch(() => {});
+  await withWrite(async () => {
+    const myP = await prisma.planet.findUnique({ where: { userId: req.userId! },
+      select: { id: true, galaxy: true, user: { select: { raceRound: true } } } });
+    if (!myP || myP.galaxy > NUM_SETORES) return;
+    const state = await prisma.gameState.findUnique({ where: { id: 1 } });
+    if (state?.roundStartAt && myP.user.raceRound?.getTime() !== state.roundStartAt.getTime()) return;
+    if (state && state.tickNumber >= config.roundTicks) return;
+    await checkMissions(myP.id);
+  }).catch(() => {});
   const view = await planetView(req.userId!);
   if (!view) return res.status(404).json({ error: "Planeta nao encontrado" });
   res.json(view);
@@ -1651,68 +1658,28 @@ gameRouter.post("/account/email", async (req: AuthedRequest, res) => {
 gameRouter.post("/account/race", async (req: AuthedRequest, res) => {
   const parsed = z.object({ race: z.enum(RACE_KEYS as [string, ...string[]]) }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Raça inválida" });
-  const planet = await prisma.planet.findUnique({
-    where: { userId: req.userId! },
-    include: { user: { select: { raceRound: true } } },
-  });
-  if (!planet) return res.status(404).json({ error: "Planeta nao encontrado" });
-  const state = await prisma.gameState.findUnique({ where: { id: 1 } });
-  const tick = state?.tickNumber ?? 0;
-  const roundStartMs = state?.roundStartAt ? new Date(state.roundStartAt).getTime() : null;
-  const raceRoundMs = planet.user.raceRound ? new Date(planet.user.raceRound).getTime() : null;
-  const mustChooseRace = roundStartMs != null && raceRoundMs !== roundStartMs;
-  const underProtection = tick < planet.createdTick + NEWBIE_PROTECTION_TICKS;
-  if (!mustChooseRace && !underProtection) {
-    return res.status(400).json({ error: "A escolha de raça só fica liberada no início do round (proteção de novato)." });
-  }
-  // Recomeça o planeta do zero com a nova raça e marca a raça como escolhida
-  // para o round atual (sai da tela obrigatória).
-  await prisma.fleet.deleteMany({ where: { ownerPlanetId: planet.id } });
-  await prisma.buildOrder.deleteMany({ where: { planetId: planet.id } });
-  await prisma.user.update({
-    where: { id: req.userId! },
-    data: { race: parsed.data.race, raceRound: roundStartMs != null ? new Date(roundStartMs) : null },
-  });
-  // RUR: entra com as tecnologias quase todas feitas (penúltimo nível de cada
-  // linha) e 2 milhões de cada recurso — pra jogar a parte boa do round curto sem
-  // desenvolver do zero. Fora do RUR, começa limpo (tech vazia, recursos padrão).
-  const startRes = RUR_PREFILL ? RUR_START_RESOURCES : null;
-
-  // RUR: no reset o planeta ficou no LIMBO (setor > NUM_SETORES), invisível no
-  // mapa. Agora que o jogador logou e escolheu a raça, aloca a coord de verdade
-  // (slot 1 de uma galáxia só dele + bots). Assim só quem entra ocupa galáxia —
-  // inativos não lotam o universo. Se já está posicionado, mantém a coord.
-  const needsSlot = RUR_PREFILL && planet.galaxy > NUM_SETORES;
-  const baseData = {
-    metalium: startRes ?? STARTING.metalium, carbonum: startRes ?? STARTING.carbonum, plutonium: startRes ?? STARTING.plutonium,
-    roidMetalium: STARTING.roidMetalium, roidCarbonum: STARTING.roidCarbonum, roidPlutonium: STARTING.roidPlutonium,
-    shipCaca: 0, shipCorveta: 0, shipFragata: 0, shipDestroyer: 0, shipCruzador: 0, shipNavemae: 0,
-    roider1: 0, roider2: 0, units: "{}", agents: "{}", researchTier: 0,
-    tech: RUR_PREFILL ? JSON.stringify(prefillTechPenultimate()) : JSON.stringify({}),
-    prodMul: 100, travelMul: 100, fleetSlots: 0,
-  };
-
-  if (needsSlot) {
-    // Aloca a coord e grava. Com vários jogadores escolhendo raça ao mesmo tempo,
-    // dois podem pegar o mesmo slot (corrida) → P2002; tenta de novo numa vaga nova.
-    let ok = false;
-    for (let attempt = 0; attempt < 5 && !ok; attempt++) {
-      const coords = await allocateRurSlot();
-      if (!coords) return res.status(400).json({ error: "Universo cheio — tente novamente em instantes." });
-      try {
-        await prisma.planet.update({
-          where: { id: planet.id },
-          data: { galaxy: coords.galaxy, system: coords.system, slot: coords.slot, ...baseData },
-        });
-        ok = true;
-      } catch (e: any) {
-        if (e?.code !== "P2002") throw e; // só retenta colisão de coordenada
-      }
+  const userId = req.userId!;
+  const error = await withWrite(() => prisma.$transaction(async tx => {
+    const planet = await tx.planet.findUnique({
+      where: { userId }, include: { user: { select: { raceRound: true } } },
+    });
+    if (!planet) return { status: 404, message: "Planeta não encontrado." };
+    const state = await tx.gameState.findUnique({ where: { id: 1 } });
+    const tick = state?.tickNumber ?? 0;
+    const start = state?.roundStartAt ?? null;
+    const firstChoice = start && start.getTime() !== planet.user.raceRound?.getTime();
+    if (!firstChoice && tick >= planet.createdTick + NEWBIE_PROTECTION_TICKS) {
+      return { status: 400, message: "A troca de raça só fica disponível durante a proteção inicial." };
     }
-    if (!ok) return res.status(409).json({ error: "Muita gente entrando agora — tente de novo." });
-  } else {
-    await prisma.planet.update({ where: { id: planet.id }, data: baseData });
-  }
+    const coords = planet.galaxy > NUM_SETORES ? await allocateRurSlot(tx) : {};
+    if (!coords) return { status: 409, message: "Universo cheio. Tente novamente quando houver uma vaga." };
+    await tx.fleet.deleteMany({ where: { ownerPlanetId: planet.id } });
+    await tx.buildOrder.deleteMany({ where: { planetId: planet.id } });
+    await tx.user.update({ where: { id: userId }, data: { race: parsed.data.race, raceRound: start } });
+    await tx.planet.update({ where: { id: planet.id }, data: { ...coords, ...startingPlanet() } });
+    return null;
+  }, TX_OPTS));
+  if (error) return res.status(error.status).json({ error: error.message });
   res.json(await planetView(req.userId!));
 });
 

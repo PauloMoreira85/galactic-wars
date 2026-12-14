@@ -34,17 +34,19 @@ export async function roundResults(tx: Prisma.TransactionClient, userId?:string)
 }
 
 export async function snapshotHallOfFame() {
-  await prisma.$transaction(async tx=>{
-    const state=await tx.gameState.findUnique({where:{id:1}});
-    if (!state?.tickNumber) return;
-    const snapshotKey=state.lastTickAt.toISOString()+"/"+state.tickNumber;
-    if (await tx.hallPodium.findUnique({where:{snapshotKey}})) return;
+  await prisma.$transaction(recordPodium, TX_OPTS);
+}
 
-    const {top,alliances,galaxies}=await roundResults(tx);
-    if (!top.length) return;
-    const last=await tx.hallOfFame.aggregate({_max:{round:true}});
-    const round=(last._max.round??0)+1;
-    await tx.hallPodium.create({data:{round,snapshotKey,alliances,galaxies}});
-    await tx.hallOfFame.createMany({data:top.map(r=>({round,...r}))});
-  },TX_OPTS);
+export async function recordPodium(tx: Prisma.TransactionClient) {
+  const state=await tx.gameState.findUnique({where:{id:1}});
+  if (!state?.tickNumber) return;
+  const snapshotKey=state.lastTickAt.toISOString()+"/"+state.tickNumber;
+  if (await tx.hallPodium.findUnique({where:{snapshotKey}})) return;
+
+  const {top,alliances,galaxies}=await roundResults(tx);
+  if (!top.length) return;
+  const last=await tx.hallOfFame.aggregate({_max:{round:true}});
+  const round=(last._max.round??0)+1;
+  await tx.hallPodium.create({data:{round,snapshotKey,alliances,galaxies}});
+  await tx.hallOfFame.createMany({data:top.map(r=>({round,...r}))});
 }
