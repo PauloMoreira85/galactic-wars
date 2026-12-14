@@ -48,7 +48,7 @@
 .diplomacy .dip-filters b { margin-left: 5px; color: var(--deck-muted); }
 .diplomacy article {
   display: grid;
-  grid-template-columns: 1fr 1.6fr 1.6fr minmax(155px,1fr);
+  grid-template-columns: 1.2fr 1fr 1fr minmax(170px,1fr);
   gap: 10px;
   align-items: center;
   border-top: 1px solid var(--deck-line);
@@ -59,17 +59,39 @@
 .diplomacy .dip-period, .diplomacy .dip-period small { display: block; font-size: 12px; }
 .diplomacy .dip-actions { justify-content: end; }
 @container diplomacy (max-width: 730px) {
-  .diplomacy article { grid-template-columns: 1fr auto; padding: 12px; }
-  .diplomacy article span { text-align: right; font-size: 12px; }
+  .diplomacy article { grid-template-columns: 1fr 1fr; padding: 12px; }
+  .diplomacy :is(.dip-system,.dip-actions) { grid-column:1/-1; }
+  .diplomacy .dip-system { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px; }
   .diplomacy .dip-filters { display: grid; grid-template-columns: repeat(3,1fr); }
   .command-ui .content .diplomacy .dip-filters button { padding: 0 2px; font-size: 11px; }
   .diplomacy .dip-filters b { margin-left: 0; }
 }
 @container diplomacy (max-width: 410px) {
-  .diplomacy article { grid-template-columns: auto 1fr; gap: 6px; }
-  .diplomacy article > div { grid-column: 1 / -1; }
   .diplomacy .dip-actions { justify-content: start; }
   .command-ui .content .diplomacy form { flex-direction: column; align-items: stretch; }
   .command-ui .content .diplomacy form > * { width: 100%; flex-basis: auto; }
-  .diplomacy form label { flex: none; }
+  .diplomacy form label { flex: none; grid-template-columns:minmax(0,1fr); }
 }
+.command-ui .content .diplomacy header {
+  background:linear-gradient(95deg,var(--deck-panel) 14%,transparent),url(/art/galaxies/deep-field.webp) center/cover;
+  border-radius:10px 10px 0 0; align-items:flex-start; overflow-wrap:anywhere;
+}
+.diplomacy header > div { flex:1 1 250px; min-width:0; }
+.diplomacy header small { color:var(--deck-gold); font-size:12px; font-weight:600; }
+.diplomacy header strong { display:block; margin:4px 0; font-size:19px; }
+.diplomacy summary { cursor:pointer; color:var(--deck-muted); font-size:12px; }
+.diplomacy details { max-width:65ch; }
+.dip-inbox {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;
+  padding:9px 16px; color:var(--deck-gold); background:#da9b3210; border-top:1px solid var(--deck-line);
+}
+.dip-system strong { font-size:14px; }
+.dip-system span { display:block; font-size:12px; }
+.dip-system span::before {
+  display:inline-block; content:""; width:6px; height:6px; border-radius:50%; margin-right:6px; background:currentColor;
+}
+.diplomacy article[data-phase=scheduled] span { color:var(--deck-accent); }
+.diplomacy article[data-phase=received] { box-shadow:inset 3px 0 var(--deck-gold); }
+.diplomacy .dip-period small { margin-bottom:3px; font-weight:600; }
+.command-ui .content .diplomacy .dip-actions button:not(.dip-primary):hover { color:var(--danger); border-color:currentColor; }
+.command-ui .content .diplomacy form :is(select,input:not([type=checkbox])) { width:100%; max-width:100%; box-sizing:border-box; }

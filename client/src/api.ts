@@ -204,6 +204,7 @@ export interface GovView {
   fund: Record<Resource, number>;
   treaties: {
     other: number; otherCoord?: string; status: string; proposedByMe: boolean;
+    startTick?: number | null; endTick?: number | null;
     startISO: string | null; endISO: string | null; indefinite: boolean;
     phase: "pending" | "scheduled" | "active" | "ended";
   }[];

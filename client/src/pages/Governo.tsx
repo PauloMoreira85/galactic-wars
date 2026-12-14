@@ -678,14 +678,14 @@ function EconomyReport() {
 // ===================================================================
 type Treaty = GovView["treaties"][number];
 const phases = {
-  all: "Todos", received: "Recebidas", sent: "Enviadas",
-  active: "Vigentes", scheduled: "Agendados", ended: "Encerrados"
+  all: "Todos", received: "Recebidas", active: "Vigentes",
+  scheduled: "Agendados", sent: "Enviadas", ended: "Encerrados"
 };
 function phaseOf(t: Treaty) {
   return t.phase === "pending" ? (t.proposedByMe ? "sent" : "received") : t.phase;
 }
 const phaseLabel = {
-  received: "Aguardando sua assinatura", sent: "Aguardando resposta",
+  received: "Assinatura pendente", sent: "Aguardando resposta",
   active: "Vigente", scheduled: "Agendado", ended: "Encerrado"
 };
 function fmtDT(iso: string) {
@@ -723,8 +723,12 @@ export function CargoMD() {
   const treaties = gov.treaties ?? [];
   const available = systems?.filter(g => !treaties.some(t => t.phase !== "ended" && t.other === (g.setor - 1) * 6 + g.paralelo));
   const selected = available?.find(g => g.coord === target);
+  const priority = Object.keys(phases);
+  const deadline = (t: Treaty) => (t.phase === "scheduled" ? t.startTick : t.endTick) ?? Number.MAX_SAFE_INTEGER;
   const visible = treaties.filter(t => filter === "all" || phaseOf(t) === filter)
-    .sort((a,b) => Number(phaseOf(b) === "received") - Number(phaseOf(a) === "received") || a.other - b.other);
+    .sort((a,b) => priority.indexOf(phaseOf(a)) - priority.indexOf(phaseOf(b))
+      || deadline(a) - deadline(b) || a.other - b.other);
+  const waiting = treaties.filter(t => phaseOf(t) === "received").length;
 
   async function submit(action: "accept" | "cancel" | "propose", id: number, message: string) {
     if (busy) return;
@@ -745,9 +749,14 @@ export function CargoMD() {
 
   return <section className="diplomacy">
     <header>
-      <div><strong>Pactos de não agressão</strong>
-        <p>Ao enviar, você assina. Com as duas assinaturas, o pacto bloqueia ataques entre os sistemas durante a vigência.</p>
-        <p>Qualquer um dos dois ministros pode romper o pacto sem a aprovação do outro.</p>
+      <div>
+        <small>Sistema {gov.galaxyCoord ?? gov.galaxy}{gov.galaxyName && " · " + gov.galaxyName}</small>
+        <strong>Pactos de não agressão</strong>
+        <details>
+          <summary>Como funcionam os pactos?</summary>
+          <p>Enviar a proposta vale como sua assinatura. Com as duas assinaturas, o jogo bloqueia ataques entre os sistemas durante a vigência.</p>
+          <p>Qualquer ministro das duas partes pode romper o acordo de imediato. Os horários seguem o fuso do seu dispositivo.</p>
+        </details>
       </div>
       <button className="dip-primary" aria-expanded={open} disabled={busy}
         onClick={() => { setOpen(!open); setError(""); setOkMsg(""); }}>{open ? "Fechar" : "Nova proposta"}</button>
@@ -777,13 +786,17 @@ export function CargoMD() {
       </>}
     </form>}
     {error ? <p role="alert">{error}</p> : okMsg && <p role="status">{okMsg}</p>}
-    <div className="dip-filters">
+    {waiting > 0 && filter !== "received" && <div className="dip-inbox">
+      <strong>{waiting === 1 ? "Uma proposta aguarda sua assinatura" : waiting + " propostas aguardam sua assinatura"}</strong>
+      <button onClick={()=>setFilter("received")}>Revisar</button>
+    </div>}
+    <div className="dip-filters" role="group" aria-label="Filtrar pactos">
       {(Object.keys(phases) as (keyof typeof phases)[]).map(key =>
         <button key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>
           {phases[key]} <b>{key === "all" ? treaties.length : treaties.filter(t => phaseOf(t) === key).length}</b>
         </button>)}
     </div>
-    {!visible.length && <p className="dip-empty">{treaties.length ? "Nenhum resultado neste filtro." : "Ainda não há propostas ou pactos."}</p>}
+    {!visible.length && <p className="dip-empty">{treaties.length ? "Nenhum resultado neste filtro." : "Ainda não há pactos. Selecione Nova proposta para escolher um sistema e definir a vigência."}</p>}
     {visible.map(t => {
       const phase = phaseOf(t);
       const cancel = phase === "received" ? "Recusar" : phase === "sent" ? "Retirar proposta" :
@@ -791,15 +804,24 @@ export function CargoMD() {
       const system = "Sistema " + (t.otherCoord ?? t.other);
       const signed = phase === "active" || phase === "scheduled";
       return <article key={t.other} data-phase={phase}>
-        <strong>{system}</strong>
-        <span>{phaseLabel[phase]}</span>
+        <div className="dip-system">
+          <strong>{system}</strong>
+          <span>{phaseLabel[phase]}</span>
+        </div>
         <div className="dip-period">
-          {t.startISO ? "De " + fmtDT(t.startISO) : "A partir da segunda assinatura"}
-          <small>{t.endISO ? "Até " + fmtDT(t.endISO) : "Sem prazo final"}</small>
+          <small>Início{t.startTick != null && " · Tick #" + t.startTick}</small>
+          {t.startISO ? fmtDT(t.startISO) : "Na segunda assinatura"}
+        </div>
+        <div className="dip-period">
+          <small>Fim{t.endTick != null && " · Tick #" + t.endTick}</small>
+          {t.endISO ? fmtDT(t.endISO) : "Sem prazo final"}
         </div>
         <div className="dip-actions">
           {phase === "received" && <button className="dip-primary" disabled={busy}
-            onClick={() => submit("accept", t.other, "Pacto assinado com o " + system + ".")}>Assinar</button>}
+            onClick={() => {
+              if (window.confirm("Assinar o pacto com o " + system + "? Durante a vigência, os dois sistemas ficam impedidos de se atacar."))
+                submit("accept", t.other, "Pacto assinado com o " + system + ".");
+            }}>Assinar</button>}
           <button disabled={busy} onClick={() => {
             const question = signed
               ? "Romper o pacto com o " + system + "? O acordo será desfeito imediatamente, sem aprovação do outro ministro."
