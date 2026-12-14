@@ -1,3 +1,4 @@
+import "./comando-geral.css";
 import "./guerra.css";
 import "./economia.css";
 import "./diplomacia.css";
@@ -218,82 +219,147 @@ export function FundoGalaxia() {
 // ===================================================================
 // 👑 COMANDANTE (CG) — nome/bandeira do sistema + nomear ministros.
 // ===================================================================
-export function CargoCG() {
-  const { gov, error, act } = useGov();
-  const [galName, setGalName] = useState("");
+const ministries = [
+  { key: "me", id: "meId", name: "Economia" },
+  { key: "mg", id: "mgId", name: "Guerra" },
+  { key: "md", id: "mdId", name: "Diplomacia" },
+] as const;
 
-  function onFlagFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-      URL.revokeObjectURL(url);
-      const max = 256;
-      const scale = Math.min(1, max / Math.max(img.width, img.height));
-      const w = Math.max(1, Math.round(img.width * scale));
-      const h = Math.max(1, Math.round(img.height * scale));
-      const canvas = document.createElement("canvas");
-      canvas.width = w; canvas.height = h;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-      ctx.drawImage(img, 0, 0, w, h);
-      let out = canvas.toDataURL("image/webp", 0.9);
-      const webpOk = out.startsWith("data:image/webp");
-      const type = webpOk ? "image/webp" : "image/jpeg";
-      let q = 0.9;
-      out = canvas.toDataURL(type, q);
-      while (out.length > 55000 && q > 0.3) { q -= 0.1; out = canvas.toDataURL(type, q); }
-      if (out.length > 55000) return;
-      act(() => api.govFlag(out));
-    };
-    img.src = url;
+export function CargoCG() {
+  const { gov, error, okMsg, act, setError, setOkMsg, reload } = useGov();
+  const [role, setRole] = useState<typeof ministries[number]["key"] | null>(null);
+  const [candidate, setCandidate] = useState("");
+  const [name, setName] = useState<string | null>(null);
+  const [flag, setFlag] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  function edit(next: typeof role) {
+    setRole(next);
+    setCandidate("");
+    setError("");
+    setOkMsg("");
   }
 
-  if (!gov) return LOADING;
-  if (!gov.iAmCG) return <div className="panel"><div className="roid-count">Você não é o Comandante Geral. (Este menu só aparece pra quem ocupa o cargo.)</div></div>;
+  async function save(request: () => Promise<GovView>, success: string) {
+    if (busy) return;
+    setBusy(true);
+    await act(request, success);
+    setBusy(false);
+  }
 
-  return (
-    <>
-      <div className="panel">
-        <h2>👑 Comandante Geral (CG)</h2>
-        <div className="cost" style={{ marginBottom: 8 }}>Você é o CG de <b>{gov.galaxyName || gov.galaxyCoord}</b>. Defina a identidade do sistema e nomeie seus ministros.</div>
-        <div className="roid-row">
-          <div>Nome do sistema</div>
-          <div style={{ display: "flex", gap: 6 }}>
-            <input value={galName} onChange={(e) => setGalName(e.target.value)} placeholder={gov.galaxyName || "nome..."} style={{ width: 160, margin: 0, padding: "4px 8px" }} />
-            <button disabled={!galName.trim()} onClick={() => act(() => api.govName(galName.trim()))}>definir</button>
-          </div>
-        </div>
-        <div className="roid-row">
-          <div>
-            Bandeira do sistema <span className="roid-count">(qualquer imagem — redimensiono automaticamente)</span>
-            {gov.flag && <div style={{ marginTop: 6 }}><img src={gov.flag} alt="bandeira" style={{ height: 48, borderRadius: 4, border: "1px solid var(--border)" }} /></div>}
-          </div>
-          <input type="file" accept="image/*" onChange={onFlagFile} style={{ maxWidth: 200 }} />
-        </div>
-      </div>
+  async function onFlagFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = "";
+    setError(""); setOkMsg(""); setFlag(""); setBusy(true);
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      const scale = Math.min(1, 256 / Math.max(img.naturalWidth, img.naturalHeight));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error();
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      let out = canvas.toDataURL("image/webp", 0.9);
+      const type = out.startsWith("data:image/webp") ? "image/webp" : "image/jpeg";
+      if (type === "image/jpeg") out = canvas.toDataURL(type, 0.9);
+      for (let q = 8; out.length > 55000 && q >= 3; q--) out = canvas.toDataURL(type, q / 10);
+      if (out.length > 55000) setError("A bandeira ficou muito grande. Escolha uma imagem mais simples.");
+      else setFlag(out);
+    } catch {
+      setError("Não foi possível abrir essa imagem. Tente outro arquivo.");
+    } finally {
+      URL.revokeObjectURL(url);
+      setBusy(false);
+    }
+  }
 
-      <div className="panel">
-        <h2>👑 Nomear ministros</h2>
-        <div className="cost" style={{ marginBottom: 6 }}>Atuais: 💰 {gov.me ?? "vago"} · ⚔️ {gov.mg ?? "vago"} · 🕊️ {gov.md ?? "vago"}</div>
-        {(["me", "mg", "md"] as const).map((role) => (
-          <div className="roid-row" key={role}>
-            <div>{role === "me" ? "💰 Ministro da Economia" : role === "mg" ? "⚔️ Ministro da Guerra" : "🕊️ Ministro da Diplomacia"}</div>
-            <select
-              defaultValue=""
-              onChange={(e) => e.target.value && act(() => api.govAppoint(role, e.target.value))}
-              style={{ background: "var(--inset-strong)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6, padding: "4px 8px" }}
-            >
-              <option value="">nomear...</option>
-              {gov.members.filter((m) => m.id !== gov.cgId).map((m) => <option key={m.id} value={m.id}>{m.name} ({m.commander})</option>)}
-            </select>
+  if (!gov) return error ? <div role="alert">{error} <button onClick={() => { setError(""); reload(); }}>Tentar novamente</button></div> : LOADING;
+  if (!gov.iAmCG) return <p>Acesso reservado ao Comandante Geral.</p>;
+
+  const currentName = gov.galaxyName ?? "";
+  const newName = (name ?? currentName).trim();
+  const occupied = ministries.filter(m => gov[m.id]).length;
+  const selected = gov.members.find(m => m.id === candidate && m.id !== gov.cgId);
+  const previous = ministries.find(m => gov[m.id] === candidate);
+  return <div className="cg-office">
+    <header>
+      {gov.flag && <img src={gov.flag} alt="Bandeira atual" />}
+      <div><small>Sistema {gov.galaxyCoord}</small><strong>{currentName || "Sem nome"}</strong></div>
+      <span>{gov.members.length} {gov.members.length === 1 ? "planeta" : "planetas"}</span>
+    </header>
+    <section>
+      <div className="cg-heading"><strong>Ministros</strong><span>{occupied} de 3 cargos ocupados</span></div>
+      {ministries.map(m => {
+        const holder = gov.members.find(p => p.id === gov[m.id]);
+        const options = gov.members.filter(p => p.id !== gov.cgId && p.id !== gov[m.id]);
+        const open = role === m.key;
+        return <article key={m.key}>
+          <div className="cg-row">
+            <b><span>{m.key.toUpperCase()}</span>{m.name}</b>
+            <div>{holder ? <PlanetTag planet={holder.name} commander={holder.commander} bold/> :
+              gov[m.key] || <span className="cg-vacant">Cargo vago</span>}</div>
+            <span>{holder && <CoordLink c={holder.coords}/>}</span>
+            <button disabled={busy} aria-expanded={open} aria-controls={"cg-" + m.key}
+              onClick={() => edit(open ? null : m.key)}>{open ? "Cancelar" : gov[m.id] ? "Substituir" : "Nomear"}</button>
           </div>
-        ))}
+          {open && <div className="cg-edit" id={"cg-" + m.key}>
+            {options.length ? <>
+              <select aria-label={"Novo ministro de " + m.name} disabled={busy} value={options.some(p => p.id === candidate) ? candidate : ""}
+                onChange={e => setCandidate(e.target.value)}>
+                <option value="">Escolha um planeta</option>
+                {options.map(p => {
+                  const office = ministries.find(other => gov[other.id] === p.id);
+                  return <option key={p.id} value={p.id}>{p.coords} · {p.name} ({p.commander}){office && " · " + office.key.toUpperCase()}</option>;
+                })}
+              </select>
+              <button className="cg-save" disabled={busy || !selected || previous === m} onClick={() => {
+                if (!selected || previous === m) return;
+                save(async () => {
+                  const result = await api.govAppoint(m.key, selected.id);
+                  setRole(null); setCandidate("");
+                  return result;
+                }, selected.name + " assumiu a pasta de " + m.name + ".");
+              }}>Confirmar nomeação</button>
+              {previous && previous !== m && <p role="status">O cargo de {previous.name} ficará vago. Cada planeta só pode ocupar um cargo.</p>}
+            </> : <p>Não há outro planeta disponível para este cargo. O CG não pode acumular ministérios.</p>}
+          </div>}
+        </article>;
+      })}
+    </section>
+    <details>
+      <summary>Nome e bandeira do sistema</summary>
+      <div className="cg-edit">
+        <label>Nome do sistema
+          <input maxLength={40} value={name ?? currentName} disabled={busy} onChange={e => setName(e.target.value)}/>
+        </label>
+        <button disabled={busy || !newName || newName === currentName} onClick={() => save(async () => {
+          const result = await api.govName(newName);
+          setName(null);
+          return result;
+        }, "Nome do sistema atualizado.")}>Salvar nome</button>
       </div>
-      {error && <div className="error">{error}</div>}
-    </>
-  );
+      <div className="cg-edit">
+        <label>Bandeira · ajuste automático até 256 px
+          <input type="file" accept="image/*" onChange={onFlagFile} disabled={busy}/>
+        </label>
+        {flag && <>
+          <img src={flag} alt="Prévia da nova bandeira"/>
+          <button disabled={busy} onClick={() => setFlag("")}>Descartar</button>
+          <button className="cg-save" disabled={busy} onClick={() => save(async () => {
+            const result = await api.govFlag(flag);
+            setFlag("");
+            return result;
+          }, "Bandeira atualizada.")}>Salvar bandeira</button>
+        </>}
+      </div>
+    </details>
+    {error ? <p role="alert">{error}</p> : okMsg && <p role="status">{okMsg}</p>}
+  </div>;
 }
 
 // ===================================================================

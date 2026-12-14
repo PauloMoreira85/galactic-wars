@@ -1,0 +1,39 @@
+.command-ui .content .cg-office {
+  container: command / inline-size;
+  display:grid; gap:12px; grid-template-columns:minmax(0,1fr);
+  font:13px/1.45 system-ui,sans-serif; color:var(--deck-ink); overflow-wrap:anywhere;
+}
+.cg-office :is(header,section,details) { background:var(--deck-panel); border:1px solid var(--deck-line); border-radius:9px; }
+.cg-office :is(header,.cg-heading,.cg-edit) { display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding:14px 16px; }
+.cg-office header strong { display:block; font-size:18px; }
+.cg-office header small { color:var(--deck-accent); font-size:12px; }
+.cg-office img { width:76px; height:50px; object-fit:contain; border-radius:5px; background:var(--deck-bg); }
+.cg-office header > span,.cg-office .cg-heading span { margin-left:auto; color:var(--deck-muted); font-size:12px; }
+.cg-office .cg-heading strong { font-size:15px; }
+.cg-office article,.cg-office .cg-edit { border-top:1px solid var(--deck-line); }
+.cg-office .cg-row { display:grid; grid-template-columns:1fr 1.5fr .6fr 100px; gap:10px; align-items:center; padding:12px 16px; }
+.cg-office .cg-row > b { display:flex; gap:10px; align-items:center; }
+.cg-office .cg-row > b span { font:600 12px monospace; color:var(--deck-accent); background:var(--deck-bg); border-radius:5px; padding:6px; }
+.cg-office .cg-edit { align-items:end; background:var(--deck-bg); }
+.cg-office .cg-edit label { display:grid; gap:5px; flex:1 1 230px; min-width:0; color:var(--deck-muted); font-size:12px; }
+.cg-office .cg-edit select { flex:1 1 250px; }
+.command-ui .content .cg-office :is(button,input,select) {
+  width:auto; min-width:0; max-width:100%; min-height:36px; margin:0; padding:5px 10px;
+  background:var(--deck-bg); color:var(--deck-ink); border:1px solid var(--deck-line); border-radius:6px;
+  font:600 12px system-ui; letter-spacing:normal; text-transform:none;
+}
+.command-ui .content .cg-office button:is(:hover,[aria-expanded=true]) { border-color:var(--deck-accent); color:var(--deck-accent); }
+.command-ui .content .cg-office button.cg-save { background:var(--deck-accent); color:#0a1720; }
+.cg-office :disabled { opacity:.5; }
+.cg-office summary { padding:14px 16px; font-weight:600; cursor:pointer; }
+.cg-office summary::marker,.command-ui .cg-office > p { color:var(--deck-accent); }
+.command-ui .cg-office p { margin:0; flex-basis:100%; font:inherit; }
+.command-ui .cg-office p[role=alert] { color:var(--danger); }
+.cg-office .cg-vacant,.command-ui .cg-office .cg-edit p { color:var(--deck-gold); }
+@container command (max-width:600px) {
+  .cg-office .cg-row { grid-template-columns:minmax(0,1fr) auto; padding:12px; gap:5px 8px; }
+  .cg-office .cg-row > button { grid-column:2; grid-row:1; }
+  .cg-office .cg-row > span { text-align:right; }
+  .cg-office :is(header,.cg-heading,.cg-edit) { padding:12px; gap:8px; }
+  .command-ui .content .cg-office .cg-edit button { flex:1 1 125px; }
+}
