@@ -172,6 +172,7 @@ function SymbolIcon({name}:{name:string}){
 
 const WHATSAPP_GROUP_URL = "https://chat.whatsapp.com/Jsk9vvRbLHs41oSG8YWSkT";
 
+const officeBySection: Partial<Record<MenuItem["key"], string>> = { cargoCG:"cg", cargoMG:"mg", cargoME:"me", cargoMD:"md" };
 const TITLES: Record<Section, string> = {
   planeta: "Visão geral",
   missoes: "Missões",
@@ -568,7 +569,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
     return <button key={it.key} className={`menu-link ${section===it.key?"active":""}`}
       aria-current={section===it.key?"page":undefined} onClick={()=>go(it)}>
       <SymbolIcon name={symbols[it.key] ?? "government"}/>
-      <span>{it.label}{external && " ↗"}</span>
+      <span data-office={officeBySection[it.key]}>{it.label}{external && " ↗"}</span>
       {unread[it.key]>0 && <span className="nav-count">{unread[it.key]}</span>}
     </button>;
   }
@@ -674,7 +675,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
       <div className="mobile-bar">
         <button aria-expanded={menuOpen} aria-controls="main-menu" className="mobile-bar-menu" onClick={()=>setMenuOpen(true)} aria-label="Abrir menu">☰</button>
         <button className="nav-home" onClick={()=>go(shortcuts[0])} aria-label="Meu planeta"><BrandMark/></button>
-        <span className="mobile-bar-title">{TITLES[section]}</span>
+        <span className="mobile-bar-title" data-office={officeBySection[section]}>{TITLES[section]}</span>
       </div>
       {menuOpen && <div className="menu-backdrop" onClick={()=>setMenuOpen(false)}/>}
       <aside id="main-menu" ref={drawer} className={`sidebar stellar-nav ${menuOpen?"open":""}`}
@@ -783,7 +784,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
                   </span>
                 )}
               </div>
-              <div className="sh-cargo">{gf.iAmCG ? "Comandante Geral (CG)" : planet.cargo ?? "Comandante"}</div>
+              <div className="sh-cargo" data-office={gf.iAmCG ? "cg" : gf.iAmMG ? "mg" : gf.iAmME ? "me" : gf.iAmMD ? "md" : undefined}>{gf.iAmCG ? "Comandante Geral (CG)" : gf.iAmMG ? "Ministro da Guerra (MG)" : gf.iAmME ? "Ministro da Economia (ME)" : gf.iAmMD ? "Ministro da Diplomacia (MD)" : planet.cargo ?? "Comandante"}</div>
             </div>
           </div>
           <details ref={statsPanel} className="command-details" key={section} onKeyDown={e=>{if(e.key==="Escape") e.currentTarget.open=false;}}><summary>Estatísticas</summary>
@@ -862,7 +863,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
           <SymbolIcon name={symbols[section] ?? "government"}/>
           <div>
             <small>{currentGroup?.title}</small>
-            <h1 className="section-title">{TITLES[section]}</h1>
+            <h1 className="section-title" data-office={officeBySection[section]}>{TITLES[section]}</h1>
           </div>
           <select aria-label="Ir para outra página" value="" onChange={event=>{
             const target=groups.flatMap(group=>group.links).find(item=>item.key===event.target.value);

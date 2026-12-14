@@ -1,4 +1,5 @@
 import "./votacao.css";
+import "./cargos.css";
 import "./comando-geral.css";
 import "./guerra.css";
 import "./economia.css";
@@ -70,11 +71,12 @@ export function Votacao() {
   function ballot(system: GovView, ban: boolean) {
     return system.members.map(m => {
       const mine = (ban ? system.myBanVote : system.myVote) === m.id;
+      const office = system.cgId === m.id ? "cg" : ministries.find(role => system[role.id] === m.id)?.key;
       const count = ban ? m.banVotes ?? 0 : m.votes;
       return <div className="ballot-row" key={m.id} data-selected={mine}>
         <CoordLink c={m.coords}/>
-        <div><PlanetTag planet={m.name} commander={m.commander} bold/>
-          {system.cgId === m.id && <small>CG</small>}
+        <div data-office={office}><PlanetTag planet={m.name} commander={m.commander} bold/>
+          {office && <small>{office.toUpperCase()}</small>}
         </div>
         <span>{count}{ban && system.banNeeded ? " / " + system.banNeeded : count === 1 ? " voto" : " votos"}</span>
         {ban ? system.myPlanetId === m.id ? <span>Você</span> : mine ?
@@ -97,16 +99,16 @@ export function Votacao() {
       </header>
       <div className="office-list">
         {[{key:"cg",name:"Comandante Geral"} as const, ...ministries].map(m =>
-          <div key={m.key}><span>{m.key.toUpperCase()} · {m.name}</span><b>{gov[m.key] ?? "Vago"}</b></div>)}
+          <div key={m.key} data-office={m.key}><span>{m.key.toUpperCase()} · {m.name}</span><b>{gov[m.key] ?? "Vago"}</b></div>)}
       </div>
       <p>Imposto sobre a produção · {gov.taxMode === "perResource" ?
         fundKeys.map(k => fundLabels[k] + " " + gov.taxPerResource[k] + "%").join(" · ") : gov.taxRate + "%"}</p>
       <details>
         <summary>O que cada cargo faz</summary>
-        <p><b>Comandante Geral</b> · Nomeia os ministros e define o nome e a bandeira do sistema.</p>
-        <p><b>Economia</b> · Define impostos, administra o mercado e distribui recursos do fundo.</p>
-        <p><b>Guerra</b> · Acompanha a força militar de cada planeta, inclusive as naves invisíveis.</p>
-        <p><b>Diplomacia</b> · Negocia e assina pactos de não agressão entre sistemas.</p>
+        <p><b data-office="cg">Comandante Geral</b> · Nomeia os ministros e define o nome e a bandeira do sistema.</p>
+        <p><b data-office="me">Economia</b> · Define impostos, administra o mercado e distribui recursos do fundo.</p>
+        <p><b data-office="mg">Guerra</b> · Acompanha a força militar de cada planeta, inclusive as naves invisíveis.</p>
+        <p><b data-office="md">Diplomacia</b> · Negocia e assina pactos de não agressão entre sistemas.</p>
         <p>Ao assumir um cargo, você encontra suas funções no menu principal.</p>
       </details>
     </section>
@@ -274,7 +276,7 @@ export function CargoCG() {
         const open = role === m.key;
         return <article key={m.key}>
           <div className="cg-row">
-            <b><span>{m.key.toUpperCase()}</span>{m.name}</b>
+            <b data-office={m.key}><span>{m.key.toUpperCase()}</span>{m.name}</b>
             <div>{holder ? <PlanetTag planet={holder.name} commander={holder.commander} bold/> :
               gov[m.key] || <span className="cg-vacant">Cargo vago</span>}</div>
             <span>{holder && <CoordLink c={holder.coords}/>}</span>

@@ -1,3 +1,4 @@
+import "./cargos.css";
 import { useEffect, useRef, useState } from "react";
 import { api, REFRESH_MS, type PlanetView } from "../api";
 import { CoordLink } from "../components/CoordLink";
@@ -33,8 +34,6 @@ function fmt(n: number) {
   return n.toLocaleString("pt-BR");
 }
 
-// Cores dos cargos de governo (igual ao original): CG amarelo, MG vermelho, ME azul, MD laranja.
-const ROLE_COLOR: Record<string, string> = { cg: "#ffd23f", mg: "#ff5050", me: "#3aa0ff", md: "#ff9a2b" };
 const ROLE_TAG: Record<string, string> = { cg: "(CG)", mg: "(MG)", me: "(ME)", md: "(MD)" };
 const ROLE_LABEL: Record<string, string> = { cg: "Comandante Geral", mg: "Ministro da Guerra", me: "Ministro da Economia", md: "Ministro da Diplomacia" };
 
@@ -364,14 +363,13 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords }: { view: Plane
               const coord = [galaxy,system,sl.slot].join(":");
               const self = coord === myCoords;
               const range = attackRange(sl);
-              const color = sl.role ? ROLE_COLOR[sl.role] : undefined;
               return <article key={sl.slot} className={"stellar-line"+(self?" stellar-self":"")}>
                 <span className="stellar-slot">{sl.slot}</span>
                 <button className="stellar-world" title={"Abrir "+coord+" em 3D"} onClick={()=>navigate(galaxy,system,coord)}>
                   <img src={"/art/planets3d/thumbs/"+(sl.skin || "terra")+".webp"} alt=""/>
                   <span>
-                    <b style={{color}}>{sl.name}</b> [{sl.raceTag ?? "?"}] {sl.allianceTag && "{"+sl.allianceTag+"}"} {sl.protected && <span className="prot-badge" title="Proteção de novato">P</span>}
-                    <span style={{color}} title={sl.role ? ROLE_LABEL[sl.role] : undefined}>{sl.commander} {sl.role && ROLE_TAG[sl.role]}</span>
+                    <b data-office={sl.role ?? undefined}>{sl.name}</b> [{sl.raceTag ?? "?"}] {sl.allianceTag && "{"+sl.allianceTag+"}"} {sl.protected && <span className="prot-badge" title="Proteção de novato">P</span>}
+                    <span data-office={sl.role ?? undefined} title={sl.role ? ROLE_LABEL[sl.role] : undefined}>{sl.commander} {sl.role && ROLE_TAG[sl.role]}</span>
                   </span>
                 </button>
                 <span className="stellar-presence" data-on={sl.online ?? false}>

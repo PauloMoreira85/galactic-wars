@@ -1,0 +1,17 @@
+[data-office="cg"] { --office-ink:#ffd23f; }
+[data-office="mg"] { --office-ink:#ff5050; }
+[data-office="me"] { --office-ink:#3aa0ff; }
+[data-office="md"] { --office-ink:#ff9a2b; }
+
+:root[data-theme="light"] [data-office="cg"] { --office-ink:#866600; }
+:root[data-theme="light"] [data-office="mg"] { --office-ink:#bf2424; }
+:root[data-theme="light"] [data-office="me"] { --office-ink:#075cb9; }
+:root[data-theme="light"] [data-office="md"] { --office-ink:#ae4700; }
+
+.command-ui.layout [data-office],
+.command-ui .system-vote .office-list [data-office] > span,
+.command-ui .system-vote .ballot-row [data-office] small,
+.command-ui .cg-office .cg-row b[data-office] span,
+.command-ui .stellar-world [data-office] {
+  color:var(--office-ink);
+}
