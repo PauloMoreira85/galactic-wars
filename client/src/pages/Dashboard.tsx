@@ -28,7 +28,7 @@ import { Ranking, Relacoes } from "./Ranking";
 import { Museu } from "./Museu";
 import { RoundFinale } from "./RoundFinale";
 import { Forum } from "./Forum";
-import { Chat } from "./Chat";
+import { Chat, chatRooms } from "./Chat";
 import { Mensagens } from "./Mensagens";
 import { Sabotagem } from "./Sabotagem";
 import { Inteligencia } from "./Inteligencia";
@@ -151,6 +151,13 @@ function useRoundStatus(view: PlanetView | null) {
 type Section = "planeta" | "missoes" | "galaxia" | "frotas" | "trafego" | "tecnologia" | "naves" | "recursos" | "combates" | "votacao" | "cargoCG" | "cargoME" | "cargoMG" | "cargoMD" | "economia" | "noticias" | "aliancas" | "ranking" | "associados" | "preferencias" | "forum" | "forumgalaxia" | "chat" | "chatGalaxia" | "chatAlianca" | "chatAtaque" | "mensagens" | "sabotagem" | "intel" | "enquetes" | "museu";
 
 type MenuItem = { key: Section | "ferramentas" | "whatsapp"; label: string };
+const aliases: Partial<Record<MenuItem["key"],string>> = {
+  naves:"hangar construção", recursos:"mineração mercado trocas fundo roids",
+  intel:"espionagem scans", trafego:"radar", combates:"relatório de combate",
+  galaxia:"sistema setor mapa 3D", mensagens:"mensagem privada mp", preferencias:"configurações",
+  cargoMG:"radar de guerra", cargoMD:"pactos", cargoME:"impostos doações", chat:"universal",
+  ferramentas:"calculadora"
+};
 const bottomShortcuts: MenuItem[] = [
   { key:"planeta", label:"Planeta" }, { key:"galaxia", label:"Galáxia" },
   { key:"frotas", label:"Frotas" }, { key:"tecnologia", label:"Tecnologia" }
@@ -198,10 +205,10 @@ const TITLES: Record<Section, string> = {
   combates: "Combates",
   votacao: "Votação / Governo",
   cargoCG: "Comandante Geral (CG)",
-  cargoME: "Ministro da Economia",
-  cargoMG: "Ministério da Guerra",
-  cargoMD: "Ministro da Diplomacia",
-  economia: "Informação de Economia",
+  cargoME: "Ministro da Economia (ME)",
+  cargoMG: "Ministro da Guerra (MG)",
+  cargoMD: "Ministro da Diplomacia (MD)",
+  economia: "Relatório de Economia",
   noticias: "Notícias",
   aliancas: "Alianças",
   ranking: "Rankings",
@@ -213,7 +220,7 @@ const TITLES: Record<Section, string> = {
   chatGalaxia: "Chat do Sistema",
   chatAlianca: "Chat da Aliança",
   chatAtaque: "Sala de Ataque",
-  mensagens: "Mensagem Privada",
+  mensagens: "Mensagens privadas",
   sabotagem: "Sabotagem",
   intel: "Inteligência",
   enquetes: "Enquetes",
@@ -355,6 +362,11 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
     }
   },[view?.planet.id,view?.game.roundEnded]);
   const [pmTo, setPmTo] = useState(""); // coordenada pré-preenchida ao mandar msg pela Galáxia
+  useEffect(()=>{ if(section!=="mensagens") setPmTo(""); },[section]);
+  function openMessage(coords:string) {
+    setPmTo(coords);
+    go({key:"mensagens",label:TITLES.mensagens});
+  }
   const [galaxyGoto, setGalaxyGoto] = useState(""); // coord p/ abrir direto ao clicar no ranking
 
   useEffect(() => {
@@ -598,18 +610,18 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
   if (gf.iAmMG || gf.iAmCG) offices.push("cargoMG");
   if (gf.iAmME || gf.iAmCG) offices.push("economia");
   // A API só inclui as salas de aliança para membros.
-  const rooms: Section[] = "alianca" in chatByRoom ? ["chatAlianca","chatAtaque"] : [];
+  const activeRoom = chatRooms.find(r=>r.section===section);
+  const availableRooms = chatRooms.filter(r=>r.key==="universo" || r.key==="galaxia" || r.key in chatByRoom || r===activeRoom);
   const unread: Record<string,number> = {
-    noticias:newsUnread, mensagens:unreadMsgs, chat:chatByRoom.universo ?? 0,
-    chatGalaxia:chatByRoom.galaxia ?? 0, chatAlianca:chatByRoom.alianca ?? 0,
-    chatAtaque:chatByRoom.ataque ?? 0
+    noticias:newsUnread, mensagens:unreadMsgs,
+    ...Object.fromEntries(availableRooms.map(r=>[r.section,chatByRoom[r.key] ?? 0]))
   };
   const items = (...keys: Section[]): MenuItem[] => keys.map(key=>({key,label:TITLES[key]}));
   const groups: {title:string; icon:string; links:MenuItem[]}[] = [
     {title:"Comando", icon:"dashboard", links:shortcuts},
     {title:"Desenvolvimento", icon:"trees/mineracao", links:items("recursos","naves")},
     {title:"Operações", icon:"combat", links:items("trafego","combates","intel","sabotagem")},
-    {title:"Comunicações", icon:"message", links:items("noticias","mensagens","chat","chatGalaxia",...rooms)},
+    {title:"Comunicações", icon:"message", links:items("noticias","mensagens",...availableRooms.map(r=>r.section))},
     {title:"Governo", icon:"government", links:items("aliancas","votacao",...offices)},
     {title:"Comunidade", icon:"forum", links:[
       ...items("forumgalaxia","forum","enquetes","ranking","museu")
@@ -621,7 +633,11 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
   const notifications = unreadMsgs + newsUnread + chatUnread;
   const fold=(s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
   const query=fold(pageQuery.trim());
-  const found=groups.flatMap(g=>g.links.filter(item=>fold(item.label+" "+g.title).includes(query)));
+  const terms=query.split(/\s+/);
+  const found=query ? groups.flatMap(g=>g.links.filter(item=>{
+    const words=fold([item.label,g.title,aliases[item.key]].join(" "));
+    return terms.every(word=>words.includes(word));
+  })) : [];
 
   function menuLink(it: MenuItem) {
     const external = ["whatsapp","forum","ferramentas"].includes(it.key);
@@ -1460,7 +1476,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
         {section === "missoes" && <Missoes groupUrl={WHATSAPP_GROUP_URL} queue={view.queue} onOpen={openMission}/>}
         {section === "enquetes" && <Enquetes />}
 
-        {section === "galaxia" && <Galaxy view={view} guide={guideTarget === "galaxy" ? guideActions : undefined} gotoCoords={galaxyGoto} onChanged={refresh} onMessage={(c) => { setPmTo(c); setSection("mensagens"); }} />}
+        {section === "galaxia" && <Galaxy view={view} guide={guideTarget === "galaxy" ? guideActions : undefined} gotoCoords={galaxyGoto} onChanged={refresh} onMessage={openMessage} />}
 
         {section === "frotas" && <Frotas view={view} guide={activeGuide} onChanged={refresh} />}
 
@@ -1471,7 +1487,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
         {section === "votacao" && <Votacao guide={activeGuide} />}
         {section === "cargoCG" && <CargoCG
           onOpen={key => go({key, label:TITLES[key]})}
-          onMessage={coords => { setPmTo(coords); go({key:"mensagens", label:TITLES.mensagens}); }} />}
+          onMessage={openMessage} />}
         {section === "cargoME" && <CargoME />}
         {section === "cargoMG" && <CargoMG />}
         {section === "cargoMD" && <CargoMD />}
@@ -1480,8 +1496,8 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
         {section === "noticias" && <Noticias guide={activeGuide} />}
 
         {section === "aliancas" && <Aliancas guide={activeGuide} myPlanetId={planet.id}
-          onChat={()=>setSection("chatAlianca")}
-          onMessage={coords=>{setPmTo(coords);setSection("mensagens");}} />}
+          onChat={()=>go({key:"chatAlianca",label:TITLES.chatAlianca})}
+          onMessage={openMessage} />}
         {section === "ranking" && <Ranking data={standings} failed={rankFailed}
           historyKey={`gw-ranking-${planet.id}-${view.game.roundStartAt}`}/>}
 
@@ -1499,10 +1515,8 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
           return <Forum board={{ key: `gal-${galId}`, name: `Fórum do Sistema ${setor}:${paralelo}` }} />;
         })()}
 
-        {section === "chat" && <Chat myName={view.commander} initialRoom="universo" />}
-        {section === "chatGalaxia" && <Chat myName={view.commander} initialRoom="galaxia" />}
-        {section === "chatAlianca" && <Chat myName={view.commander} initialRoom="alianca" />}
-        {section === "chatAtaque" && <Chat myName={view.commander} initialRoom="ataque" />}
+        {activeRoom && <Chat myName={view.commander} active={activeRoom} rooms={availableRooms}
+          onOpen={key=>go({key,label:TITLES[key]})}/>}
 
         {section === "mensagens" && <Mensagens initialTo={pmTo} guide={activeGuide} />}
 

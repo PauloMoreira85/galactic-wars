@@ -12,12 +12,13 @@ function nickColor(name: string) {
   return `hsl(${h}, 70%, 65%)`;
 }
 
-const ROOMS: { key: string; label: string }[] = [
-  { key: "universo", label: "Universal" },
-  { key: "galaxia", label: "Sistema" },
-  { key: "alianca", label: "Aliança" },
-  { key: "ataque", label: "Ataque" },
-];
+export const chatRooms = [
+  { key: "universo", section:"chat", label: "Universo" },
+  { key: "galaxia", section:"chatGalaxia", label: "Sistema" },
+  { key: "alianca", section:"chatAlianca", label: "Aliança" },
+  { key: "ataque", section:"chatAtaque", label: "Ataque" },
+] as const;
+type ChatRoom = typeof chatRooms[number];
 
 // Renderiza o corpo da mensagem destacando menções (@Nome). Se um @ bate com
 // o MEU nome, fica em laranja forte (fui citado).
@@ -39,20 +40,27 @@ function renderBody(body: string, myName: string, onMention: (name: string) => v
   });
 }
 
-export function Chat({ myName = "", initialRoom = "universo" }: { myName?: string; initialRoom?: string }) {
-  const [room, setRoom] = useState(initialRoom);
+export function Chat({ myName, active, rooms, onOpen }: {
+  myName:string; active:ChatRoom; rooms:ChatRoom[]; onOpen:(section: ChatRoom["section"])=>void;
+}) {
   const offices = useSystemOffices();
-  useEffect(() => { setRoom(initialRoom); }, [initialRoom]);
-  return <Room key={room} room={room} setRoom={setRoom} myName={myName} offices={offices}/>;
+  const [drafts,setDrafts] = useState<Record<string,string>>({});
+  const room = active.key;
+  function setText(value: string | ((text:string)=>string)) {
+    setDrafts(old=>({...old,[room]:typeof value==="string" ? value : value(old[room]??"")}));
+  }
+  return <Room key={room} room={room} myName={myName} offices={offices}
+    text={drafts[room]??""} setText={setText} rooms={rooms} onOpen={onOpen}/>;
 }
 
-function Room({room,setRoom,myName,offices}:{
-  room:string; setRoom:(name:string)=>void; myName:string; offices:ReturnType<typeof useSystemOffices>;
+function Room({room,myName,offices,text,setText,rooms,onOpen}:{
+  room:string; myName:string; offices:ReturnType<typeof useSystemOffices>;
+  text:string; setText:(value:string | ((text:string)=>string))=>void;
+  rooms:ChatRoom[]; onOpen:(section:ChatRoom["section"])=>void;
 }) {
   const [sending,setSending] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [label, setLabel] = useState("");
-  const [text, setText] = useState("");
   const [error, setError] = useState("");
   const boxRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -121,7 +129,7 @@ function Room({room,setRoom,myName,offices}:{
       revision.current++;
       const ids=new Set(r.messages.map(m=>m.id));
       setMsgs(prev=>[...prev.filter(m=>!ids.has(m.id)),...r.messages]);
-      setText(""); atBottom.current = true;
+      setText(current=>current===text ? "" : current); atBottom.current = true;
     }
     catch (e: any) { setError(e.message ?? "Falha"); }
     finally { setSending(false); }
@@ -145,12 +153,14 @@ function Room({room,setRoom,myName,offices}:{
 
   return (
     <div className="panel room-chat">
-      <div className="auth-tabs" role="group" aria-label="Salas de chat">
-        {ROOMS.map((r) => (
-          <button key={r.key} aria-pressed={room===r.key} className={room === r.key ? "active" : ""} onClick={() => setRoom(r.key)}>{r.label}</button>
-        ))}
+      <div className="room-heading">
+        <div className="auth-tabs" role="group" aria-label="Salas de chat">
+          {rooms.map((r) => (
+            <button key={r.key} aria-pressed={room===r.key} className={room === r.key ? "active" : ""} onClick={() => onOpen(r.section)}>{r.label}</button>
+          ))}
+        </div>
+        {room!=="universo" && label && <small>{label}</small>}
       </div>
-      <h2>Chat — {label || "..."}</h2>
       <details className="chat-guide"><summary>{room==="ataque"?"Comandos":"Ajuda"}</summary>
       {room === "ataque" ? (
         <div className="cost" style={{ marginBottom: 8, fontSize: 12 }}>

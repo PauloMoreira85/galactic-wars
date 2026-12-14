@@ -3,7 +3,7 @@ import { api } from "../api";
 import "./cargos.css";
 import "./communication.css";
 
-const titles = {cg:"Comandante Geral", mg:"Ministro de Guerra", me:"Ministro de Economia", md:"Ministro de Diplomacia"};
+const titles = {cg:"Comandante Geral", mg:"Ministro da Guerra", me:"Ministro da Economia", md:"Ministro da Diplomacia"};
 type Office = keyof typeof titles;
 
 export function useSystemOffices() {
