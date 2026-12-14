@@ -278,6 +278,22 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
     return { tt, dist, partida, chegada, tick, fake: dFake, mission: dMission, sel, target: [g,s,sl].join(":") };
   })();
 
+  function recallButton(f: typeof selectedFleet) {
+    return !f.idle && f.canRecall ? (
+      f.scheduled ? (
+        <button disabled={busy} className="btn-danger" style={{ padding: "2px 8px", fontSize: 11 }}
+          onClick={() => { if (window.confirm(`Cancelar o envio agendado da ${f.name} (${f.totalShips} naves) pra ${f.target}?\n\nO combustível é devolvido.`)) act(() => api.recallFleet(f.id)); }}>✖ cancelar</button>
+      ) : (
+        <button disabled={busy} className="btn-danger" style={{ padding: "2px 8px", fontSize: 11 }}
+          onClick={() => { if (window.confirm(`Recuar a ${f.name} (${f.totalShips} naves) que vai pra ${f.target}?\n\nA frota volta pra base.`)) act(() => api.recallFleet(f.id)); }}>↩ recuar</button>
+      )
+    ) : <span className="roid-count">—</span>;
+  }
+
+  function summaryRow(label: string, value: (f: typeof selectedFleet) => React.ReactNode) {
+    return <tr><th scope="row">{label}</th><td>—</td>{fleets.map(f => <td key={f.id}>{value(f)}</td>)}</tr>;
+  }
+
   const jumpTo=(id:string)=>document.getElementById(id)?.scrollIntoView({block:"start"});
   return (
     <>
@@ -390,6 +406,27 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
                         {fleets.map(f=>comparisonCell(f,name))}
                     </tr>)}
                   </tbody>
+                  <tfoot className="fleet-report">
+                    {summaryRow("Estado", f => <>
+                      <span style={{color: f.idle ? "var(--deck-muted)" : f.mission === "attack" ? "var(--danger)" : "var(--carbonum)"}}>
+                        {f.scheduled && "🕒 "}{STATUS_LABEL[f.status]}
+                      </span>
+                      {!f.idle && <div>
+                        <CoordLink c={f.target} />
+                        {f.scheduled ? " · parte em " + f.launchIn + "t" :
+                          (f.status === "outbound" || f.status === "returning") && " · " + f.ticksRemaining + "t"}
+                      </div>}
+                    </>)}
+                    {summaryRow("Viagem (G/S/U)", f => <>
+                      {f.travel.galaxia}/{f.travel.setor}/{f.travel.universo}t
+                      <div aria-label="Combustível">⛽{fmt(f.travel.fuel)}</div>
+                    </>)}
+                    {summaryRow("Espólio (M/C/P)", f => {
+                      const { metalium, carbonum, plutonium } = f.captured;
+                      return metalium || carbonum || plutonium ? [metalium, carbonum, plutonium].map(fmt).join("/") : "—";
+                    })}
+                    {summaryRow("Ações", recallButton)}
+                  </tfoot>
                 </table>
               </div>
             </div>}
@@ -484,7 +521,7 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
                   ))}
                 </tr>
                 <tr className="fg-meta">
-                  <td title="Mesmo sistema / mesmo setor ou paralelo / setor e paralelo diferentes">Viagem (+0/+2/+4)</td><td>—</td>
+                  <td title="Mesmo sistema / mesmo setor ou paralelo / setor e paralelo diferentes">Viagem (G/S/U)</td><td>—</td>
                   {fleets.map((f) => (
                     <td key={f.id} data-current={f.id === selectedFleet.id} className="roid-count">{f.travel.galaxia}/{f.travel.setor}/{f.travel.universo}t<div>⛽{fmt(f.travel.fuel)}</div></td>
                   ))}
@@ -502,15 +539,7 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
                   <td>Ações</td><td>—</td>
                   {fleets.map((f) => (
                     <td key={f.id} data-current={f.id === selectedFleet.id}>
-                      {!f.idle && f.canRecall ? (
-                        f.scheduled ? (
-                          <button disabled={busy} className="btn-danger" style={{ padding: "2px 8px", fontSize: 11 }}
-                            onClick={() => { if (window.confirm(`Cancelar o envio agendado da ${f.name} (${f.totalShips} naves) pra ${f.target}?\n\nO combustível é devolvido.`)) act(() => api.recallFleet(f.id)); }}>✖ cancelar</button>
-                        ) : (
-                          <button disabled={busy} className="btn-danger" style={{ padding: "2px 8px", fontSize: 11 }}
-                            onClick={() => { if (window.confirm(`Recuar a ${f.name} (${f.totalShips} naves) que vai pra ${f.target}?\n\nA frota volta pra base.`)) act(() => api.recallFleet(f.id)); }}>↩ recuar</button>
-                        )
-                      ) : <span className="roid-count">—</span>}
+                      {recallButton(f)}
                     </td>
                   ))}
                 </tr>

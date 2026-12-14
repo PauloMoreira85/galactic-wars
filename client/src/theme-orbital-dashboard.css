@@ -437,6 +437,15 @@
 @media (max-width: 1150px) {
  .fleet-distribution[data-layout=compare]>.fleet-scroll { display:none; }
  .fleet-comparison { display:block; }
+ .command-ui .fleet-comparison .fleet-report :is(th,td) {
+   background-color:var(--deck-panel); color:var(--deck-muted); white-space:normal;
+   padding:7px 3px; font:500 12px/1.35 system-ui; border-top:1px solid var(--deck-line);
+ }
+ .command-ui .fleet-comparison .fleet-report tr>th:first-child {
+   color:var(--deck-muted); text-align:center; text-transform:uppercase; font-size:10px; letter-spacing:.06em;
+ }
+ .command-ui .fleet-comparison .fleet-report tr>td:nth-child(n+3) { min-width:74px; }
+ .command-ui .fleet-report .btn-danger { min-height:32px; margin:0; white-space:nowrap; }
  .fleet-move-mode,.fleet-arrows { display:flex; align-items:center; gap:4px; }
  .fleet-move-mode { flex-wrap:wrap; }
  .command-ui .fleet-move-mode button,.command-ui .fleet-comparison .fleet-arrows button {
