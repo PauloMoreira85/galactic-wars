@@ -5,7 +5,8 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls, Stars, Html, Line, Instances, Instance } from "@react-three/drei";
 import { SolarStar } from "./SolarStar";
 import { OrbitalDock } from "./OrbitalDock";
-import { Vessel, SceneBoundary } from "./ShipScene";
+import { Flagship } from "./FlightHull";
+import { flightFormation } from "./flightFormation";
 import { PlanetUltra } from "./PlanetUltra";
 import { World, WorldBoundary, RockyWorld, Ship } from "./OrbitalWorld";
 import * as THREE from "three";
@@ -18,7 +19,7 @@ export interface Planet3D {
   roids: number; score?: number; status: Status; coord: string;
   online?: boolean; skin?: string;
 }
-export interface Fleet3D { origin?: string; ticks?: number; ships?: number; stationed?: boolean; fromSlot: number | null; toSlot: number; mission: "attack" | "defense"; }
+export interface Fleet3D { ownUnits?: Record<string,number>; returning?: boolean; origin?: string; ticks?: number; ships?: number; stationed?: boolean; fromSlot: number | null; toSlot: number; mission: "attack" | "defense"; }
 interface Props {
   initialCoord?: string;
   name?: string; planets?: Planet3D[]; fleets?: Fleet3D[];
@@ -127,7 +128,12 @@ function PlanetNode({ p, selected, focused, onClick }: {
 
 // ============ ESQUADRILHA DE NAVES COM RASTRO ============
 function Fleet({ fleet, index, focused }: { fleet: Fleet3D; index: number; focused: boolean }) {
-  const col = fleet.mission === "attack" ? "#ff5454" : "#36e0a0";
+  // Só o mapa privado recebe a composição. No radar público usamos o marcador genérico.
+  const drive=useRef(.55);
+  const formation=useMemo(()=>fleet.ownUnits ? flightFormation({
+    from:"",to:"",label:"",attack:fleet.mission==="attack",units:fleet.ownUnits,count:Math.min(3,fleet.ships??1)
+  }) : [],[fleet.ownUnits,fleet.ships,fleet.mission]);
+  const col = fleet.returning ? "#83ceff" : fleet.mission === "attack" ? "#ff5454" : "#36e0a0";
   const grp = useRef<THREE.Group>(null);
   const from = useMemo(() => fleet.fromSlot ? orbitFor(fleet.fromSlot) : null, [fleet.fromSlot]);
   const to = useMemo(() => orbitFor(fleet.toSlot), [fleet.toSlot]);
@@ -149,6 +155,7 @@ function Fleet({ fleet, index, focused }: { fleet: Fleet3D; index: number; focus
     const dest = orbitPoint(to, to.phase + t * to.speed);
     const scale = focused ? .34 : 1.35;
     if (fleet.stationed) {
+      drive.current=.16;
       const a = focusStart.current == null ? t * .22 + phase :
         Math.atan2(-dest.z,-dest.x) + .38 + .22 * (t - focusStart.current) + (index % 3) * .62;
       const radius = to.size * 1.3 + (focused ? .52 : 1.35) + .14 * (index % 3);
@@ -187,6 +194,7 @@ function Fleet({ fleet, index, focused }: { fleet: Fleet3D; index: number; focus
     path.needsUpdate = true;
     // Ciclo ilustrativo. O tempo de chegada vem exclusivamente do radar.
     const u = (t * .065 + phase * .17) % 1;
+    drive.current=.22+.78*Math.sin(Math.PI*u);
     curve.getPoint(u, g.position);
     g.lookAt(curve.getPoint(u + .001, next));
     g.rotateZ(.22 * Math.sin(u * Math.PI * 2));
@@ -212,17 +220,10 @@ function Fleet({ fleet, index, focused }: { fleet: Fleet3D; index: number; focus
       <lineBasicMaterial color={col} transparent opacity={focused ? .24 : .65} depthWrite={false} toneMapped={false} />
     </lineSegments>}
     <group ref={grp}>
-      <SceneBoundary fallback={<Ship color={col} />}>
-        <Suspense fallback={<Ship color={col} />}>
-          <group scale={.36}><Vessel model="amon-ra" moving={false} /></group>
-          {[-1,0,1].map(i=><mesh key={i} position={[i*.143,0,-.8]} rotation={[-Math.PI/2,0,0]}>
-            <coneGeometry args={[.048,.58,12]} />
-            <meshBasicMaterial color={col} transparent opacity={.8} blending={THREE.AdditiveBlending} depthWrite={false}/>
-          </mesh>)}
-        </Suspense>
-      </SceneBoundary>
-      {(fleet.ships ?? 3) >= 2 && <group position={[-.52,.06,-.62]} scale={.65}><Ship color={col} /></group>}
-      {(fleet.ships ?? 3) >= 3 && <group position={[.52,.06,-.62]} scale={.65}><Ship color={col} /></group>}
+      {formation.length ? formation.map(({name,scale},i)=><group key={i}
+        position={[i===0?0:i===1?-.58:.58,i*.07,i===0?0:-.73]} scale={scale}>
+        <Flagship name={name} color={col} drive={drive}/>
+      </group>) : <Ship color={col}/>}
     </group>
   </>;
 }

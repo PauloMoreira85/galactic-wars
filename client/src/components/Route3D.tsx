@@ -20,7 +20,7 @@ export function Route3D(props: RouteProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const route = props.returning ? { ...props, from: props.to, to: props.from } : props;
-  if (![route.from, route.to].every(c => /^\d+:\d+:\d+$/.test(c)) || route.from === route.to) return null;
+  if (![route.from, route.to].every(c => /^\d+:\d+:\d+$/.test(c)) || route.count === 0 || route.from === route.to) return null;
   return <>
     <button type="button" className="route-open" onClick={() => { setOpen(true); dialog.current?.showModal(); }}>Rota 3D</button>
     <dialog className="route-dialog" ref={dialog} onClose={() => setOpen(false)} aria-label="Rota da frota">

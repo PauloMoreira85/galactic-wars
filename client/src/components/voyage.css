@@ -15,7 +15,8 @@ dialog.route-dialog .route-space {
   background: linear-gradient(#01061766,#01061799), url(/art/galaxies/deep-field.webp) center/cover;
 }
 @media (max-width: 600px) {
-  .route-dialog .voyage-steps:has(> :last-child:nth-child(4)),
+  .route-dialog .voyage-steps { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .route-dialog .voyage-steps button { overflow-wrap:anywhere; }
   .route-dialog .world-actions {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
