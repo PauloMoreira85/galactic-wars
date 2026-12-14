@@ -4,6 +4,30 @@
   font-variant-numeric:tabular-nums; overflow-wrap:anywhere;
 }
 .alliance-hub [hidden] { display:none; }
+.alliance-heading .alliance-nav {
+  margin:12px 0 0; padding-top:12px; border-top:1px solid var(--deck-line);
+}
+.alliance-brief:not([hidden]) {
+  display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:12px;
+}
+.alliance-brief .tag-command > div { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.alliance-intel header,.alliance-filters {
+  display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;
+}
+.alliance-intel header { justify-content:space-between; }
+.command-ui .alliance-hub .alliance-intel h2 { margin:0; }
+.alliance-share { margin-bottom:12px; border-bottom:1px solid var(--deck-line); }
+.alliance-share input { max-width:100%; }
+.alliance-filters span { margin-left:auto; color:var(--deck-muted); }
+.command-ui .alliance-hub .alliance-filters :is(input,select) {
+  width:auto; min-width:0; max-width:100%; margin:0;
+}
+.alliance-filters input { flex:1 1 260px; }
+@container alliance (max-width:720px) {
+  .alliance-brief:not([hidden]) { display:block; }
+  .alliance-filters input { flex-basis:100%; }
+  .alliance-share :is(input,button,select) { flex:1 1 100%; }
+}
 .command-ui .content .alliance-hub .panel::before { content:none; }
 .command-ui .content .alliance-hub .panel h2 { text-shadow:none; text-transform:none; letter-spacing:normal; }
 .command-ui .alliance-hub .panel {

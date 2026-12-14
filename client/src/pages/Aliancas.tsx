@@ -122,11 +122,10 @@ export function Aliancas({guide, myPlanetId, onChat, onMessage}: {
   }
 
   const command=commandRoles.includes(a.myRole??"");
-  const tabs=[["members","Membros"],["intel","Inteligência"],["board","Ataque"]];
+  const tabs=[["members","Membros"],["intel","Scans"],["board","Ataque"]];
   if(command) tabs.push(["movement","Movimentação"]);
   if(a.canInvite) tabs.push(["requests","Pedidos ("+(a.pending?.length??0)+")"]);
   const current=tabs.some(([key])=>key===tab)?tab:"members";
-  const normalize=(s:string)=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
   const roster = a.members ?? [];
   const query = normalize(search.trim());
   const members = roster.filter(m => (!roleFilter || roleFilter === m.role) &&
@@ -170,13 +169,14 @@ export function Aliancas({guide, myPlanetId, onChat, onMessage}: {
           <button className="btn-danger" onClick={() => {if(window.confirm("Sair da aliança "+a.name+"?")) act(() => api.allianceLeave());}}>Sair da aliança</button>
         </div>}
         {error && <div className="error" role="alert">{error}</div>}
-      </div>
-
-      <div className="alliance-nav" role="group" aria-label="Seções da aliança">
-        {tabs.map(([key,label])=><button key={key} aria-pressed={current===key} onClick={()=>setTab(key)}>{label}</button>)}
+        <div className="alliance-nav" role="group" aria-label="Seções da aliança">
+          {tabs.map(([key,label])=><button key={key} aria-pressed={current===key} onClick={()=>setTab(key)}>{label}</button>)}
+        </div>
       </div>
       {command && !loadError && <PainelMovimentacao expanded={current==="movement"} onOpen={()=>setTab("movement")}/>}
-      {current==="members" && <details className="panel tag-command">
+      <div hidden={current!=="members"} className="alliance-brief">
+      <MuralOrdens a={a} act={act} />
+      <details className="panel tag-command">
         <summary>Equipe de comando</summary>
         <div>{commandRoles.map(role=><section key={role}>
           <strong>{roleNames[role]}</strong>
@@ -186,8 +186,8 @@ export function Aliancas({guide, myPlanetId, onChat, onMessage}: {
               : <span key={m.planetId}>{m.commander}{myPlanetId===m.planetId && " (você)"}</span>)}
           {!roster.some(m=>m.role===role) && <span>Vago</span>}
         </section>)}</div>
-      </details>}
-      <div hidden={current!=="members"}><MuralOrdens a={a} act={act} /></div>
+      </details>
+      </div>
 
       <div hidden={current!=="board"}><QuadroAtaque active={current==="board"}/></div>
 
@@ -195,7 +195,7 @@ export function Aliancas({guide, myPlanetId, onChat, onMessage}: {
 
       {current==="requests" && a.canInvite && (
         <div className="panel" style={(a.pending?.length ?? 0) > 0 ? { borderColor: "var(--accent)" } : undefined}>
-          <h2>📥 Pedidos de entrada {(a.pending?.length ?? 0) > 0 && <span className="roid-count">({a.pending!.length})</span>}</h2>
+          <h2>Pedidos de entrada</h2>
           {(a.pending?.length ?? 0) === 0 ? (
             <div className="roid-count">Nenhum pedido no momento. Quem quiser entrar pede pela tag <b>[{a.tag}]</b>.</div>
           ) : (
@@ -277,7 +277,7 @@ function MuralOrdens({ a, act }: { a: AllianceView; act: (fn: () => Promise<Alli
   return (
     <div className="panel" style={{ borderColor: "var(--accent)" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <h2>Ordens da aliança</h2>
+        <h2>Ordens</h2>
         {a.canManage && !editing && <button className="link" onClick={() => { setText(a.orders ?? ""); setEditing(true); }}>editar</button>}
       </div>
       {editing && a.canManage ? (
@@ -292,11 +292,11 @@ function MuralOrdens({ a, act }: { a: AllianceView; act: (fn: () => Promise<Alli
         </div>
       ) : a.orders ? (
         <>
-          <div style={{ whiteSpace: "pre-wrap", margin: "6px 0", fontSize: 15 }}>{a.orders}</div>
+          <div style={{ whiteSpace: "pre-wrap", marginTop: 6 }}>{a.orders}</div>
           {when && <div className="roid-count" style={{ fontSize: 11 }}>— {a.ordersBy ?? "?"} · {when}</div>}
         </>
       ) : (
-        <div className="roid-count">Sem ordens no momento.{a.canManage && " Clique em editar pra definir."}</div>
+        <div className="roid-count">Sem ordens no momento.</div>
       )}
     </div>
   );
@@ -394,7 +394,12 @@ function QuadroAtaque({active}:{active:boolean}) {
 }
 
 // Intel da Tag — espionagens compartilhadas (qualquer membro compartilha e vê).
+const normalize=(s:string)=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+
 function IntelDaTag({active}:{active:boolean}) {
+  const [search,setSearch] = useState("");
+  const [agent,setAgent] = useState("");
+  const [sharing,setSharing] = useState(false);
   const [intel, setIntel] = useState<AllianceIntelItem[]>([]);
   const [hash, setHash] = useState("");
   const [err, setErr] = useState("");
@@ -411,7 +416,10 @@ function IntelDaTag({active}:{active:boolean}) {
   async function shareHash(h: string) {
     if (!h.trim()) return;
     setErr("");
-    try { setIntel((await api.allianceIntelShare(h.trim().toUpperCase())).intel); setHash(""); setPick(""); } catch (e: any) { setErr(e.message ?? "Falha"); }
+    try {
+      setIntel((await api.allianceIntelShare(h.trim().toUpperCase())).intel);
+      setHash(""); setPick(""); setSearch(""); setAgent(""); setSharing(false);
+    } catch (e: any) { setErr(e.message ?? "Falha"); }
   }
   async function share() { await shareHash(hash); }
   async function remove(id: string) {
@@ -421,10 +429,17 @@ function IntelDaTag({active}:{active:boolean}) {
   }
   const when = (s: string) => new Date(s).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
   const AGENT: Record<string, string> = { P: "Padrão", M: "Militar", T: "Transmissão", D: "Duplo" };
+  const query = normalize(search.trim());
+  const results = intel.filter(r => (!agent || r.agent === agent) &&
+    normalize([r.targetName, r.targetCoords, r.sharedBy, "#"+r.tick].join(" ")).includes(query));
 
   return (
-    <div className="panel" style={{ borderColor: "var(--accent)" }}>
-      <h2>Espionagens compartilhadas</h2>
+    <div className="panel alliance-intel">
+      <header>
+        <h2>Scans compartilhados</h2>
+        <button aria-expanded={sharing} onClick={()=>setSharing(!sharing)}>{sharing ? "Fechar" : "Compartilhar scan"}</button>
+      </header>
+      <div hidden={!sharing} className="alliance-share">
       <div className="cost" style={{ marginBottom: 8 }}>
         {shareable.length ? "Escolha uma espionagem sua ou cole o código de um relatório." : "Cole o código de um relatório para compartilhar com a aliança."}
       </div>
@@ -437,20 +452,30 @@ function IntelDaTag({active}:{active:boolean}) {
               <option key={r.id} value={r.hash}>{r.targetName} ({r.targetCoords}) · {AGENT_SHORT[r.agent] ?? r.agent} · tick #{r.tick}</option>
             ))}
           </select>
-          <button disabled={!pick} onClick={() => shareHash(pick)}>📡 compartilhar selecionada</button>
+          <button disabled={!pick} onClick={() => shareHash(pick)}>Compartilhar seleção</button>
         </div>
       )}
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10, alignItems: "center" }}>
         <input aria-label="Código da espionagem" placeholder="Código da espionagem" value={hash} onChange={(e) => setHash(e.target.value.toUpperCase())}
           onKeyDown={(e) => { if (e.key === "Enter") share(); }} maxLength={16} style={{ width: 240, margin: 0, padding: "6px 8px" }} />
-        <button disabled={!hash.trim()} onClick={share}>compartilhar</button>
+        <button disabled={!hash.trim()} onClick={share}>Compartilhar código</button>
       </div>
-      {err && <div className="error" style={{ marginBottom: 8 }}>{err}</div>}
+      </div>
+      {err && <div className="error" role="alert">{err}</div>}
+      {intel.length > 0 && <div className="alliance-filters">
+        <input type="search" aria-label="Buscar scans" placeholder="Planeta, coordenada, autor ou tick" value={search} onChange={e=>setSearch(e.target.value)}/>
+        <select aria-label="Filtrar agente" value={agent} onChange={e=>setAgent(e.target.value)}>
+          <option value="">Todos os agentes</option>
+          {Object.entries(AGENT).map(([key,label])=><option key={key} value={key}>{label}</option>)}
+        </select>
+        {(agent || search) && <button onClick={()=>{setSearch(""); setAgent("")}}>Limpar filtros</button>}
+        <span role="status">{results.length} de {intel.length}</span>
+      </div>}
       {intel.length === 0 ? (
         <div className="roid-count">Nenhuma espionagem compartilhada ainda.</div>
-      ) : (
+      ) : !results.length ? <p>Nenhum scan encontrado com esses filtros.</p> : (
         <div className="alliance-scans">
-              {intel.map((r) => (
+              {results.map((r) => (
                 <article key={r.id}>
                   <div><b>{r.targetName}</b> <CoordLink c={r.targetCoords}/>
                     <small>{AGENT[r.agent] ?? r.agent} · Tick #{r.tick}</small></div>
