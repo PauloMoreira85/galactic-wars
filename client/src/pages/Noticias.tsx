@@ -1,29 +1,35 @@
-import { useEffect, useState } from "react";
-import { api, REFRESH_MS } from "../api";
+import { useState } from "react";
+import { api } from "../api";
 import { linkifyCoords } from "../components/CoordLink";
+import { useCommandFeed } from "./useCommandFeed";
+
+function normalize(value: string) {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
 
 export function Noticias() {
-  const [news, setNews] = useState<{ tick: number; message: string }[]>([]);
-  const [query,setQuery]=useState("");
-  const filtered=news.filter(n=>("#"+n.tick+" "+n.message).toLocaleLowerCase("pt-BR").includes(query.trim().toLocaleLowerCase("pt-BR")));
-  async function load() { try { setNews((await api.news()).news); } catch {} }
-  useEffect(() => { load(); const t = setInterval(load, REFRESH_MS); return () => clearInterval(t); }, []);
+  const { data, failed, retry } = useCommandFeed(api.news);
+  const [query, setQuery] = useState("");
+  const term = normalize(query.trim());
+  const news = data?.news ?? [];
+  const filtered = news.filter(n => normalize("#" + n.tick + " " + n.message).includes(term));
 
-  return (
-    <div className="panel">
-      <div className="page-filters"><input type="search" placeholder="Buscar evento, tick ou coordenada" aria-label="Buscar notícias" value={query} onChange={e=>setQuery(e.target.value)}/><span aria-live="polite">{filtered.length} de {news.length} eventos</span></div>
-      {news.length === 0 ? (
-        <div className="roid-count">Nenhuma notícia ainda.</div>
-      ) : (
-        <table className="event-log">
-          <thead><tr><th>Tick</th><th>Evento</th></tr></thead>
-          <tbody>
-            {filtered.map((n, i) => (
-              <tr key={i}><td className="rank-num">#{n.tick}</td><td>{linkifyCoords(n.message)}</td></tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+  return <section className="command-feed">
+    <div className="feed-tools">
+      <input type="search" placeholder="Evento, tick ou coordenada" aria-label="Buscar notícias"
+        value={query} onChange={e => setQuery(e.target.value)}/>
+      {query && <button onClick={() => setQuery("")}>Limpar</button>}
+      {data && <span role="status">{filtered.length} de {news.length} {news.length === 1 ? "evento" : "eventos"}</span>}
     </div>
-  );
+    {failed && <p role="alert">Falha ao atualizar as notícias. <button onClick={retry}>Tentar novamente</button></p>}
+    {!data ? !failed && <p role="status">Carregando notícias…</p> :
+      !news.length ? <p>Nenhuma notícia ainda.</p> :
+      !filtered.length ? <p>Nenhum evento encontrado. Tente outro termo ou limpe a busca.</p> :
+      <ol aria-label="Eventos do planeta">
+        {filtered.map((n,i) => <li key={i}>
+          <strong>#{n.tick}</strong>
+          <div>{linkifyCoords(n.message)}</div>
+        </li>)}
+      </ol>}
+  </section>;
 }

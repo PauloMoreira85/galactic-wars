@@ -25,10 +25,10 @@
     font-variant-numeric:tabular-nums;
   }
   .command-ui .content .page-command {
-    padding-bottom:15px; border-bottom:1px solid var(--deck-line);
-    margin:20px 0 18px;
+    padding-bottom:10px; border-bottom:1px solid var(--deck-line);
+    margin:14px 0 12px;
   }
-  .command-ui .content .page-command .section-title { font:500 28px/1.15 Georgia,serif; }
+  .command-ui .content .page-command .section-title { font:600 22px/1.2 system-ui,sans-serif; }
   .command-ui .content .page-command select { border-radius:6px; font-size:13px; }
   .command-ui .content .panel:not(.stellar-page)::before { content:none; }
   .command-ui .content:not(.sec-associados) .panel:not(.stellar-page)>h2 {
@@ -167,4 +167,58 @@
   .study-order,.command-ui .study-toolbar input { width:100%; }
   .study-links,.study-legend { gap:6px 12px; }
   .study-nodes { gap:8px; }
+}
+
+.command-ui .stellar-nav .nav-shortcuts button[data-destination=whatsapp] { color:#8de6b4; }
+.command-ui .stellar-nav .nav-shortcuts button[data-destination=whatsapp]:hover { background:#58bc8520; }
+.command-ui .content .command-feed {
+  --group:#8de6b4;
+  container:feed / inline-size;
+  border:1px solid var(--deck-line); border-radius:9px;
+  background:var(--deck-panel); color:var(--deck-ink);
+  font:13px/1.5 system-ui,sans-serif; font-variant-numeric:tabular-nums;
+  overflow-wrap:anywhere;
+}
+:root[data-theme=light] .command-ui .content .command-feed { --group:#146641; }
+.command-feed :is(.feed-tools,.gw-invite,article) {
+  display:flex; align-items:center; justify-content:space-between;
+  gap:10px 16px; padding:12px 16px;
+}
+.command-feed :is(.feed-tools,.gw-invite) { flex-wrap:wrap; }
+.command-feed .gw-invite { background:#58bc850d; border-bottom:1px solid var(--deck-line); }
+.command-feed .gw-invite strong { color:var(--group); font-size:15px; }
+.command-ui .content .command-feed :is(.gw-invite a,button,input) {
+  width:auto; min-width:0; margin:0; padding:7px 11px; flex:none;
+  font:600 12px/1.5 system-ui,sans-serif; letter-spacing:normal; text-transform:none;
+  border:1px solid var(--deck-line); border-radius:6px; background:var(--deck-bg);
+  color:var(--deck-ink); box-shadow:none; text-decoration:none;
+}
+.command-ui .content .command-feed .gw-invite a { background:var(--group); color:var(--deck-bg); }
+.command-ui .content .command-feed .gw-invite a:hover { text-decoration:underline; }
+.command-ui .content .command-feed .feed-tools input[type=search] {
+  box-sizing:border-box; width:min(390px,100%); font:inherit;
+}
+.command-ui .content .command-feed article button { min-width:112px; }
+.command-ui .content .command-feed button:hover { border-color:var(--deck-accent); }
+.command-ui .content .command-feed :is([data-next=true] button,button[aria-pressed=true]) { background:var(--deck-accent); color:var(--deck-bg); }
+.command-feed .feed-tools span { margin-left:auto; }
+.command-feed progress { flex:1 1 100px; max-width:100%; height:8px; accent-color:var(--deck-accent); }
+.command-ui .command-feed :is(p,span,small) { margin:0; font-size:12px; color:var(--deck-muted); }
+.command-ui .command-feed > p { padding:10px 16px; border-top:1px solid var(--deck-line); }
+.command-feed article { border-top:1px solid var(--deck-line); }
+.command-feed article strong { display:block; }
+.command-feed article[data-next=true] { background:var(--deck-bg); padding-block:16px; }
+.command-feed article[data-next=true] strong { font-size:16px; }
+.command-feed article[data-next=true] small { color:var(--deck-accent); font-weight:600; }
+.command-feed article[data-done=true] small { color:var(--group); white-space:nowrap; }
+.command-feed article[data-done=false] span { display:block; margin-top:4px; color:var(--deck-gold); }
+.command-feed ol { list-style:none; margin:0; padding:0; }
+.command-feed ol li { display:grid; grid-template-columns:7ch minmax(0,1fr); gap:12px; padding:10px 16px; border-top:1px solid var(--deck-line); }
+.command-feed ol strong { color:var(--deck-accent); }
+@container feed (max-width:540px) {
+  .command-feed :is(article,.gw-invite,.feed-tools) { padding:12px; flex-wrap:wrap; }
+  .command-feed progress { order:3; flex-basis:100%; }
+  .command-ui .content .command-feed .feed-tools input[type=search] { font-size:16px; width:100%; }
+  .command-ui .content .command-feed :is(button,.gw-invite a) { padding:10px; }
+  .command-feed ol li { padding:10px; gap:6px; }
 }

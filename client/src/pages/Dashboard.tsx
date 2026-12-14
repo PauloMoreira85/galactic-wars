@@ -143,9 +143,14 @@ function useRoundStatus(view: PlanetView | null) {
 type Section = "planeta" | "missoes" | "galaxia" | "frotas" | "trafego" | "tecnologia" | "naves" | "recursos" | "combates" | "votacao" | "cargoCG" | "cargoME" | "cargoMG" | "cargoMD" | "economia" | "noticias" | "aliancas" | "ranking" | "associados" | "preferencias" | "forum" | "forumgalaxia" | "chat" | "chatGalaxia" | "chatAlianca" | "chatAtaque" | "mensagens" | "sabotagem" | "intel" | "enquetes" | "museu";
 
 type MenuItem = { key: Section | "ferramentas" | "whatsapp"; label: string };
-const shortcuts: MenuItem[] = [
+const bottomShortcuts: MenuItem[] = [
   { key:"planeta", label:"Planeta" }, { key:"galaxia", label:"Galáxia" },
   { key:"frotas", label:"Frotas" }, { key:"tecnologia", label:"Tecnologia" }
+];
+const shortcuts: MenuItem[] = [
+  ...bottomShortcuts,
+  { key:"missoes", label:"Missões" },
+  { key:"whatsapp", label:"WhatsApp do GW" }
 ];
 function BrandMark() {
   return <svg className="nav-mark" aria-hidden="true" viewBox="0 0 52 52">
@@ -164,7 +169,7 @@ const symbols:Record<string,string> = {
   frotas:"fleet", recursos:"trees/mineracao", tecnologia:"trees/deslocamento", naves:"trees/naves", intel:"intel",
   sabotagem:"sabotage", forumgalaxia:"forum", forum:"forum", mensagens:"message", chat:"message",chatGalaxia:"message",
   chatAlianca:"message",chatAtaque:"combat", enquetes:"poll", votacao:"government", aliancas:"shield",
-  ranking:"rank", associados:"premium", museu:"museum", preferencias:"settings", ferramentas:"calculator"
+  ranking:"rank", associados:"premium", museu:"museum", preferencias:"settings", ferramentas:"calculator", whatsapp:"message"
 };
 function SymbolIcon({name}:{name:string}){
   return <i aria-hidden="true" className="command-icon" style={{maskImage:`url(/art/ui/orbital/icons/${name}.svg)`}}/>;
@@ -548,12 +553,12 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
   const items = (...keys: Section[]): MenuItem[] => keys.map(key=>({key,label:TITLES[key]}));
   const groups: {title:string; icon:string; links:MenuItem[]}[] = [
     {title:"Comando", icon:"dashboard", links:shortcuts},
-    {title:"Desenvolvimento", icon:"trees/mineracao", links:items("recursos","naves","missoes")},
+    {title:"Desenvolvimento", icon:"trees/mineracao", links:items("recursos","naves")},
     {title:"Operações", icon:"combat", links:items("trafego","combates","intel","sabotagem")},
     {title:"Comunicações", icon:"message", links:items("noticias","mensagens","chat","chatGalaxia",...rooms)},
     {title:"Governo", icon:"government", links:items("aliancas","votacao",...offices)},
     {title:"Comunidade", icon:"forum", links:[
-      ...items("forumgalaxia","forum","enquetes","ranking","museu"), {key:"whatsapp",label:"Grupo do WhatsApp"}
+      ...items("forumgalaxia","forum","enquetes","ranking","museu")
     ]},
     {title:"Conta e extras", icon:"settings", links:[
       ...items("preferencias","associados"), {key:"ferramentas",label:"Ferramentas"}
@@ -566,7 +571,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
 
   function menuLink(it: MenuItem) {
     const external = ["whatsapp","forum","ferramentas"].includes(it.key);
-    return <button key={it.key} className={`menu-link ${section===it.key?"active":""}`}
+    return <button key={it.key} data-destination={it.key} className={`menu-link ${section===it.key?"active":""}`}
       aria-current={section===it.key?"page":undefined} onClick={()=>go(it)}>
       <SymbolIcon name={symbols[it.key] ?? "government"}/>
       <span data-office={officeBySection[it.key]}>{it.label}{external && " ↗"}</span>
@@ -731,7 +736,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
 
       {/* ===== Barra inferior (só celular): atalhos rápidos + Menu ===== */}
       <nav className="bottom-nav" aria-label="Atalhos">
-        {shortcuts.map((b) => (
+        {bottomShortcuts.map((b) => (
           <button
             key={b.key}
             className={`bn-item ${section === b.key ? "active" : ""}`}
@@ -1320,7 +1325,8 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
           );
         })()}
 
-        {section === "missoes" && <Missoes />}
+        {section === "missoes" && <Missoes groupUrl={WHATSAPP_GROUP_URL}
+          onOpen={key => go({ key, label: key === "ferramentas" ? "Ferramentas" : TITLES[key] })} />}
         {section === "enquetes" && <Enquetes />}
 
         {section === "galaxia" && <Galaxy view={view} gotoCoords={galaxyGoto} onChanged={refresh} onMessage={(c) => { setPmTo(c); setSection("mensagens"); }} />}
