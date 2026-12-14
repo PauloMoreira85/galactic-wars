@@ -1,3 +1,46 @@
+.sim-mode,.sim-mode>div,.sim-load,.sim-source,.sim-import-actions,.sim-controls,
+.sim-totals header,.sim-totals details div {
+  display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+}
+.sim-mode,.sim-source,.sim-totals header,.sim-totals details div { justify-content:space-between; }
+.combat-planner :is(.sim-mode,.sim-load,.sim-source,.sim-controls) button,
+.combat-planner .sim-load input {
+  margin:0; width:auto; min-width:0; max-width:100%; min-height:34px; padding:6px 10px;
+  background:var(--inset); border:1px solid var(--border); border-radius:6px;
+  font:600 12px system-ui; color:var(--text); box-shadow:none; text-transform:none; letter-spacing:normal;
+}
+.sim-mode,.sim-imports small,.sim-source details div,.sim-totals header span { color:var(--muted); }
+.combat-planner .sim-mode button[aria-pressed=true],.combat-planner .sim-controls .sim-run {
+  background:var(--accent); color:var(--bg); border-color:transparent;
+}
+.combat-planner :is(.sim-load,.sim-source,.sim-controls) button:hover { border-color:var(--accent); }
+.sim-imports { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; align-items:start; margin-top:12px; }
+.sim-imports section,.sim-quick { padding:12px; border:1px solid var(--border); border-radius:8px; }
+.sim-imports section { max-height:360px; overflow:auto; }
+.sim-imports p { margin:6px 0; }
+.sim-load { margin:8px 0 4px; }
+.combat-planner .sim-load input { flex:1 1 100px; font-weight:400; }
+.sim-source { border-top:1px solid var(--border); margin-top:8px; padding-top:8px; }
+.sim-source details { flex:1 1 150px; min-width:0; }
+.sim-source small { display:block; }
+.combat-planner .sim-source button[data-side=a],.sim-totals article:first-child header b,.sim-warning { color:var(--tool-gold); }
+.combat-planner .sim-source button[data-side=d],.sim-totals article:last-child header b,.sim-feedback { color:var(--accent); }
+.combat-planner :is(.sim-imports,.sim-totals,.sim-quick) summary { cursor:pointer; }
+.sim-totals strong { display:block; font:650 20px/1.6 system-ui; }
+.sim-totals details div { border-top:1px solid var(--border); padding:4px 0; }
+.sim-quick { margin-top:16px; }
+.sim-quick>summary { font-weight:600; }
+.sim-quick[open]>summary { margin-bottom:12px; }
+@container simulator (max-width:720px) {
+  .sim-imports { grid-template-columns:minmax(0,1fr); }
+  .sim-imports section { max-height:none; }
+  .sim-source details { flex-basis:100%; }
+  .sim-import-actions { width:100%; }
+  .sim-import-actions button { flex:1; }
+  .sim-totals strong { font-size:16px; }
+  .combat-planner .sim-load input { font-size:16px; }
+  .sim-totals header { gap:4px; }
+}
 .combat-planner {
   container: simulator / inline-size;
   min-width:0;

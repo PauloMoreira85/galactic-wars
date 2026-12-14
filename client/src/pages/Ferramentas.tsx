@@ -231,6 +231,36 @@ function RankingGalaxias() {
 
 type SimResult = Awaited<ReturnType<typeof api.combatSim>>;
 
+type FleetSource = { label:string; detail?:string; units:Record<string,number>; total:number };
+type CalcSide = "a"|"d";
+
+function FleetSources({sources,add,apply}:{
+  sources:FleetSource[]; add:boolean; apply:(sources:FleetSource[],side:CalcSide,add:boolean)=>void;
+}) {
+  function buttons(items:FleetSource[]) {
+    return <div className="sim-import-actions">
+      {(["a","d"] as const).map(side=><button key={side} data-side={side}
+        title="Alt + clique para substituir" onClick={e=>apply(items,side,add && !e.altKey)}>
+        {add?"+":"→"} {side==="a"?"Ataque":"Defesa"}
+      </button>)}
+    </div>;
+  }
+  return <>
+    {sources.length>1 && <div className="sim-source">
+      <strong>Todas · {fmt(sources.reduce((n,s)=>n+s.total,0))} naves</strong>{buttons(sources)}
+    </div>}
+    {sources.map((s,i)=><div className="sim-source" key={i}>
+      <details>
+        <summary><b>{s.label}</b> · {fmt(s.total)} {s.total===1?"nave":"naves"}
+          {s.detail && <small>{s.detail}</small>}
+        </summary>
+        <div>{Object.entries(s.units).map(([name,n])=>fmt(n)+" × "+shipLabel(name)).join(" · ")}</div>
+      </details>
+      {buttons([s])}
+    </div>)}
+  </>;
+}
+
 function Calculadora() {
   const [units, setUnits] = useState<Awaited<ReturnType<typeof api.toolUnits>>["units"]>([]);
   const [race, setRace] = useState<string>("Humana");
@@ -260,9 +290,14 @@ function Calculadora() {
   // Fontes de naves do relatório carregado: base + cada frota (agente Duplo) ou
   // a frota total (agente Militar). Cada uma pode ir pro Ataque ou pra Defesa.
   const [hashInfo, setHashInfo] = useState<{ targetName: string; targetCoords: string; commander?: string; race?: string } | null>(null);
-  const [hashSources, setHashSources] = useState<{ label: string; detail?: string; units: Record<string, number>; total: number }[]>([]);
+  const [hashSources, setHashSources] = useState<FleetSource[]>([]);
   // MINHAS naves: base + cada frota minha, pra adicionar no ataque/defesa sem digitar.
-  const [mySources, setMySources] = useState<{ label: string; detail?: string; units: Record<string, number>; total: number }[]>([]);
+  const [mySources, setMySources] = useState<FleetSource[]>([]);
+  const [addMode,setAddMode]=useState(true);
+  const [feedback,setFeedback]=useState("");
+  const [scanWarning,setScanWarning]=useState("");
+  const requestId=useRef(0);
+  const defenseRevision=useRef(0);
   const [myBusy, setMyBusy] = useState(false);
   const [myMsg, setMyMsg] = useState("");
 
@@ -296,30 +331,40 @@ function Calculadora() {
       localStorage.removeItem("gw_calc_preset");
       const p = JSON.parse(raw);
       setQuery(""); setOnlySelected(false);
+      setFeedback("");
       const add = p?.add === true;
+      ++requestId.current;
+      setHashBusy(false); setHash(""); setHashSources([]); setHashInfo(null); setScanWarning("");
       if (p?.defUnits && typeof p.defUnits === "object") {
         const u = cleanUnits(p.defUnits); putOnSide(u, "d", add);
         if (!add) setTargetRoids("");
         setOnlySelected(true);
         if (p?.race) setRace(String(p.race));
-        setHashMsg(`✅ Defesa ${add ? "somada da" : "importada da"} espionagem: ${fmt(totalOf(u))} nave(s). Monte seu ataque e simule.`);
+        setHashMsg(`Defesa atualizada · ${fmt(totalOf(u))} naves do scan`);
       } else if (p?.atkUnits && typeof p.atkUnits === "object") {
         const u = cleanUnits(p.atkUnits); putOnSide(u, "a", add);
         setOnlySelected(true);
         if (p?.race) setRace(String(p.race));
-        setHashMsg(`✅ Ataque ${add ? "somado da" : "importado da"} espionagem: ${fmt(totalOf(u))} nave(s).`);
-      } else if (p?.defHash) { setHash(String(p.defHash)); setTimeout(() => loadHash(String(p.defHash)), 0); }
+        setHashMsg(`Ataque atualizado · ${fmt(totalOf(u))} naves do scan`);
+      } else if (p?.defHash) { void loadHash(String(p.defHash)); }
     } catch {}
   }
   // Cada aba recebe seu próprio scan, sem disputar o preset das outras abas.
   const imported=useRef(false);
   useEffect(() => {
-    if (imported.current) return;
-    imported.current=true;
-    const scan=new URLSearchParams(location.hash.slice(1)).get("scan");
-    if(!scan) { consumePreset(); return; }
-    history.replaceState(history.state,"",location.pathname+location.search);
-    void loadHash(scan);
+    function readScan() {
+      const scan=new URLSearchParams(location.hash.slice(1)).get("scan");
+      if(!scan) return false;
+      history.replaceState(history.state,"",location.pathname+location.search);
+      void loadHash(scan);
+      return true;
+    }
+    if(!imported.current) {
+      imported.current=true;
+      if(!readScan()) consumePreset();
+    }
+    window.addEventListener("hashchange",readScan);
+    return ()=>window.removeEventListener("hashchange",readScan);
   }, []);
   // Se a calculadora já está montada e chega um "exportar pra calc", reprocessa o preset.
   useEffect(() => {
@@ -335,7 +380,9 @@ function Calculadora() {
   const nameToRace = Object.fromEntries(units.map((u) => [u.name, u.race]));
 
   function setQty(side: "a" | "d", name: string, raw: string) {
+    if(side==="d") defenseRevision.current++;
     const n = Math.max(0, Math.floor(Number(raw) || 0));
+    clearNotice();
     const setter = side === "a" ? setAtk : setDef;
     setter((p) => { const c = { ...p }; if (n > 0) c[name] = n; else delete c[name]; return c; });
   }
@@ -385,19 +432,28 @@ function Calculadora() {
     const raw = (preset ?? hash).trim().toUpperCase();
     if (!raw) return;
     if (preset) setHash(raw);
-    const codes = raw.split(/[;\s,]+/).map((c) => c.trim()).filter(Boolean);
+    const entries = raw.split(/[;\s,]+/).filter(Boolean);
+    const codes = Array.from(new Set(entries));
+    const id=++requestId.current;
+    const initialDefense=defenseRevision.current;
+    setFeedback(""); setScanWarning("");
     setHashBusy(true); setHashMsg(""); setErr(""); setHashSources([]); setHashInfo(null);
     try {
-      const sources: { label: string; detail?: string; units: Record<string, number>; total: number }[] = [];
+      const sources: FleetSource[] = [];
       const bad: string[] = [];
       let firstInfo: { targetName: string; targetCoords: string; commander?: string; race?: string } | null = null;
       let lastRace: string | undefined;
+      const targets=new Set<string>();
+      const warnings:string[]=[];
+      if(entries.length!==codes.length) warnings.push("Códigos repetidos foram ignorados.");
       for (const h of codes) {
         let r: Awaited<ReturnType<typeof api.spyLookup>>;
         try { r = await api.spyLookup(h); } catch { bad.push(h); continue; }
+        if(id!==requestId.current) return;
         const intel = r.intel ?? {};
+        const before=sources.length;
         // prefixo com o alvo quando há mais de um código, pra não confundir as frotas.
-        const pre = codes.length > 1 ? `${r.targetName} (${r.targetCoords}) · ` : "";
+        const pre = (codes.length>1 ? r.targetName+" ("+r.targetCoords+") · " : "")+"Tick #"+r.tick+" · ";
         if (Array.isArray(intel.ships)) {
           const u: Record<string, number> = {};
           for (const s of intel.ships) { const v = Number(s.count) || 0; if (v > 0) u[s.name] = (u[s.name] || 0) + v; }
@@ -409,30 +465,35 @@ function Calculadora() {
           const det = [f.status, f.target && f.target !== "—" ? `→ ${f.target}` : "", f.ticksRemaining ? `${f.ticksRemaining}t` : ""].filter(Boolean).join(" · ");
           sources.push({ label: `${pre}${f.name || "Frota"}`, detail: det || undefined, units: u, total: totalOf(u) });
         }
+        if(sources.length===before) { warnings.push(r.targetName+" sem naves no relatório."); continue; }
+        if(targets.has(r.targetCoords)) warnings.push("Mais de um scan de "+r.targetCoords+". Confira as frotas antes de somar.");
+        targets.add(r.targetCoords);
         if (!firstInfo) firstInfo = { targetName: r.targetName, targetCoords: r.targetCoords, commander: intel.commander, race: intel.race };
         if (intel.race) lastRace = intel.race;
       }
-      if (bad.length) setHashMsg(`⚠️ Não encontrado(s): ${bad.join(", ")}`);
+      if(id!==requestId.current) return;
+      if(bad.length) warnings.push("Não foi possível carregar "+bad.join(", ")+".");
+      setScanWarning(warnings.join(" "));
       if (sources.length === 0) {
-        setHashMsg((bad.length ? `⚠️ Não encontrado(s): ${bad.join(", ")}. ` : "") + "Nenhum relatório listou as naves. Use agente Militar (M) ou Duplo (D), que revelam a frota.");
+        setHashMsg("Nenhuma nave disponível. Use um scan Militar (M) ou Duplo (D).");
         return;
       }
       setHashInfo(codes.length > 1
-        ? { targetName: `${codes.length} relatórios`, targetCoords: "vários alvos", commander: undefined, race: lastRace }
+        ? { targetName: targets.size+" "+(targets.size===1?"alvo":"alvos")+" com naves", targetCoords: "" }
         : firstInfo);
       setHashSources(sources);
       // Alinha a aba de raça com a do alvo, pra facilitar conferir.
       if (lastRace && races.includes(lastRace)) setRace(lastRace);
       // Veio da Galáxia ("Simular"): já joga a frota do alvo na DEFESA automaticamente
       // (se só há uma fonte; com várias, deixa o jogador escolher qual).
-      if (preset && sources.length === 1) {
+      if (preset && codes.length===1 && sources.length === 1 && initialDefense===defenseRevision.current) {
         setQuery(""); setOnlySelected(true); setTargetRoids("");
         setDef({ ...sources[0].units });
-        setHashMsg(`✅ Defesa carregada: ${fmt(sources[0].total)} nave(s). Monte seu ataque e simule.`);
+        setHashMsg(`Defesa carregada · ${fmt(sources[0].total)} naves do scan`);
       }
     } catch (e: any) {
       setHashMsg(`❌ ${e.message ?? "Código não encontrado"}`);
-    } finally { setHashBusy(false); }
+    } finally { if(id===requestId.current) setHashBusy(false); }
   }
 
   // SOMA um mapa de naves ao lado (acumula com o que já tiver lá) — base do "somar
@@ -443,27 +504,28 @@ function Calculadora() {
       for (const [n, q] of Object.entries(units)) { const v = Number(q) || 0; if (v > 0) out[n] = (out[n] || 0) + v; }
       return out;
     };
-    if (side === "a") setAtk(merge); else setDef(merge);
+    if (side === "a") setAtk(merge);
+    else {
+      defenseRevision.current++;
+      setDef(merge);
+      if(!addMode) setTargetRoids("");
+    }
   }
-  // Fonte escolhida → lado. Clique normal SOMA (acumula); segurar Alt SUBSTITUI.
-  function applySource(units: Record<string, number>, side: "a" | "d", add = true) {
-    putOnSide(units, side, add);
-    setHashMsg(`✅ ${fmt(totalOf(units))} nave(s) ${add ? "somada(s) ao" : "→"} ${side === "a" ? "ATAQUE ⚔️" : "DEFESA 🛡️"}.`);
-  }
-  // Soma TODAS as fontes do relatório atual (base + cada frota) num lado.
-  function applyAll(side: "a" | "d", add = true) {
-    const total: Record<string, number> = {};
-    for (const s of hashSources) for (const [n, q] of Object.entries(s.units)) total[n] = (total[n] || 0) + q;
-    putOnSide(total, side, add);
-    setHashMsg(`✅ Tudo ${add ? "somado ao" : "importado no"} ${side === "a" ? "ATAQUE ⚔️" : "DEFESA 🛡️"}: ${fmt(totalOf(total))} nave(s).`);
+  function applySources(items:FleetSource[],side:CalcSide,add:boolean) {
+    const combined:Record<string,number>={};
+    for(const item of items) for(const [name,n] of Object.entries(item.units)) combined[name]=(combined[name]??0)+n;
+    putOnSide(combined,side,add);
+    setOnlySelected(true); setQuery(""); setErr(""); setHashMsg(""); setMyMsg("");
+    const count=totalOf(combined);
+    setFeedback((side==="a"?"Ataque":"Defesa")+(add?" +":" atualizado · ")+fmt(count)+(count===1?" nave":" naves"));
   }
 
   // Carrega as MINHAS naves: base (planeta) + cada frota minha. Pra simular sem digitar.
   async function loadMine() {
-    setMyBusy(true); setMyMsg("");
+    setMyBusy(true); setMyMsg(""); setMySources([]);
     try {
       const [me, fl] = await Promise.all([api.me(), api.fleets()]);
-      const sources: { label: string; detail?: string; units: Record<string, number>; total: number }[] = [];
+      const sources: FleetSource[] = [];
       const base: Record<string, number> = {};
       for (const u of me.units ?? []) { const v = Number(u.count) || 0; if (v > 0) base[u.name] = v; }
       if (totalOf(base) > 0) sources.push({ label: "Minha base", units: base, total: totalOf(base) });
@@ -474,140 +536,74 @@ function Calculadora() {
       }
       if (sources.length === 0) { setMyMsg("Você não tem naves na base nem em frotas."); setMySources([]); return; }
       setMySources(sources);
-      setMyMsg(`Carregado: ${sources.length} fonte(s). Escolha o que adicionar ao Ataque ou Defesa.`);
     } catch (e: any) { setMyMsg(`❌ ${e.message ?? "Falha ao carregar suas naves"}`); }
     finally { setMyBusy(false); }
   }
-  // Soma todas as minhas fontes (base + frotas) num lado (Alt = substituir).
-  function applyAllMine(side: "a" | "d", add = true) {
-    const total: Record<string, number> = {};
-    for (const s of mySources) for (const [n, q] of Object.entries(s.units)) total[n] = (total[n] || 0) + q;
-    putOnSide(total, side, add);
-    setMyMsg(`✅ Suas naves (${fmt(totalOf(total))}) ${add ? "somadas ao" : "→"} ${side === "a" ? "ATAQUE ⚔️" : "DEFESA 🛡️"}.`);
+  function clearNotice() {
+    setFeedback(""); setHashMsg(""); setErr("");
   }
-
-  const Fleet = ({ side, map }: { side: "a" | "d"; map: Record<string, number> }) => (
-    <div className="cost" style={{ lineHeight: 1.7 }}>
-      <b>{side === "a" ? "⚔️ Ataque" : "🛡️ Defesa"}: {fmt(side === "a" ? totA : totD)} nave(s)</b>
-      {" "}<span className="roid-count">· <b style={{ color: "var(--carbonum)" }}>{fmt(side === "a" ? scoreA : scoreD)} pts</b></span>
-      {Object.keys(map).length === 0 ? <span className="roid-count"> — vazio</span> : (
-        <div className="roid-count">{Object.entries(map).map(([n, q]) => `${fmt(q)}× ${shipLabel(n)}`).join(" · ")}</div>
-      )}
-    </div>
-  );
 
   return (
     <div className="panel combat-planner">
-      <h2>Calculadora de Combate</h2>
-
-      {/* Roidcap rápido: só pontos atk/def + roids, sem montar frota. */}
-      <div style={{ background: "rgba(69,230,165,0.06)", border: "1px solid var(--border)", borderRadius: 8, padding: "10px 12px", marginBottom: 12 }}>
-        <details className="calc-help">
-          <summary>💰 <b>Roidcap rápido</b> <span className="roid-count" style={{ fontSize: 11 }}>— o que é? (toque)</span></summary>
-          <div className="cost" style={{ marginTop: 6 }}>
-            Informe a <b>pontuação do ataque</b>, a <b>pontuação da defesa</b> e os <b>roids do alvo</b> pra ver o <b>% de cap</b> e o saque por tick, sem precisar montar frota.
-          </div>
-        </details>
-        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 8 }}>
-          <span className="roid-count">⚔️ pts ataque</span>
-          <input type="text" inputMode="numeric" placeholder="ex: 50000" value={rcAtk}
-            onChange={(e) => setRcAtk(e.target.value.replace(/\D/g, ""))} style={{ width: 110, margin: 0, padding: "6px 8px" }} />
-          <span className="roid-count">🛡️ pts defesa</span>
-          <input type="text" inputMode="numeric" placeholder="ex: 40000" value={rcDef}
-            onChange={(e) => setRcDef(e.target.value.replace(/\D/g, ""))} style={{ width: 110, margin: 0, padding: "6px 8px" }} />
-          <span className="roid-count">roids do alvo</span>
-          <input type="text" inputMode="numeric" placeholder="ex: 1500" value={rcRoids}
-            onChange={(e) => setRcRoids(e.target.value.replace(/\D/g, ""))} style={{ width: 100, margin: 0, padding: "6px 8px" }} />
-          <button onClick={runRoidcap}>calcular</button>
-          {(combatA > 0 || combatD > 0) && <button className="link" onClick={roidcapFromFleets} title="Usa os pontos de combate das frotas que você montou na tabela abaixo">↓ usar frotas montadas</button>}
-          {(rcAtk || rcDef || rcRoids || rcResult) && <button className="link" onClick={() => { setRcAtk(""); setRcDef(""); setRcRoids(""); setRcResult(null); }}>limpar</button>}
+      <h2>Calculadora de combate</h2>
+      <div className="sim-mode">
+        <span>Monte os dois lados para simular 3 ticks. Suas frotas permanecem no lugar.</span>
+        <div role="group" aria-label="Modo de importação">
+          <button aria-pressed={addMode} onClick={()=>setAddMode(true)}>Somar</button>
+          <button aria-pressed={!addMode} onClick={()=>setAddMode(false)}>Substituir</button>
         </div>
-        {rcResult && (
-          <div className="cost" style={{ marginTop: 8 }}>
-            Roidcap: <b style={{ color: "var(--carbonum)", fontSize: 16 }}>{rcResult.ratePct}%</b> por tick
-            {rcResult.saque != null && <> · saque estimado: <b style={{ color: "var(--carbonum)" }}>~{fmt(rcResult.saque)} roids</b>/tick</>}
-          </div>
-        )}
       </div>
-
-      <p>Monte as frotas ou importe um scan para simular 3 ticks sem movimentar suas naves.</p>
-
-      {/* MINHAS naves: base + minhas frotas, pra adicionar sem digitar. */}
-      <div style={{ background: "rgba(75,212,122,0.07)", border: "1px solid var(--border)", borderRadius: 8, padding: "10px 12px", marginBottom: 12 }}>
-        <div className="cost" style={{ marginBottom: 8, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-          🚀 <b>Minhas naves</b> — carregue a sua base e suas frotas pra adicionar no ataque ⚔️ ou defesa 🛡️ sem digitar.
-          <button disabled={myBusy} onClick={loadMine} style={{ padding: "4px 10px" }}>{myBusy ? "carregando…" : "carregar minhas naves"}</button>
-        </div>
-        {mySources.length > 0 && (
-          <div>
-            {mySources.length > 1 && (
-              <div style={{ display: "flex", gap: 8, marginBottom: 8, flexWrap: "wrap" }}>
-                <b className="roid-count" style={{ alignSelf: "center" }}>Somar TODAS ({fmt(mySources.reduce((a, s) => a + s.total, 0))} naves):</b>
-                <button onClick={(e) => applyAllMine("a", !e.altKey)} title="Soma no ATAQUE (Alt = substituir)" style={{ padding: "4px 12px" }}>⚔️ Ataque</button>
-                <button onClick={(e) => applyAllMine("d", !e.altKey)} title="Soma na DEFESA (Alt = substituir)" style={{ padding: "4px 12px" }}>🛡️ Defesa</button>
-              </div>
-            )}
-            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              {mySources.map((s, i) => (
-                <div key={i} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", background: "var(--inset)", border: "1px solid var(--border)", borderRadius: 6, padding: "6px 8px" }}>
-                  <div style={{ flex: "1 1 220px", minWidth: 180 }}>
-                    <b>{s.label}</b> <span className="roid-count">· {fmt(s.total)} nave(s)</span>
-                    {s.detail && <span className="roid-count" style={{ fontSize: 11 }}> · {s.detail}</span>}
-                    <div className="roid-count" style={{ fontSize: 11, opacity: 0.8 }}>{Object.entries(s.units).map(([n, q]) => `${fmt(q)}× ${shipLabel(n)}`).join(" · ")}</div>
-                  </div>
-                  <button onClick={(e) => applySource(s.units, "a", !e.altKey)} title="Soma no ATAQUE (Alt = substituir)" style={{ padding: "4px 10px" }}>⚔️ +Ataque</button>
-                  <button onClick={(e) => applySource(s.units, "d", !e.altKey)} title="Soma na DEFESA (Alt = substituir)" style={{ padding: "4px 10px" }}>🛡️ +Defesa</button>
-                </div>
-              ))}
-            </div>
+      {!addMode && <p className="sim-warning">Ao importar, você substituirá todas as naves do lado escolhido.</p>}
+      <div className="sim-imports">
+        <section>
+          <strong>Minhas naves</strong>
+          <div className="sim-load">
+            <button disabled={myBusy} onClick={loadMine}>{myBusy?"Carregando…":"Carregar base e frotas"}</button>
           </div>
-        )}
-        {myMsg && <div className="roid-count" style={{ marginTop: 6, fontSize: 12 }}>{myMsg}</div>}
+          {myMsg && <p role="status">{myMsg}</p>}
+          <FleetSources sources={mySources} add={addMode} apply={applySources}/>
+        </section>
+        <section>
+          <strong>Scans de espionagem</strong>
+          <form className="sim-load" onSubmit={e=>{e.preventDefault();if(!hashBusy) void loadHash();}}>
+            <input aria-label="Códigos de espionagem" value={hash} disabled={hashBusy} onChange={e=>{
+              setHash(e.target.value.toUpperCase()); setHashSources([]); setHashInfo(null); setHashMsg(""); setScanWarning("");
+            }} placeholder="A1B2C3 ; D4E5F6" maxLength={120}/>
+            <button disabled={hashBusy || !hash.trim()}>{hashBusy?"Buscando…":"Carregar"}</button>
+          </form>
+          {!hashInfo && !hashBusy && <small>Use códigos de scans militares ou duplos. Separe os códigos com ponto e vírgula.</small>}
+          {scanWarning && <p role="status" className="sim-warning">{scanWarning}</p>}
+          {hashInfo && <p><b>{planetLabel(hashInfo.targetName,hashInfo.commander)}</b>{" "}
+            {hashInfo.targetCoords && <CoordLink c={hashInfo.targetCoords}/>}
+            {hashInfo.race && " · "+(RACE_LABEL[hashInfo.race] ?? hashInfo.race)}</p>}
+          <FleetSources sources={hashSources} add={addMode} apply={applySources}/>
+        </section>
       </div>
-
-      {/* Importar frota de uma espionagem (evita digitar nave por nave). */}
-      <div style={{ background: "rgba(37,211,255,0.06)", border: "1px solid var(--border)", borderRadius: 8, padding: "10px 12px", marginBottom: 12 }}>
-        <div className="cost" style={{ marginBottom: 8 }}>
-          🛰️ <b>Importar de espionagens</b> — cole um ou <b>vários códigos (hash)</b> separados por <b>;</b> de relatórios <b>Militar (M)</b> ou <b>Duplo (D)</b>. Cada frota <b>SOMA</b> no lado escolhido, então dá pra juntar <b>vários atacantes</b> e <b>vários defensores</b>. <span className="roid-count">(segure <b>Alt</b> ao clicar pra substituir em vez de somar)</span>
-        </div>
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-          <input value={hash} onChange={(e) => setHash(e.target.value.toUpperCase())} onKeyDown={(e) => { if (e.key === "Enter") loadHash(); }}
-            placeholder="código(s): A1B2C3 ; D4E5F6" maxLength={120} style={{ width: 280, margin: 0, padding: "6px 8px" }} />
-          <button disabled={hashBusy || !hash.trim()} onClick={() => loadHash()}>{hashBusy ? "carregando…" : "carregar"}</button>
-          {(totA > 0 || totD > 0) && <button className="link" title="Zera o ataque e a defesa montados" onClick={() => { setAtk({}); setDef({}); setHashMsg("Ataque e defesa zerados."); }}>limpar frotas</button>}
-        </div>
-
-        {hashInfo && hashSources.length > 0 && (
-          <div style={{ marginTop: 10 }}>
-            <div className="roid-count" style={{ marginBottom: 6, fontSize: 12 }}>
-              Alvo: <b>{planetLabel(hashInfo.targetName, hashInfo.commander)}</b> (<CoordLink c={hashInfo.targetCoords} />){hashInfo.race ? ` · ${RACE_LABEL[hashInfo.race] ?? hashInfo.race}` : ""}
-              {hashSources.length > 1 && " — importe tudo de uma vez ou escolha frota por frota:"}
-            </div>
-            {/* Botão ADICIONAR TUDO: soma base + todas as frotas de uma vez (pedido do jogador). */}
-            {hashSources.length > 1 && (
-              <div style={{ display: "flex", gap: 8, marginBottom: 8, flexWrap: "wrap" }}>
-                <b className="roid-count" style={{ alignSelf: "center" }}>Somar TUDO ({fmt(hashSources.reduce((a, s) => a + s.total, 0))} naves):</b>
-                <button onClick={(e) => applyAll("a", !e.altKey)} title="Soma tudo no ATAQUE (Alt = substituir)" style={{ padding: "4px 12px" }}>⚔️ Ataque</button>
-                <button onClick={(e) => applyAll("d", !e.altKey)} title="Soma tudo na DEFESA (Alt = substituir)" style={{ padding: "4px 12px" }}>🛡️ Defesa</button>
-              </div>
-            )}
-            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              {hashSources.map((s, i) => (
-                <div key={i} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", background: "var(--inset)", border: "1px solid var(--border)", borderRadius: 6, padding: "6px 8px" }}>
-                  <div style={{ flex: "1 1 220px", minWidth: 180 }}>
-                    <b>{s.label}</b> <span className="roid-count">· {fmt(s.total)} nave(s)</span>
-                    {s.detail && <span className="roid-count" style={{ fontSize: 11 }}> · {s.detail}</span>}
-                    <div className="roid-count" style={{ fontSize: 11, opacity: 0.8 }}>{Object.entries(s.units).map(([n, q]) => `${fmt(q)}× ${shipLabel(n)}`).join(" · ")}</div>
-                  </div>
-                  <button onClick={(e) => applySource(s.units, "a", !e.altKey)} title="Somar esta frota no ATAQUE (Alt = substituir)" style={{ padding: "4px 10px" }}>⚔️ +Ataque</button>
-                  <button onClick={(e) => applySource(s.units, "d", !e.altKey)} title="Somar esta frota na DEFESA (Alt = substituir)" style={{ padding: "4px 10px" }}>🛡️ +Defesa</button>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-        {hashMsg && <div className="roid-count" style={{ marginTop: 6, fontSize: 12 }}>{hashMsg}</div>}
+      {(feedback || hashMsg) && <p className="sim-feedback" role="status">{feedback || hashMsg}</p>}
+      <div className="sim-pair sim-totals">
+        {([["Ataque",atk,totA,scoreA],["Defesa",def,totD,scoreD]] as const).map(([label,map,total,points])=>
+          <article key={label}>
+            <header><b>{label}</b><span>{fmt(points)} pts</span></header>
+            <strong>{fmt(total)} {total===1?"nave":"naves"}</strong>
+            {total>0 && <details>
+              <summary>Composição</summary>
+              {Object.entries(map).map(([name,n])=><div key={name}><span>{shipLabel(name)}</span><b>{fmt(n)}</b></div>)}
+            </details>}
+          </article>)}
       </div>
+      <div className="sim-controls">
+        <button className="sim-run" disabled={busy || (totA === 0 && totD === 0)} onClick={run}>{busy ? "simulando…" : "Simular combate (3 ticks)"}</button>
+        <button disabled={busy || (!totA && !totD)} onClick={()=>{defenseRevision.current++; clearNotice();setAtk(def);setDef(atk);setResult(null);setTargetRoids("");}}>Inverter lados</button>
+        <span className="roid-count">Roids do alvo (opcional)</span>
+        <input type="text" inputMode="numeric" aria-label="Roids do alvo" placeholder="ex: 1500" value={targetRoids}
+          onChange={(e) => setTargetRoids(e.target.value.replace(/\D/g, ""))}
+          title="Informe os roids do alvo pra ver quanto você saquearia por tick (roidcap)"
+          style={{ width: 90, margin: 0, padding: "6px 8px", textAlign: "center" }} />
+        <button className="link" onClick={() => { defenseRevision.current++; clearNotice(); setAtk({}); setDef({}); setTargetRoids(""); setResult(null); setOnlySelected(false); setQuery(""); }}>Limpar frotas</button>
+      </div>
+      {err && <div className="error" style={{ marginTop: 8 }}>{err}</div>}
+
+      {result && <SimulationReport result={result} roids={Number(targetRoids)||0}/>}
 
       <div className="sim-filters">
         <input type="search" aria-label="Buscar nave ou classe" placeholder="Nave ou classe" value={query} onChange={e=>setQuery(e.target.value)}/>
@@ -637,25 +633,35 @@ function Calculadora() {
           </tbody>
         </table>
       </div>
-
-      <div className="sim-pair sim-totals">
-        <Fleet side="a" map={atk} />
-        <Fleet side="d" map={def} />
-      </div>
-
-      <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-        <button className="sim-run" disabled={busy || (totA === 0 && totD === 0)} onClick={run}>{busy ? "simulando…" : "Simular combate (3 ticks)"}</button>
-        <button disabled={busy || (!totA && !totD)} onClick={()=>{setAtk(def);setDef(atk);setResult(null);setTargetRoids("");}}>Inverter lados</button>
-        <span className="roid-count">Roids do alvo (opcional)</span>
-        <input type="text" inputMode="numeric" aria-label="Roids do alvo" placeholder="ex: 1500" value={targetRoids}
-          onChange={(e) => setTargetRoids(e.target.value.replace(/\D/g, ""))}
-          title="Informe os roids do alvo pra ver quanto você saquearia por tick (roidcap)"
-          style={{ width: 90, margin: 0, padding: "6px 8px", textAlign: "center" }} />
-        <button className="link" onClick={() => { setAtk({}); setDef({}); setTargetRoids(""); setResult(null); setOnlySelected(false); setQuery(""); }}>limpar</button>
-      </div>
-      {err && <div className="error" style={{ marginTop: 8 }}>{err}</div>}
-
-      {result && <SimulationReport result={result} roids={Number(targetRoids)||0}/>}
+      <details className="sim-quick">
+        <summary>Calcular limite de captura (roidcap)</summary>
+        <details className="calc-help">
+          <summary>Como funciona o limite?</summary>
+          <div className="cost" style={{ marginTop: 6 }}>
+            Informe a <b>pontuação do ataque</b>, a <b>pontuação da defesa</b> e os <b>roids do alvo</b> pra ver o <b>% de cap</b> e o saque por tick, sem precisar montar frota.
+          </div>
+        </details>
+        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 8 }}>
+          <span className="roid-count">⚔️ pts ataque</span>
+          <input type="text" inputMode="numeric" placeholder="ex: 50000" value={rcAtk}
+            onChange={(e) => setRcAtk(e.target.value.replace(/\D/g, ""))} style={{ width: 110, margin: 0, padding: "6px 8px" }} />
+          <span className="roid-count">🛡️ pts defesa</span>
+          <input type="text" inputMode="numeric" placeholder="ex: 40000" value={rcDef}
+            onChange={(e) => setRcDef(e.target.value.replace(/\D/g, ""))} style={{ width: 110, margin: 0, padding: "6px 8px" }} />
+          <span className="roid-count">roids do alvo</span>
+          <input type="text" inputMode="numeric" placeholder="ex: 1500" value={rcRoids}
+            onChange={(e) => setRcRoids(e.target.value.replace(/\D/g, ""))} style={{ width: 100, margin: 0, padding: "6px 8px" }} />
+          <button onClick={runRoidcap}>calcular</button>
+          {(combatA > 0 || combatD > 0) && <button className="link" onClick={roidcapFromFleets} title="Usa os pontos de combate das frotas que você montou na tabela abaixo">↓ usar frotas montadas</button>}
+          {(rcAtk || rcDef || rcRoids || rcResult) && <button className="link" onClick={() => { setRcAtk(""); setRcDef(""); setRcRoids(""); setRcResult(null); }}>limpar</button>}
+        </div>
+        {rcResult && (
+          <div className="cost" style={{ marginTop: 8 }}>
+            Roidcap: <b style={{ color: "var(--carbonum)", fontSize: 16 }}>{rcResult.ratePct}%</b> por tick
+            {rcResult.saque != null && <> · saque estimado: <b style={{ color: "var(--carbonum)" }}>~{fmt(rcResult.saque)} roids</b>/tick</>}
+          </div>
+        )}
+      </details>
     </div>
   );
 }
