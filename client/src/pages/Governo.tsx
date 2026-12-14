@@ -596,7 +596,7 @@ function InfoGuerra({minister}: {minister: boolean}) {
 const economyViews = [
   ["resources", "Estoque"],
   ["roids", "Roids"],
-  ["production", "Produção / tick"],
+  ["production", "Produção"],
 ] as const;
 const economyColumns = [
   ["metalium", "Metalium"],
@@ -614,6 +614,7 @@ export function InfoEconomia() {
 function EconomyReport() {
   const [data, setData] = useState<Awaited<ReturnType<typeof api.economyInfo>> | null>(null);
   const [view, setView] = useState<typeof economyViews[number][0]>("resources");
+  const [ticks, setTicks] = useState(1);
   const [failed, setFailed] = useState(false);
   const [attempt, retry] = useState(0);
 
@@ -640,8 +641,21 @@ function EconomyReport() {
   if (!data) return <p role="status">Consultando a economia do sistema…</p>;
   const { planets, totals } = data;
   if (!planets.length) return <p>Nenhum planeta no sistema.</p>;
+  const scale = view === "production" ? ticks : 1;
+  const indicators = economyColumns.map(([key, label]) => ({
+    key, label,
+    rate: planets.reduce((sum,p) => sum + p.production[key], 0),
+    roids: planets.reduce((sum,p) => sum + p.roids[key], 0),
+  }));
 
   return <section className="eco-report">
+    <div className="eco-overview" role="group" aria-label="Estoque e produção base do sistema">
+      {indicators.map(({key,label,rate,roids}) => <div key={key}>
+        <strong>{label}</strong>
+        <b>{fmt(totals[key])}</b>
+        <small>+{fmt(rate)} / tick<span>{fmt(roids)} roids</span></small>
+      </div>)}
+    </div>
     <div className="eco-tools">
       <strong>{planets.length} {planets.length === 1 ? "planeta" : "planetas"} · {fmt(totals.roids)} roids</strong>
       <div role="group" aria-label="Indicador por planeta">
@@ -649,7 +663,13 @@ function EconomyReport() {
           onClick={() => setView(key)}>{label}</button>)}
       </div>
     </div>
-    {view === "production" && <p>Produção estimada dos roids por tick, sem bônus de tecnologia.</p>}
+    {view === "production" && <div className="eco-period">
+      <div role="group" aria-label="Período de produção">
+        {[1,6,12,24].map(n => <button key={n} aria-pressed={ticks === n}
+          onClick={()=>setTicks(n)}>{n} {n === 1 ? "tick" : "ticks"}</button>)}
+      </div>
+      <p>Produção bruta em {ticks} {ticks === 1 ? "tick" : "ticks"} com os roids atuais. Exclui estoque, bônus de tecnologia, impostos e gastos.</p>
+    </div>}
     <table aria-label={economyViews.find(([key]) => view === key)?.[1]}>
       <thead><tr>
         <th scope="col">Planeta</th>
@@ -659,14 +679,14 @@ function EconomyReport() {
       <tbody>
         {planets.map(p => <tr key={p.coords}>
           <th scope="row"><CoordLink c={p.coords} /> {p.planet}<small>{p.commander}</small></th>
-          {economyColumns.map(([key,label]) => <td key={key}><span>{label}</span>{fmt(p[view][key])}</td>)}
+          {economyColumns.map(([key,label]) => <td key={key}><span>{label}</span>{fmt(p[view][key] * scale)}</td>)}
           <td><span>Total de roids</span>{fmt(p.roidTotal)}</td>
         </tr>)}
       </tbody>
       <tfoot><tr>
         <th scope="row">Total do sistema</th>
-        {economyColumns.map(([key,label]) => <td key={key}><span>{label}</span>
-          {fmt(view === "resources" ? totals[key] : planets.reduce((sum,p) => sum + p[view][key],0))}
+        {indicators.map(({key,label,rate,roids}) => <td key={key}><span>{label}</span>
+          {fmt(view === "resources" ? totals[key] : view === "roids" ? roids : rate * ticks)}
         </td>)}
         <td><span>Total de roids</span>{fmt(totals.roids)}</td>
       </tr></tfoot>

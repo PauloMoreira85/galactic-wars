@@ -75,3 +75,33 @@
 @container economy (min-width:490px) and (max-width:760px) {
   .command-ui .content .eco-report tr { grid-template-columns:repeat(4,1fr); }
 }
+
+.eco-report .eco-overview {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
+  padding:16px 0; background:var(--deck-bg); border-bottom:1px solid var(--deck-line);
+}
+.eco-overview > div { padding:0 15px; font-variant-numeric:tabular-nums; }
+.eco-overview > div + div { border-left:1px solid var(--deck-line); }
+.eco-overview strong { font-size:12px; color:var(--deck-muted); }
+.eco-overview b { display:block; margin:3px 0; font-size:19px; }
+.eco-report .eco-overview small { color:var(--deck-accent); }
+.eco-overview small span::before { content:" · "; }
+.command-ui .content .eco-report button[aria-pressed] { transition:none; }
+.eco-report .eco-period {
+  display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:0 14px 12px;
+}
+.eco-period > div { display:flex; flex-wrap:wrap; gap:5px; }
+.command-ui .eco-report .eco-period p { flex:1 1 280px; margin:0; font-size:12px; }
+@container economy (max-width:630px) {
+  .eco-report .eco-overview { grid-template-columns:1fr; padding:8px 10px; gap:6px; }
+  .eco-report .eco-overview > div {
+    display:grid; align-items:center; grid-template-columns:1fr 1fr 1.25fr;
+    gap:4px; padding:0; border:0; text-align:right; overflow-wrap:anywhere;
+  }
+  .eco-overview strong { text-align:left; }
+  .eco-overview b { font-size:13px; }
+  .eco-report .eco-overview small { font-size:11px; }
+  .eco-overview small span { display:block; color:var(--deck-muted); }
+  .eco-overview small span::before { content:none; }
+  .eco-report .eco-period { padding:0 10px 10px; }
+}
