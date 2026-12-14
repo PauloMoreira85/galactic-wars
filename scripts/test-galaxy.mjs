@@ -6,6 +6,9 @@ import { launchFixture } from './browser-fixture.mjs';
 const source = `
 import React from 'react';
 import { createRoot } from 'react-dom/client';
+import { DisplayContext, DisplayPanel, useDisplaySettings } from './src/pages/DisplaySettings';
+import './src/pages/classic.css';
+import './src/pages/preferencias.css';
 import { Galaxy } from './src/pages/Galaxy';
 import { Frotas } from './src/pages/Frotas';
 import { api } from './src/api';
@@ -47,12 +50,19 @@ Object.assign(api,{
   dispatchFleet:async(id,payload)=>window.sent.push({id,...payload})
 });
 document.body.className='gw-orbital-ui';
-createRoot(document.querySelector('#root')).render(
+function Fixture(){
+  const display=useDisplaySettings();
+  return <DisplayContext.Provider value={display}>
+  {location.search==='?appearance' ?
+    <div className="command-ui"><main className="content"><div className="pref-center"><DisplayPanel {...display}/></div></main></div> :
   <div className="layout command-ui gw-dash-orbital" style={{display:'block'}}>
     <main className="content sec-galaxia" style={{margin:0,width:'100%'}}>
       {location.pathname==='/fleets' ? <Frotas view={view} onChanged={()=>{}}/> : <Galaxy view={view} onChanged={()=>{}}/>}
     </main>
-  </div>);
+  </div>}
+  </DisplayContext.Provider>
+}
+createRoot(document.querySelector('#root')).render(<Fixture/>);
 `;
 // Sample the rendered canvas itself, so surrounding labels can't mask a blank map.
 async function checkScene(page,light){
@@ -138,6 +148,26 @@ async function run(browser,width,height,light){
   await page.reload();
   await slot.waitFor();
   assert.equal(await slot.inputValue(),'');
+  await page.goto('http://localhost/?appearance');
+  const selected=async name=>assert.equal(await page.getByRole('button',{name,exact:true}).getAttribute('aria-pressed'),'true');
+  await selected('Moderno');
+  await click('Claro');
+  await click('Coral');
+  await click('Clássico');
+  await page.reload();
+  await selected('Clássico');
+  await selected('Claro');
+  await selected('Coral');
+  await page.goto('http://localhost/');
+  await page.locator('.stellar-world').first().waitFor();
+  assert.equal(await page.locator('.stellar-world img,canvas').count(),0);
+  await click('Galáxia 3D');
+  await page.locator('canvas').first().waitFor();
+  await page.goto('http://localhost/?appearance');
+  await click('Moderno');
+  await page.reload();
+  await selected('Moderno');
+  await selected('Coral');
   assert.deepEqual(errors,[]);
   console.log(width,height,light?'sem WebGL':'WebGL','OK');
   await context.close();

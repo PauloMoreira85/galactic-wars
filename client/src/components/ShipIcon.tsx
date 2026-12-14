@@ -1,3 +1,4 @@
+import { useClassicMode } from "../pages/DisplaySettings";
 import { useState } from "react";
 import { shipClassOf } from "../shipClass";
 
@@ -10,6 +11,7 @@ export function shipImg(name: string): string { return `/art/ships/${shipSlug(na
 // Ícone pequeno da nave (com fallback 🚀 se a arte não existir). Usado nas tabelas.
 export function ShipIcon({ name, size = 24 }: { name: string; size?: number }) {
   const [err, setErr] = useState(false);
+  if (useClassicMode()) return null;
   if (err) return <span style={{ fontSize: size * 0.7, lineHeight: 1 }}>🚀</span>;
   return (
     <img src={shipImg(name)} alt="" width={size} height={size} loading="lazy" onError={() => setErr(true)}

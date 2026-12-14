@@ -1,3 +1,4 @@
+import "./classic.css";
 import "../components/planet-rules.css";
 import { BUILDING_ART } from "../buildingArt";
 import { shipModels } from "../shipModels";
@@ -569,6 +570,11 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
     go({ key, label: key === "ferramentas" ? "Ferramentas" : TITLES[key] }, target === "tools");
   };
   const display = useDisplaySettings();
+  const classic = display.settings.mode==="classic";
+  useEffect(()=>{
+    setCompact(classic);
+    setTreeMode(!classic);
+  },[classic]);
   const paletteStyle = usePalette(display.settings.colors);
   const missions=useMissions(view,section==="missoes",display.settings.alerts.missoes);
   const center = useAlertCenter(view, radar, newsUnread, key=>go({key,label:TITLES[key]}),display.settings.alerts);
@@ -716,7 +722,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
             <div className="roid-row tech-stage" key={t.key} data-stage={t.maxed?"complete":inQueue?"running":available(t)?"ready":"pending"}
               style={inQueue ? { background: "rgba(255,150,40,0.14)", borderLeft: "3px solid #ff9628", borderRadius: 6 } : undefined}>
               <div className="roid-label">
-                {BUILDING_ART.has(t.key) && <img className="stage-img" src={`/art/buildings/${t.key}.webp`} alt="" loading="lazy"/>}
+                {!classic && BUILDING_ART.has(t.key) && <img className="stage-img" src={`/art/buildings/${t.key}.webp`} alt="" loading="lazy"/>}
                 <div>
                   <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                     <span style={badge}>{isR ? "Pesquisa" : "Construção"}</span>
@@ -758,7 +764,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
     <CoordNavContext.Provider value={(c, focus3D) => { setGalaxyGoto(c + (focus3D ? "#3d#" : "#") + Date.now()); setSection("galaxia"); }}>
     <DisplayContext.Provider value={display}>
     <div className="layout gw-dash-orbital command-ui planet-overview" data-wide={wide}
-      style={paletteStyle} data-custom-nav={!!display.settings.colors.navigation} data-custom-accent={!!display.settings.colors.accent} data-size={display.settings.size} data-spacing={display.settings.spacing}>
+      style={paletteStyle} data-mode={display.settings.mode} data-custom-nav={!!display.settings.colors.navigation} data-custom-accent={!!display.settings.colors.accent} data-size={display.settings.size} data-spacing={display.settings.spacing}>
       {center.panel}
       {!welcome && display.settings.alerts.missoes && missions.earned.length>0 &&
         <MissionReward feed={missions} queue={view.queue} onOpen={openMission} onList={showMissions}/>}
@@ -867,7 +873,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
           <div className="sh-commander">
             {/* Emblema = a aparência (skin) de planeta escolhida em Associados,
                 recortada em círculo. Fallback pro ícone 🪐 se não houver skin. */}
-            {planet.skin
+            {!classic && planet.skin
               ? <img className="sh-avatar" src={`/art/planets3d/thumbs/${planet.skin}.webp`} alt="" style={{ width: 40, height: 40, borderRadius: "50%", objectFit: "cover", border: "1px solid var(--border)" }} />
               : <span className="sh-planet-icon">🪐</span>}
             <div>
@@ -989,20 +995,20 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                 go({key:"tecnologia",label:TITLES.tecnologia});
               }}/>
             <section className="command-world" aria-label="Visão geral do planeta">
-              <PlanetSky skin={planet.skin||"terra"} coords={planet.coords}/>
+              {!classic && <PlanetSky skin={planet.skin||"terra"} coords={planet.coords}/>}
               <Approach radar={radar} home={planet.coords} onOpen={()=>setSection("trafego")}/>
-              <div className="command-globe" aria-hidden="true">
+              {!classic && <div className="command-globe" aria-hidden="true">
                 <MapGuard key={planet.skin} fallback={<img src={"/art/planets3d/thumbs/"+(planet.skin || "terra")+".webp"} alt=""/>}>
                   {matchMedia("(pointer: coarse)").matches ? thumbnail : <Suspense fallback={thumbnail}>
                     <CommandPlanet skin={planet.skin || "terra"}/>
                   </Suspense>}
                 </MapGuard>
-              </div>
+              </div>}
               <div className="command-info">
                 <div className="command-location"><SymbolIcon name="galaxy"/> Setor {planet.coords.split(":")[0]} · Paralelo {planet.coords.split(":")[1]} · Slot {planet.coords.split(":")[2]}</div>
                 <h1>{planet.name}</h1>
                 <div className="command-race">
-                  {view.race.key && <img src={`/art/races/${view.race.key}.png`} alt=""/>}
+                  {!classic && view.race.key && <img src={`/art/races/${view.race.key}.png`} alt=""/>}
                   {view.race.name} <span> / </span> {view.commander}
                 </div>
                 <dl>
@@ -1093,7 +1099,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
             <details className="planet-more">
               <summary>Raça · {view.race.name}</summary>
               <div className="race-banner">
-              {view.race.img && (
+              {!classic && view.race.img && (
                 <ArtImg src={view.race.img} alt={view.race.name} className="race-portrait" placeholder="🛸" onZoom={(s, a) => setZoom({ src: s, alt: a })} />
               )}
               <div>
@@ -1457,9 +1463,9 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                     <tr key={u.name} className={u.unlocked || u.captured ? "" : "dock-locked"}>
                       <td>
                         <div className="ship-cell" data-class={u.classe}>
-                          <ArtImg src={u.img} alt={u.name} className="ship-thumb" placeholder="◇" onZoom={(s, a) => setZoom({ src: s, alt: a })} />
+                          {(!classic || !compact) && <ArtImg src={u.img} alt={u.name} className="ship-thumb" placeholder="◇" onZoom={(s, a) => setZoom({ src: s, alt: a })} />}
                           <span><b>{u.name}</b>{u.roider && <span style={{ color: "var(--carbonum)" }}> ⛏️</span>}</span>
-                          {shipModels.has(u.name) && <div className="dock-model">
+                          {(!classic || !compact) && shipModels.has(u.name) && <div className="dock-model">
                             <button type="button" onClick={()=>setZoom({src:u.img,alt:u.name})}>Ver em 3D</button>
                             <button type="button" onClick={()=>setZoom({src:u.img,alt:u.name,launch:true})}>Ver decolagem</button>
                           </div>}

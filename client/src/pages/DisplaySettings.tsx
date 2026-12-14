@@ -1,5 +1,5 @@
 import { setTheme, useTheme } from "../components/ThemeToggle";
-import { createContext, useState, type CSSProperties } from "react";
+import { createContext, useContext, useState, type CSSProperties } from "react";
 
 export const alertLabels = {
   trafego:"Ataques ao meu planeta",
@@ -49,12 +49,13 @@ export function usePalette(colors:Palette){
   return style as CSSProperties;
 }
 type Settings = {
+  mode:"modern"|"classic";
   colors:Palette;
   size:keyof typeof sizes; quality:keyof typeof qualities; alerts:Alerts;
   spacing:keyof typeof spacing; reminders:Record<keyof typeof reminders,boolean>;
 };
 const defaults:Settings = {
-  colors:palette, size:"normal", quality:"auto", spacing:"normal",
+  mode:"modern", colors:palette, size:"normal", quality:"auto", spacing:"normal",
   reminders:{messages:true,ready:true},
   alerts:{trafego:true,frotas:true,recursos:true,missoes:true,tecnologia:true,intel:true},
 };
@@ -67,6 +68,7 @@ function read():Settings {
     for (const key of reminderKeys) if (raw.reminders?.[key]===false) reminders[key]=false;
     for (const key of alertKeys) if (raw.alerts?.[key]===false) alerts[key]=false;
     return {
+      mode:raw.mode==="classic"?"classic":"modern",
       size:Object.keys(sizes).includes(raw.size) ? raw.size : defaults.size,
       quality:Object.keys(qualities).includes(raw.quality) ? raw.quality : defaults.quality,
       spacing:Object.keys(spacing).includes(raw.spacing) ? raw.spacing : defaults.spacing,
@@ -90,9 +92,24 @@ export const DisplayContext=createContext<ReturnType<typeof useDisplaySettings>>
   settings:defaults,temporary:false,update:()=>{},
 });
 
+export function useClassicMode(){
+  return useContext(DisplayContext).settings.mode==="classic";
+}
+
 export function DisplayPanel({settings,update}:ReturnType<typeof useDisplaySettings>){
   const theme=useTheme();
   return <>
+  <section className="pref-display">
+    <div className="pref-choice">
+      <div><strong>Modo de exibição</strong>
+        <p>Moderno com imagens e mapas 3D. Clássico com textos, listas e tabelas. A escolha fica salva neste navegador.</p>
+      </div>
+      <div className="theme-options" role="group" aria-label="Modo de exibição">
+        <button type="button" aria-pressed={settings.mode==="modern"} onClick={()=>update({mode:"modern"})}>Moderno</button>
+        <button type="button" aria-pressed={settings.mode==="classic"} onClick={()=>update({mode:"classic"})}>Clássico</button>
+      </div>
+    </div>
+  </section>
   <section className="pref-display">
     <header><strong>Temas e cores</strong>
       <button onClick={()=>update({colors:palette})}>Restaurar cores</button>

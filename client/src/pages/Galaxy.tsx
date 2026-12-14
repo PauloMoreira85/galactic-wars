@@ -1,3 +1,4 @@
+import { useClassicMode } from "./DisplaySettings";
 import { systemFlights } from "../components/liveRoutes";
 import "./cargos.css";
 import { GalaxyGuide, type GuideActions } from "./MissionGuide";
@@ -86,11 +87,12 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide }: { view
     } catch {}
   }
 
+  const classic = useClassicMode();
   // gotoCoords = "setor:paralelo:slot#ts" (link do ranking/tráfego) → pula pra essa
   // galáxia. Vazio (aberto pelo menu) → volta pra galáxia do próprio jogador.
   // O #ts garante re-navegar mesmo clicando na mesma coord.
   useEffect(() => {
-    if (!gotoCoords) { setFocus(undefined); setGalaxyView("universe"); setGalaxy(g || 1); setSystem(s || 1); return; }
+    if (!gotoCoords) { setFocus(undefined); setGalaxyView(classic?"list":"universe"); setGalaxy(g || 1); setSystem(s || 1); return; }
     const [gg, ss] = gotoCoords.split("#")[0].split(":").map(Number);
     setFocus(gotoCoords.includes("#3d#") ? gotoCoords.split("#")[0] : undefined);
     setGalaxyView(gotoCoords.includes("#3d#") ? "3d" : "list");
@@ -103,7 +105,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide }: { view
     if (ns !== system) setSystem(ns);
     if (lastJump.current !== gotoCoords && ng === galaxy && ns === system) void loadSystem();
     lastJump.current = gotoCoords;
-  }, [gotoCoords]);
+  }, [gotoCoords,classic]);
 
   useEffect(() => {
     setData(null);
@@ -121,7 +123,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide }: { view
   useEffect(() => { api.markSeen("galaxy"); }, []); // missão tutorial
   const [focus, setFocus] = useState<string>();
   const [gview, setGalaxyView] = useState<GalaxyView>(() =>
-    !gotoCoords ? "universe" : gotoCoords.includes("#3d#") ? "3d" : "list");
+    !gotoCoords && !classic ? "universe" : gotoCoords?.includes("#3d#") ? "3d" : "list");
   const [mapError, setMapError] = useState(false);
   const [lightMode, setLightMode] = useState(false);
   const [sectorAttempt, setSectorAttempt] = useState(0);
@@ -375,7 +377,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide }: { view
               return <article key={sl.slot} className={"stellar-line"+(self?" stellar-self":"")}>
                 <span className="stellar-slot">{sl.slot}</span>
                 <button className="stellar-world" title={"Abrir "+coord+" em 3D"} onClick={()=>navigate(galaxy,system,coord)}>
-                  <img src={"/art/planets3d/thumbs/"+(sl.skin || "terra")+".webp"} alt=""/>
+                  {!classic && <img src={"/art/planets3d/thumbs/"+(sl.skin || "terra")+".webp"} alt=""/>}
                   <span>
                     <b data-office={sl.role ?? undefined}>{sl.name}</b> [{sl.raceTag ?? "?"}] {sl.allianceTag && "{"+sl.allianceTag+"}"} {sl.protected && <span className="prot-badge" title="Proteção de novato">P</span>}
                     <span data-office={sl.role ?? undefined} title={sl.role ? ROLE_LABEL[sl.role] : undefined}>{sl.commander} {sl.role && ROLE_TAG[sl.role]}</span>
@@ -408,7 +410,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide }: { view
           </div>
         )}
         {/* Bandeira da galáxia — embaixo da lista, como no GW original. */}
-        {gview !== "universe" && data?.flag && (
+        {!classic && gview !== "universe" && data?.flag && (
           <div style={{ textAlign: "center", marginTop: 14, borderTop: "1px solid var(--border)", paddingTop: 12 }}>
             <div className="roid-count" style={{ marginBottom: 6 }}>Bandeira do Sistema</div>
             <img src={data.flag} alt="Bandeira do Sistema" style={{ maxWidth: "100%", maxHeight: 220, borderRadius: 8, border: "1px solid var(--border)" }} />
