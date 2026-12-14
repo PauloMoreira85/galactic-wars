@@ -1,4 +1,5 @@
-import { createContext, useState } from "react";
+import { setTheme, useTheme } from "../components/ThemeToggle";
+import { createContext, useState, type CSSProperties } from "react";
 
 export const alertLabels = {
   trafego:"Ataques ao meu planeta",
@@ -15,12 +16,45 @@ const reminders = { messages:"Mensagens privadas", ready:"Tecnologias disponíve
 const reminderKeys=Object.keys(reminders) as (keyof typeof reminders)[];
 const qualities = { low:"Econômica", auto:"Automática", high:"Alta" };
 type Alerts = Record<keyof typeof alertLabels,boolean>;
+// Cada amostra tem uma variante clara e outra escura para preservar o contraste.
+const swatches = {
+  accent: {label:"Cor de destaque",values:[
+    ["Padrão","#12655e","#ded6bf"],["Azul","#215a9e","#93c9ff"],["Verde","#236532","#95dd93"],
+    ["Coral","#a52c40","#ff9e9e"],["Âmbar","#89530a","#ffcc75"],["Violeta","#644198","#c6adff"],
+    ["Turquesa","#006778","#73dbe6"],["Rosa","#953577","#f6a9d7"]]},
+  tone: {label:"Tom do fundo",values:[
+    ["Padrão","#f4f2ec","#101112"],["Neutro","#f2f3f4","#202124"],["Azulado","#ebf2fa","#101b2d"],["Sálvia","#edf4ef","#101f1c"]]},
+  navigation: {label:"Barra de navegação",values:[
+    ["Padrão","#fffefa","#141516"],["Neutra","#f7f7f8","#242528"],["Azulada","#dce9f7","#132842"],
+    ["Sálvia","#daeae3","#17322b"],["Lavanda","#ece5f6","#2b203c"],["Areia","#f2e6ce","#31291e"]]}
+};
+type Palette=Record<keyof typeof swatches,number>;
+const palette:Palette={accent:0,tone:0,navigation:0};
+const channels=Object.keys(swatches) as (keyof Palette)[];
+function readPalette(raw:Partial<Palette> | undefined){
+  const result={...palette};
+  for(const key of channels){
+    const index=raw?.[key];
+    if(typeof index==="number" && Number.isInteger(index) && swatches[key].values[index])result[key]=index;
+  }
+  return result;
+}
+export function usePalette(colors:Palette){
+  const column=useTheme()==="light"?1:2;
+  const style:Record<string,string>={};
+  for(const key of channels) if(colors[key]) {
+    const color=swatches[key].values[colors[key]][column];
+    style[key==="tone"?"--deck-bg":key==="accent"?"--deck-accent":"--choice-navigation"]=color;
+  }
+  return style as CSSProperties;
+}
 type Settings = {
+  colors:Palette;
   size:keyof typeof sizes; quality:keyof typeof qualities; alerts:Alerts;
   spacing:keyof typeof spacing; reminders:Record<keyof typeof reminders,boolean>;
 };
 const defaults:Settings = {
-  size:"normal", quality:"auto", spacing:"normal",
+  colors:palette, size:"normal", quality:"auto", spacing:"normal",
   reminders:{messages:true,ready:true},
   alerts:{trafego:true,frotas:true,recursos:true,missoes:true,tecnologia:true,intel:true},
 };
@@ -36,7 +70,7 @@ function read():Settings {
       size:Object.keys(sizes).includes(raw.size) ? raw.size : defaults.size,
       quality:Object.keys(qualities).includes(raw.quality) ? raw.quality : defaults.quality,
       spacing:Object.keys(spacing).includes(raw.spacing) ? raw.spacing : defaults.spacing,
-      alerts,reminders,
+      alerts,reminders,colors:readPalette(raw.colors),
     };
   } catch { return defaults; }
 }
@@ -57,7 +91,30 @@ export const DisplayContext=createContext<ReturnType<typeof useDisplaySettings>>
 });
 
 export function DisplayPanel({settings,update}:ReturnType<typeof useDisplaySettings>){
-  return <section className="pref-display">
+  const theme=useTheme();
+  return <>
+  <section className="pref-display">
+    <header><strong>Temas e cores</strong>
+      <button onClick={()=>update({colors:palette})}>Restaurar cores</button>
+    </header>
+    <div className="pref-choice"><strong>Tema</strong>
+      <div className="theme-options" role="group" aria-label="Tema">
+        <button aria-pressed={theme==="light"} onClick={()=>setTheme("light")}>Claro</button>
+        <button aria-pressed={theme==="dark"} onClick={()=>setTheme("dark")}>Escuro</button>
+      </div>
+    </div>
+    {channels.map(key=><div className="pref-choice" key={key}>
+      <strong>{swatches[key].label}</strong>
+      <div className="palette-options" role="group" aria-label={swatches[key].label}>
+        {swatches[key].values.map(([label,light,dark],i)=>
+          <button key={label} className="color-swatch" title={label} aria-label={label}
+            style={{"--sample":theme==="light"?light:dark} as CSSProperties}
+            aria-pressed={settings.colors[key]===i}
+            onClick={()=>update({colors:{...settings.colors,[key]:i}})}/>)}
+      </div>
+    </div>)}
+  </section>
+  <section className="pref-display">
     <header><div><strong>Interface e gráficos</strong>
       <p>As mudanças ficam salvas neste navegador.</p></div>
       <button onClick={()=>update({size:defaults.size,quality:defaults.quality,spacing:defaults.spacing})}>Restaurar padrão</button>
@@ -88,7 +145,7 @@ export function DisplayPanel({settings,update}:ReturnType<typeof useDisplaySetti
           <button key={quality} aria-pressed={settings.quality===quality} onClick={()=>update({quality})}>{qualities[quality]}</button>)}
       </div>
     </div>
-  </section>;
+  </section></>;
 }
 
 export function BellPanel({settings,update}:ReturnType<typeof useDisplaySettings>){

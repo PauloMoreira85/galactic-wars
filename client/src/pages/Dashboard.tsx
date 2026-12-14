@@ -35,7 +35,7 @@ import { Mensagens } from "./Mensagens";
 import { Sabotagem } from "./Sabotagem";
 import { Inteligencia } from "./Inteligencia";
 import { Preferencias } from "./Preferencias";
-import { DisplayContext, useDisplaySettings } from "./DisplaySettings";
+import { DisplayContext, useDisplaySettings, usePalette } from "./DisplaySettings";
 import { RaceChoiceScreen, RoundBriefing } from "../components/RaceChoiceScreen";
 import { AdBanner } from "../components/AdBanner";
 import { ShipIcon } from "../components/ShipIcon";
@@ -569,6 +569,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
     go({ key, label: key === "ferramentas" ? "Ferramentas" : TITLES[key] }, target === "tools");
   };
   const display = useDisplaySettings();
+  const paletteStyle = usePalette(display.settings.colors);
   const missions=useMissions(view,section==="missoes",display.settings.alerts.missoes);
   const center = useAlertCenter(view, radar, newsUnread, key=>go({key,label:TITLES[key]}),display.settings.alerts);
   if (!view) {
@@ -757,7 +758,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
     <CoordNavContext.Provider value={(c, focus3D) => { setGalaxyGoto(c + (focus3D ? "#3d#" : "#") + Date.now()); setSection("galaxia"); }}>
     <DisplayContext.Provider value={display}>
     <div className="layout gw-dash-orbital command-ui planet-overview" data-wide={wide}
-      data-size={display.settings.size} data-spacing={display.settings.spacing}>
+      style={paletteStyle} data-custom-nav={!!display.settings.colors.navigation} data-custom-accent={!!display.settings.colors.accent} data-size={display.settings.size} data-spacing={display.settings.spacing}>
       {center.panel}
       {!welcome && display.settings.alerts.missoes && missions.earned.length>0 &&
         <MissionReward feed={missions} queue={view.queue} onOpen={openMission} onList={showMissions}/>}

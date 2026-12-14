@@ -1,6 +1,6 @@
 // Toggle de tema claro/escuro (pedido do Lion). Aplica data-theme no <html>,
-// guarda a escolha no localStorage e respeita a preferência do sistema no 1º uso.
-import { useEffect, useState } from "react";
+// A preferência é compartilhada pelo atalho e pelo painel de aparência.
+import { useSyncExternalStore } from "react";
 
 type Theme = "dark" | "light";
 
@@ -22,15 +22,24 @@ function apply(theme: Theme) {
 }
 
 // Aplica já no carregamento do módulo, antes de pintar (evita flash).
-apply(initialTheme());
-
+let current = initialTheme();
+apply(current);
+function subscribe(listener:()=>void) {
+  window.addEventListener("gw-theme-change",listener);
+  return ()=>window.removeEventListener("gw-theme-change",listener);
+}
+export function useTheme(){
+  return useSyncExternalStore(subscribe,()=>current);
+}
+export function setTheme(theme:Theme){
+  current=theme;
+  apply(theme);
+  try { localStorage.setItem("gw-theme",theme); } catch { /* Apenas nesta página. */ }
+  window.dispatchEvent(new Event("gw-theme-change"));
+}
 export function ThemeToggle() {
-  const [theme, setTheme] = useState<Theme>(initialTheme);
-  useEffect(() => {
-    apply(theme);
-    try { localStorage.setItem("gw-theme", theme); } catch { /* Tema válido nesta página. */ }
-  }, [theme]);
-  const toggle = () => setTheme((t) => (t === "light" ? "dark" : "light"));
+  const theme=useTheme();
+  const toggle=()=>setTheme(theme==="light"?"dark":"light");
   return (
     <button
       onClick={toggle}

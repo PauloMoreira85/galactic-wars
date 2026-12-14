@@ -120,10 +120,6 @@
   width:100%; max-width:none; background:var(--deck-bg); color:var(--deck-ink);
   font: 15px/1.45 "Segoe UI",system-ui,sans-serif; font-variant-numeric:tabular-nums;
 }
-[data-theme=light] .command-ui {
-  --deck-bg:#edf3f7; --deck-panel:#fff; --deck-line:#bdcfd8; --deck-ink:#102734;
-  --deck-muted:#455e71; --deck-accent:#006963; --deck-gold:#955600;
-}
 .command-ui .sidebar { background:var(--deck-bg); border-right:1px solid var(--deck-line); box-shadow:none; scrollbar-width:thin; scrollbar-color:var(--deck-line) transparent; padding:0 12px 28px; }
 .command-ui .sidebar-brand { display:flex; align-items:center; gap:9px; text-align:left; padding:18px 5px; margin:0; text-shadow:none; font:800 15px/1.1 Orbitron,system-ui; letter-spacing:.09em; color:var(--deck-ink); border-color:var(--deck-line); }
 .command-ui .sidebar-brand b { color:var(--deck-accent); }
@@ -275,8 +271,6 @@
 
 .command-ui .command-details .sh-grid { z-index:58; }
 :root[data-theme=light] .command-ui .status-header { background:transparent; border:none; box-shadow:none; --text:#102734; --muted:#415973; }
-:root[data-theme=light] .command-ui .sidebar { --deck-muted:#98b8d0; --deck-ink:#e1f3ff; --deck-accent:#6ce0de; --deck-line:#294458; }
-:root[data-theme=light] .command-ui .mobile-bar { background:#edf3f7; }
 :root[data-theme=light] .command-ui .res-metalium .command-icon { color:#31639a; }
 :root[data-theme=light] .command-ui .res-plutonium .command-icon { color:#8048ad; }
 :root[data-theme=light] .command-ui .command-heading .threat { color:#b01728; }
@@ -590,7 +584,6 @@
   .command-ui .stellar-nav,.command-ui .stellar-nav .menu-link { transition:none; }
 }
 
-:root[data-theme=light] .command-ui :is(.bottom-nav .bn-item.active,.mobile-bar .nav-mark) { color:#57459f; }
 
 
 body:has(.g3d-wrap)::after { content:none; }
@@ -601,10 +594,6 @@ body:has(.g3d-wrap)::after { content:none; }
     position:relative; z-index:1;
     --deck-bg:#101112; --deck-panel:#1a1b1d; --deck-line:#ffffff23;
     --deck-muted:#adb0af; --deck-ink:#f1f0e9; --deck-accent:#ded6bf; --deck-gold:#efc994;
-  }
-  [data-theme=light] .command-ui.planet-overview {
-    --deck-bg:#f4f2ec; --deck-panel:#fcfbf7; --deck-line:#30281e33;
-    --deck-muted:#635f57; --deck-ink:#231f18; --deck-accent:#6c4f24; --deck-gold:#814718;
   }
   .command-ui .stellar-nav {
     --nav-accent:#eddbb6; --nav-rule:#ffffff21;
@@ -679,3 +668,24 @@ body:has(.g3d-wrap)::after { content:none; }
 .planet-more summary::marker { color:var(--deck-muted); }
 .planet-more .race-banner { margin-bottom:20px; }
 .planet-more .race-lore { color:var(--deck-muted); }
+
+/* Cores opcionais em Preferências. Sem escolha, manter a identidade de cada tema. */
+.command-ui.layout[data-custom-accent=true] .stellar-nav { --nav-accent:var(--deck-accent); }
+.command-ui.layout[data-custom-nav=true] :is(.stellar-nav,.bottom-nav,.mobile-bar) { background:var(--choice-navigation); }
+.pref-center .pref-choice [role=group].palette-options { display:flex; flex-wrap:wrap; gap:8px; }
+.pref-center .pref-choice [role=group].theme-options { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.command-ui .content .pref-center .pref-choice button.color-swatch {
+  display:grid; place-items:center; min-width:32px; width:32px; height:32px; min-height:32px;
+  margin:0; padding:0; background:var(--sample); border-radius:50%; box-shadow:none;
+  border:1px solid color-mix(in srgb,var(--deck-ink) 30%,transparent);
+}
+.command-ui .content .pref-center .pref-choice button.color-swatch[aria-pressed=true] {
+  background:var(--sample); outline:2px solid var(--deck-ink); outline-offset:1px;
+}
+.command-ui .content .pref-center button.color-swatch[aria-pressed=true]::after {
+  content:"✓"; font:bold 13px/18px system-ui; width:18px; background:var(--deck-panel);
+  color:var(--deck-ink); border-radius:50%;
+}
+.command-ui .content .pref-center .pref-choice button.color-swatch:focus-visible {
+  outline:2px dashed var(--deck-accent); outline-offset:2px;
+}

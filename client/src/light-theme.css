@@ -60,30 +60,6 @@
 }
 :root[data-theme="light"] .howto-step:hover{box-shadow:0 10px 28px -8px rgba(10,124,166,.35)}
 
-/* ---------- cabeçalho de status (faixa navy = âncora visual) ---------- */
-:root[data-theme="light"] .status-header{
-  background:linear-gradient(135deg,#0c2142,#0a1a34 60%,#0e2a50);
-  border:1px solid rgba(37,211,255,.35);
-  box-shadow:0 10px 28px -10px rgba(10,30,70,.55);
-}
-
-/* ---------- sidebar (navy, legível) ---------- */
-:root[data-theme="light"] .sidebar{
-  --text:#d3e6fb; --text-bright:#ffffff; --muted:#8fb0d2;
-  --accent:#36d6ff; --border:rgba(54,214,255,.2); --border-strong:rgba(54,214,255,.5);
-  background:linear-gradient(180deg,#0b1d3a,#07142a);
-  box-shadow:4px 0 24px -8px rgba(10,30,70,.35);
-}
-:root[data-theme="light"] .sidebar .menu-link{color:#d3e6fb;background:transparent;border:none;border-left:2px solid transparent;border-radius:6px;text-shadow:none}
-:root[data-theme="light"] .sidebar .menu-link:hover:not(:disabled){background:rgba(54,214,255,.1);color:#fff}
-:root[data-theme="light"] .sidebar .menu-link:disabled,
-:root[data-theme="light"] .sidebar .menu-link.disabled{color:#7f9dbf;opacity:1;background:transparent;border-left-color:transparent}
-:root[data-theme="light"] .sidebar .menu-link.active{color:#36d6ff;text-shadow:none;background:linear-gradient(90deg,rgba(54,214,255,.22),transparent);border-left-color:#36d6ff}
-:root[data-theme="light"] .sidebar .menu-sep{background:rgba(54,214,255,.16)}
-:root[data-theme="light"] .sidebar-logo{filter:none;box-shadow:0 6px 18px rgba(0,0,0,.35)}
-:root[data-theme="light"] .sidebar .menu-link.logout{color:#ff8497}
-:root[data-theme="light"] .sidebar .menu-link.alert-msg{color:#ffd23f}
-
 /* ---------- botões, abas, campos ---------- */
 /* :where() => especificidade baixa: botões com classe própria (acordeões, menu, ícones) continuam mandando */
 :where(:root[data-theme="light"]) button{
@@ -178,11 +154,79 @@
 
 :root[data-theme="light"] select{background-color:#fff}
 
-/* barra superior mobile (navy): texto claro */
-:root[data-theme="light"] .mobile-bar{
-  --text:#d3e6fb; --text-bright:#ffffff; --accent:#36d6ff; --border:rgba(54,214,255,.25); --border-strong:rgba(54,214,255,.45);
-  background:linear-gradient(180deg,#0b1d3a,#07142a);box-shadow:0 6px 18px -6px rgba(10,30,70,.5);
+/* Interface do jogo. As cenas WebGL e a arte conservam a iluminação própria. */
+:root[data-theme=light] .command-ui.layout {
+  color-scheme:light;
+  --deck-bg:#f4f2ec; --deck-panel:#fffefa; --deck-line:#d8d4ca;
+  --deck-muted:#615e55; --deck-ink:#26241e; --deck-accent:#12655e; --deck-gold:#865416;
+  --day-selected:color-mix(in srgb,var(--deck-accent) 12%,var(--deck-panel)); --day-hover:#edece5;
+  --panel:var(--deck-panel); --panel-solid:var(--deck-panel); --surface:var(--deck-panel);
+  --bg:var(--deck-bg); --bg2:var(--day-hover); --border:var(--deck-line); --line:var(--deck-line);
+  --ink:var(--deck-ink); --text:var(--deck-ink); --text-bright:var(--deck-ink); --muted:var(--deck-muted);
+  --accent:var(--deck-accent); --accent-dim:#135951; --gw-plasma:var(--deck-accent);
+  --gw-ambar:var(--deck-gold); --carbonum:#146545; --danger:#ac2637;
 }
-:root[data-theme="light"] .mobile-bar-title{color:#fff;text-shadow:none}
-:root[data-theme="light"] .mobile-bar-menu{background:rgba(54,214,255,.14);color:#36d6ff}
-:root[data-theme="light"] .mobile-bar-logo{filter:none}
+:root[data-theme=light] .command-ui :is(.sidebar,.status-header,.mobile-bar,.bottom-nav) {
+  --nav-rule:var(--deck-line); --nav-accent:var(--deck-accent);
+  --text:var(--deck-ink); --text-bright:var(--deck-ink); --muted:var(--deck-muted);
+  color:var(--deck-ink); background:var(--choice-navigation,var(--deck-panel)); border-color:var(--deck-line);
+  box-shadow:none; text-shadow:none;
+}
+:root[data-theme=light] .command-ui .sidebar { scrollbar-color:#b3aea1 var(--deck-panel); }
+:root[data-theme=light] .command-ui :is(.nav-mark,.mobile-bar-menu,.nav-home,.nav-close) { color:var(--deck-accent); }
+:root[data-theme=light] .command-ui :is(.nav-brand,.mobile-bar-title,.sidebar .menu-link,.bottom-nav .bn-item) {
+  color:var(--deck-ink); text-shadow:none;
+}
+:root[data-theme=light] .command-ui .sidebar .menu-link { background:transparent; }
+:root[data-theme=light] .command-ui .sidebar .menu-link .command-icon { color:inherit; }
+:root[data-theme=light] .command-ui .sidebar .menu-link:is(:enabled:hover,:focus-visible,[aria-expanded=true],[data-current=true]) {
+  background:var(--day-hover); color:var(--deck-accent);
+}
+:root[data-theme=light] .command-ui :is(.sidebar .menu-link.active,.bottom-nav .bn-item.active) {
+  background:var(--day-selected); color:var(--deck-accent); border-color:var(--deck-accent);
+}
+:root[data-theme=light] .command-ui .sidebar .menu-link:is(:disabled,.disabled) { color:var(--deck-muted); opacity:.8; }
+:root[data-theme=light] .command-ui .sidebar .menu-link.nav-exit { color:var(--danger); }
+:root[data-theme=light] .command-ui .sidebar button[data-destination=whatsapp] { color:#16683f; }
+:root[data-theme=light] .command-ui .nav-count { background:var(--deck-accent); color:white; }
+:root[data-theme=light] .command-ui .sidebar .page-search {
+  color:var(--deck-ink); background:var(--deck-bg); border-color:var(--deck-line);
+}
+:root[data-theme=light] .command-ui .page-search::placeholder { color:var(--deck-muted); }
+:root[data-theme=light] .command-ui :focus-visible { outline-color:var(--deck-accent); }
+:root[data-theme=light] .command-ui .resource-bar { background:var(--deck-panel); box-shadow:none; }
+:root[data-theme=light] .command-ui :is(.resbar-item,.resbar-value,.resbar-item strong) { color:var(--deck-ink); text-shadow:none; }
+:root[data-theme=light] .command-ui :is(.command-world dl dd,.command-world h1) { color:var(--deck-ink); text-shadow:none; }
+:root[data-theme=light] .command-ui .command-world dl div:nth-child(2) dd { color:var(--deck-gold); }
+:root[data-theme=light] .command-ui .command-world { background:var(--deck-bg); color:var(--deck-ink); border-color:var(--deck-line); }
+:root[data-theme=light] .command-ui .command-world::before { background:none; }
+:root[data-theme=light] .command-ui .command-world :is(.command-location,.command-race,.command-race span,dt) { color:var(--deck-muted); text-shadow:none; }
+:root[data-theme=light] .command-ui .command-buttons button { color:var(--deck-ink); background:var(--deck-panel); border-color:var(--deck-line); }
+:root[data-theme=light] .command-ui .command-buttons button:first-child { background:var(--deck-accent); color:white; }
+
+:root[data-theme=light] .command-ui .planet-sky { opacity:.13; }
+:root[data-theme=light] .command-ui :is(.resbar-label,.sh-cell>span,.op-stats span,.battle-personal dt,.battle-banner small,.battle-counter small,.battle-loot>div) { color:var(--deck-muted); }
+:root[data-theme=light] .command-ui :is(.sh-cell>b,.battle-personal dd,.stellar-name strong,.stellar-stats,.stellar-line,.stellar-world b) { color:var(--deck-ink); }
+:root[data-theme=light] .command-ui .content :is(.command-world .approach,.op-room .op-stats,.battle-counter,.battle-banner,.stellar-summary,.stellar-roster,.member-options button) {
+  background:var(--deck-panel); border-color:var(--deck-line); color:var(--deck-ink); text-shadow:none;
+}
+:root[data-theme=light] .command-ui .content :is(.battle-banner[data-result=loss] h2,.battle-personal dl div:nth-child(2) dd,.stellar-range[data-ok=false]) { color:var(--danger); }
+:root[data-theme=light] .command-ui .content :is(.battle-banner[data-result=win] h2,.battle-personal dl div:last-child dd,.stellar-presence[data-on=true],.stellar-range[data-ok=true]) { color:var(--carbonum); }
+:root[data-theme=light] .command-ui .content :is(.battle-banner .coord-link,.op-stats div:first-child strong,.member-options b) { color:var(--deck-accent); }
+:root[data-theme=light] .command-ui .content :is(.fleet-bridge article[data-tracked=true],.member-options button[aria-pressed=true],.stellar-self) {
+  color:var(--deck-ink); background:var(--day-selected); border-color:var(--deck-accent);
+}
+:root[data-theme=light] .command-ui .stellar-page {
+  --edge:var(--deck-line); --mist:var(--deck-muted); --aqua:var(--deck-accent);
+}
+:root[data-theme=light] .command-ui .stellar-page :is(.stellar-tabs,.stellar-labels,.stellar-line:not(.stellar-labels):hover) { background:var(--day-hover); }
+:root[data-theme=light] .command-ui .stellar-page :is(.stellar-toolbar,.stellar-summary,.stellar-line) :is(input,button) {
+  color:var(--deck-ink); background:var(--deck-panel); border-color:var(--deck-line);
+}
+:root[data-theme=light] .command-ui .stellar-page :is(.stellar-toolbar,.stellar-summary,.stellar-line) button:enabled:hover {
+  background:var(--day-selected); border-color:var(--deck-accent);
+}
+:root[data-theme=light] .command-ui .content :is(.stellar-tabs button[aria-pressed=true],button.member-primary,button.cg-save,button.dip-primary,button.pref-primary,.treasury form button:not([type=button])) {
+  background:var(--deck-accent); color:white;
+}
+:root[data-theme=light] .command-ui .pref-alerts input[role=switch]:checked::before { background:white; }
