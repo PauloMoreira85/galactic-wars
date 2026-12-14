@@ -1,4 +1,5 @@
 import "./combat-planner.css";
+import { CombatScenarios, raidEstimate } from "./CombatScenarios";
 import "./tools-hub.css";
 import { useEffect, useRef, useState, Fragment } from "react";
 import { api } from "../api";
@@ -546,6 +547,13 @@ function Calculadora() {
   return (
     <div className="panel combat-planner">
       <h2>Calculadora de combate</h2>
+      <CombatScenarios current={{atk,def,targetRoids}} busy={busy || hashBusy}
+        load={s=>{
+          defenseRevision.current++;
+          clearNotice(); setResult(null); setRcResult(null);
+          setAtk(s.atk); setDef(s.def); setTargetRoids(s.targetRoids);
+          setQuery(""); setOnlySelected(!!(totalOf(s.atk) || totalOf(s.def)));
+        }}/>
       <div className="sim-mode">
         <span>Monte os dois lados para simular 3 ticks. Suas frotas permanecem no lugar.</span>
         <div role="group" aria-label="Modo de importação">
@@ -671,13 +679,7 @@ function SimulationReport({result, roids}: {result: SimResult; roids: number}) {
     atacante: "Vitória do ataque", defesa: "Vitória da defesa",
     ambos_destruidos: "Ambas as frotas foram destruídas", indefinido: "Sem decisão após 3 ticks",
   };
-  let remaining = roids;
-  const ticks = result.ticks.map(t => {
-    const before = remaining;
-    const captured = Math.min(t.raidCapacity, Math.floor(before * t.ratePct / 100));
-    remaining -= captured;
-    return { ...t, before, captured };
-  });
+  const {ticks,remaining}=raidEstimate(result,roids);
   const sides = [
     { label:"Ataque", key:"attacker", initial:ticks[0]?.aBefore, final:result.finalAttacker,
       start:result.aScoreStart, end:result.aScoreEnd, lost:result.aScoreLostTotal, unused:result.aUnused, idle:result.aUnusedTotal },

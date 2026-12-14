@@ -1,3 +1,40 @@
+.combat-planner .sim-scenarios {
+  margin:0 0 14px; padding:0 12px; border:1px solid var(--border); border-radius:8px; background:var(--inset);
+}
+.sim-scenarios[open] { padding-bottom:12px; }
+.sim-scenarios summary { padding:10px 0; color:var(--accent); cursor:pointer; font-weight:600; }
+.sim-scenarios form,.scenario-slot,.scenario-confirm { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.sim-scenarios form { margin-bottom:6px; }
+.sim-scenarios small { color:var(--muted); }
+.sim-scenarios p { margin:6px 0; }
+.sim-scenarios p[role=alert],.scenario-confirm { color:var(--danger); }
+.scenario-confirm { margin-top:10px; }
+.combat-planner .sim-scenarios :is(button,input,select) {
+  min-width:0; max-width:100%; margin:0; width:auto; min-height:34px; padding:6px 10px;
+  background:var(--panel); color:var(--text); border:1px solid var(--border); border-radius:6px;
+  box-shadow:none; text-transform:none; letter-spacing:normal; font:550 12px system-ui;
+}
+.combat-planner .sim-scenarios :is(input,select) { flex:1 1 155px; font-weight:400; }
+.combat-planner .sim-scenarios input { max-width:min(100%,330px); }
+.combat-planner .sim-scenarios button:enabled:hover { border-color:var(--accent); }
+.combat-planner .sim-scenarios :is(form,.scenario-results)>button:first-of-type:enabled {
+  color:var(--accent); border-color:currentColor;
+}
+.scenario-picks { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:12px; }
+.scenario-line {
+  align-items:center; display:grid; grid-template-columns:1.1fr 1fr 1fr; gap:8px;
+  border-bottom:1px solid var(--border); padding:7px 0; font-size:13px;
+}
+.scenario-line>:not(:first-child) { text-align:right; }
+.scenario-line span { color:var(--muted); }
+.scenario-line[data-change=true] b { color:var(--tool-gold); }
+.scenario-results { margin-top:10px; }
+.scenario-results details summary { font-size:12px; }
+@container simulator (max-width:720px) {
+  .scenario-picks { grid-template-columns:minmax(0,1fr); }
+  .combat-planner .sim-scenarios :is(input,select) { font-size:16px; flex-basis:100%; }
+  .scenario-line { font-size:12px; gap:5px; }
+}
 .sim-mode,.sim-mode>div,.sim-load,.sim-source,.sim-import-actions,.sim-controls,
 .sim-totals header,.sim-totals details div {
   display:flex; align-items:center; gap:8px; flex-wrap:wrap;
