@@ -49,7 +49,7 @@ try {
   execFileSync(process.execPath,[fromRoot('node_modules/prisma/build/index.js'),'db','push','--schema',schema,'--skip-generate'],
     {cwd:dir,stdio:'inherit'});
   db=(await import('../server/src/db.ts')).prisma;
-  const {transferUnits}=await import('../server/src/game/galaxy.ts');
+  const {transferUnits,recallPreview}=await import('../server/src/game/galaxy.ts');
   const {fuelByDistance}=await import('../server/src/game/travel.ts');
   const start={Artemis:1400,Perseu:20};
   await db.user.create({data:{id:'u',username:'Teste',email:'u@example.invalid',password:'unused'}});
@@ -61,7 +61,7 @@ try {
       ['Orion','outbound',{Artemis:51}],['Vega','scheduled',{Perseu:30}]]){
       await db.fleet.create({data:{id,name:id,ownerPlanetId:'p',status,units:JSON.stringify(units),
         originGalaxy:3,originSystem:1,originSlot:1,targetGalaxy:4,targetSystem:1,targetSlot:2,
-        departTick:800,arriveTick:810}});
+        departTick:status==='outbound'?798:800,arriveTick:810}});
     }
   }
   const base=async()=>JSON.parse((await db.planet.findUniqueOrThrow({where:{id:'p'}})).units);
@@ -110,6 +110,7 @@ try {
       const units=JSON.parse(f.units), costs=fuelByDistance(units);
       return {id:f.id,name:f.name,status:f.status,idle:f.status==='idle',scheduled:f.status==='scheduled',
         origin:'3:1:1',target:'4:1:2',mission:'transport',launchIn:2,ticksRemaining:10,
+        canRecall:f.status!=='idle',recall:recallPreview(f,800,0),
         units,totalShips:Object.values(units).reduce((n,v)=>n+v,0),travel:{galaxia:6,setor:8,universo:10,costs,fuel:costs[4]},
         captured:{metalium:0,carbonum:0,plutonium:0}};
     })}));
@@ -123,6 +124,12 @@ try {
     await page.goto('http://localhost/fleets');
     await click('Lado a lado');
     await waitTotal('1.420');
+    for(const [label,expected] of [['↩ recuar',/tick #802 .*Sem reembolso/],['✖ cancelar',/Retorno imediato.*Reembolso de [\d.]+ Plutonium/]]){
+      let message='';
+      page.once('dialog',async dialog=>{message=dialog.message();await dialog.dismiss();});
+      await click(label);
+      assert.match(message,expected);
+    }
     const compact=await page.locator('.fleet-comparison').isVisible();
     if(compact){
       await click('« Mover naves »');

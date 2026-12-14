@@ -9,7 +9,7 @@ export async function refundDeparture(fleet: Fleet) {
   return prisma.$transaction(async tx => {
     const result = await tx.fleet.updateMany({
       where: { id: fleet.id, status: fleet.status, departTick: fleet.departTick, arriveTick: fleet.arriveTick },
-      data: { status: "idle", departTick: 0, arriveTick: 0, launchTick: 0,
+      data: { status: "idle", departTick: 0, arriveTick: 0, launchTick: 0, travelTicks: 0, fuelPaid: null,
         capMetalium: 0, capCarbonum: 0, capPlutonium: 0 },
     });
     if (!result.count) return null;

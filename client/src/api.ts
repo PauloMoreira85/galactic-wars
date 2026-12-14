@@ -462,6 +462,7 @@ export const api = {
         ticksRemaining: number;
         captured: Record<Resource, number>;
         canRecall: boolean;
+        recall?: { revision: string; ticks: number; returnTick: number; refund: number } | null;
         travel: { galaxia: number; setor: number; universo: number; fuel: number; costs: Record<0|2|4,number> };
       }[];
     }>("/game/fleets"),
@@ -478,8 +479,8 @@ export const api = {
   dispatchFleet: (id: string, body: { galaxy: number; system: number; slot: number; mission: "attack" | "transport"; ticks?: number; fake?: boolean; launchDelay?: number }) =>
     request<{ ok: true }>(`/game/fleets/${id}/dispatch`, { method: "POST", body: JSON.stringify(body) }),
 
-  recallFleet: (id: string) =>
-    request<{ ok: true }>(`/game/fleets/${id}/recall`, { method: "POST" }),
+  recallFleet: (id: string, revision?: string) =>
+    request<{ ok: true }>(`/game/fleets/${id}/recall`, { method: "POST", body: JSON.stringify({revision}) }),
 
   autoExile: () =>
     request<PlanetView>("/game/auto-exile", { method: "POST" }),

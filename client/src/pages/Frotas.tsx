@@ -290,15 +290,21 @@ export function Frotas({ view, onChanged, guide }: { view: PlanetView; onChanged
   })();
 
   function recallButton(f: typeof selectedFleet) {
-    return !f.idle && f.canRecall ? (
-      f.scheduled ? (
-        <button disabled={busy} className="btn-danger" style={{ padding: "2px 8px", fontSize: 11 }}
-          onClick={() => { if (window.confirm(`Cancelar o envio agendado da ${f.name} (${f.totalShips} naves) pra ${f.target}?\n\nO combustível é devolvido.`)) act(() => api.recallFleet(f.id)); }}>✖ cancelar</button>
-      ) : (
-        <button disabled={busy} className="btn-danger" style={{ padding: "2px 8px", fontSize: 11 }}
-          onClick={() => { if (window.confirm(`Recuar a ${f.name} (${f.totalShips} naves) que vai pra ${f.target}?\n\nA frota volta pra base.`)) act(() => api.recallFleet(f.id)); }}>↩ recuar</button>
-      )
-    ) : <span className="roid-count">—</span>;
+    if (f.idle || !f.canRecall) return <span className="roid-count">—</span>;
+    const preview = f.recall;
+    const question = f.scheduled ? "Cancelar o envio agendado da" : "Recuar a";
+    const detail = !preview ? "A frota volta para a base." : preview.ticks === 0
+      ? `Retorno imediato à base. Reembolso de ${fmt(preview.refund)} Plutonium.`
+      : `Chegada à base no tick #${preview.returnTick} (em ${preview.ticks} ${preview.ticks === 1 ? "tick" : "ticks"}). Sem reembolso de combustível.`;
+    return <button disabled={busy} className="btn-danger" style={{ padding: "2px 8px", fontSize: 11 }}
+      onClick={() => {
+        if (!window.confirm(`${question} ${f.name} (${fmt(f.totalShips)} naves) com destino a ${f.target}?\n\n${detail}`)) return;
+        act(async () => {
+          try { await api.recallFleet(f.id, preview?.revision); }
+          catch (err) { await load(); throw err; }
+          onChanged();
+        });
+      }}>{f.scheduled ? "✖ cancelar" : "↩ recuar"}</button>;
   }
 
   function summaryRow(label: string, value: (f: typeof selectedFleet) => React.ReactNode) {

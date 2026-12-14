@@ -9,10 +9,10 @@ import { RACES, isRaceKey, RACE_KEYS } from "../game/races.js";
 import { PLANET_SKINS, SKIN_KEYS, DEFAULT_SKIN, isSkinKey } from "../game/skins.js";
 import { startUpgrade, buildUnit, buildAgent, parseTech, cancelOrder, orderRefund } from "../game/fleet.js";
 import { AGENTS, AGENT_KEYS, AGENT_FULL_NAME, isAgentKey, parseAgents, stringifyAgents, isShielded, ceNeeded, spySuccessChance, ROIDS_POR_CE } from "../game/agents.js";
-import { createFleet, setFleetComposition, transferUnits, renameFleet, dispatchFleet, viewSystem, galaxyTraffic, viewedTraffic, type ShipCounts } from "../game/galaxy.js";
+import { recallPlayerFleet, recallPreview, createFleet, setFleetComposition, transferUnits, renameFleet, dispatchFleet, viewSystem, galaxyTraffic, viewedTraffic, type ShipCounts } from "../game/galaxy.js";
 import { galaxyId, galaxyDecompose, NUM_SETORES, NUM_PARALELOS } from "../game/geo.js";
 import { allocateRurSlot } from "../game/round.js";
-import { recallFleet, BATTLE_TICKS, simulateCombat, roidCapRate } from "../game/combat.js";
+import { BATTLE_TICKS, simulateCombat, roidCapRate } from "../game/combat.js";
 import { unitsOfRace, isUnitUnlocked, CLASS_LABEL, unitByName, shipImage, radarVisibleCount, isInvisibleShip, raceTable } from "../game/catalog.js";
 import { UNIT_TABLE } from "../game/unitTable.js";
 import { associadoView, becomeAssociado, changeName, changePlanetName, changeSkin, activateShield, deactivateShield } from "../game/associados.js";
@@ -430,6 +430,7 @@ gameRouter.get("/fleets", async (req: AuthedRequest, res) => {
     const myGalId = galaxyId(planet.galaxy, planet.system);
     const tecBase = travelTime(myGalId, myGalId, units, prop); // TEC da frota (penalidade 0)
     const costs = fuelByDistance(units);
+    const recall = recallPreview(f, tick, prop);
     return {
       id: f.id, name: f.name, mission: f.mission, status: f.status, idle: f.status === "idle",
       origin: `${f.originGalaxy}:${f.originSystem}:${f.originSlot}`,
@@ -445,7 +446,7 @@ gameRouter.get("/fleets", async (req: AuthedRequest, res) => {
       // Pode recuar enquanto está fora: indo, em combate OU guarnecendo/defendendo
       // (garrison). Agendada também dá pra cancelar (ainda nem partiu). Só não dá
       // quando já está voltando (returning) ou na base (idle).
-      canRecall: f.status === "outbound" || f.status === "engaged" || f.status === "garrison" || f.status === "scheduled",
+      canRecall: !!recall, recall,
       // Mantém as chaves antigas de TEC. Custos indexados pelo adicional de distância.
       travel: { galaxia: tecBase, setor: tecBase + 2, universo: tecBase + 4, costs,
         fuel: f.status === "idle" ? costs[0] : (f.fuelPaid ?? costs[4]) },
@@ -471,8 +472,7 @@ gameRouter.get("/traffic-at/:galaxy/:system", async (req: AuthedRequest, res) =>
 gameRouter.post("/fleets/:id/recall", async (req: AuthedRequest, res) => {
   const planet = await prisma.planet.findUnique({ where: { userId: req.userId! } });
   if (!planet) return res.status(404).json({ error: "Planeta nao encontrado" });
-  const state = await prisma.gameState.findUnique({ where: { id: 1 } });
-  try { await recallFleet(req.params.id, planet.id, state?.tickNumber ?? 0); }
+  try { await recallPlayerFleet(req.params.id, planet.id, req.body?.revision); }
   catch (e: any) { return res.status(400).json({ error: e.message ?? "Falha ao recuar" }); }
   res.json({ ok: true });
 });

@@ -1,9 +1,10 @@
+import type { Fleet } from "@prisma/client";
 import { prisma, TX_OPTS, withWrite } from "../db.js";
 import { pushToUser } from "./push.js";
-import { startEngagement, resolveSiege } from "./combat.js";
+import { startEngagement, resolveSiege, recallFleet } from "./combat.js";
 import { parseUnits, stringifyUnits, totalUnits, addUnits, type UnitMap } from "./unitmap.js";
 import { type Coords, galaxyId, galaxyWhere } from "./geo.js";
-import { fuelByDistance, galaxyPenalty, travelTime } from "./travel.js";
+import { baseFuel, fuelByDistance, galaxyPenalty, travelTime } from "./travel.js";
 import { refundDeparture } from "./fleetRefund.js";
 import { travelReductionTicks } from "./tech.js";
 import { radarVisibleCount } from "./catalog.js";
@@ -339,24 +340,56 @@ export async function launchScheduledFleets(tick: number) {
   }
 }
 
-// Frota volta pra base: vira IDLE mantendo as naves; espólio (roids) vai pro planeta.
-export async function returnFleetToBase(fleetId: string) {
-  const fleet = await prisma.fleet.findUnique({ where: { id: fleetId } });
-  if (!fleet) return;
-  if (fleet.capMetalium || fleet.capCarbonum || fleet.capPlutonium) {
-    await prisma.planet.update({
-      where: { id: fleet.ownerPlanetId },
-      data: {
-        roidMetalium: { increment: fleet.capMetalium },
-        roidCarbonum: { increment: fleet.capCarbonum },
-        roidPlutonium: { increment: fleet.capPlutonium },
-      },
-    });
-  }
-  await prisma.fleet.update({
-    where: { id: fleetId },
-    data: { status: "idle", capMetalium: 0, capCarbonum: 0, capPlutonium: 0, departTick: 0, arriveTick: 0 },
+export function recallPreview(f: Fleet, tick: number, prop: number) {
+  if (!["scheduled", "outbound", "engaged", "garrison"].includes(f.status)) return null;
+  const scheduled = f.status === "scheduled";
+  const enRoute = f.status === "outbound" && tick < f.arriveTick;
+  const immediate = scheduled || (enRoute && tick <= f.departTick);
+  const units = parseUnits(f.units);
+  const back = immediate ? 0 : enRoute ? tick - f.departTick :
+    f.travelTicks || travelTime(galaxyId(f.targetGalaxy, f.targetSystem), galaxyId(f.originGalaxy, f.originSystem), units, prop);
+  const refund = immediate ? (f.fuelPaid ?? baseFuel(units)) : 0;
+  const revision = [tick, f.status, f.departTick, f.arriveTick, f.targetGalaxy, f.targetSystem, f.targetSlot, refund, back].join(":");
+  return { revision, refund, returnTick: tick + back, ticks: back };
+}
+
+// Lê o tick dentro da mesma fila dos envios e do avanço da rodada.
+export async function recallPlayerFleet(fleetId: string, ownerPlanetId: string, revision?: string) {
+  return withWrite(async () => {
+    const fleet = await prisma.fleet.findUnique({ where: { id: fleetId } });
+    if (!fleet || fleet.ownerPlanetId !== ownerPlanetId) throw new Error("Frota não encontrada.");
+    const tick = await currentTick();
+    const owner = await prisma.planet.findUniqueOrThrow({ where: { id: ownerPlanetId }, select: { tech: true } });
+    const preview = recallPreview(fleet, tick, propLevelOf(owner.tech));
+    if (!preview) throw new Error(fleet.status === "idle" ? "A frota já está na base." : "A frota já está voltando.");
+    if (revision !== undefined && revision !== preview.revision) {
+      throw new Error("O tick ou a missão mudou. Confira a nova previsão e confirme novamente.");
+    }
+    await recallFleet(fleetId, ownerPlanetId, tick);
   });
+}
+
+// Baixa da viagem e crédito do espólio são uma só operação.
+export async function returnFleetToBase(fleetId: string, tick: number) {
+  await prisma.$transaction(async tx => {
+    const fleet = await tx.fleet.findUnique({ where: { id: fleetId } });
+    if (!fleet || fleet.status !== "returning" || fleet.arriveTick > tick) return;
+    await tx.fleet.update({
+      where: { id: fleetId },
+      data: { status: "idle", capMetalium: 0, capCarbonum: 0, capPlutonium: 0,
+        departTick: 0, arriveTick: 0, launchTick: 0, travelTicks: 0, fuelPaid: null },
+    });
+    if (fleet.capMetalium || fleet.capCarbonum || fleet.capPlutonium) {
+      await tx.planet.update({
+        where: { id: fleet.ownerPlanetId },
+        data: {
+          roidMetalium: { increment: fleet.capMetalium },
+          roidCarbonum: { increment: fleet.capCarbonum },
+          roidPlutonium: { increment: fleet.capPlutonium },
+        },
+      });
+    }
+  }, TX_OPTS);
 }
 
 async function scheduleReturn(fleetId: string, fleet: { ownerPlanetId: string; arriveTick: number; targetGalaxy: number; targetSystem: number; originGalaxy: number; originSystem: number; travelTicks?: number }, units: UnitMap) {
@@ -448,7 +481,7 @@ export async function processFleets(uptoTick: number) {
 
   for (const fleet of active) {
     if (fleet.status === "returning") {
-      if (fleet.arriveTick <= uptoTick) await returnFleetToBase(fleet.id);
+      if (fleet.arriveTick <= uptoTick) await returnFleetToBase(fleet.id, uptoTick);
       continue;
     }
     // Já engajada: o combate é resolvido por PLANETA no fim (não por frota).
