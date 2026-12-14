@@ -1,0 +1,46 @@
+.command-ui .content .war-office {
+  container: war / inline-size;
+  display:grid; gap:14px; grid-template-columns:minmax(0,1fr);
+  font:13px/1.45 system-ui,sans-serif; color:var(--deck-ink);
+  font-variant-numeric:tabular-nums; overflow-wrap:anywhere;
+}
+.war-office section { border:1px solid var(--deck-line); border-radius:9px; background:var(--deck-panel); }
+.war-office header,.war-office .war-planet,.war-office summary {
+  display:flex; gap:10px; align-items:center; flex-wrap:wrap; padding:11px 15px;
+}
+.war-office header { color:var(--deck-muted); }
+.war-office header strong { font-size:15px; color:var(--deck-ink); }
+.command-ui .content .war-office button {
+  background:var(--deck-bg); color:var(--deck-ink); border:1px solid var(--deck-line);
+  padding:6px 10px; min-height:32px; margin:0 0 0 auto; width:auto;
+  font:600 12px system-ui; text-transform:none; letter-spacing:normal; border-radius:6px;
+}
+.command-ui .content .war-office button:is(:hover,[aria-pressed=true]) { border-color:var(--deck-accent); color:var(--deck-accent); }
+.command-ui .war-office p { color:var(--deck-muted); margin:0; padding:7px 15px; font:inherit; }
+.command-ui .war-office p[role=alert],.war-office [data-kind=attack] > b { color:var(--danger); }
+.war-office [data-kind=defense] > b { color:var(--carbonum); }
+.war-office .war-planet,.war-office details[open] > summary { background:var(--deck-bg); }
+.war-office :is(.war-move,.war-force,.war-planet,summary) { border-top:1px solid var(--deck-line); }
+.war-office .war-move,.war-office .war-force,.war-office section > details > summary {
+  display:grid; align-items:center; gap:10px; padding:9px 15px;
+}
+.war-office .war-move { grid-template-columns:80px 100px 1fr auto; }
+.war-office .war-force { grid-template-columns:1fr 1.5fr 3fr; }
+.war-office .war-force > span:last-child { color:var(--deck-muted); }
+.war-office summary { cursor:pointer; color:var(--deck-muted); font-size:12px; list-style:none; }
+.war-office summary::-webkit-details-marker { display:none; }
+.war-office summary::before { content:"▸"; color:var(--deck-accent); }
+.war-office details[open] > summary::before { content:"▾"; }
+.war-office summary:hover,.war-office .war-coord { color:var(--deck-accent); }
+.war-office summary b { color:var(--deck-ink); }
+.war-office section > details > summary { grid-template-columns:10px 60px 2fr 1fr 1fr 1fr; font-size:13px; }
+@container war (max-width:640px) {
+  .war-office section > details > summary { grid-template-columns:10px auto 1fr auto; gap:6px; }
+  .war-office summary > span:nth-last-child(2) { grid-column:2/4; }
+  .war-office .war-move { grid-template-columns:auto 1fr auto; gap:5px 12px; }
+  .war-office .war-move > div { grid-row:2; grid-column:1/-1; }
+  .war-office .war-force { grid-template-columns:1fr 1.5fr; }
+  .war-office .war-force > span:last-child { grid-column:1/-1; }
+  .command-ui .content .war-office header button { margin:0; }
+  .war-office section { font-size:12px; }
+}

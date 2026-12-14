@@ -1,14 +1,15 @@
+import "./guerra.css";
 import "./economia.css";
 import "./diplomacia.css";
 import { useEffect, useState } from "react";
-import { api, REFRESH_MS, type GovView, type MgPlanet, type WarInfoPlanet, type WarMove } from "../api";
+import { api, REFRESH_MS, type GovView, type WarMove } from "../api";
 import { CoordLink } from "../components/CoordLink";
 import { PlanetTag } from "../components/PlanetTag";
 import { shipLabel } from "../shipClass";
 
 // "Caça ×10 · Hela ×5" a partir do mapa de naves.
 function fmtUnits(u: Record<string, number>): string {
-  const s = Object.entries(u).filter(([, c]) => c > 0).map(([n, c]) => `${shipLabel(n)} ×${c}`).join(" · ");
+  const s = Object.entries(u).filter(([, c]) => c > 0).map(([n, c]) => `${shipLabel(n)} ×${fmt(c)}`).join(" · ");
   return s || "—";
 }
 
@@ -434,124 +435,113 @@ export function CargoME() {
 // ⚔️ MINISTRO DA GUERRA (MG) — força militar de todos os planetas.
 // ===================================================================
 export function CargoMG() {
-  const { gov } = useGov();
-  const [mgFleets, setMgFleets] = useState<MgPlanet[]>([]);
-  const [error, setError] = useState("");
-  const isMG = gov?.iAmMG ?? false;
-  useEffect(() => {
-    if (!isMG) return; // só o MG vê a força militar (o CG só vê a Informação de Guerra acima)
-    let alive = true;
-    async function loadF() { try { const r = await api.mgFleets(); if (alive) setMgFleets(r.planets); } catch (e: any) { if (alive) setError(e.message ?? ""); } }
-    loadF(); const t = setInterval(loadF, REFRESH_MS); return () => { alive = false; clearInterval(t); };
-  }, [isMG]);
-  if (!gov) return LOADING;
-  // Aba única "Ministério da Guerra" (pedido do Lythorf: juntar tudo num lugar só).
-  // MG + CG veem a Informação de Guerra (ataques/defesas/produção/combates por planeta);
-  // só o MG vê a força militar completa (naves de cada planeta, inclusive invisíveis).
-  if (!gov.iAmMG && !gov.iAmCG) return <div className="panel"><div className="roid-count">Só o Ministro da Guerra ou o Comandante Geral veem este menu.</div></div>;
-  return (
-    <>
-    <InfoGuerra />
-    {gov.iAmMG && (
-    <div className="panel">
-      <h2>⚔️ Força militar do sistema</h2>
-      <div className="cost" style={{ marginBottom: 10 }}>Naves de cada planeta — na base (hangar) e em frotas. Inteligência interna: mostra até as naves invisíveis.</div>
-      {error && <div className="error" style={{ marginBottom: 8 }}>{error}</div>}
-      {mgFleets.length === 0 ? (
-        <div className="roid-count">Nenhum planeta no sistema.</div>
-      ) : mgFleets.map((p, i) => (
-        <div key={i} className="roid-row" style={{ display: "block" }}>
-          <div><b>{p.planet}</b> <span className="roid-count">({p.commander}) · <b style={{ color: "var(--accent)" }}>{p.race}</b> · <CoordLink c={p.coords} /></span></div>
-          <div className="roid-count fleet-base-row" style={{ marginTop: 2 }}>
-            🏠 Base ({p.baseTotal} naves): <span style={{ color: "var(--text)" }}>{fmtUnits(p.base)}</span>
-          </div>
-          {p.fleets.length === 0 ? (
-            <div className="roid-count">Sem frotas montadas.</div>
-          ) : p.fleets.map((f, j) => (
-            <div key={j} className="roid-count" style={{ marginTop: 2 }}>
-              🚀 {f.name} <span style={{ opacity: 0.85 }}>[{f.status === "idle" ? "na base" : (() => { const est = fleetEstado(f.mission, f.status); return <><b style={{ color: est.color }}>{est.label}</b> → <CoordLink c={f.target} />{f.status === "engaged" ? "" : f.ticks > 0 ? <> · <b style={{ color: "var(--accent)" }}>TEC {f.ticks}t</b></> : ""}</>; })()}]</span> ({f.total}): <span style={{ color: "var(--text)" }}>{fmtUnits(f.units)}</span>
-            </div>
-          ))}
-        </div>
-      ))}
-    </div>
-    )}
-    </>
-  );
+  const { gov, error, reload, setError } = useGov();
+  if (!gov) return error ? <div role="alert">{error} <button onClick={() => { setError(""); reload(); }}>Tentar novamente</button></div> : LOADING;
+  if (!gov.iAmMG && !gov.iAmCG) return <p>Acesso reservado ao Ministro da Guerra e ao Comandante Geral.</p>;
+  return <div className="war-office">
+    <InfoGuerra key={gov.iAmMG ? "mg" : "cg"} minister={gov.iAmMG}/>
+    {gov.iAmMG && <SystemForces />}
+  </div>;
 }
 
-// ===================================================================
-// 🗺️ INFORMAÇÃO DE GUERRA (MG + CG) — ataques e defesas por planeta, por TEC.
-// ===================================================================
-function WarRow({ m, kind }: { m: WarMove; kind: "atk" | "def" }) {
-  return (
-    <div className="roid-count" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "baseline", marginTop: 2 }}>
-      <span style={{ minWidth: 54, fontFamily: "var(--mono)", color: m.engaged ? "var(--danger)" : "var(--accent)" }}>
-        {m.engaged ? "em combate" : `TEC ${m.tec}t`}
-      </span>
-      <span style={{ color: kind === "atk" ? "var(--danger)" : "var(--carbonum)" }}>{kind === "atk" ? "⚔️" : "🛡️"}</span>
-      <span><PlanetTag planet={m.fromPlanet} commander={m.fromCommander} /> <span style={{ opacity: 0.7 }}>(<CoordLink c={m.from} />)</span></span>
-      {m.ships != null && <span style={{ opacity: 0.8 }}>· {fmt(m.ships)} nave(s)</span>}
-    </div>
-  );
-}
-
-export function InfoGuerra() {
-  const { gov } = useGov();
-  const [planets, setPlanets] = useState<WarInfoPlanet[]>([]);
-  const [canSeeShips, setCanSeeShips] = useState(false);
-  const [error, setError] = useState("");
+function useWarReport<T>(request: () => Promise<T>) {
+  const [data, setData] = useState<T | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
     let alive = true;
-    async function load() { try { const r = await api.warInfo(); if (alive) { setPlanets(r.planets); setCanSeeShips(r.canSeeShips); setError(""); } } catch (e: any) { if (alive) setError(e.message ?? ""); } }
-    load(); const t = setInterval(load, REFRESH_MS); return () => { alive = false; clearInterval(t); };
-  }, []);
-  if (!gov) return LOADING;
-  if (!gov.iAmMG && !gov.iAmCG) return <div className="panel"><div className="roid-count">Só o Ministro da Guerra ou o Comandante Geral veem a Informação de Guerra.</div></div>;
-  // Mostra o planeta se tem movimento, produção de naves (MG) ou combate recente (MG).
-  const comInfo = planets.filter((p) => p.attacks.length > 0 || p.defenses.length > 0 || (p.production?.length ?? 0) > 0 || (p.combats?.length ?? 0) > 0);
-  return (
-    <div className="panel">
-      <h2>🗺️ Informação de Guerra</h2>
-      <div className="cost" style={{ marginBottom: 10 }}>
-        Por planeta do sistema: os <b style={{ color: "var(--danger)" }}>⚔️ ataques</b> chegando (ordem de TEC) e, embaixo, as <b style={{ color: "var(--carbonum)" }}>🛡️ defesas</b> (reforços) — também por TEC.
-        {canSeeShips
-          ? <> O MG também vê a <b>🏭 produção de naves</b> e os <b>⚔️ combates recentes</b> de cada planeta.</>
-          : <> <span className="roid-count">A <b>força (nº de naves)</b>, a <b>produção</b> e os <b>combates</b> são inteligência do <b>Ministro da Guerra</b> — como CG você vê os movimentos e o TEC, mas não a quantidade.</span></>}
-      </div>
-      {error && <div className="error" style={{ marginBottom: 8 }}>{error}</div>}
-      {comInfo.length === 0 ? (
-        <div className="roid-count">Nenhum movimento, produção ou combate no sistema agora. ✌️</div>
-      ) : comInfo.map((p) => (
-        <div key={p.coords} className="roid-row" style={{ display: "block", borderTop: "1px solid var(--border)", paddingTop: 8 }}>
-          <div style={{ marginBottom: 2 }}><b>{p.planet}</b> <span className="roid-count">({p.commander}) · <CoordLink c={p.coords} /></span></div>
-          {(p.attacks.length > 0 || p.defenses.length > 0) && (
-            <>
-              {p.attacks.length > 0 ? p.attacks.map((m, i) => <WarRow key={`a${i}`} m={m} kind="atk" />)
-                : <div className="roid-count" style={{ opacity: 0.6 }}>⚔️ sem ataques</div>}
-              {p.defenses.map((m, i) => <WarRow key={`d${i}`} m={m} kind="def" />)}
-            </>
-          )}
-          {/* Produção de naves (só MG) */}
-          {(p.production?.length ?? 0) > 0 && (
-            <div className="roid-count" style={{ marginTop: 3 }}>
-              🏭 <b>Produção:</b> {p.production.map((pr, i) => (
-                <span key={i}>{i > 0 ? " · " : " "}{fmt(pr.quantity)}× {pr.ship} <span style={{ color: "var(--accent)" }}>({pr.ticks}t)</span></span>
-              ))}
-            </div>
-          )}
-          {/* Combates recentes (só MG) */}
-          {(p.combats?.length ?? 0) > 0 && (
-            <div className="roid-count" style={{ marginTop: 3 }}>
-              ⚔️ <b>Combates:</b> {p.combats.map((c, i) => (
-                <span key={i}>{i > 0 ? " · " : " "}tick #{c.tick} vs <b>{c.attacker}</b> (<CoordLink c={c.attackerCoords} />){c.winner === "attack" ? " 🔴" : c.winner === "defense" || c.winner === "ally-defense" ? " 🟢" : ""}</span>
-              ))}
-            </div>
-          )}
-        </div>
-      ))}
-    </div>
-  );
+    let timer: ReturnType<typeof setTimeout>;
+    async function load() {
+      try {
+        const report = await request();
+        if (alive) { setData(report); setFailed(false); }
+      } catch {
+        if (alive) setFailed(true);
+      }
+      if (alive) timer = setTimeout(load, REFRESH_MS);
+    }
+    load();
+    return () => { alive = false; clearTimeout(timer); };
+  }, [request, retry]);
+  const notice = failed ? <p role="alert">
+    {data ? "Dados desatualizados." : "Não foi possível carregar os dados."}
+    <button onClick={() => setRetry(n => n + 1)}>Tentar novamente</button>
+  </p> : !data && <p role="status">Carregando…</p>;
+  return { data, notice };
+}
+
+function SystemForces() {
+  const {data, notice} = useWarReport(api.mgFleets);
+  return <section>
+    <header><strong>Força militar do sistema</strong><span>Inclui naves invisíveis</span></header>
+    {notice}
+    {data?.planets.length === 0 && <p>Nenhum planeta no sistema.</p>}
+    {data?.planets.map(p => <details key={p.coords}>
+      <summary>
+        <span className="war-coord">{p.coords}</span>
+        <PlanetTag planet={p.planet} commander={p.commander} bold />
+        <span>{p.race}</span>
+        <span>Base <b>{fmt(p.baseTotal)}</b></span>
+        <span>Em frotas <b>{fmt(p.fleets.reduce((sum,f) => sum + f.total, 0))}</b></span>
+      </summary>
+      <div className="war-force"><b>Base</b><CoordLink c={p.coords}/><span>{fmtUnits(p.base)}</span></div>
+      {!p.fleets.length && <p>Sem frotas montadas.</p>}
+      {p.fleets.map((f,i) => {
+        const state = fleetEstado(f.mission, f.status);
+        return <div className="war-force" key={i}>
+          <b>{f.name} · {fmt(f.total)}</b>
+          <span>{f.status === "idle" ? "Na base" : <>
+            <span style={{color: state.color}}>{state.label}</span> · <CoordLink c={f.target}/>
+            {f.status !== "engaged" && f.ticks > 0 && " · TEC " + f.ticks + "t"}
+          </>}</span>
+          <span>{fmtUnits(f.units)}</span>
+        </div>;
+      })}
+    </details>)}
+  </section>;
+}
+
+function WarRow({move, attack, showShips}: {move: WarMove; attack: boolean; showShips: boolean}) {
+  return <div className="war-move" data-kind={attack ? "attack" : "defense"}>
+    <b>{attack ? "Ataque" : "Defesa"}</b>
+    <span>{move.engaged ? "Em combate" : move.status === "garrison" ? "Em posição" : "TEC " + move.tec + "t"}</span>
+    <div><CoordLink c={move.from}/> <PlanetTag planet={move.fromPlanet} commander={move.fromCommander}/></div>
+    {showShips && move.ships != null && <span>{fmt(move.ships)} {move.ships === 1 ? "nave" : "naves"}</span>}
+  </div>;
+}
+
+function InfoGuerra({minister}: {minister: boolean}) {
+  const {data, notice} = useWarReport(api.warInfo);
+  const [onlyAttacked, setOnlyAttacked] = useState(false);
+  const intel = minister && !!data?.canSeeShips;
+  const planets = data?.planets ?? [];
+  const attacks = planets.reduce((n,p) => n + p.attacks.length, 0);
+  const defenses = planets.reduce((n,p) => n + p.defenses.length, 0);
+  const visible = planets.filter(p => p.attacks.length || (!onlyAttacked &&
+    (p.defenses.length || (intel && (p.production.length || p.combats.length)))));
+  return <section>
+    <header>
+      <strong>Informação de guerra</strong>
+      {data && <span>{attacks} {attacks === 1 ? "ataque" : "ataques"} · {defenses} {defenses === 1 ? "defesa" : "defesas"}</span>}
+      <button aria-pressed={onlyAttacked} onClick={() => setOnlyAttacked(!onlyAttacked)}>Só planetas sob ataque</button>
+    </header>
+    {!minister && <p>Como Comandante Geral, você vê os movimentos e o TEC. As quantidades são exclusivas do Ministro da Guerra.</p>}
+    {notice}
+    {data && !visible.length && <p>{onlyAttacked ? "Nenhum planeta sob ataque." : "Nenhuma atividade para exibir."}</p>}
+    {visible.map(p => <article key={p.coords}>
+      <div className="war-planet"><CoordLink c={p.coords}/> <PlanetTag planet={p.planet} commander={p.commander} bold/></div>
+      {p.attacks.map((m,i) => <WarRow key={"a"+i} move={m} attack showShips={intel}/>)}
+      {p.defenses.map((m,i) => <WarRow key={"d"+i} move={m} attack={false} showShips={intel}/>)}
+      {intel && p.production.length + p.combats.length > 0 && <details>
+        <summary>{[p.production.length && "Produção (" + p.production.length + ")", p.combats.length && "Combates recentes (" + p.combats.length + ")"].filter(Boolean).join(" · ")}</summary>
+        {p.production.map((pr,i) => <p key={i}>{fmt(pr.quantity)} × {pr.ship} · {pr.ticks}t</p>)}
+        {p.combats.map((c,i) => <p key={i}>Tick #{c.tick} · {c.attacker} <CoordLink c={c.attackerCoords}/> · {
+          c.winner === "ally-defense" ? "Defesa de aliado" : c.winner === "attack" ? "Vitória do ataque" :
+          c.winner === "defense" ? "Vitória da defesa" : "Rodada de combate"
+        }</p>)}
+      </details>}
+    </article>)}
+  </section>;
 }
 
 // ===================================================================
