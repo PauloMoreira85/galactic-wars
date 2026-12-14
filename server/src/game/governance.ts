@@ -1,5 +1,6 @@
 import { prisma } from "../db.js";
 import { ROID_PRODUCTION_PER_TICK } from "./constants.js";
+import { taxRates } from "./economy.js";
 import { addNews } from "./news.js";
 import { addMorale } from "./morale.js";
 import { galaxyId, galaxyWhere, galaxyDecompose } from "./geo.js";
@@ -260,15 +261,7 @@ export async function setGalaxyFlag(cgPlanetId: string, dataUrl: string) {
   await prisma.galaxyState.update({ where: { galaxy: g }, data: { flag: dataUrl } });
 }
 
-// Resolve a aliquota efetiva de um recurso: usa a aliquota propria se >= 0,
-// senao cai no taxRate unico (legado). Usado pelo motor de imposto.
-function effTax(st: { taxRate: number; taxMetalium: number; taxCarbonum: number; taxPlutonium: number }, res: "m" | "c" | "p"): number {
-  const own = res === "m" ? st.taxMetalium : res === "c" ? st.taxCarbonum : st.taxPlutonium;
-  return own >= 0 ? own : st.taxRate;
-}
-
-// ME define o imposto ÚNICO (%): mesma aliquota pros 3 recursos. Zera as aliquotas
-// por recurso (-1 = herdar o taxRate), voltando ao modo simples.
+// Imposto único. As alíquotas específicas passam a herdar a taxa do sistema.
 export async function setTax(mePlanetId: string, rate: number) {
   const g = await planetGalaxy(mePlanetId);
   if (g == null) throw new Error("Planeta nao encontrado");
@@ -399,37 +392,7 @@ export async function donate(mePlanetId: string, toPlanetId: string, amounts: { 
   await addNews(toPlanetId, tick, `💰 Recebeu doação do Ministro da Economia: ${m} M · ${c} C · ${p} P`);
 }
 
-// Aplica o imposto: desvia taxRate% da produção de cada planeta pro fundo da galáxia.
-// Chamado pelo motor de tick (n = nº de ticks processados).
-export async function processTax(n: number) {
-  if (n <= 0) return;
-  // Galáxias com imposto: taxRate único > 0 OU qualquer aliquota por recurso > 0.
-  const states = await prisma.galaxyState.findMany({
-    where: { OR: [{ taxRate: { gt: 0 } }, { taxMetalium: { gt: 0 } }, { taxCarbonum: { gt: 0 } }, { taxPlutonium: { gt: 0 } }] },
-  });
-  for (const st of states) {
-    const rm = effTax(st, "m"), rc = effTax(st, "c"), rp = effTax(st, "p");
-    if (rm + rc + rp <= 0) continue;
-    const planets = await prisma.planet.findMany({ where: galaxyWhere(st.galaxy) });
-    let fm = 0, fc = 0, fp = 0;
-    for (const pl of planets) {
-      const prodM = Math.floor(pl.roidMetalium * ROID_PRODUCTION_PER_TICK * pl.prodMul / 100) * n;
-      const prodC = Math.floor(pl.roidCarbonum * ROID_PRODUCTION_PER_TICK * pl.prodMul / 100) * n;
-      const prodP = Math.floor(pl.roidPlutonium * ROID_PRODUCTION_PER_TICK * pl.prodMul / 100) * n;
-      const tm = Math.min(pl.metalium, Math.floor(prodM * rm / 100));
-      const tc = Math.min(pl.carbonum, Math.floor(prodC * rc / 100));
-      const tp = Math.min(pl.plutonium, Math.floor(prodP * rp / 100));
-      if (tm + tc + tp <= 0) continue;
-      await prisma.planet.update({ where: { id: pl.id }, data: { metalium: { decrement: tm }, carbonum: { decrement: tc }, plutonium: { decrement: tp } } });
-      fm += tm; fc += tc; fp += tp;
-    }
-    if (fm + fc + fp > 0) {
-      await prisma.galaxyState.update({ where: { galaxy: st.galaxy }, data: { fundMetalium: { increment: fm }, fundCarbonum: { increment: fc }, fundPlutonium: { increment: fp } } });
-    }
-  }
-}
-
-// Visão do governo da galáxia para um jogador.
+// Visão do governo do sistema para um jogador.
 export async function govView(planetId: string) {
   const g = await planetGalaxy(planetId);
   if (g == null) return null;
@@ -474,7 +437,7 @@ export async function govView(planetId: string) {
     md: nameOf(st.mdPlanetId), mdId: st.mdPlanetId,
     taxRate: st.taxRate,
     // Aliquotas efetivas por recurso (resolvem -1 pro taxRate legado) + flag do modo.
-    taxPerResource: { metalium: effTax(st, "m"), carbonum: effTax(st, "c"), plutonium: effTax(st, "p") },
+    taxPerResource: taxRates(st),
     taxMode: (st.taxMetalium >= 0 || st.taxCarbonum >= 0 || st.taxPlutonium >= 0) ? "perResource" as const : "single" as const,
     marketFee: st.marketFee,
     marketLocked: st.marketLocked,

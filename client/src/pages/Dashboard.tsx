@@ -503,7 +503,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
     if (!view) return;
     const lFrom = RES_META.find((r) => r.key === fgFrom)?.label ?? fgFrom;
     const lTo = RES_META.find((r) => r.key === fgTo)?.label ?? fgTo;
-    const recebe = Math.floor(fgAmt * (1 - view.galaxyFund.marketFee / 100));
+    const recebe = Math.floor(fgAmt * (100 - view.galaxyFund.marketFee) / 100);
     if (!IS_RUR && !window.confirm(`Trocar com o FUNDO do sistema (taxa ${view.galaxyFund.marketFee}%):\n\nVocê DÁ ${fmt(fgAmt)} de ${lFrom}\nVocê RECEBE ${fmt(recebe)} de ${lTo}\n\nConfirmar a troca?`)) return;
     setFgBusy(true);
     try { setView(await api.marketFundTrade(fgFrom, fgTo, fgAmt)); setFgAmt(0); }
@@ -1143,9 +1143,10 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                   <header><SymbolIcon name={"resources/"+key}/><h3>{label}</h3>
                     <span>{fmt(planet.roids[key])} roids</span>
                   </header>
-                  <div className="mine-rate">+{fmt(planet.productionPerTick[key])} <small>por tick</small></div>
+                  <div className="mine-rate">+{fmt(planet.productionPerTick[key])} <small>líquido por tick</small></div>
                   <dl>
                     <div><dt>Em estoque</dt><dd>{fmt(balance)}</dd></div>
+                    <div><dt>Imposto por tick</dt><dd>{fmt(planet.productionTax[key])}</dd></div>
                     <div><dt>Próximo roid</dt><dd>{fmt(roidCost(key))}</dd></div>
                   </dl>
                   {balance>=30000000 ? <small role="status">Estoque cheio. A produção excedente será perdida.</small> :
@@ -1167,7 +1168,8 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
             {error && <div role="alert" className="error">{error}</div>}
             <details className="mine-help">
               <summary>Como funciona a mineração?</summary>
-              <p>Cada roid produz 250 unidades por tick antes dos bônus. Você paga com o próprio recurso e cada novo roid desse tipo custa mais 1.000 unidades. O estoque máximo é de 30 milhões por recurso. O excedente é perdido.</p>
+              <p>Cada roid produz 250 unidades por tick. A moral ajusta a produção dos roids e os bônus de mineração. O imposto vai para o fundo e o restante entra no estoque, até 30 milhões por recurso. Durante as férias, produção e imposto ficam suspensos.</p>
+              <p>Você paga com o próprio recurso. Cada novo roid desse tipo custa mais 1.000 unidades.</p>
             </details>
             <h2>Trocas e doações</h2>
             {(["fund","market"] as const).map(channel=>{
@@ -1177,15 +1179,14 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
               const amount=fund?fgAmt:mktAmt;
               const fee=fund?view.galaxyFund.marketFee:25;
               const locked=fund && view.galaxyFund.marketLocked;
-              const rate=1-fee/100;
-              const received=Math.floor(amount*rate);
+              const percent=100-fee;
+              const received=Math.floor(amount*percent/100);
               const balance=planet.resources[from];
               const room=Math.max(0,30_000_000-planet.resources[to]);
               const available=fund ? Math.min(room,view.galaxyFund[to]) : room;
-              const best=Math.min(available,Math.floor(balance*rate));
+              const best=Math.min(available,Math.floor(balance*percent/100));
               // Menor custo que atinge o maior recebimento possível, com o mesmo arredondamento do servidor.
-              let maximum=Math.floor(best/rate);
-              if (Math.floor(maximum*rate)<best) maximum++;
+              const maximum=Math.ceil(best*100/percent);
               const fromLabel=RES_META.find(r=>r.key===from)!.label;
               const toLabel=RES_META.find(r=>r.key===to)!.label;
               const trading=fgBusy || mktBusy;

@@ -2,7 +2,8 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma, TX_OPTS, withWrite } from "../db.js";
 import { requireAuth, requireAdmin, type AuthedRequest } from "../auth.js";
-import { RESOURCES, ROID_PRODUCTION_PER_TICK, nextRoidCost, nextFleetSlotCost, MARKET_FEE, RESOURCE_CAP, NEWBIE_PROTECTION_TICKS, ATTACK_RANGE_MIN_PCT, STARTING, isProtected, RUR_PREFILL, RUR_START_RESOURCES } from "../game/constants.js";
+import { RESOURCES, nextRoidCost, nextFleetSlotCost, MARKET_FEE, NEWBIE_PROTECTION_TICKS, ATTACK_RANGE_MIN_PCT, STARTING, isProtected, RUR_PREFILL, RUR_START_RESOURCES } from "../game/constants.js";
+import { production, tradeResources } from "../game/economy.js";
 import { buildRoid, totalRoids } from "../game/roids.js";
 import { RACES, isRaceKey, RACE_KEYS } from "../game/races.js";
 import { PLANET_SKINS, SKIN_KEYS, DEFAULT_SKIN, isSkinKey } from "../game/skins.js";
@@ -35,7 +36,7 @@ import { SABOTAGES, availableSabotages, executeSabotage, cancelSabotage, sabotag
 import { parseUnits, totalUnits } from "../game/unitmap.js";
 import {
   TECHS, TECH_BY_KEY, levelOf, upgradeCost, upgradeTicks, reqsMet, espionageLevel,
-  miningBonus, travelReductionTicks, prefillTechPenultimate,
+  travelReductionTicks, prefillTechPenultimate,
 } from "../game/tech.js";
 import { config } from "../config.js";
 import { nextScheduledStart } from "../game/tick.js";
@@ -119,7 +120,7 @@ async function planetView(userId: string) {
   const levels = parseTech(planet.tech);
   const hangar = parseUnits(planet.units);
   const propLevel = travelReductionTicks(levels); // redução de viagem (ticks)
-  const bonus = miningBonus(levels);               // bônus FLAT de produção por recurso
+
 
   const orders = await prisma.buildOrder.findMany({ where: { planetId: planet.id }, orderBy: { completeTick: "asc" } });
   const myFleets = await prisma.fleet.findMany({ where: { ownerPlanetId: planet.id } });
@@ -145,6 +146,7 @@ async function planetView(userId: string) {
   for (const p of allP) { if (fullScore(p) > score) rank++; }
   const onlineCount = await prisma.user.count({ where: { lastSeen: { gt: new Date(Date.now() - 5 * 60 * 1000) } } });
   const gstate = await prisma.galaxyState.findUnique({ where: { galaxy: galaxyId(planet.galaxy, planet.system) } });
+  const income = production(planet,gstate);
   const cargo = gstate?.cgPlanetId === planet.id ? "Comandante de Galáxia"
     : gstate?.mePlanetId === planet.id ? "Ministro da Economia"
     : gstate?.mgPlanetId === planet.id ? "Ministro de Guerra"
@@ -244,11 +246,8 @@ async function planetView(userId: string) {
       skin: isSkinKey(planet.skin) ? planet.skin : DEFAULT_SKIN,
       resources: { metalium: planet.metalium, carbonum: planet.carbonum, plutonium: planet.plutonium },
       roids,
-      productionPerTick: {
-        metalium: roids.metalium * ROID_PRODUCTION_PER_TICK + bonus.metalium,
-        carbonum: roids.carbonum * ROID_PRODUCTION_PER_TICK + bonus.carbonum,
-        plutonium: roids.plutonium * ROID_PRODUCTION_PER_TICK + bonus.plutonium,
-      },
+      productionPerTick: income.net,
+      productionTax: income.tax,
       // Custo do próximo roid de CADA recurso, pago no PRÓPRIO recurso (canon original):
       // roid de Metalium custa Metalium, de Carbonum custa Carbonum, de Plutonium custa Plutonium.
       nextRoidCost: {
@@ -256,7 +255,7 @@ async function planetView(userId: string) {
         carbonum: nextRoidCost("carbonum", planet.roidCarbonum).carbonum,
         plutonium: nextRoidCost("plutonium", planet.roidPlutonium).plutonium,
       },
-      miningBonus: bonus, travelReduction: propLevel,
+      miningBonus: income.bonus, travelReduction: propLevel,
       score, rank, cargo,
       fleetSlots: planet.fleetSlots, fleetsActive: myFleets.length,
       nextFleetSlotCost: nextFleetSlotCost(planet.fleetSlots),
@@ -1602,68 +1601,22 @@ gameRouter.get("/ranking/alliances", async (_req, res) => {
   res.json({ ranking });
 });
 
-const FUND_FIELD = { metalium: "fundMetalium", carbonum: "fundCarbonum", plutonium: "fundPlutonium" } as const;
 const marketSchema = z.object({
   from: z.enum(["metalium", "carbonum", "plutonium"]),
   to: z.enum(["metalium", "carbonum", "plutonium"]),
   amount: z.number().int().min(1),
 });
-
-// Mercado Negro: troca um recurso por outro com taxa FIXA (recebe 1 - MARKET_FEE).
-// Sempre disponível — o recurso trocado é consumido (não passa pelo fundo).
-gameRouter.post("/market/trade", async (req: AuthedRequest, res) => {
-  const parsed = marketSchema.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: "Pedido invalido" });
-  const { from, to, amount } = parsed.data;
-  if (from === to) return res.status(400).json({ error: "Escolha recursos diferentes" });
-  try {
-    await prisma.$transaction(async (tx) => {
-      const planet = await tx.planet.findUnique({ where: { userId: req.userId! } });
-      if (!planet) throw new Error("Planeta nao encontrado");
-      if ((planet as any)[from] < amount) throw new Error("Recurso insuficiente para a troca");
-      const received = Math.floor(amount * (1 - MARKET_FEE));
-      await tx.planet.update({ where: { id: planet.id }, data: {
-        [from]: { decrement: amount },
-        [to]: Math.min(RESOURCE_CAP, (planet as any)[to] + received),
-      } as any });
-    }, TX_OPTS);
-  } catch (e: any) { return res.status(400).json({ error: e.message ?? "Falha na troca" }); }
-  res.json(await planetView(req.userId!));
-});
-
-// Mercado da Galáxia: troca COM o fundo. O recurso que você dá ENTRA no fundo; o
-// que recebe SAI do fundo (menos a taxa do ME, que fica de lucro pro fundo). Só dá
-// pra trocar se o fundo tiver o recurso de destino.
-gameRouter.post("/market/fund-trade", async (req: AuthedRequest, res) => {
-  const parsed = marketSchema.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: "Pedido invalido" });
-  const { from, to, amount } = parsed.data;
-  if (from === to) return res.status(400).json({ error: "Escolha recursos diferentes" });
-  try {
-    await prisma.$transaction(async (tx) => {
-      const planet = await tx.planet.findUnique({ where: { userId: req.userId! } });
-      if (!planet) throw new Error("Planeta nao encontrado");
-      if ((planet as any)[from] < amount) throw new Error("Recurso insuficiente para a troca");
-      const galId = galaxyId(planet.galaxy, planet.system);
-      const gst = await tx.galaxyState.findUnique({ where: { galaxy: galId } });
-      if (gst?.marketLocked) throw new Error("O Ministro da Economia trancou o mercado da galáxia. Use o Mercado Negro.");
-      const feePct = gst?.marketFee ?? MARKET_FEE * 100;
-      const received = Math.floor(amount * (1 - feePct / 100));
-      const fundHas = gst ? (gst as any)[FUND_FIELD[to]] : 0;
-      if (received <= 0) throw new Error("Quantidade muito baixa para a taxa atual");
-      if (fundHas < received) throw new Error(`O fundo da galáxia não tem ${to} suficiente (tem ${fundHas}). As trocas saem do fundo — peça ao Ministro da Economia pra abastecê-lo (imposto).`);
-      await tx.planet.update({ where: { id: planet.id }, data: {
-        [from]: { decrement: amount },
-        [to]: Math.min(RESOURCE_CAP, (planet as any)[to] + received),
-      } as any });
-      await tx.galaxyState.update({ where: { galaxy: galId }, data: {
-        [FUND_FIELD[from]]: { increment: amount },
-        [FUND_FIELD[to]]: { decrement: received },
-      } as any });
-    }, TX_OPTS);
-  } catch (e: any) { return res.status(400).json({ error: e.message ?? "Falha na troca" }); }
-  res.json(await planetView(req.userId!));
-});
+for (const [path, useFund] of [["/market/trade",false],["/market/fund-trade",true]] as const) {
+  gameRouter.post(path, async (req: AuthedRequest, res) => {
+    const parsed = marketSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: "Pedido inválido" });
+    const {from,to,amount} = parsed.data;
+    try {
+      await tradeResources(req.userId!,from,to,amount,useFund);
+    } catch (e: any) { return res.status(400).json({ error: e.message ?? "Falha na troca" }); }
+    res.json(await planetView(req.userId!));
+  });
+}
 
 // ===== Minha Conta (perfil editável) =====
 const MAX_AVATAR_BYTES = 80000; // ~80KB (data URL base64)

@@ -1,13 +1,11 @@
 import { prisma, withWrite } from "../db.js";
 import { config } from "../config.js";
-import { ROID_PRODUCTION_PER_TICK, RESOURCE_CAP } from "./constants.js";
-import { processBuildOrders, parseTech } from "./fleet.js";
-import { miningBonus } from "./tech.js";
+import { processBuildOrders } from "./fleet.js";
 import { processFleets, launchScheduledFleets } from "./galaxy.js";
-import { processTax } from "./governance.js";
+import { processProduction } from "./economy.js";
 import { processEffects, resolveSabotages } from "./sabotage.js";
 import { addNews } from "./news.js";
-import { moraleMult, decayAndClampMorale, MORALE_DECAY_EVERY } from "./morale.js";
+import { decayAndClampMorale, MORALE_DECAY_EVERY } from "./morale.js";
 import { softResetRound } from "./round.js";
 import { runBotsTick, runBotCombat } from "./bots.js";
 import { finalizePendingDeletes } from "./deleteplanet.js";
@@ -90,39 +88,13 @@ async function ensureGameState() {
   return prisma.gameState.findUnique({ where: { id: 1 } });
 }
 
-// Processa `n` ticks de uma vez. Produção por recurso = roids×PROD + bônus FLAT
-// das construções de mineração. Produção é linear, então multiplicamos por n.
-async function processTicks(n: number) {
-  if (n <= 0) return;
-  const planets = await prisma.planet.findMany();
-  // Uma ÚNICA transação com todos os updates: o motor pega o lock de escrita 1x
-  // (não 1x por planeta). Isso reduz drasticamente a disputa pelo lock com as
-  // ações do jogador (build/pesquisa), que antes esperavam até o busy_timeout (5s).
-  const updates = planets.filter((p) => !p.onVacation).map((p) => {
-    // Planeta de férias fica CONGELADO: não produz recursos nem minera.
-    const b = miningBonus(parseTech(p.tech));
-    const mm = moraleMult(p.morale); // produção × moral (0.7–1.3)
-    return prisma.planet.update({
-      where: { id: p.id },
-      data: {
-        metalium: Math.min(RESOURCE_CAP, p.metalium + Math.floor((p.roidMetalium * ROID_PRODUCTION_PER_TICK + b.metalium) * mm) * n),
-        carbonum: Math.min(RESOURCE_CAP, p.carbonum + Math.floor((p.roidCarbonum * ROID_PRODUCTION_PER_TICK + b.carbonum) * mm) * n),
-        plutonium: Math.min(RESOURCE_CAP, p.plutonium + Math.floor((p.roidPlutonium * ROID_PRODUCTION_PER_TICK + b.plutonium) * mm) * n),
-      },
-    });
-  });
-  if (updates.length) await prisma.$transaction(updates);
-}
-
-// Aplica os ticks de `fromTick` até `toTick` (produção em lote + combate 1 a 1).
+// Produção e impostos são contabilizados juntos antes dos efeitos e combates.
 async function applyTicks(fromTick: number, toTick: number) {
   const due = toTick - fromTick;
   if (due <= 0) return;
   // Timing por fase: se algo passar de 1s, loga pra acharmos o gargalo.
   const t0 = Date.now();
-  await processTicks(due);
-  const t1 = Date.now();
-  await processTax(due);
+  await processProduction(due);
   const t2 = Date.now();
   await processEffects(due, toTick);
   const t3 = Date.now();
@@ -147,7 +119,7 @@ async function applyTicks(fromTick: number, toTick: number) {
   await notifyProtectionEnd(fromTick, toTick); // push "proteção acabou" (1x, best-effort)
   const t5 = Date.now();
   if (t5 - t0 >= 1000) {
-    console.log(`[tick-perf] total=${t5 - t0}ms prod=${t1 - t0} tax=${t2 - t1} effects=${t3 - t2} build=${t4 - t3} fleets=${t5 - t4} (due=${due})`);
+    console.log(`[tick-perf] total=${t5 - t0}ms economy=${t2 - t0} effects=${t3 - t2} build=${t4 - t3} fleets=${t5 - t4} (due=${due})`);
   }
 }
 
