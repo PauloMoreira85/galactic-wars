@@ -1,0 +1,56 @@
+.combat-planner {
+  container: simulator / inline-size;
+  min-width:0;
+  font:13px/1.45 system-ui;
+  font-variant-numeric:tabular-nums;
+  overflow-wrap:anywhere;
+}
+.combat-planner .sim-filters { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:14px 0 10px; }
+.combat-planner .sim-filters input { width:160px; min-width:0; margin:0; }
+.combat-planner .sim-filters button { padding:6px 9px; margin:0; font:600 12px system-ui; }
+.combat-planner .sim-filters button[aria-pressed=true],.combat-planner button.sim-run {
+  color:var(--bg,#061323); background:var(--accent); border-color:var(--accent);
+}
+.sim-scroll { overflow:auto; min-width:0; max-width:100%; }
+.sim-catalog { max-height: min(440px,52vh); border:1px solid var(--border); border-radius:7px; }
+.combat-planner .sim-scroll table { display:table; width:100%; min-width:0; margin:0; border-collapse:collapse; }
+.combat-planner .sim-scroll :is(td,th) {
+  display:table-cell; width:auto; padding:6px 8px; white-space:nowrap; font:12px/1.4 system-ui; text-align:right;
+}
+.combat-planner .sim-scroll tr { display:table-row; }
+.combat-planner .sim-scroll :is(tbody,thead) { display:table-row-group; }
+.combat-planner .sim-scroll :is(td,th):first-child { text-align:left; font-weight:600; }
+.combat-planner .sim-scroll th { position:sticky; top:0; z-index:1; background:var(--panel,#101b29); }
+.combat-planner .sim-catalog input { max-width:100%; text-align:right; box-sizing:border-box; }
+.sim-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.sim-totals { margin:12px 0; }
+.combat-planner .sim-pair > :is(article,.cost) {
+  padding:12px; margin:0; border-radius:8px; background:var(--inset);
+  border:1px solid var(--border); min-width:0; white-space:normal;
+}
+.sim-report { margin-top:16px; }
+.sim-report h3 { font:650 18px system-ui; color:var(--accent); }
+.sim-report dl { margin:6px 0 0; }
+.sim-report dl div { display:flex; flex-wrap:wrap; gap:4px; justify-content:space-between; padding:4px 0; }
+.sim-report dt { color:var(--muted); }
+.sim-report dd { margin:0; font-weight:600; }
+.sim-report details { border-top:1px solid var(--border); }
+.sim-report summary { cursor:pointer; padding:11px 0; color:var(--accent); font-weight:600; }
+.sim-report p { color:var(--muted); margin:6px 0 12px; }
+.sim-report caption { text-align:left; padding:6px; color:var(--text); }
+.sim-report td:nth-child(3) { color:var(--danger); }
+@container simulator (max-width:850px) {
+  .sim-tick .sim-pair { grid-template-columns:minmax(0,1fr); }
+}
+@container simulator (max-width:600px) {
+  .tools-layout .combat-planner .sim-tick .sim-scroll :is(td,th) {
+    padding:6px 3px !important; letter-spacing:0; text-transform:none; white-space:nowrap;
+  }
+  .tools-layout .combat-planner .sim-tick .sim-scroll td:first-child { white-space:normal; overflow-wrap:normal; }
+  .combat-planner .sim-catalog :is(td,th):not(:first-child):not(:nth-last-child(-n+2)) { display:none; }
+  .combat-planner .sim-scroll :is(td,th) { padding:6px 3px; font-size:11px; }
+  .combat-planner .sim-catalog input { width:70px !important; font-size:16px; }
+  .combat-planner .sim-pair > :is(article,.cost) { padding:7px; font-size:12px; }
+  .sim-report dl div { display:grid; }
+  .sim-pair { gap:5px; }
+}

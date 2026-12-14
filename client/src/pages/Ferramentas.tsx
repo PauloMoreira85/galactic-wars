@@ -1,3 +1,4 @@
+import "./combat-planner.css";
 import { useEffect, useRef, useState, Fragment } from "react";
 import { api } from "../api";
 import { CoordLink, CoordNavContext } from "../components/CoordLink";
@@ -202,7 +203,10 @@ function Calculadora() {
   const [atk, setAtk] = useState<Record<string, number>>({});
   const [def, setDef] = useState<Record<string, number>>({});
   const [targetRoids, setTargetRoids] = useState(""); // roids do alvo (pra ver o saque estimado)
-  const [result, setResult] = useState<SimResult | null>(null);
+  const [simulation, setResult] = useState<{atk:typeof atk; def:typeof def; report:SimResult} | null>(null);
+  const result = simulation && simulation.atk===atk && simulation.def===def ? simulation.report : null;
+  const [onlySelected,setOnlySelected] = useState(false);
+  const [query,setQuery] = useState("");
   // Mini-calc de roidcap rápido (sem montar frota): só pontos atk/def + roids.
   const [rcAtk, setRcAtk] = useState("");
   const [rcDef, setRcDef] = useState("");
@@ -257,13 +261,17 @@ function Calculadora() {
       if (!raw) return;
       localStorage.removeItem("gw_calc_preset");
       const p = JSON.parse(raw);
+      setQuery(""); setOnlySelected(false);
       const add = p?.add === true;
       if (p?.defUnits && typeof p.defUnits === "object") {
         const u = cleanUnits(p.defUnits); putOnSide(u, "d", add);
+        if (!add) setTargetRoids("");
+        setOnlySelected(true);
         if (p?.race) setRace(String(p.race));
         setHashMsg(`✅ Defesa ${add ? "somada da" : "importada da"} espionagem: ${fmt(totalOf(u))} nave(s). Monte seu ataque e simule.`);
       } else if (p?.atkUnits && typeof p.atkUnits === "object") {
         const u = cleanUnits(p.atkUnits); putOnSide(u, "a", add);
+        setOnlySelected(true);
         if (p?.race) setRace(String(p.race));
         setHashMsg(`✅ Ataque ${add ? "somado da" : "importado da"} espionagem: ${fmt(totalOf(u))} nave(s).`);
       } else if (p?.defHash) { setHash(String(p.defHash)); setTimeout(() => loadHash(String(p.defHash)), 0); }
@@ -287,7 +295,9 @@ function Calculadora() {
   }, []);
   // "todas" = sem filtro de raça (pedido da galera): mostra o catálogo inteiro.
   const races = ["todas", ...Array.from(new Set(units.map((u) => u.race)))];
-  const shown = race === "todas" ? units : units.filter((u) => u.race === race);
+  const fold = (s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+  const shown = units.filter(u => (onlySelected ? atk[u.name] || def[u.name] : race==="todas" || u.race===race)
+    && fold(u.name+" "+u.classe).includes(fold(query.trim())));
   const nameToRace = Object.fromEntries(units.map((u) => [u.name, u.race]));
 
   function setQty(side: "a" | "d", name: string, raw: string) {
@@ -300,7 +310,7 @@ function Calculadora() {
 
   async function run() {
     setErr(""); setBusy(true); setResult(null);
-    try { setResult(await api.combatSim(atk, def, 3)); }
+    try { setResult({atk,def,report:await api.combatSim(atk, def, 3)}); }
     catch (e: any) { setErr(e.message ?? "Falha na simulação"); }
     finally { setBusy(false); }
   }
@@ -382,6 +392,7 @@ function Calculadora() {
       // Veio da Galáxia ("Simular"): já joga a frota do alvo na DEFESA automaticamente
       // (se só há uma fonte; com várias, deixa o jogador escolher qual).
       if (preset && sources.length === 1) {
+        setQuery(""); setOnlySelected(true); setTargetRoids("");
         setDef({ ...sources[0].units });
         setHashMsg(`✅ Defesa carregada: ${fmt(sources[0].total)} nave(s). Monte seu ataque e simule.`);
       }
@@ -441,13 +452,6 @@ function Calculadora() {
     setMyMsg(`✅ Suas naves (${fmt(totalOf(total))}) ${add ? "somadas ao" : "→"} ${side === "a" ? "ATAQUE ⚔️" : "DEFESA 🛡️"}.`);
   }
 
-  const VERDICT: Record<SimResult["winner"], string> = {
-    atacante: "⚔️ Atacante VENCE — defesa aniquilada",
-    defesa: "🛡️ Defesa SEGURA — atacante aniquilado",
-    ambos_destruidos: "💥 Aniquilação mútua — ninguém sobra",
-    indefinido: "⏳ Sem decisão em 3 ticks — os dois lados sobrevivem",
-  };
-
   const Fleet = ({ side, map }: { side: "a" | "d"; map: Record<string, number> }) => (
     <div className="cost" style={{ lineHeight: 1.7 }}>
       <b>{side === "a" ? "⚔️ Ataque" : "🛡️ Defesa"}: {fmt(side === "a" ? totA : totD)} nave(s)</b>
@@ -458,12 +462,8 @@ function Calculadora() {
     </div>
   );
 
-  // Saque de roids por tick (cumulativo) e total — preenchidos no render do resultado.
-  let saqueByTick: { saque: number; antes: number }[] = [];
-  let saqueTotal = 0;
-
   return (
-    <div className="panel">
+    <div className="panel combat-planner">
       <h2>Calculadora de Combate</h2>
 
       {/* Roidcap rápido: só pontos atk/def + roids, sem montar frota. */}
@@ -496,10 +496,7 @@ function Calculadora() {
         )}
       </div>
 
-      <div className="cost" style={{ marginBottom: 10 }}>
-        Monte a frota de <b>ataque</b> e a de <b>defesa</b> (qualquer raça) e simule o combate por <b>3 ticks</b> com o motor real do jogo
-        (iniciativa, alvos por classe, CMA, PEM, assimilação). Use pra decidir: <b>mandar mais defesa</b> ou <b>recuar o ataque</b>.
-      </div>
+      <p>Monte as frotas ou importe um scan para simular 3 ticks sem movimentar suas naves.</p>
 
       {/* MINHAS naves: base + minhas frotas, pra adicionar sem digitar. */}
       <div style={{ background: "rgba(75,212,122,0.07)", border: "1px solid var(--border)", borderRadius: 8, padding: "10px 12px", marginBottom: 12 }}>
@@ -578,139 +575,117 @@ function Calculadora() {
         {hashMsg && <div className="roid-count" style={{ marginTop: 6, fontSize: 12 }}>{hashMsg}</div>}
       </div>
 
-      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 10 }}>
-        {races.map((r) => (
+      <div className="sim-filters">
+        <input type="search" aria-label="Buscar nave ou classe" placeholder="Nave ou classe" value={query} onChange={e=>setQuery(e.target.value)}/>
+        <button aria-pressed={onlySelected} onClick={()=>{setOnlySelected(!onlySelected);setQuery("");}}>{onlySelected ? "Ver catálogo" : "Só selecionadas"}</button>
+        {!onlySelected && races.map((r) => (
           <button key={r} className={`action-tab ${race === r ? "active" : ""}`} style={{ padding: "4px 10px" }} onClick={() => setRace(r)}>
             {r === "todas" ? "Todas" : RACE_LABEL[r] ?? r}
           </button>
         ))}
       </div>
 
-      <div style={{ overflowX: "auto" }}>
+      {!shown.length && <p>Nenhuma nave neste filtro.</p>}
+      <div className="sim-scroll sim-catalog">
         <table>
-          <thead><tr><th>Nave</th>{race === "todas" && <th>Raça</th>}<th>Classe</th><th>Alvos</th><th>⚔️ Ataque</th><th>🛡️ Defesa</th></tr></thead>
+          <thead><tr><th>Nave</th>{(onlySelected || race === "todas") && <th>Raça</th>}<th>Classe</th><th>Alvos</th><th>⚔️ Ataque</th><th>🛡️ Defesa</th></tr></thead>
           <tbody>
             {shown.map((u) => (
               <tr key={u.race + u.name}>
                 <td><b>{u.name}</b>{u.roider && " ⛏️"}</td>
-                {race === "todas" && <td className="roid-count">{RACE_LABEL[u.race] ?? u.race}</td>}
+                {(onlySelected || race === "todas") && <td className="roid-count">{RACE_LABEL[u.race] ?? u.race}</td>}
                 <td className="roid-count">{u.classe}</td>
                 <td className="roid-count">{u.roider ? "rouba roids" : (u.alvos.join(", ") || "—")}</td>
-                <td><input type="text" inputMode="numeric" value={atk[u.name] ?? ""} placeholder="0" onChange={(e) => setQty("a", u.name, e.target.value.replace(/\D/g, ""))} style={{ width: 90, margin: 0, padding: "4px 6px" }} /></td>
-                <td><input type="text" inputMode="numeric" value={def[u.name] ?? ""} placeholder="0" onChange={(e) => setQty("d", u.name, e.target.value.replace(/\D/g, ""))} style={{ width: 90, margin: 0, padding: "4px 6px" }} /></td>
+                <td><input type="text" inputMode="numeric" aria-label={"Ataque "+u.name} value={atk[u.name] ?? ""} placeholder="0" onChange={(e) => setQty("a", u.name, e.target.value.replace(/\D/g, ""))} style={{ width: 90, margin: 0, padding: "4px 6px" }} /></td>
+                <td><input type="text" inputMode="numeric" aria-label={"Defesa "+u.name} value={def[u.name] ?? ""} placeholder="0" onChange={(e) => setQty("d", u.name, e.target.value.replace(/\D/g, ""))} style={{ width: 90, margin: 0, padding: "4px 6px" }} /></td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
 
-      <div style={{ display: "flex", gap: 20, flexWrap: "wrap", margin: "12px 0" }}>
+      <div className="sim-pair sim-totals">
         <Fleet side="a" map={atk} />
         <Fleet side="d" map={def} />
       </div>
 
       <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-        <button disabled={busy || (totA === 0 && totD === 0)} onClick={run}>{busy ? "simulando…" : "🎯 Simular combate (3 ticks)"}</button>
-        <span className="roid-count">roids do alvo (opcional):</span>
-        <input type="text" inputMode="numeric" placeholder="ex: 1500" value={targetRoids}
+        <button className="sim-run" disabled={busy || (totA === 0 && totD === 0)} onClick={run}>{busy ? "simulando…" : "Simular combate (3 ticks)"}</button>
+        <button disabled={busy || (!totA && !totD)} onClick={()=>{setAtk(def);setDef(atk);setResult(null);setTargetRoids("");}}>Inverter lados</button>
+        <span className="roid-count">Roids do alvo (opcional)</span>
+        <input type="text" inputMode="numeric" aria-label="Roids do alvo" placeholder="ex: 1500" value={targetRoids}
           onChange={(e) => setTargetRoids(e.target.value.replace(/\D/g, ""))}
           title="Informe os roids do alvo pra ver quanto você saquearia por tick (roidcap)"
           style={{ width: 90, margin: 0, padding: "6px 8px", textAlign: "center" }} />
-        <button className="link" onClick={() => { setAtk({}); setDef({}); setTargetRoids(""); setResult(null); }}>limpar</button>
+        <button className="link" onClick={() => { setAtk({}); setDef({}); setTargetRoids(""); setResult(null); setOnlySelected(false); setQuery(""); }}>limpar</button>
       </div>
       {err && <div className="error" style={{ marginTop: 8 }}>{err}</div>}
 
-      {result && (
-        <div style={{ marginTop: 16 }}>
-          <div className="combat-ini" style={{ fontSize: 16 }}>{VERDICT[result.winner]}</div>
-
-          {/* Resumo de PONTUAÇÃO: pontos de cada lado e quanto cada um perde no combate */}
-          <div style={{ display: "flex", gap: 16, flexWrap: "wrap", margin: "10px 0" }}>
-            {([
-              ["⚔️ Ataque", result.aScoreStart, result.aScoreEnd, result.aScoreLostTotal, result.aUnused, result.aUnusedTotal],
-              ["🛡️ Defesa", result.dScoreStart, result.dScoreEnd, result.dScoreLostTotal, result.dUnused, result.dUnusedTotal],
-            ] as const).map(([label, start, end, lost, unused, unusedTot]) => (
-              <div key={label} style={{ flex: 1, minWidth: 260, border: "1px solid var(--border)", borderRadius: 10, padding: "10px 12px" }}>
-                <div className="combat-ini" style={{ marginBottom: 6 }}>{label}</div>
-                <div className="roid-count">Pontuação: <b style={{ color: "var(--text)" }}>{fmt(Math.round(start))}</b> → <b style={{ color: "var(--text)" }}>{fmt(Math.round(end))}</b></div>
-                <div style={{ color: "var(--danger)", fontSize: 13 }}>Pontos perdidos: <b>−{fmt(Math.round(lost))}</b></div>
-                {unusedTot > 0 && (
-                  <div style={{ marginTop: 6 }}>
-                    <div className="roid-count" title="Naves vivas que, no fim, não acharam alvo pra atirar (ex.: excedente Daharan depois de paralisar tudo)">
-                      🚫 Sobraram sem atirar: <b style={{ color: "var(--carbonum)" }}>{fmt(unusedTot)}</b>
-                    </div>
-                    <div className="roid-count" style={{ fontSize: 11, opacity: 0.85 }}>
-                      {unused.map((u) => `${u.name} ×${fmt(u.count)}`).join(" · ")}
-                    </div>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-
-          {(() => {
-            // Saque por tick CUMULATIVO: a cada tick o alvo perde o que já foi capturado,
-            // então o tick seguinte rouba o % do que SOBROU (igual ao motor real, que faz
-            // roids -= capturado por tick). Antes a simulação calculava sempre sobre o
-            // estoque original, superestimando o saque (bug apontado pelo Felipe).
-            const roids0 = parseInt(targetRoids, 10) || 0;
-            let left = roids0;
-            saqueByTick = result.ticks.map((tk) => {
-              if (roids0 <= 0 || tk.raidCapacity <= 0) return { saque: 0, antes: left };
-              const antes = left;
-              const saque = Math.min(tk.raidCapacity, Math.floor(antes * tk.ratePct / 100));
-              left -= saque;
-              return { saque, antes };
-            });
-            saqueTotal = saqueByTick.reduce((a, s) => a + s.saque, 0);
-            return null;
-          })()}
-          {result.ticks.map((tk, ti) => (
-            <div key={tk.tick} style={{ marginTop: 12, borderTop: "1px solid var(--border)", paddingTop: 10 }}>
-              <div className="cost" style={{ marginBottom: 6 }}>
-                <b>Tick {tk.tick}</b> — Ataque {fmt(tk.aBefore)}→<b>{fmt(tk.aAfter)}</b> <span style={{ color: "var(--danger)" }}>(−{fmt(Math.round(tk.aScoreLost))} pts)</span> · Defesa {fmt(tk.dBefore)}→<b>{fmt(tk.dAfter)}</b> <span style={{ color: "var(--danger)" }}>(−{fmt(Math.round(tk.dScoreLost))} pts)</span>
-                {tk.raidCapacity > 0 && <span className="roid-count"> · capacidade dos roiders: {fmt(tk.raidCapacity)}</span>}
-                <span className="roid-count"> · <b style={{ color: "var(--carbonum)" }}>roidcap {tk.ratePct}%</b></span>
-                {saqueByTick[ti]?.antes > 0 && tk.raidCapacity > 0 && (
-                  <span className="roid-count"> · <b style={{ color: "var(--carbonum)" }}>saque ~{fmt(saqueByTick[ti].saque)} roids</b> <span style={{ opacity: 0.7 }}>({tk.ratePct}% de {fmt(saqueByTick[ti].antes)})</span></span>
-                )}
-              </div>
-              <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
-                {([["⚔️ Ataque", tk.attacker], ["🛡️ Defesa", tk.defender]] as const).map(([label, rows]) => (
-                  <div key={label} style={{ flex: 1, minWidth: 280, overflowX: "auto" }}>
-                    <div className="roid-count" style={{ marginBottom: 4 }}>{label}</div>
-                    <table>
-                      <thead><tr><th>Nave</th><th>Início</th><th>Perdas</th><th>PEM</th><th>Sobrev.</th></tr></thead>
-                      <tbody>
-                        {rows.map((r) => (
-                          <tr key={r.name}>
-                            <td>{shipLabel(r.name)}{r.assim > 0 && <span className="roid-count" title="assimiladas"> +{fmt(r.assim)}🔧</span>}</td>
-                            <td className="roid-count">{fmt(r.before)}</td>
-                            <td style={{ color: "var(--danger)" }}>{r.lost > 0 ? `−${fmt(r.lost)}` : "—"}</td>
-                            <td className="roid-count">{r.pem > 0 ? fmt(r.pem) : "—"}</td>
-                            <td><b>{fmt(r.survivors)}</b></td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
-          {saqueTotal > 0 && (
-            <div className="cost" style={{ marginTop: 12, borderTop: "1px solid var(--border)", paddingTop: 10 }}>
-              💰 <b>Total de roids capturados nos 3 ticks:</b> <b style={{ color: "var(--carbonum)", fontSize: 16 }}>~{fmt(saqueTotal)} roids</b>
-              <span className="roid-count"> ({saqueByTick.map((s) => fmt(s.saque)).join(" + ")})</span>
-              <div className="roid-count" style={{ fontSize: 11, opacity: 0.8, marginTop: 2 }}>
-                Cada tick saqueia o % sobre os roids que <b>sobraram</b> do tick anterior (o alvo vai esvaziando), como no combate real.
-              </div>
-            </div>
-          )}
-        </div>
-      )}
+      {result && <SimulationReport result={result} roids={Number(targetRoids)||0}/>}
     </div>
   );
+}
+
+function SimulationReport({result, roids}: {result: SimResult; roids: number}) {
+  const verdict = {
+    atacante: "Vitória do ataque", defesa: "Vitória da defesa",
+    ambos_destruidos: "Ambas as frotas foram destruídas", indefinido: "Sem decisão após 3 ticks",
+  };
+  let remaining = roids;
+  const ticks = result.ticks.map(t => {
+    const before = remaining;
+    const captured = Math.min(t.raidCapacity, Math.floor(before * t.ratePct / 100));
+    remaining -= captured;
+    return { ...t, before, captured };
+  });
+  const sides = [
+    { label:"Ataque", key:"attacker", initial:ticks[0]?.aBefore, final:result.finalAttacker,
+      start:result.aScoreStart, end:result.aScoreEnd, lost:result.aScoreLostTotal, unused:result.aUnused, idle:result.aUnusedTotal },
+    { label:"Defesa", key:"defender", initial:ticks[0]?.dBefore, final:result.finalDefender,
+      start:result.dScoreStart, end:result.dScoreEnd, lost:result.dScoreLostTotal, unused:result.dUnused, idle:result.dUnusedTotal },
+  ] as const;
+  return <section className="sim-report" aria-label="Resultado da simulação">
+    <h3 role="status">{verdict[result.winner]}</h3>
+    <div className="sim-pair">
+      {sides.map(side => {
+        const rows = ticks.flatMap(t => t[side.key]);
+        const losses = rows.reduce((sum,r)=>sum+r.lost,0);
+        const assimilated = rows.reduce((sum,r)=>sum+r.assim,0);
+        return <article key={side.key}>
+          <strong>{side.label}</strong>
+          <dl>
+            <div><dt>Naves</dt><dd>{fmt(side.initial ?? 0)} → {fmt(Object.values(side.final).reduce((a,b)=>a+b,0))}</dd></div>
+            <div><dt>Perdas</dt><dd>{fmt(losses)}</dd></div>
+            {assimilated>0 && <div><dt>Assimiladas</dt><dd>+{fmt(assimilated)}</dd></div>}
+            <div><dt>Pontuação</dt><dd>{fmt(Math.round(side.start))} → {fmt(Math.round(side.end))}</dd></div>
+            <div><dt>Pontos perdidos</dt><dd>{fmt(Math.round(side.lost))}</dd></div>
+          </dl>
+          {side.idle>0 && <details><summary>Sem alvo · {fmt(side.idle)}</summary>
+            {side.unused.map(u=>shipLabel(u.name)+" × "+fmt(u.count)).join(" · ")}
+          </details>}
+        </article>;
+      })}
+    </div>
+    {roids>0 && <p>Estimativa de saque · <b>{fmt(roids-remaining)} roids</b> capturados · {fmt(remaining)} restantes</p>}
+    <p>Abra um tick para ver as perdas por nave. PEM indica naves paralisadas. O saque usa os roids restantes a cada tick.</p>
+    {ticks.map(t => <details key={t.tick} className="sim-tick">
+      <summary>Tick {t.tick} · Ataque {fmt(t.aBefore)} → {fmt(t.aAfter)} · Defesa {fmt(t.dBefore)} → {fmt(t.dAfter)}</summary>
+      <p>Roidcap {t.ratePct}% · Capacidade {fmt(t.raidCapacity)}{roids>0 && " · Saque "+fmt(t.captured)+" de "+fmt(t.before)+" roids"}</p>
+      <div className="sim-pair">
+        {sides.map(({label,key})=><div className="sim-scroll" key={key}>
+          <table>
+            <caption>{label} · {fmt(Math.round(key==="attacker"?t.aScoreLost:t.dScoreLost))} pontos perdidos</caption>
+            <thead><tr><th>Nave</th><th>Início</th><th>Perdas</th><th>PEM</th><th>Final</th></tr></thead>
+            <tbody>{t[key].map(r=><tr key={r.name}>
+              <td>{shipLabel(r.name)}{r.assim>0 && <small> +{fmt(r.assim)} assim.</small>}</td>
+              <td>{fmt(r.before)}</td><td>{r.lost ? "−"+fmt(r.lost) : "—"}</td>
+              <td>{r.pem ? fmt(r.pem) : "—"}</td><td>{fmt(r.survivors)}</td>
+            </tr>)}</tbody>
+          </table>
+        </div>)}
+      </div>
+    </details>)}
+  </section>;
 }
 
 const SAB_RACES: [string, string][] = [["humanos", "Humanos"], ["daharan", "Daharan"], ["rakshasa", "Rakshasa"], ["mech", "c-Mech"], ["insecta", "Insecta"]];
