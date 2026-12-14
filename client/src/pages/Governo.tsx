@@ -143,7 +143,6 @@ export function FundoGalaxia({stock, resources, refresh, children}: {
   const [amounts, setAmounts] = useState(empty);
   const total = amounts.metalium + amounts.carbonum + amounts.plutonium;
   const over = fundKeys.find(k => amounts[k] > resources[k]);
-  const entries = gov?.donations ?? [];
   return <><details className="exchange public-fund">
     <summary>Fundo do Sistema<span>{stock.marketLocked ? "Trocas bloqueadas" : "Taxa de troca · " + stock.marketFee + "%"}</span></summary>
     <div className="fund-stock">{fundKeys.map(k => <div key={k}>
@@ -187,11 +186,7 @@ export function FundoGalaxia({stock, resources, refresh, children}: {
   </details>
     <details className="exchange public-fund">
       <summary>Livro-caixa do fundo<span>Últimas doações</span></summary>
-      {!gov ? <p>{error ? "Histórico indisponível." : "Carregando…"}</p> : !entries.length ? <p>Nenhuma doação registrada.</p> :
-        <div className="fund-log">{entries.map((d,i) => <div key={i}>
-          <b>#{d.tick}</b><span>{d.from} → <b>{d.to}</b></span>
-          {fundKeys.map(k => <span key={k}><small>{fundLabels[k]}</small>{fmt(d[k])}</span>)}
-        </div>)}</div>}
+      {!gov ? <p>{error ? "Histórico indisponível." : "Carregando…"}</p> : <FundLog entries={gov.donations}/>}
     </details>
   </>;
 }
@@ -384,9 +379,17 @@ export function CargoCG({onOpen, onMessage}: {
 const fundKeys = ["metalium", "carbonum", "plutonium"] as const;
 const fundLabels = { metalium: "Metalium", carbonum: "Carbonum", plutonium: "Plutonium" };
 
-function RateSelect({label, value, change}: {label: string; value: number; change: (rate: number) => void}) {
+function FundLog({entries}: {entries: GovView["donations"]}) {
+  if (!entries?.length) return <p>Nenhuma doação registrada.</p>;
+  return <div className="fund-log">{entries.map((d,i) => <div key={i}>
+    <b>#{d.tick}</b><span>{d.from} → <b>{d.to}</b></span>
+    {fundKeys.map(k => <span key={k}><small>{fundLabels[k]}</small>{fmt(d[k])}</span>)}
+  </div>)}</div>;
+}
+
+function RateSelect({label, value, change, busy}: {label: string; value: number; change: (rate: number) => void; busy: boolean}) {
   return <label>{label}
-    <select value={value} onChange={e => change(Number(e.target.value))}>
+    <select disabled={busy} value={value} onChange={e => change(Number(e.target.value))}>
       {Array.from({length: 26}, (_, rate) => <option key={rate} value={rate}>{rate}%</option>)}
     </select>
   </label>;
@@ -414,6 +417,7 @@ export function CargoME() {
   const sel = gov.members.find(m => m.id === donTo);
   const limit = sel?.donation;
   const total = don.metalium + don.carbonum + don.plutonium;
+  const fundTotal = fundKeys.reduce((sum,k) => sum + gov.fund[k], 0);
   const exceeded = fundKeys.find(k => don[k] > gov.fund[k]);
   const warning = exceeded ? "Saldo insuficiente de " + fundLabels[exceeded] + "." :
     limit && total > limit.canReceive ? "O total ultrapassa o limite em " + fmt(total - limit.canReceive) + "." : "";
@@ -427,16 +431,22 @@ export function CargoME() {
 
   return <div className="treasury">
     <section>
-      <h3>Fundo do sistema</h3>
+      <div className="fund-title">
+        <h3>Fundo do sistema {gov.galaxyCoord}</h3>
+        <b>{fmt(fundTotal)} recursos</b>
+      </div>
       <div className="fund-balances">
         {fundKeys.map(k => <div key={k}>
           <span style={{color: "var(--" + k + ")"}}>{fundLabels[k]}</span>
           <strong>{fmt(gov.fund[k])}</strong>
-          <small>Imposto atual · {gov.taxPerResource[k]}%</small>
+          <small>Imposto · {gov.taxPerResource[k]}%
+            {changed && gov.taxPerResource[k] !== (perRes ? per[k] : tax) &&
+              <b> → {perRes ? per[k] : tax}%</b>}
+          </small>
         </div>)}
       </div>
       <h3>Doar a um planeta</h3>
-      <p>Cada planeta pode receber até 50% do saldo atual do fundo por janela, somando os três recursos.</p>
+      <p>Em 72 ticks, cada planeta pode receber até 50% do saldo do fundo. O limite muda com o saldo e soma os três recursos.</p>
       <form onSubmit={e => {
         e.preventDefault();
         if (!sel || warning || !total) return;
@@ -451,25 +461,40 @@ export function CargoME() {
         <label>Planeta
           <select required disabled={busy} value={sel?.id ?? ""} onChange={e => { setDonTo(e.target.value); setDon(empty); }}>
             <option value="">Escolha o destino</option>
-            {gov.members.map(m => <option key={m.id} value={m.id}>{m.coords} · {m.name}</option>)}
+            {gov.members.map(m => <option key={m.id} value={m.id}>{m.coords} · {m.name} ({m.commander})</option>)}
           </select>
         </label>
         {limit && <div className="fund-limit">
-          <span>Recebeu {fmt(limit.recv)} de {fmt(limit.cap)}</span>
+          <span>Recebido · {fmt(limit.recv)} / Teto atual · {fmt(limit.cap)}</span>
           <b>Pode receber mais {fmt(limit.canReceive)}</b>
           {limit.resetIn > 0 && <span>Renova em {limit.resetIn}t</span>}
         </div>}
         <div className="fund-fields">
-          {fundKeys.map(k => <label key={k}>{fundLabels[k]}
-            <input type="number" inputMode="numeric" min={0} max={gov.fund[k]} placeholder="0"
-              disabled={!sel || busy} value={don[k] || ""} onChange={e => setDon({...don, [k]: Math.max(0, Math.floor(Number(e.target.value) || 0))})}/>
-          </label>)}
+          {fundKeys.map(k => {
+            const max = Math.min(gov.fund[k], Math.max(0, (limit?.canReceive ?? 0) - (total - don[k])));
+            return <div className="fund-amount" key={k}>
+              <label>{fundLabels[k]}
+                <input type="number" inputMode="numeric" min={0} max={gov.fund[k]} placeholder="0"
+                  disabled={!sel || busy} value={don[k] || ""} onChange={e => setDon({...don, [k]: Math.max(0, Math.floor(e.currentTarget.valueAsNumber) || 0)})}/>
+              </label>
+              {limit && <button type="button" aria-label={"Máximo de " + fundLabels[k]} disabled={busy || max===don[k]}
+                onClick={()=>setDon({...don,[k]:max})}>Máx. {fmt(max)}</button>}
+            </div>;
+          })}
         </div>
         {warning && <p role="alert">{warning}</p>}
+        {!!total && !warning && <p aria-live="polite">Saldo após a doação · <b>{fmt(fundTotal-total)}</b><br/>
+          {fundKeys.map(k=><span key={k} className="fund-remaining">{fundLabels[k]} {fmt(gov.fund[k]-don[k])}</span>)}
+        </p>}
         <footer><span>Total · <b>{fmt(total)}</b></span>
+          {!!total && <button type="button" disabled={busy} onClick={()=>setDon(empty)}>Limpar</button>}
           <button disabled={busy || !sel || !total || !!warning}>Doar recursos</button>
         </footer>
       </form>
+      <details className="me-log">
+        <summary>Últimas doações</summary>
+        <FundLog entries={gov.donations}/>
+      </details>
     </section>
     <div className="fund-settings">
       <section>
@@ -480,10 +505,11 @@ export function CargoME() {
           <button disabled={busy} aria-pressed={perRes} onClick={() => setPerMode(true)}>Por recurso</button>
         </div>
         <div className="fund-fields">
-          {perRes ? fundKeys.map(k => <RateSelect key={k} label={fundLabels[k]} value={per[k]}
+          {perRes ? fundKeys.map(k => <RateSelect busy={busy} key={k} label={fundLabels[k]} value={per[k]}
             change={rate => setPerTax({...per, [k]: rate})}/>) :
-            <RateSelect label="Todos os recursos" value={tax} change={setTaxInput}/>}
+            <RateSelect busy={busy} label="Todos os recursos" value={tax} change={setTaxInput}/>}
         </div>
+        {changed && <p role="status">Novo imposto · {perRes ? fundKeys.map(k=>fundLabels[k]+" "+per[k]+"%").join(" · ") : tax+"% sobre todos os recursos"}</p>}
         <button disabled={busy || !changed} onClick={() => save(async () => {
           const result = await (perRes ? api.govTaxPerResource(per) : api.govTax(tax));
           setPerMode(null); setPerTax(null); setTaxInput(null);
@@ -494,7 +520,7 @@ export function CargoME() {
         <h3>Mercado do sistema</h3>
         <p>O fundo recebe {gov.marketFee}% das trocas.</p>
         <div className="fund-fields">
-          <RateSelect label="Taxa do mercado" value={fee} change={setFeeInput}/>
+          <RateSelect busy={busy} label="Taxa do mercado" value={fee} change={setFeeInput}/>
           <button disabled={busy || fee === gov.marketFee} onClick={() => save(async () => {
             const result = await api.govMarketFee(fee);
             setFeeInput(null);
@@ -503,8 +529,10 @@ export function CargoME() {
         </div>
         <footer>
           <b>{gov.marketLocked ? "Trancado" : "Aberto"}</b>
-          <button disabled={busy} onClick={() => save(() => api.govMarketLock(!gov.marketLocked),
-            gov.marketLocked ? "Mercado aberto." : "Mercado trancado.")}>{gov.marketLocked ? "Destrancar" : "Trancar"}</button>
+          <button disabled={busy} onClick={() => {
+            if (window.confirm(gov.marketLocked ? "Liberar as trocas para todo o sistema?" : "Bloquear as trocas para todo o sistema?"))
+              save(() => api.govMarketLock(!gov.marketLocked), gov.marketLocked ? "Mercado aberto." : "Mercado trancado.");
+          }}>{gov.marketLocked ? "Destrancar" : "Trancar"}</button>
         </footer>
       </section>
     </div>
