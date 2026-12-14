@@ -8,7 +8,7 @@ import { RACES, isRaceKey, RACE_KEYS } from "../game/races.js";
 import { PLANET_SKINS, SKIN_KEYS, DEFAULT_SKIN, isSkinKey } from "../game/skins.js";
 import { startUpgrade, buildUnit, buildAgent, parseTech, cancelOrder } from "../game/fleet.js";
 import { AGENTS, AGENT_KEYS, AGENT_FULL_NAME, isAgentKey, parseAgents, stringifyAgents, isShielded, ceNeeded, spySuccessChance, ROIDS_POR_CE } from "../game/agents.js";
-import { createFleet, setFleetComposition, transferUnits, renameFleet, dispatchFleet, fuelCost, viewSystem, galaxyTraffic, viewedTraffic, type ShipCounts } from "../game/galaxy.js";
+import { createFleet, setFleetComposition, transferUnits, renameFleet, dispatchFleet, viewSystem, galaxyTraffic, viewedTraffic, type ShipCounts } from "../game/galaxy.js";
 import { galaxyId, galaxyDecompose, NUM_SETORES, NUM_PARALELOS } from "../game/geo.js";
 import { allocateRurSlot } from "../game/round.js";
 import { recallFleet, BATTLE_TICKS, simulateCombat, roidCapRate } from "../game/combat.js";
@@ -19,7 +19,7 @@ import { autoExile } from "../game/relocation.js";
 import { deleteOwnPlanet } from "../game/deleteplanet.js";
 import { randomBytes } from "node:crypto";
 import { createPrivateGalaxy, recreatePrivateGalaxy, invitePrivate, joinPrivate, declinePrivate, privateView } from "../game/privategalaxy.js";
-import { effectiveTec, galaxyPenalty, travelTime } from "../game/travel.js";
+import { effectiveTec, fuelByDistance, galaxyPenalty, travelTime } from "../game/travel.js";
 import { vote, banVote, banUnvote, appoint, setTax, setTaxPerResource, setMarketFee, setMarketLocked, donate, contributeToFund, govView, mgFleets, warInfo, economyInfo, setGalaxyName, setGalaxyFlag, proposeTreaty, acceptTreaty, cancelTreaty, hasActiveTreaty } from "../game/governance.js";
 import { planetScore } from "../game/score.js";
 import { clampMorale, moraleMult } from "../game/morale.js";
@@ -428,6 +428,7 @@ gameRouter.get("/fleets", async (req: AuthedRequest, res) => {
     const units = parseUnits(f.units);
     const myGalId = galaxyId(planet.galaxy, planet.system);
     const tecBase = travelTime(myGalId, myGalId, units, prop); // TEC da frota (penalidade 0)
+    const costs = fuelByDistance(units);
     return {
       id: f.id, name: f.name, mission: f.mission, status: f.status, idle: f.status === "idle",
       origin: `${f.originGalaxy}:${f.originSystem}:${f.originSlot}`,
@@ -444,8 +445,9 @@ gameRouter.get("/fleets", async (req: AuthedRequest, res) => {
       // (garrison). Agendada também dá pra cancelar (ainda nem partiu). Só não dá
       // quando já está voltando (returning) ou na base (idle).
       canRecall: f.status === "outbound" || f.status === "engaged" || f.status === "garrison" || f.status === "scheduled",
-      // Tempo/custo de viagem por distância (Galáxia / Setor-Paralelo / Universo)
-      travel: { galaxia: tecBase, setor: tecBase + 2, universo: tecBase + 4, fuel: fuelCost(units) },
+      // Mantém as chaves antigas de TEC. Custos indexados pelo adicional de distância.
+      travel: { galaxia: tecBase, setor: tecBase + 2, universo: tecBase + 4, costs,
+        fuel: f.status === "idle" ? costs[0] : (f.fuelPaid ?? costs[4]) },
     };
   });
   res.json({ fleets: out });
@@ -1981,9 +1983,7 @@ gameRouter.get("/universe", async (req: AuthedRequest, res) => {
       const key = `${setor}:${paralelo}`;
       const a = agg[key] ?? { planets: 0, hasAlly: false };
       const gid = galaxyId(setor, paralelo);
-      // Distância canônica: mesma galáxia 0 · mesmo setor OU mesmo paralelo 2 · cruzado 4.
-      const dist = (setor === planet.galaxy && paralelo === planet.system) ? 0
-        : (setor === planet.galaxy || paralelo === planet.system) ? 2 : 4;
+      const dist = galaxyPenalty(myGal, gid);
       galaxies.push({
         setor, paralelo, coord: key,
         name: nameOf.get(gid) ?? null,

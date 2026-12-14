@@ -1,0 +1,1 @@
+ALTER TABLE "Fleet" ADD COLUMN "fuelPaid" INTEGER;

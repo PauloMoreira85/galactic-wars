@@ -330,7 +330,7 @@ export const api = {
     }>(`/game/galaxy/${galaxy}/${system}`),
 
   travel: (galaxy: number, system: number, slot: number) =>
-    request<{ penalty: number }>(`/game/travel/${galaxy}/${system}/${slot}`),
+    request<{ penalty: 0 | 2 | 4 }>(`/game/travel/${galaxy}/${system}/${slot}`),
 
   spy: (galaxy: number, system: number, slot: number, agent: "P" | "M" | "T" | "D") =>
     request<{ intel?: any; failed?: boolean; error?: string; hash?: string }>("/game/spy", { method: "POST", body: JSON.stringify({ galaxy, system, slot, agent }) }),
@@ -460,7 +460,7 @@ export const api = {
         ticksRemaining: number;
         captured: Record<Resource, number>;
         canRecall: boolean;
-        travel: { galaxia: number; setor: number; universo: number; fuel: number };
+        travel: { galaxia: number; setor: number; universo: number; fuel: number; costs: Record<0|2|4,number> };
       }[];
     }>("/game/fleets"),
 

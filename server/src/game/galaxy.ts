@@ -3,24 +3,15 @@ import { pushToUser } from "./push.js";
 import { startEngagement, resolveSiege } from "./combat.js";
 import { parseUnits, stringifyUnits, totalUnits, addUnits, type UnitMap } from "./unitmap.js";
 import { type Coords, galaxyId, galaxyWhere } from "./geo.js";
-import { travelTime } from "./travel.js";
+import { fuelByDistance, galaxyPenalty, travelTime } from "./travel.js";
+import { refundDeparture } from "./fleetRefund.js";
 import { travelReductionTicks } from "./tech.js";
-import { unitByName, radarVisibleCount } from "./catalog.js";
+import { radarVisibleCount } from "./catalog.js";
 import { planetScore } from "./score.js";
 import { allianceTagsForViewer, sameAlliance, allianceMateIds } from "./alliance.js";
 import { hasActiveTreaty } from "./governance.js";
 import { addNews } from "./news.js";
 import { nextFleetSlotCost, NEWBIE_PROTECTION_TICKS, ATTACK_RANGE_MIN_PCT, SLOTS_PER_SYSTEM, isProtected } from "./constants.js";
-
-// Combustível (plutonium) para enviar uma frota = soma do Comb de cada nave.
-export function fuelCost(units: UnitMap): number {
-  let f = 0;
-  for (const name of Object.keys(units)) {
-    const u = unitByName(name);
-    if (u) f += units[name] * u.comb;
-  }
-  return f;
-}
 
 export type { Coords } from "./geo.js";
 export type ShipCounts = UnitMap;
@@ -235,13 +226,15 @@ export async function dispatchFleet(planetId: string, fleetId: string, target: C
       }
     }
 
-    const fuel = fuelCost(fleetUnits);
+    const from = galaxyId(origin.galaxy, origin.system);
+    const to = galaxyId(target.galaxy, target.system);
+    const fuel = fuelByDistance(fleetUnits)[galaxyPenalty(from,to)];
     if (planet.plutonium < fuel) throw new Error(`Plutonium (combustível) insuficiente: precisa de ${fuel}`);
     await tx.planet.update({ where: { id: planetId }, data: { plutonium: { decrement: fuel } } });
 
     const tick = await currentTick();
     const launchTick = tick + delay; // tick da PARTIDA real (= tick se delay 0)
-    const tt = travelTime(galaxyId(origin.galaxy, origin.system), galaxyId(target.galaxy, target.system), fleetUnits, propLevelOf(planet.tech));
+    const tt = travelTime(from, to, fleetUnits, propLevelOf(planet.tech));
     await tx.fleet.update({
       where: { id: fleetId },
       data: {
@@ -249,7 +242,7 @@ export async function dispatchFleet(planetId: string, fleetId: string, target: C
         originGalaxy: origin.galaxy, originSystem: origin.system, originSlot: origin.slot,
         targetGalaxy: target.galaxy, targetSystem: target.system, targetSlot: target.slot,
         departTick: launchTick, arriveTick: launchTick + tt, launchTick,
-        travelTicks: tt, // tempo de ida fixado — a volta usa o mesmo (não recalcula)
+        fuelPaid: fuel, travelTicks: tt,
         capMetalium: 0, capCarbonum: 0, capPlutonium: 0,
         engageTicks, fake,
       },
@@ -313,13 +306,13 @@ export async function launchScheduledFleets(tick: number) {
     // combustível e volta pra base — não dá pra burlar o lock agendando antes).
     const lock = await prisma.planetEffect.findFirst({ where: { planetId: planet.id, kind: "fleetlock", expiresTick: { gt: tick } } });
     if (lock) {
-      await prisma.planet.update({ where: { id: planet.id }, data: { plutonium: { increment: fuelCost(fleetUnits) } } });
-      await prisma.fleet.update({ where: { id: fleet.id }, data: { status: "idle", departTick: 0, arriveTick: 0, launchTick: 0 } });
+      if (await refundDeparture(fleet) === null) continue;
       await addNews(planet.id, tick, `🚫 ${fleet.name} não partiu: planeta isolado militarmente (sabotagem). Combustível devolvido.`);
       continue;
     }
     // Parte: scheduled -> outbound (arriveTick já foi calculado no agendamento).
-    await prisma.fleet.update({ where: { id: fleet.id }, data: { status: "outbound", departTick: tick } });
+    const started = await prisma.fleet.updateMany({ where: { id: fleet.id, status: "scheduled", launchTick: fleet.launchTick }, data: { status: "outbound", departTick: tick } });
+    if (!started.count) continue;
     const tt = Math.max(0, fleet.arriveTick - tick);
     const tipoMsg = fleet.mission === "attack" ? "ataque" : "defesa";
     await addNews(planet.id, tick, `🚀 ${fleet.name} (${tipoMsg}) partiu agora para ${targetLabel} (chega em ${tt}t)`);

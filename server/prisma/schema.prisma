@@ -213,6 +213,8 @@ model Fleet {
   // à ida — e NÃO recalcula pela frota sobrevivente, pra assimilar uma nave lenta (ex.:
   // Mech assimila uma Nave-mãe) não aumentar o tempo de retorno. 0 = legado (recalcula).
   travelTicks Int @default(0)
+  // Valor debitado no envio. Null preserva o custo integral das viagens antigas.
+  fuelPaid Int?
 
   // Ameaça FALSA (feint): viaja como ataque/defesa real (aparece no tráfego do
   // alvo), mas ao chegar na órbita volta pra base SEM engajar/guarnecer.

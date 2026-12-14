@@ -29,7 +29,7 @@ Object.assign(api,{
   markSeen:async()=>{}, privateView:async()=>({invites:[]}), spyReports:async()=>({reports:[]}),
   trafficAt:async()=>({fleets:[]}),
   fleets:async()=>({fleets:[{id:'f1',name:'Atlas',idle:true,units:{Artemis:12},totalShips:12,
-    captured:{metalium:0,carbonum:0,plutonium:0},travel:{galaxia:3,setor:5,universo:7,fuel:10}}]}),
+    captured:{metalium:0,carbonum:0,plutonium:0},travel:{galaxia:3,setor:5,universo:7,fuel:10,costs:{0:10,2:15,4:20}}}]}),
   universe:async()=>{
     if(first && location.search){first=false; throw new Error('Offline');}
     return {galaxies};
@@ -107,7 +107,7 @@ async function run(browser,width,height,light){
     window.releaseTravel();
     await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
   });
-  assert.match(await page.locator('.roid-row').innerText(),/chega em 7t/);
+  assert.match(await page.locator('.roid-row').innerText(),/chega em 7t.*20 plutonium/);
   await page.locator('.roid-row button').click();
   const sent=await page.evaluate(()=>window.sent);
   assert.equal(sent.length,1);
@@ -121,6 +121,14 @@ async function run(browser,width,height,light){
     assert.equal(await page.locator('#fg-enviar input[title="'+title+'"]').inputValue(),value);
   }
   assert.equal(await page.evaluate(()=>localStorage.getItem('gw_fleet_target')),null);
+  await page.locator('#fg-enviar select').filter({has:page.locator('option[value="f1"]')}).selectOption('f1');
+  const preview=page.locator('#fg-enviar .cost').filter({hasText:'plutonium'});
+  for(const [sector,parallel,tec,fuel] of [[4,2,7,20],[4,1,7,20],[3,2,5,15],[3,1,3,10]]){
+    await page.locator('#fg-enviar input[title="Setor"]').fill(String(sector));
+    await page.locator('#fg-enviar input[title="Paralelo"]').fill(String(parallel));
+    const text=await preview.innerText();
+    assert.ok(text.includes('viagem '+tec+'t') && text.includes(fuel+' plutonium'),text);
+  }
   await page.reload();
   await slot.waitFor();
   assert.equal(await slot.inputValue(),'');

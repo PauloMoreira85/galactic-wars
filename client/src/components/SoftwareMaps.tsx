@@ -157,7 +157,7 @@ export function SoftwareGalaxy({galaxies,myCoord,fleets,onNavigate}:{
         <div><i className="u3d-dot" style={{background:"#ffdc72"}}/>Seu sistema</div>
         <div><i className="u3d-dot" style={{background:"#54ffbe"}}/>Tem aliado</div>
         <div><i className="u3d-dot" style={{background:"#afccff"}}/>Neutro</div>
-        <div className="spiral-key"><div style={{color:"#74e7d2"}}>Braço · mesmo setor</div><div style={{color:"#b3c1ff"}}>Anel · mesmo paralelo</div><div>Mesmo braço ou anel +2 ticks</div><div>Troca dos dois +4 ticks</div></div>
+        <div className="spiral-key"><div>Sistema · TEC · 50%</div><div>Mesmo setor · +2t · 75%</div><div>Outro setor · +4t · 100%</div><small>% do combustível da frota</small></div>
       </div>
       <button className="system-home" onClick={()=>go(myCoord)}>Meu planeta · {myCoord}</button>
       <select aria-label="Traçar rota" value={pin} onChange={e=>{setPin(e.target.value);setSector(0);}}>

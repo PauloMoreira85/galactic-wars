@@ -99,7 +99,8 @@ Roiders: Besouro (Corveta, Qarm 1); Louva-a-Deus (Cruzador, Qarm 3). A Insecta s
 ## Frotas
 - As naves ficam no hangar (base). Pra enviar naves pra fora, crie uma frota em Frotas → "Criar frota" e use as setas « » pra transferir naves do hangar pra frota.
 - Vagas de frota: compra permanente, custo ×5 a cada vaga (Metalium = Carbonum): 1ª 5.000, 2ª 25.000, 3ª 125.000, 4ª 625.000, 5ª 3.125.000. Máximo de 5 vagas.
-- Tempo de viagem (ticks) = TEC da frota (o da nave mais lenta) + penalidade de distância: mesma galáxia 0; mesmo setor ou mesmo paralelo +2; resto do universo +4.
+- No mesmo sistema, a viagem leva o TEC da nave mais lenta e gasta 50% do combustível. Outro sistema do mesmo setor leva TEC + 2 e gasta 75%. Outro setor, mesmo no mesmo paralelo, leva TEC + 4 e gasta 100%.
+- Some o consumo de todas as naves, aplique o percentual e arredonde o total para cima. O agendamento não aumenta o custo.
 - As construções de Deslocamento reduzem o TEC: Viagem de alta velocidade, Propulsores de Anti-matéria (até −2 no total), Saltos espaciais (−3 no total), Travessia de buracos (−4 no total).
 - Envio agendado: no máximo 6 ticks pra frente.
 - Coordenadas têm o formato setor:paralelo:slot (exemplo: 4:2:3).

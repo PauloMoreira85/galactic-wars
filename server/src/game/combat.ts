@@ -3,6 +3,7 @@ import { isRaceKey, type RaceKey } from "./races.js";
 import { unitByName, raceTable, radarVisibleCount } from "./catalog.js";
 import { parseUnits, stringifyUnits, totalUnits, addUnits, type UnitMap } from "./unitmap.js";
 import { travelTime } from "./travel.js";
+import { refundDeparture } from "./fleetRefund.js";
 import { galaxyId } from "./geo.js";
 import { travelReductionTicks } from "./tech.js";
 import { addNews } from "./news.js";
@@ -983,18 +984,10 @@ export async function finalize(fleetId: string, tick: number, quiet = false) {
   // (sem tempo de volta). Só vale pra quem ainda não chegou (outbound) e partiu agora.
   const ticksTraveled = tick - fleet.departTick;
   if (!arrived && ticksTraveled <= 0 && totalUnits(atkSurv) > 0) {
-    // Vira idle JÁ, mantendo as naves (inline pra evitar import circular de galaxy.ts).
-    await prisma.fleet.update({ where: { id: fleetId }, data: { status: "idle", departTick: 0, arriveTick: 0, capMetalium: 0, capCarbonum: 0, capPlutonium: 0 } });
-    // Reembolso do combustível: a frota recuou no MESMO tick do envio — nem chegou a
-    // viajar, então devolve 100% do plutônio gasto no lançamento. (Pedido do Kxsto:
-    // reembolso proporcional no recuo, igual ao cancelamento de treino/construção.)
-    if (atkP) {
-      let fuel = 0;
-      for (const n of Object.keys(atkSurv)) { const u = unitByName(n); if (u) fuel += atkSurv[n] * u.comb; }
-      if (fuel > 0) {
-        await prisma.planet.update({ where: { id: atkP.id }, data: { plutonium: { increment: fuel } } });
-        await addNews(atkP.id, tick, `↩️ Frota recuada no mesmo tick — combustível (${fuel} P) devolvido.`);
-      }
+    const fuel = await refundDeparture(fleet);
+    if (fuel === null) return;
+    if (atkP && fuel > 0) {
+      await addNews(atkP.id, tick, `↩️ Frota recuada no mesmo tick — combustível (${fuel} P) devolvido.`);
     }
     // Avisa o ALVO e seus defensores que o ataque recuou — mas SÓ se a frota era
     // visível no radar (se era 100% invisível, o alvo nunca soube da ameaça, então
@@ -1064,11 +1057,8 @@ export async function recallFleet(fleetId: string, ownerPlanetId: string, tick: 
   if (fleet.status === "returning") throw new Error("A frota ja esta voltando");
   // Agendada (ainda nem partiu): só cancela — devolve o combustível e volta pra base.
   if (fleet.status === "scheduled") {
-    const units = parseUnits(fleet.units);
-    let fuel = 0;
-    for (const name of Object.keys(units)) { const u = unitByName(name); if (u) fuel += units[name] * u.comb; }
-    await prisma.planet.update({ where: { id: ownerPlanetId }, data: { plutonium: { increment: fuel } } });
-    await prisma.fleet.update({ where: { id: fleetId }, data: { status: "idle", departTick: 0, arriveTick: 0, launchTick: 0 } });
+    const fuel = await refundDeparture(fleet);
+    if (fuel === null) throw new Error("A frota já mudou de estado. Atualize as frotas.");
     await addNews(ownerPlanetId, tick, `🚫 ${fleet.name} (agendada) cancelada — combustível (${fuel} P) devolvido.`).catch(() => {});
     return;
   }

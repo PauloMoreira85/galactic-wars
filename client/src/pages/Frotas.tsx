@@ -15,6 +15,17 @@ const STATUS_LABEL: Record<string, string> = {
   scheduled: "agendada",
 };
 
+function FuelSummary({fleet}: {fleet: Awaited<ReturnType<typeof api.fleets>>["fleets"][number]}) {
+  const {fuel,costs} = fleet.travel;
+  if (!fleet.idle) return <div title="Combustível pago no envio">⛽{fmt(fuel)}</div>;
+  return <details>
+    <summary title="Combustível por distância">⛽{fmt(costs[0])}+</summary>
+    <div>Sis {fmt(costs[0])}</div>
+    <div>Set {fmt(costs[2])}</div>
+    <div>Gal {fmt(costs[4])}</div>
+  </details>;
+}
+
 function missionInfo(f: Awaited<ReturnType<typeof api.fleets>>["fleets"][number]) {
   if (f.status === "garrison" || f.status === "engaged") return STATUS_LABEL[f.status];
   const ticks = f.scheduled ? f.launchIn : f.ticksRemaining;
@@ -268,15 +279,14 @@ export function Frotas({ view, onChanged, guide }: { view: PlanetView; onChanged
     const sel = fleets.find((f) => f.id === dFleet);
     if (!sel) return null;
     const [og, os] = view.planet.coords.split(":").map(Number);
-    // Classe de distância: mesmo sistema (setor+paralelo) · mesmo setor OU paralelo · resto.
-    let tt: number, dist: string;
-    if (g === og && s === os) { tt = sel.travel.galaxia; dist = "mesmo sistema"; }
-    else if (g === og || s === os) { tt = sel.travel.setor; dist = "mesmo setor ou paralelo"; }
-    else { tt = sel.travel.universo; dist = "outro setor e outro paralelo"; }
+    const penalty = g !== og ? 4 : s !== os ? 2 : 0;
+    const dist = penalty === 4 ? "outro setor" : penalty === 2 ? "mesmo setor" : "mesmo sistema";
+    const tt = sel.travel.galaxia + penalty;
+    const fuel = sel.travel.costs[penalty];
     const tick = view.game.tickNumber;
     const partida = tick + dDelay;        // sai agora, ou daqui a dDelay ticks
     const chegada = partida + tt;         // chega/combate
-    return { tt, dist, partida, chegada, tick, fake: dFake, mission: dMission, sel, target: [g,s,sl].join(":") };
+    return { tt, dist, fuel, noFuel:fuel > view.planet.resources.plutonium, partida, chegada, tick, fake: dFake, mission: dMission, sel, target: [g,s,sl].join(":") };
   })();
 
   function recallButton(f: typeof selectedFleet) {
@@ -439,7 +449,7 @@ export function Frotas({ view, onChanged, guide }: { view: PlanetView; onChanged
                     </>)}
                     {summaryRow("Viagem (Sis/Set/Gal)", f => <>
                       {f.travel.galaxia}/{f.travel.setor}/{f.travel.universo}t
-                      <div aria-label="Combustível">⛽{fmt(f.travel.fuel)}</div>
+                      <FuelSummary fleet={f}/>
                     </>)}
                     {summaryRow("Espólio (M/C/P)", f => {
                       const { metalium, carbonum, plutonium } = f.captured;
@@ -541,9 +551,9 @@ export function Frotas({ view, onChanged, guide }: { view: PlanetView; onChanged
                   ))}
                 </tr>
                 <tr className="fg-meta">
-                  <td title="Sistema (mesmo sistema) / Setor (mesmo setor ou paralelo) / Galáxia (setor e paralelo diferentes)">Viagem (Sis/Set/Gal)</td><td>—</td>
+                  <td title="Mesmo sistema / Outro sistema no setor / Outro setor">Viagem (Sis/Set/Gal)</td><td>—</td>
                   {fleets.map((f) => (
-                    <td key={f.id} data-current={f.id === selectedFleet.id} className="roid-count">{f.travel.galaxia}/{f.travel.setor}/{f.travel.universo}t<div>⛽{fmt(f.travel.fuel)}</div></td>
+                    <td key={f.id} data-current={f.id === selectedFleet.id} className="roid-count">{f.travel.galaxia}/{f.travel.setor}/{f.travel.universo}t<FuelSummary fleet={f}/></td>
                   ))}
                 </tr>
                 <tr className="fg-meta">
@@ -662,13 +672,14 @@ export function Frotas({ view, onChanged, guide }: { view: PlanetView; onChanged
               <option value="">escolha a frota...</option>
               {fleets.filter((f) => f.idle && f.totalShips > 0).map((f) => <option key={f.id} value={f.id}>{f.name} ({fmt(f.totalShips)} naves)</option>)}
             </select>
-            <button disabled={busy || !dFleet} onClick={dispatch}>{busy ? "..." : dDelay > 0 ? `🕓 agendar (${dDelay}t)` : "🚀 enviar"}</button>
+            <button disabled={busy || !dFleet || envioPreview?.noFuel} onClick={dispatch}>{busy ? "..." : dDelay > 0 ? `🕓 agendar (${dDelay}t)` : "🚀 enviar"}</button>
           </div>
         )}
         {/* Prévia: ticks de viagem (Sis/Set/Gal) e em qual tick o combate "bate" (Felipe). */}
         {envioPreview && (
           <div className="cost" style={{ marginTop: 8, borderTop: "1px solid var(--border)", paddingTop: 8 }}>
             🧭 <b>{envioPreview.dist}</b> · viagem <b style={{ color: "var(--accent)" }}>{envioPreview.tt}t</b>
+            {" · "}<b style={{color:envioPreview.noFuel?"var(--danger)":undefined}}>⛽ {fmt(envioPreview.fuel)} plutonium{envioPreview.noFuel && " (insuficiente)"}</b>
             {dDelay > 0 && <> · parte no tick <b>#{envioPreview.partida}</b> (daqui a {dDelay}t)</>}
             {" · "}
             {envioPreview.fake

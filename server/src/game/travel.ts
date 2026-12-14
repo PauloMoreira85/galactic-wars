@@ -1,6 +1,5 @@
 // Sistema de viagem (TEC) — canônico.
-// TEC base por classe (dentro da galáxia, SEM propulsão); Propulsão reduz até -4.
-// Distância: mesmo setor OU paralelo = +2; resto = +4. Frota viaja na nave mais lenta.
+// TEC base por classe no mesmo sistema. A frota viaja na velocidade da nave mais lenta.
 //
 // O TEC MÍNIMO (com toda a tecnologia de deslocamento pesquisada) tem de bater com
 // a tabela de unidades (unitTable.ts), por classe:
@@ -24,14 +23,21 @@ export function effectiveTec(classe: ClasseCode, propulsaoLevel: number): number
   return Math.max(1, BASE_TEC[classe] - red);
 }
 
-// Penalidade de distância entre duas galáxias (recebe os IDS de galaxyId()):
-// mesma galáxia = 0 · mesmo setor OU mesmo paralelo (mesma linha/coluna da grade) = +2
-// · resto do universo = +4.
-export function galaxyPenalty(a: number, b: number): number {
-  if (a === b) return 0; // mesma galáxia
-  const A = galaxyDecompose(a), B = galaxyDecompose(b);
-  if (A.setor === B.setor || A.paralelo === B.paralelo) return 2; // mesmo setor ou paralelo
-  return 4;
+// Os IDs representam sistemas. Mudar de setor custa +4 mesmo no mesmo paralelo.
+export function galaxyPenalty(a: number, b: number): 0 | 2 | 4 {
+  if (a === b) return 0;
+  return galaxyDecompose(a).setor === galaxyDecompose(b).setor ? 2 : 4;
+}
+
+export function baseFuel(units: UnitMap): number {
+  return Object.entries(units).reduce((sum,[name,count]) =>
+    sum + count * (unitByName(name)?.comb ?? 0), 0);
+}
+
+// Plutonium é inteiro. Aplicar a proporção uma única vez sobre a frota inteira.
+export function fuelByDistance(units: UnitMap) {
+  const full = baseFuel(units);
+  return { 0: Math.ceil(full / 2), 2: Math.ceil(full * 3 / 4), 4: full };
 }
 
 // TEC da frota = da nave mais lenta (maior TEC efetivo).

@@ -51,7 +51,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide }: { view
   const [fleets, setFleets] = useState<Awaited<ReturnType<typeof api.fleets>>["fleets"]>([]);
   const [target, setTarget] = useState<{ slot: number; name: string } | null>(null);
   const [mission, setMission] = useState<"attack" | "transport">("attack");
-  const [penalty, setPenalty] = useState<number | null>(null);
+  const [penalty, setPenalty] = useState<0 | 2 | 4 | null>(null);
   const travelRequest = useRef(0);
   const [travelFailed,setTravelFailed] = useState(false);
   function clearTarget() {
@@ -490,14 +490,15 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide }: { view
             <div className="roid-count">Nenhuma frota carregada. Vá em <b>Frotas</b>, crie/carregue uma e volte aqui.</div>
           ) : idleFleets.map((f) => {
             const eta = penalty === null ? null : penalty + f.travel.galaxia;
-            const noFuel = f.travel.fuel > view.planet.resources.plutonium;
+            const fuel = penalty === null ? null : f.travel.costs[penalty];
+            const noFuel = fuel !== null && fuel > view.planet.resources.plutonium;
             return (
               <div className="roid-row" key={f.id}>
                 <div className="roid-label"><div>
                   <div><b>{f.name}</b> <span className="roid-count">{fmt(f.totalShips)} naves</span></div>
-                  <div className="roid-count">{eta === null ? (travelFailed ? "TEC indisponível" : "TEC pendente") : "chega em "+eta+"t"} · ⛽ {fmt(f.travel.fuel)} plutonium{noFuel ? " (insuficiente)" : ""}</div>
+                  <div className="roid-count">{eta === null ? (travelFailed ? "TEC indisponível" : "TEC pendente") : "chega em "+eta+"t"} · ⛽ {fuel === null ? "—" : fmt(fuel)+" plutonium"}{noFuel ? " (insuficiente)" : ""}</div>
                 </div></div>
-                <button disabled={busy || noFuel} onClick={() => dispatch(f.id)}>{busy ? "..." : "🚀 enviar"}</button>
+                <button disabled={busy || fuel === null || noFuel} onClick={() => dispatch(f.id)}>{busy ? "..." : "🚀 enviar"}</button>
               </div>
             );
           })}

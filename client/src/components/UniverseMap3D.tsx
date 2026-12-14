@@ -419,10 +419,10 @@ export default function UniverseMap3D({ galaxies, myCoord, initialCoord, tick, f
           <div><i className="u3d-dot" style={{ background: DOT.ally }} />Tem aliado</div>
           <div><i className="u3d-dot" style={{ background: DOT.neutral }} />Neutro</div>
           {!sector && <div className="spiral-key">
-            <div style={{color:"#74e7d2"}}>Braço · mesmo setor</div>
-            <div style={{color:"#b3c1ff"}}>Anel · mesmo paralelo</div>
-            <div>Mesmo braço ou anel +2 ticks</div>
-            <div>Troca dos dois +4 ticks</div>
+            <div>Sistema · TEC · 50%</div>
+            <div>Mesmo setor · +2t · 75%</div>
+            <div>Outro setor · +4t · 100%</div>
+            <small>% do combustível da frota</small>
           </div>}
         </div>
         <button className="system-home" onClick={()=>{setSector(null);void openGalaxy(mySetor,myParalelo,myCoord);}}>Meu planeta · {myCoord}</button>
@@ -451,8 +451,7 @@ export default function UniverseMap3D({ galaxies, myCoord, initialCoord, tick, f
           <div className="u3d-row"><span>Sistema estelar</span><b>{selGal.setor}:{selGal.paralelo}</b></div>
           <div className="u3d-row"><span>Planetas</span><b>{selGal.planets}</b></div>
           <div className="spiral-key">
-            {selGal.isMine ? "Seu sistema" : selGal.setor===mySetor ? "Mesmo setor" :
-              selGal.paralelo===myParalelo ? "Mesmo paralelo" : "Muda setor e paralelo"}
+            {selGal.isMine ? "Seu sistema" : selGal.setor===mySetor ? "Mesmo setor" : "Outro setor"}
             <div>TEC da frota + {selGal.distanceTicks} ticks</div>
           </div>
           <button onClick={() => openGalaxy(selGal.setor, selGal.paralelo)}>entrar no sistema ›</button>

@@ -21,7 +21,7 @@ const DEMO_GALAXIES = Array.from({ length: 30 }, (_, i) => {
   return {
     setor, paralelo, coord: `${setor}:${paralelo}`, name: null,
     planets: 3 + ((setor * 2 + paralelo) % 5), hasAlly: paralelo === 2,
-    isMine: setor === 4 && paralelo === 1, distanceTicks: setor === 4 ? 0 : 4,
+    isMine: setor === 4 && paralelo === 1, distanceTicks: setor !== 4 ? 4 : paralelo === 1 ? 0 : 2,
   };
 });
 
