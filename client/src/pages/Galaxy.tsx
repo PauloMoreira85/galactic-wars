@@ -52,6 +52,12 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide }: { view
   const [target, setTarget] = useState<{ slot: number; name: string } | null>(null);
   const [mission, setMission] = useState<"attack" | "transport">("attack");
   const [penalty, setPenalty] = useState<number | null>(null);
+  const travelRequest = useRef(0);
+  const [travelFailed,setTravelFailed] = useState(false);
+  function clearTarget() {
+    travelRequest.current++;
+    setTarget(null);
+  }
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [spy, setSpy] = useState<any | null>(null);
@@ -100,7 +106,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide }: { view
 
   useEffect(() => {
     setData(null);
-    setTarget(null);
+    clearTarget();
     loadSystem();
     // Atualiza sozinho o sistema visualizado (slots/pontuação/online) a cada 8s.
     const t = setInterval(loadSystem, REFRESH_MS);
@@ -185,14 +191,22 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide }: { view
   const mySystem = s || 1;
   const sameGalaxy = galaxy === myGalaxy && system === mySystem;
 
-  async function pickTarget(slot: number, name: string) {
+  function pickTarget(slot: number, name: string) {
     setTarget({ slot, name });
     setError("");
     setMission(sameGalaxy ? "transport" : "attack");
+    void loadTravel(slot);
+  }
+
+  async function loadTravel(slot: number) {
+    const id = ++travelRequest.current;
+    setPenalty(null);
+    setTravelFailed(false);
     try {
-      setPenalty((await api.travel(galaxy, system, slot)).penalty);
+      const travel = await api.travel(galaxy, system, slot);
+      if (id === travelRequest.current) setPenalty(travel.penalty);
     } catch {
-      setPenalty(null);
+      if (id === travelRequest.current) setTravelFailed(true);
     }
   }
 
@@ -202,7 +216,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide }: { view
     setError("");
     try {
       await api.dispatchFleet(fleetId, { galaxy, system, slot: target.slot, mission, ticks: atkTicks, fake });
-      setTarget(null);
+      clearTarget();
       await loadFleets();
       onChanged();
     } catch (e: any) {
@@ -432,7 +446,8 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide }: { view
         <div className="panel">
           <h2>Enviar frota → {galaxy}:{system}:{target.slot} ({target.name})</h2>
           <div className="cost" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <span>Distância: <b>+{penalty ?? "?"}</b> tick(s)</span>
+            {travelFailed ? <span role="alert">Distância indisponível. <button onClick={()=>loadTravel(target.slot)}>Tentar novamente</button></span>
+              : <span>Distância: <b>+{penalty ?? "?"}</b> tick(s)</span>}
             <span>· missão:</span>
             <select
               value={fake ? `${mission}_fake` : mission}
@@ -474,13 +489,13 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide }: { view
           {idleFleets.length === 0 ? (
             <div className="roid-count">Nenhuma frota carregada. Vá em <b>Frotas</b>, crie/carregue uma e volte aqui.</div>
           ) : idleFleets.map((f) => {
-            const eta = (penalty ?? 0) + f.travel.galaxia;
+            const eta = penalty === null ? null : penalty + f.travel.galaxia;
             const noFuel = f.travel.fuel > view.planet.resources.plutonium;
             return (
               <div className="roid-row" key={f.id}>
                 <div className="roid-label"><div>
                   <div><b>{f.name}</b> <span className="roid-count">{fmt(f.totalShips)} naves</span></div>
-                  <div className="roid-count">chega em {eta}t · ⛽ {fmt(f.travel.fuel)} plutonium{noFuel ? " (insuficiente)" : ""}</div>
+                  <div className="roid-count">{eta === null ? (travelFailed ? "TEC indisponível" : "TEC pendente") : "chega em "+eta+"t"} · ⛽ {fmt(f.travel.fuel)} plutonium{noFuel ? " (insuficiente)" : ""}</div>
                 </div></div>
                 <button disabled={busy || noFuel} onClick={() => dispatch(f.id)}>{busy ? "..." : "🚀 enviar"}</button>
               </div>
@@ -488,7 +503,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide }: { view
           })}
           {error && <div className="error" style={{ marginTop: 10 }}>{error}</div>}
           <div style={{ marginTop: 12, display: "flex", gap: 14, alignItems: "center" }}>
-            <button className="link" onClick={() => setTarget(null)}>cancelar</button>
+            <button className="link" onClick={clearTarget}>cancelar</button>
             {!sameGalaxy && (() => {
               const coords = `${galaxy}:${system}:${target.slot}`;
               const hasSpy = !!spyByCoord[coords];
