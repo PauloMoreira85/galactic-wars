@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { api } from "../api";
+import { useEffect, useState } from "react";
+import { api, type QueueItem } from "../api";
+import "./next-mission.css";
 import { useCommandFeed } from "./useCommandFeed";
 import { tutorialTargets } from "./MissionGuide";
 
@@ -11,6 +12,7 @@ const destinations = {
   votacao: "Votação", aliancas: "Alianças",
 };
 type Destination = keyof typeof destinations;
+export type OpenMission = (key: Destination, target?: string) => void;
 
 const chapters = [
   { name: "Primeiros passos", keys: ["m_fundicao", "m_news", "m_galaxia", "m_roids5", "m_calc"] },
@@ -60,10 +62,7 @@ function rewardLabel(r: Mission["reward"]) {
     .map(key => r[key]!.toLocaleString("pt-BR") + " " + labels[key]).join(" · ");
 }
 
-export function Missoes({ groupUrl, onOpen }: { groupUrl: string; onOpen: (key: Destination, target?: string) => void }) {
-  const { data, failed, retry } = useCommandFeed(api.missions);
-  const [pending, setPending] = useState(false);
-  const missions = data?.missions ?? [];
+function missionPlan(missions: Mission[], queue: QueueItem[]) {
   const byKey = new Map(missions.map(m => [m.key, m]));
   const groups = chapters.map(({name, keys}) => ({
     name, tasks: keys.map(key => byKey.get(key)).filter((m): m is Mission => !!m),
@@ -72,14 +71,56 @@ export function Missoes({ groupUrl, onOpen }: { groupUrl: string; onOpen: (key: 
   if (extra.length) groups.push({name:"Outras missões", tasks:extra});
   const remaining = groups.flatMap(group => group.tasks).filter(m => !m.done);
   const done = missions.length - remaining.length;
-  const next = remaining[0];
+  const queued = (m: Mission) => queue.some(q=>q.kind==="tech" && q.key===tutorialTargets[m.key]);
+  const first = remaining[0];
+  // Uma construção na fila ainda não liberou as próximas etapas da árvore.
+  const independent = ["m_news","m_galaxia","m_calc","m_msg","m_voto","m_alianca"];
+  const next = first && queued(first)
+    ? remaining.find(m=>independent.includes(m.key)) ?? first
+    : first;
+  return { groups, done, remaining, next, queued };
+}
+
+export function NextMission({ tick, queue, onOpen, onList }: {
+  tick:number; queue:QueueItem[]; onOpen:OpenMission; onList:()=>void;
+}) {
+  const [missions,setMissions] = useState<Mission[]>([]);
+  useEffect(()=>{
+    let active=true;
+    api.missions().then(data=>{ if(active) setMissions(data.missions); })
+      .catch(()=>{ if(active) setMissions([]); });
+    return ()=>{ active=false; };
+  },[tick]);
+  if (!missions.length) return null;
+  const { next,done,queued } = missionPlan(missions,queue);
+  if (!next) return null;
+  const step = guide[next.key];
+  return <section className="next-mission" aria-label="Próxima missão">
+    <button className="mission-progress" onClick={onList} aria-label="Ver todas as missões">
+      Missões · {done}/{missions.length}
+      <progress value={done} max={missions.length} aria-label="Missões concluídas"/>
+    </button>
+    <div><strong>{titles[next.key] ?? next.title}</strong>
+      <span>{queued(next) ? "Em andamento · " : "Recompensa · "}{rewardLabel(next.reward)}</span>
+    </div>
+    {step && !queued(next) && <button onClick={()=>onOpen(step[0],tutorialTargets[next.key])}>
+      {step[0]==="ferramentas" ? "Abrir ferramentas ↗" : "Abrir guia →"}
+    </button>}
+  </section>;
+}
+
+export function Missoes({ groupUrl, onOpen, queue=[] }: { groupUrl: string; onOpen: OpenMission; queue?:QueueItem[] }) {
+  const { data, failed, retry } = useCommandFeed(api.missions);
+  const [pending, setPending] = useState(false);
+  const missions = data?.missions ?? [];
+  const { groups, remaining, done, next, queued } = missionPlan(missions,queue);
 
   function task(m: Mission) {
     const step = guide[m.key];
     const target = tutorialTargets[m.key];
     return <article key={m.key} data-next={m === next} data-done={m.done}>
       <div>
-        {m === next && <small>Próxima missão</small>}
+        {!m.done && queued(m) ? <small>Em andamento</small> : m === next && <small>Próxima missão</small>}
         <strong>{titles[m.key] ?? m.title}</strong>
         {!m.done && <p>{step?.[1] ?? m.desc}</p>}
         <span>{m.done ? "Recebido" : "Recompensa"} · {rewardLabel(m.reward)}</span>

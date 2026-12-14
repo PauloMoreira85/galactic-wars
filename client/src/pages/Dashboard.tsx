@@ -15,7 +15,7 @@ import { api, clearToken, IS_RUR, MAIN_URL, RUR_URL, CAMPANHA_URL, REFRESH_MS, t
 import { CoordNavContext, CoordLink } from "../components/CoordLink";
 import { InfoHint } from "../components/InfoHint";
 import { VersionBadge } from "../components/VersionBadge";
-import { Missoes } from "./Missoes";
+import { Missoes, NextMission, type OpenMission } from "./Missoes";
 import { firstShip, MiningGuide, ShipGuide } from "./MissionGuide";
 import { Welcome } from "./Welcome";
 import { Trafego } from "./Trafego";
@@ -527,6 +527,12 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
 
   }
 
+  const openMission: OpenMission = (key,target) => {
+    if (key === "mensagens") setPmTo("");
+    setGuide(target && key !== "ferramentas" ? {section:key, target} : undefined);
+    if (target && key === "tecnologia") setTreeMode(true);
+    go({ key, label: key === "ferramentas" ? "Ferramentas" : TITLES[key] }, target === "tools");
+  };
   const center = useAlertCenter(view, radar, newsUnread, key=>go({key,label:TITLES[key]}));
   if (!view) {
     if (loadError) return (
@@ -959,6 +965,8 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                 <SymbolIcon name="traffic"/>{alerts.underAttack?"Ataque ao planeta":alerts.galaxyUnderAttack?"Ataque no sistema":alerts.incomingDefense?"Reforços a caminho":"Ver tráfego"}
               </button>
             </div>
+            {showIntro && <NextMission key={planet.id} tick={view.game.tickNumber} queue={view.queue}
+              onOpen={openMission} onList={()=>go({key:"missoes",label:TITLES.missoes})}/>}
             <div className="command-queues">
               <button onClick={()=>setSection("frotas")}>
                 <strong><SymbolIcon name="fleet"/> Frotas <span>↗</span></strong>
@@ -1368,13 +1376,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
           );
         })()}
 
-        {section === "missoes" && <Missoes groupUrl={WHATSAPP_GROUP_URL}
-          onOpen={(key, target) => {
-            if (key === "mensagens") setPmTo("");
-            setGuide(target && key !== "ferramentas" ? {section:key, target} : undefined);
-            if (target && key === "tecnologia") setTreeMode(true);
-            go({ key, label: key === "ferramentas" ? "Ferramentas" : TITLES[key] }, target === "tools");
-          }} />}
+        {section === "missoes" && <Missoes groupUrl={WHATSAPP_GROUP_URL} queue={view.queue} onOpen={openMission}/>}
         {section === "enquetes" && <Enquetes />}
 
         {section === "galaxia" && <Galaxy view={view} guide={guideTarget === "galaxy" ? guideActions : undefined} gotoCoords={galaxyGoto} onChanged={refresh} onMessage={(c) => { setPmTo(c); setSection("mensagens"); }} />}
