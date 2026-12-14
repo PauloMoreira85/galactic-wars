@@ -310,12 +310,6 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
   const [fgAmt, setFgAmt] = useState(0);
   const [fgErr, setFgErr] = useState("");
   const [fgBusy, setFgBusy] = useState(false);
-  // Doação do ME direto da aba Recursos (destino por coordenada).
-  const [meGov, setMeGov] = useState<Awaited<ReturnType<typeof api.gov>> | null>(null);
-  // Contribuir PRA o fundo (qualquer planeta).
-  const [contrib, setContrib] = useState({ metalium: 0, carbonum: 0, plutonium: 0 });
-  const [giving, setGiving] = useState(false);
-  const [contribErr, setContribErr] = useState("");
   const [zoom, setZoom] = useState<{ src: string; alt: string } | null>(null);
   const [alerts, setAlerts] = useState({ underAttack: false, incomingDefense: false, galaxyUnderAttack: false });
   const [radar,setRadar] = useState<Radar | null>(null);
@@ -414,8 +408,6 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
       setChatByRoom((prev) => { const z: Record<string, number> = {}; for (const k of Object.keys(prev)) z[k] = 0; return z; });
       api.chatSeen?.();
     }
-    // Abrindo Recursos: carrega o governo (fundo + livro-caixa, visível a todos).
-    if (section === "recursos") { api.gov().then(setMeGov).catch(() => {}); }
   }, [section]);
 
   async function build(resource: Resource, count = 1) {
@@ -1073,13 +1065,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
               const locked=fund && view.galaxyFund.marketLocked;
               const received=Math.floor(amount*(1-fee/100));
               const message=fund?fgErr:mktErr;
-              return <details className="exchange" key={channel}>
-                <summary>{fund?"Fundo do Sistema":"Mercado Negro"}<span>{locked?"Trocas bloqueadas":"Taxa de "+fee+"%"}</span></summary>
-                {fund ? <>
-                  <p>O fundo recebe {view.galaxyFund.taxRate}% da produção do sistema e as taxas de troca. O Ministro da Economia distribui os recursos aos planetas.</p>
-                  <div className="fund-stock">{RES_META.map(({key,label})=>
-                    <span key={key} data-ore={key}><SymbolIcon name={"resources/"+key}/>{label} <b>{fmt(view.galaxyFund[key])}</b></span>)}</div>
-                </> : <p>Troca direta com taxa fixa de 25%, independente do saldo do fundo.</p>}
+              const fields = <>
                 <div className="exchange-fields">
                   <label>Entregar<select value={from} onChange={e=>{
                     const next=e.target.value as Resource;
@@ -1096,39 +1082,15 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
                 </div>
                 <p aria-live="polite">Você recebe <b>{fmt(received)} de {RES_META.find(r=>r.key===to)?.label}</b> após a taxa.</p>
                 {message && <div className="error" role="alert">{message}</div>}
-                {fund && <details className="give">
-                  <summary>Doar ao fundo</summary>
-                  <div className="exchange-fields">
-                    {RES_META.map(({key,label})=><label key={key}>{label}<input type="number" min={0} placeholder="0" value={contrib[key]||""}
-                      onChange={e=>setContrib({...contrib,[key]:Math.max(0,Math.floor(e.currentTarget.valueAsNumber)||0)})}/></label>)}
-                    <button disabled={giving || !Object.values(contrib).some(n=>n>0)} onClick={async()=>{
-                      setGiving(true);
-                      setContribErr("");
-                      try {
-                        await api.govContribute(contrib.metalium,contrib.carbonum,contrib.plutonium);
-                        setContrib({metalium:0,carbonum:0,plutonium:0});
-                        await refresh();
-                        setMeGov(await api.gov().catch(()=>null));
-                      } catch(e:any){setContribErr(e.message ?? "Falha ao doar ao fundo");}
-                      finally {setGiving(false);}
-                    }}>{giving?"Doando…":"Doar"}</button>
-                  </div>
-                  {contribErr && <div className="error" role="alert">{contribErr}</div>}
-                </details>}
+              </>;
+              return fund ? <FundoGalaxia key={channel} stock={view.galaxyFund} resources={planet.resources} refresh={refresh}>
+                {fields}
+              </FundoGalaxia> : <details className="exchange" key={channel}>
+                <summary>Mercado Negro<span>Taxa de {fee}%</span></summary>
+                <p>Troca direta com taxa fixa de 25%, independente do saldo do fundo.</p>
+                {fields}
               </details>;
             })}
-            {!!meGov?.donations?.length && <details className="exchange">
-              <summary>Livro-caixa do fundo<span>Últimas doações</span></summary>
-              <div className="mine-ledger">
-                <table>
-                  <thead><tr><th>Tick</th><th>De</th><th>Para</th>{RES_META.map(r=><th key={r.key}>{r.label}</th>)}</tr></thead>
-                  <tbody>{meGov.donations.map((d,i)=><tr key={i}>
-                    <td>#{d.tick}</td><td>{d.from}</td><td>{d.to}</td>
-                    {RES_META.map(({key})=><td key={key}>{fmt(d[key])}</td>)}
-                  </tr>)}</tbody>
-                </table>
-              </div>
-            </details>}
           </section>
         )}
 

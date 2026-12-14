@@ -1,3 +1,4 @@
+import "./votacao.css";
 import "./comando-geral.css";
 import "./guerra.css";
 import "./economia.css";
@@ -55,165 +56,138 @@ const LOADING = <div className="panel"><div className="roid-count">Carregando go
 // votar para Comandante Geral.
 // ===================================================================
 export function Votacao() {
-  const { gov, error, act } = useGov();
-  if (!gov) return LOADING;
-  return (
-    <>
-      <div className="panel">
-        <h2>Governo do Sistema {gov.galaxyCoord ?? gov.galaxy}</h2>
-        <div className="status-row"><span>👑 Comandante Geral (CG)</span><b>{gov.cg ?? "— vago —"}</b></div>
-        <div className="status-row"><span>💰 Min. da Economia</span><b>{gov.me ?? "— vago —"}</b></div>
-        <div className="status-row"><span>⚔️ Min. da Guerra</span><b>{gov.mg ?? "— vago —"}</b></div>
-        <div className="status-row"><span>🕊️ Min. da Diplomacia</span><b>{gov.md ?? "— vago —"}</b></div>
-        <div className="status-row"><span>Imposto</span><b>{gov.taxMode === "perResource"
-          ? <span><span style={{ color: "var(--metalium)" }}>{gov.taxPerResource.metalium}%</span> · <span style={{ color: "var(--carbonum)" }}>{gov.taxPerResource.carbonum}%</span> · <span style={{ color: "var(--plutonium)" }}>{gov.taxPerResource.plutonium}%</span></span>
-          : `${gov.taxRate}%`}</b></div>
-        <div className="status-row"><span>Taxa do mercado</span><b>{gov.marketFee}%</b></div>
-      </div>
+  const {gov, error, okMsg, act, reload, setError} = useGov();
+  const [busy, setBusy] = useState(false);
+  if (!gov) return error ? <div role="alert">{error} <button onClick={() => {setError(""); reload();}}>Tentar novamente</button></div> : LOADING;
 
-      <div className="panel">
-        <h2>📜 O que cada cargo faz</h2>
-        <div className="cost" style={{ lineHeight: 1.8 }}>
-          <div><b style={{ color: "#ffd23f" }}>👑 Comandante Geral (CG)</b> — o mais votado do sistema. Nomeia e troca os ministros e define o nome e a bandeira do sistema.</div>
-          <div><b style={{ color: "#3aa0ff" }}>💰 Ministro da Economia (ME)</b> — define o <b>imposto</b> (% da produção que vai pro fundo), a <b>taxa do mercado</b> do sistema e <b>doa</b> recursos do fundo aos planetas.</div>
-          <div><b style={{ color: "#ff5050" }}>⚔️ Ministro da Guerra (MG)</b> — enxerga a <b>força militar</b> de todos os planetas do sistema: naves na base e em frotas (até as invisíveis).</div>
-          <div><b style={{ color: "#ff9a2b" }}>🕊️ Ministro da Diplomacia (MD)</b> — propõe e aceita <b>tratados</b> de não-agressão com outros sistemas.</div>
-        </div>
-        <div className="cost" style={{ marginTop: 8, opacity: 0.85 }}>
-          Quando você for eleito ou nomeado, aparece um item próprio no menu (👑 Comandante Geral, 💰 Economia, ⚔️ Guerra, 🕊️ Diplomacia) com as ações do seu cargo.
-        </div>
-      </div>
+  async function vote(request: () => Promise<GovView>, success: string) {
+    if (busy) return;
+    setBusy(true);
+    await act(request, success);
+    setBusy(false);
+  }
 
-      <div className="panel">
-        <h2>Votação para Comandante Geral (CG)</h2>
-        <div className="cost">Vote em um planeta do seu sistema. O mais votado vira CG.</div>
-        <table>
-          <thead><tr><th>Planeta</th><th>Comandante</th><th>Coord.</th><th>Votos</th><th></th></tr></thead>
-          <tbody>
-            {gov.members.map((m) => (
-              <tr key={m.id} style={{ background: gov.myVote === m.id ? "rgba(111,227,176,0.1)" : undefined }}>
-                <td><b>{m.name}</b>{gov.cgId === m.id && " 👑"}</td>
-                <td>{m.commander}</td>
-                <td><CoordLink c={m.coords} /></td>
-                <td>{m.votes}</td>
-                <td>
-                  {gov.myVote === m.id
-                    ? <span className="roid-count">seu voto</span>
-                    : <button onClick={() => act(() => api.govVote(m.id))}>votar</button>}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {error && <div className="error" style={{ marginTop: 8 }}>{error}</div>}
-      </div>
-
-      <div className="panel">
-        <h2>🚫 Votação de Banimento</h2>
-        <div className="cost">
-          Vote para <b>expulsar</b> um membro do sistema. Quando um planeta junta <b>mais da metade</b> dos votos dos outros membros
-          {typeof gov.banNeeded === "number" && <> (<b style={{ color: "var(--danger)" }}>{gov.banNeeded}</b> voto(s) agora)</>}, ele é <b>banido</b> e realocado para um sistema público aleatório.
-          {gov.banEnabled === false && <div style={{ marginTop: 4, color: "var(--muted)" }}>⚠️ O sistema precisa de pelo menos {gov.banMinMembers ?? 3} membros para banir alguém.</div>}
+  function ballot(system: GovView, ban: boolean) {
+    return system.members.map(m => {
+      const mine = (ban ? system.myBanVote : system.myVote) === m.id;
+      const count = ban ? m.banVotes ?? 0 : m.votes;
+      return <div className="ballot-row" key={m.id} data-selected={mine}>
+        <CoordLink c={m.coords}/>
+        <div><PlanetTag planet={m.name} commander={m.commander} bold/>
+          {system.cgId === m.id && <small>CG</small>}
         </div>
-        <table style={{ marginTop: 8 }}>
-          <thead><tr><th>Planeta</th><th>Comandante</th><th>Coord.</th><th>Votos p/ banir</th><th></th></tr></thead>
-          <tbody>
-            {gov.members.map((m) => {
-              const meuAlvo = gov.myBanVote === m.id;
-              const souEu = gov.myPlanetId === m.id; // não dá pra votar em si mesmo
-              return (
-                <tr key={m.id} style={{ background: meuAlvo ? "rgba(255,80,80,0.1)" : undefined }}>
-                  <td><b>{m.name}</b></td>
-                  <td>{m.commander}</td>
-                  <td><CoordLink c={m.coords} /></td>
-                  <td style={{ color: (m.banVotes ?? 0) > 0 ? "var(--danger)" : undefined }}>
-                    <b>{m.banVotes ?? 0}</b>{typeof gov.banNeeded === "number" ? <span className="roid-count"> / {gov.banNeeded}</span> : null}
-                  </td>
-                  <td>
-                    {souEu ? <span className="roid-count">—</span>
-                      : meuAlvo
-                        ? <button onClick={() => act(() => api.govBanUnvote())} style={{ borderColor: "var(--danger)" }}>desistir</button>
-                        : <button disabled={gov.banEnabled === false} onClick={() => act(() => api.govBanVote(m.id))}>votar banir</button>}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        {gov.myBanVote && <div className="cost" style={{ marginTop: 6 }}>Seu voto de banimento está em <b>{gov.members.find((m) => m.id === gov.myBanVote)?.name ?? "?"}</b>. Você pode trocar votando em outro ou desistir.</div>}
-        {error && <div className="error" style={{ marginTop: 8 }}>{error}</div>}
+        <span>{count}{ban && system.banNeeded ? " / " + system.banNeeded : count === 1 ? " voto" : " votos"}</span>
+        {ban ? system.myPlanetId === m.id ? <span>Você</span> : mine ?
+          <button disabled={busy} onClick={() => vote(api.govBanUnvote, "Voto de banimento retirado.")}>Retirar voto</button> :
+          <button disabled={busy || system.banEnabled === false} onClick={() => {
+            if (window.confirm("Votar pelo banimento de " + m.name + " (" + m.coords + ")? Se a maioria for atingida, o planeta será transferido imediatamente para outro sistema.")) {
+              vote(() => api.govBanVote(m.id), "Voto de banimento registrado.");
+            }
+          }}>Votar banir</button>
+          : mine ? <b>Seu voto</b> : <button disabled={busy} onClick={() =>
+            vote(() => api.govVote(m.id), "Voto registrado em " + m.name + ".")}>Votar</button>}
+      </div>;
+    });
+  }
+
+  return <div className="system-vote">
+    <section>
+      <header><strong>Sistema {gov.galaxyCoord ?? gov.galaxy}{gov.galaxyName && " · " + gov.galaxyName}</strong>
+        <span>Taxa do mercado · {gov.marketFee}%</span>
+      </header>
+      <div className="office-list">
+        {[{key:"cg",name:"Comandante Geral"} as const, ...ministries].map(m =>
+          <div key={m.key}><span>{m.key.toUpperCase()} · {m.name}</span><b>{gov[m.key] ?? "Vago"}</b></div>)}
       </div>
-    </>
-  );
+      <p>Imposto sobre a produção · {gov.taxMode === "perResource" ?
+        fundKeys.map(k => fundLabels[k] + " " + gov.taxPerResource[k] + "%").join(" · ") : gov.taxRate + "%"}</p>
+      <details>
+        <summary>O que cada cargo faz</summary>
+        <p><b>Comandante Geral</b> · Nomeia os ministros e define o nome e a bandeira do sistema.</p>
+        <p><b>Economia</b> · Define impostos, administra o mercado e distribui recursos do fundo.</p>
+        <p><b>Guerra</b> · Acompanha a força militar de cada planeta, inclusive as naves invisíveis.</p>
+        <p><b>Diplomacia</b> · Negocia e assina pactos de não agressão entre sistemas.</p>
+        <p>Ao assumir um cargo, você encontra suas funções no menu principal.</p>
+      </details>
+    </section>
+    <section>
+      <header><strong>Eleição do Comandante Geral</strong><span>{gov.members.reduce((n,m) => n + m.votes, 0)} de {gov.members.length} votos</span></header>
+      <p>O planeta mais votado assume o comando. Se o CG mudar, os três ministérios ficam vagos até as novas nomeações.</p>
+      {ballot(gov, false)}
+    </section>
+    {error ? <p role="alert">{error}</p> : okMsg && <p role="status">{okMsg}</p>}
+    <details className="ban-poll">
+      <summary>Votação de banimento{gov.myBanVote && " · Seu voto em " + (gov.members.find(m => m.id === gov.myBanVote)?.name ?? "outro planeta")}</summary>
+      <p>Com os votos de mais da metade dos demais membros, o planeta é transferido para um sistema público aleatório. Você pode trocar ou retirar seu voto.</p>
+      {gov.banEnabled === false && <p>São necessários pelo menos {gov.banMinMembers ?? 3} membros para banir um planeta.</p>}
+      {ballot(gov, true)}
+    </details>
+  </div>;
 }
 
-// ===================================================================
-// RESUMO DO FUNDO — vai na aba RECURSOS: fundo, livro-caixa e doar PRA
-// o fundo (qualquer membro). O mercado do fundo já está em Recursos.
-// ===================================================================
-export function FundoGalaxia() {
-  const { gov, error, okMsg, act } = useGov();
-  const [contrib, setContrib] = useState({ metalium: 0, carbonum: 0, plutonium: 0 });
-  if (!gov) return LOADING;
-  return (
-    <div className="panel">
-      <h2>🏦 Fundo do Sistema {gov.galaxyCoord ?? gov.galaxy}</h2>
-      <div style={{ padding: "10px 14px", border: "1px solid var(--border-strong)", borderRadius: 8, background: "rgba(37,211,255,0.06)" }}>
-        <div style={{ display: "flex", gap: 18, flexWrap: "wrap", fontFamily: "var(--mono)" }}>
-          <span><span className="dot metalium" /> <b>{fmt(gov.fund.metalium)}</b> M</span>
-          <span><span className="dot carbonum" /> <b>{fmt(gov.fund.carbonum)}</b> C</span>
-          <span><span className="dot plutonium" /> <b>{fmt(gov.fund.plutonium)}</b> P</span>
+export function FundoGalaxia({stock, resources, refresh, children}: {
+  stock: import("../api").PlanetView["galaxyFund"];
+  resources: GovView["fund"];
+  refresh: () => Promise<void>;
+  children: React.ReactNode;
+}) {
+  const {gov, error, okMsg, act, reload, setError, setOkMsg} = useGov();
+  const [busy, setBusy] = useState(false);
+  const empty = {metalium:0, carbonum:0, plutonium:0};
+  const [amounts, setAmounts] = useState(empty);
+  const total = amounts.metalium + amounts.carbonum + amounts.plutonium;
+  const over = fundKeys.find(k => amounts[k] > resources[k]);
+  const entries = gov?.donations ?? [];
+  return <><details className="exchange public-fund">
+    <summary>Fundo do Sistema<span>{stock.marketLocked ? "Trocas bloqueadas" : "Taxa de troca · " + stock.marketFee + "%"}</span></summary>
+    <div className="fund-stock">{fundKeys.map(k => <div key={k}>
+      <span style={{color:"var(--" + k + ")"}}>{fundLabels[k]}</span>
+      <strong>{fmt(stock[k])}</strong>
+      <small>Imposto · {gov ? gov.taxPerResource[k] + "%" : "—"}</small>
+    </div>)}</div>
+    <p>O fundo recebe impostos e taxas de troca. O Ministro da Economia distribui os recursos aos planetas.</p>
+    {children}
+    <details className="give">
+      <summary>Doar ao fundo</summary>
+      <form onSubmit={async e => {
+        e.preventDefault();
+        if (!total || over || busy) return;
+        const parts = fundKeys.filter(k => amounts[k]).map(k => fmt(amounts[k]) + " " + fundLabels[k]).join(" · ");
+        if (!window.confirm("Transferir do seu planeta para o fundo do sistema?\n" + parts)) return;
+        setBusy(true);
+        await act(async () => {
+          const result = await api.govContribute(amounts.metalium, amounts.carbonum, amounts.plutonium);
+          setAmounts(empty);
+          await refresh();
+          return result;
+        }, "Você doou ao fundo · " + parts);
+        setBusy(false);
+      }}>
+        <div className="exchange-fields">
+          {fundKeys.map(k => <label key={k}>{fundLabels[k]}
+            <input type="number" inputMode="numeric" min={0} max={resources[k]} disabled={busy} placeholder="0" value={amounts[k] || ""}
+              onChange={e => {
+                setOkMsg("");
+                setAmounts({...amounts, [k]: Math.max(0, Math.floor(e.currentTarget.valueAsNumber) || 0)});
+              }}/>
+          </label>)}
+          <button disabled={busy || !total || !!over}>{busy ? "Doando…" : "Doar"}</button>
         </div>
-      </div>
-      <div className="cost" style={{ marginTop: 8 }}>
-        O <b>imposto</b> do sistema ({gov.taxMode === "perResource"
-          ? `${gov.taxPerResource.metalium}% M · ${gov.taxPerResource.carbonum}% C · ${gov.taxPerResource.plutonium}% P`
-          : `${gov.taxRate}% da produção`}) e as trocas no mercado abastecem este fundo. O <b>Ministro da Economia</b> distribui aos planetas.
-      </div>
-
-      {/* Doar PRA o fundo — qualquer planeta do sistema pode contribuir. */}
-      <div style={{ marginTop: 10 }}>
-        <div className="cost" style={{ marginBottom: 4 }}>🤝 Doar recursos PARA o fundo (o ME distribui depois):</div>
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-          <input type="number" min={0} placeholder="M" value={contrib.metalium || ""} onChange={(e) => setContrib({ ...contrib, metalium: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} style={{ width: 90, margin: 0, padding: "4px 6px" }} />
-          <input type="number" min={0} placeholder="C" value={contrib.carbonum || ""} onChange={(e) => setContrib({ ...contrib, carbonum: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} style={{ width: 90, margin: 0, padding: "4px 6px" }} />
-          <input type="number" min={0} placeholder="P" value={contrib.plutonium || ""} onChange={(e) => setContrib({ ...contrib, plutonium: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} style={{ width: 90, margin: 0, padding: "4px 6px" }} />
-          <button onClick={() => {
-            const partes = [
-              contrib.metalium ? `${fmt(contrib.metalium)} M` : "",
-              contrib.carbonum ? `${fmt(contrib.carbonum)} C` : "",
-              contrib.plutonium ? `${fmt(contrib.plutonium)} P` : "",
-            ].filter(Boolean).join(" · ");
-            act(async () => { const r = await api.govContribute(contrib.metalium, contrib.carbonum, contrib.plutonium); setContrib({ metalium: 0, carbonum: 0, plutonium: 0 }); return r; }, `✅ Você doou ao fundo: ${partes || "0"}.`);
-          }}>doar ao fundo</button>
-        </div>
-      </div>
-      {okMsg && <div className="success">{okMsg}</div>}
-
-      {/* Livro caixa: histórico das doações do fundo (transparência p/ a galáxia). */}
-      {gov.donations && gov.donations.length > 0 && (
-        <div style={{ marginTop: 12 }}>
-          <div className="cost" style={{ marginBottom: 4 }}>📒 Livro caixa — últimas doações do fundo:</div>
-          <div style={{ maxHeight: 180, overflowY: "auto", border: "1px solid var(--border)", borderRadius: 6 }}>
-            <table style={{ width: "100%", fontSize: 12 }}>
-              <thead><tr><th>Tick</th><th>De (ME)</th><th>Para</th><th>M / C / P</th></tr></thead>
-              <tbody>
-                {gov.donations.map((d, i) => (
-                  <tr key={i}>
-                    <td className="roid-count">#{d.tick}</td>
-                    <td>{d.from}</td>
-                    <td><b>{d.to}</b></td>
-                    <td className="roid-count">{fmt(d.metalium)} / {fmt(d.carbonum)} / {fmt(d.plutonium)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-      {error && <div className="error" style={{ marginTop: 8 }}>{error}</div>}
-    </div>
-  );
+        {over ? <p role="alert">Saldo insuficiente de {fundLabels[over]}. Disponível · {fmt(resources[over])}</p> :
+          total > 0 && <p>Total da doação · <b>{fmt(total)}</b></p>}
+      </form>
+    </details>
+    {error ? <p role="alert">{error} <button onClick={() => {setError(""); reload();}}>Atualizar dados</button></p> : okMsg && <p role="status">{okMsg}</p>}
+  </details>
+    <details className="exchange public-fund">
+      <summary>Livro-caixa do fundo<span>Últimas doações</span></summary>
+      {!gov ? <p>{error ? "Histórico indisponível." : "Carregando…"}</p> : !entries.length ? <p>Nenhuma doação registrada.</p> :
+        <div className="fund-log">{entries.map((d,i) => <div key={i}>
+          <b>#{d.tick}</b><span>{d.from} → <b>{d.to}</b></span>
+          {fundKeys.map(k => <span key={k}><small>{fundLabels[k]}</small>{fmt(d[k])}</span>)}
+        </div>)}</div>}
+    </details>
+  </>;
 }
 
 // ===================================================================
