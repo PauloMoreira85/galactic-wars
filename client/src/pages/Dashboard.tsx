@@ -887,7 +887,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
             <div className="sh-cell"><span>Raça</span><b>{view.race.name}</b></div>
             <div className="sh-cell"><span>Roids</span><b>{fmt(planet.roids.total)}</b></div>
             <div className="sh-cell"><span>Pontuação</span><b>{fmt(planet.score)}</b></div>
-            <div className="sh-cell"><span>Ranking</span><b>#{planet.rank}</b></div>
+            <div className="sh-cell"><span>Ranking</span><b>{planet.rank ? "#"+planet.rank : "—"}</b></div>
             <div className="sh-cell"><span>Tick</span><b>#{game.tickNumber} / {game.roundTicks}{countdown ? ` · ${countdown}` : ""}</b></div>
             {roundStatus && <div className="sh-cell"><span>{roundStatus.label}</span><b>{roundStatus.time}</b></div>}
             <div className="sh-cell"><span>Online</span><b>{view.onlineCount}</b></div>
@@ -1007,7 +1007,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                 </div>
                 <dl>
                   <div><dt>Pontuação</dt><dd>{fmt(planet.score)}</dd></div>
-                  <div><dt>Ranking</dt><dd>#{planet.rank}</dd></div>
+                  <div><dt>Ranking</dt><dd>{planet.rank ? "#"+planet.rank : "—"}</dd></div>
                   <div><dt>Roids</dt><dd>{fmt(planet.roids.total)}</dd></div>
                   <div><dt>Moral</dt><dd>{planet.morale}%</dd></div>
                 </dl>

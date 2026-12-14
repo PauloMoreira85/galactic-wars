@@ -9,6 +9,7 @@ import { refundDeparture } from "./fleetRefund.js";
 import { travelReductionTicks } from "./tech.js";
 import { radarVisibleCount } from "./catalog.js";
 import { planetScore } from "./score.js";
+import { fleetFields, onMap, scorePlanets, systemTotals } from "./standings.js";
 import { allianceTagsForViewer, sameAlliance, allianceMateIds } from "./alliance.js";
 import { hasActiveTreaty } from "./governance.js";
 import { addNews } from "./news.js";
@@ -616,22 +617,11 @@ const ONLINE_MS = 5 * 60 * 1000;
 export async function viewSystem(galaxy: number, system: number, viewer: { id: string; galaxy: number; system: number } | null = null) {
   const thisGalId = galaxyId(galaxy, system);
   const nowMs = Date.now();
-  const all = await prisma.planet.findMany({ include: { user: { select: { username: true, race: true, lastSeen: true } } } });
-  const fleets = await prisma.fleet.findMany();
-  const fleetUnitsBy: Record<string, UnitMap> = {};
-  for (const f of fleets) { const fu = parseUnits(f.units); fleetUnitsBy[f.ownerPlanetId] = addUnits(fleetUnitsBy[f.ownerPlanetId] ?? {}, fu); }
-  const scoreOf = (p: any) => planetScore(p, addUnits(parseUnits(p.units), fleetUnitsBy[p.id] ?? {}));
-
-  // Rank global por pontuação.
-  const ranked = all.map((p) => ({ id: p.id, score: scoreOf(p) })).sort((a, b) => b.score - a.score);
-  const rankById: Record<string, number> = {};
-  ranked.forEach((r, i) => { rankById[r.id] = i + 1; });
-
-  // Pontuação e rank por galáxia (= par setor:sistema, via galaxyId).
-  const galScore: Record<number, number> = {};
-  for (const p of all) { const id = galaxyId(p.galaxy, p.system); galScore[id] = (galScore[id] || 0) + scoreOf(p); }
-  const galRank: Record<number, number> = {};
-  Object.entries(galScore).sort((a, b) => b[1] - a[1]).forEach(([g], i) => { galRank[Number(g)] = i + 1; });
+  const all = await prisma.planet.findMany({ where: onMap, include: { user: { select: { username: true, race: true, lastSeen: true } } } });
+  const ranked = scorePlanets(all, await prisma.fleet.findMany({ select: fleetFields }));
+  const byId = new Map(ranked.map((r,i) => [r.planet.id, { rank: i+1, score: r.score }]));
+  const systems = systemTotals(ranked);
+  const systemIndex = systems.findIndex(r => r.galaxy === thisGalId);
 
   const gst = await prisma.galaxyState.findUnique({ where: { galaxy: thisGalId } });
   const nowTick = (await prisma.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;
@@ -683,7 +673,7 @@ export async function viewSystem(galaxy: number, system: number, viewer: { id: s
       role: roleOf(p.id),
       allianceTag: tags[p.id] ?? null,
       roids: p.roidMetalium + p.roidCarbonum + p.roidPlutonium,
-      score: scoreOf(p), rank: rankById[p.id],
+      ...byId.get(p.id)!,
       online: sameGalaxy ? idleMs < ONLINE_MS : null,
       idleMs: sameGalaxy ? idleMs : null,
       protected: nowTick < p.createdTick + NEWBIE_PROTECTION_TICKS || nowTick < (p.shieldUntilTick ?? 0),
@@ -693,8 +683,8 @@ export async function viewSystem(galaxy: number, system: number, viewer: { id: s
     galaxy, system,
     name: gst?.name ?? null,
     flag: gst?.flag ?? null,
-    score: galScore[thisGalId] ?? 0,
-    rank: galRank[thisGalId] ?? null,
+    score: systems[systemIndex]?.score ?? 0,
+    rank: systemIndex < 0 ? null : systemIndex + 1,
     morale: null, // a definir
     slots,
   };

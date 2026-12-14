@@ -1,0 +1,109 @@
+// node --import tsx scripts/test-ranking.mjs
+// Disposable SQLite only. Do not load the application's .env or start HTTP / tick workers.
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {mkdtempSync,copyFileSync,rmSync,writeFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+const fromRoot=path=>fileURLToPath(new URL('../'+path,import.meta.url));
+const dir=mkdtempSync(fromRoot('.gw-ranking-'));
+let db;
+try {
+  process.env.DATABASE_URL='file:'+join(dir,'test.db').replaceAll('\\','/');
+  const schema=join(dir,'schema.prisma');
+  writeFileSync(join(dir,'test.db'),'');
+  copyFileSync(fromRoot('server/prisma/schema.prisma'),schema);
+  execFileSync(process.execPath,[fromRoot('node_modules/prisma/build/index.js'),'db','push','--schema',schema,'--skip-generate'],
+    {cwd:dir,stdio:'inherit'});
+  db=(await import('../server/src/db.ts')).prisma;
+  const {gameRouter}=await import('../server/src/routes/game.ts');
+  const {viewSystem}=await import('../server/src/game/galaxy.ts');
+  const {roundResults,snapshotHallOfFame}=await import('../server/src/game/hall.ts');
+  const {MISSIONS}=await import('../server/src/game/missions.ts');
+  async function get(path,userId='A'){
+    const handler=gameRouter.stack.find(r=>r.route?.path===path).route.stack[0].handle;
+    const res={json(data){this.data=data},status(code){this.code=code;return this}};
+    await handler({userId,query:{}},res);
+    assert.ok(res.data,path);
+    return res.data;
+  }
+  await db.gameState.create({data:{id:1,tickNumber:500}});
+  const missionsDone=JSON.stringify(MISSIONS.map(m=>m.key));
+  async function player(id,galaxy,slot,metalium,isBot=false,system=1){
+    await db.user.create({data:{id,username:id,email:id+'@example.invalid',password:'unused'}});
+    await db.planet.create({data:{id,userId:id,name:id,galaxy,system,slot,metalium,isBot,missionsDone,
+      carbonum:0,plutonium:0,roidMetalium:0,roidCarbonum:0,roidPlutonium:0,units:'{}',agents:'{}',tech:'{}'}});
+  }
+  // Ordem de criação invertida, com empate entre sistemas, alianças e planetas.
+  for(const [id,sector,tag] of [['C',3,'ZUL'],['B',2,'BRV'],['A',1,'ALF']]){
+    await player(id,sector,1,id==='A'?0:13000);
+    await db.alliance.create({data:{id,name:id,tag,members:{create:{planetId:id}}}});
+  }
+  await db.fleet.create({data:{ownerPlanetId:'A',originGalaxy:1,originSystem:1,originSlot:1,
+    targetGalaxy:2,targetSystem:1,targetSlot:1,departTick:499,arriveTick:505,status:'outbound',units:'{"Artemis":1}'}});
+  await player('waiting',1000,1,900000);
+  const planets=await get('/ranking');
+  assert.equal(planets.tick,500);
+  assert.equal(planets.ranking.find(p=>p.you).score,130);
+  assert.deepEqual(planets.ranking.map(r=>r.planet),['A','B','C']);
+  assert.ok((await get('/ranking','waiting')).ranking.every(r=>!r.you));
+  assert.equal((await get('/me','waiting')).planet.rank,null);
+  const systems=(await get('/tools/galaxy-ranking')).ranking;
+  assert.equal(systems.length,3);
+  const alliances=(await get('/ranking/alliances')).ranking;
+  assert.deepEqual(alliances.map(a=>a.tag),['ALF','BRV','ZUL']);
+  assert.deepEqual(systems.map(g=>g.coord),['1:1','2:1','3:1']);
+  const results=await roundResults(db,'A');
+  assert.deepEqual(results.top.map(p=>p.planet),planets.ranking.map(p=>p.planet));
+  assert.deepEqual(results.galaxies.map(p=>p.code),systems.map(g=>g.coord));
+  assert.deepEqual(results.alliances.map(p=>p.code),alliances.map(a=>a.tag));
+  for(const [index,p] of planets.ranking.entries()){
+    const system=await viewSystem(Number(p.coords.split(':')[0]),1);
+    assert.equal(system.rank,index+1);
+    assert.equal(system.slots[0].rank,index+1);
+    assert.equal((await get('/me',p.planet)).planet.rank,index+1);
+  }
+  await db.planet.update({where:{id:'C'},data:{metalium:13100}});
+  await db.gameState.update({where:{id:1},data:{tickNumber:501}});
+  const updated=await get('/ranking');
+  assert.equal(updated.tick,501);
+  assert.equal(updated.ranking[0].planet,'C');
+  await player('bot',4,1,500000,true);
+  await db.allianceMember.createMany({data:['bot','waiting'].map(planetId=>({planetId,allianceId:'B'}))});
+  assert.equal((await get('/ranking')).ranking[0].planet,'bot');
+  assert.equal((await get('/tools/galaxy-ranking')).ranking[0].coord,'4:1');
+  const live=(await get('/ranking/alliances')).ranking[0];
+  assert.deepEqual([live.tag,live.score,live.members],['BRV',5130,2]);
+  const final=await roundResults(db,'A');
+  assert.equal(final.total,3);
+  assert.equal(final.personal.position,2);
+  assert.deepEqual(final.alliances.map(t=>t.code),['ZUL','ALF','BRV']);
+  assert.deepEqual(final.galaxies.map(g=>g.code),['3:1','1:1','2:1']);
+  const old=await db.hallOfFame.create({data:{round:8,position:1,commander:'Antigo',planet:'Arquivo',coords:'2:1:2',score:999}});
+  await snapshotHallOfFame();
+  await snapshotHallOfFame();
+  assert.deepEqual(await db.hallOfFame.findUnique({where:{id:old.id}}),old);
+  assert.equal(await db.hallPodium.count(),1);
+  assert.equal(await db.hallOfFame.count({where:{round:9}}),3);
+  const saved=await db.hallPodium.findUniqueOrThrow({where:{round:9}});
+  assert.deepEqual(saved.alliances,final.alliances);
+  assert.deepEqual(saved.galaxies,final.galaxies);
+  const first=await db.hallOfFame.findFirstOrThrow({where:{round:9,position:1}});
+  assert.equal(first.planet,'C');
+  assert.equal(first.score,131);
+  await player('slot10',1,10,13000);
+  await player('slot2',1,2,13000);
+  assert.deepEqual((await get('/ranking')).ranking.filter(p=>p.coords.startsWith('1:1:')).map(p=>p.planet),['A','slot2','slot10']);
+  await db.planet.update({where:{id:'slot10'},data:{system:2,slot:1}});
+  for(let i=0;i<30;i++){
+    const galaxy=1+Math.floor(i/6),system=1+i%6;
+    if(system===1 && galaxy<=4 || galaxy===1 && system===2) continue;
+    await player('extra'+i,galaxy,1,100,false,system);
+  }
+  assert.equal((await get('/tools/galaxy-ranking')).ranking.length,30);
+  console.log('OK: pontuação, frotas, empates, virada de tick e pódio do Museu');
+} finally {
+  await db?.$disconnect();
+  rmSync(dir,{recursive:true,force:true});
+}

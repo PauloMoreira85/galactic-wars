@@ -238,8 +238,9 @@ function RankPlanetas({data,failed,historyKey}:RankProps) {
       </div>
       <details className="rank-guide">
         <summary>Desempate, pontuação e símbolos</summary>
-        <label>Desempate por <select value={empate} onChange={e=>setEmpate(e.target.value as Criterio)}>
-          <option value="score">Pontuação</option><option value="roids">Asteroides</option>
+        <p className="rank-note">Na classificação geral, a menor coordenada vence o empate em pontos. Bots entram no ranking ao vivo e ficam fora do pódio do Museu.</p>
+        <label>Desempate nesta lista por <select value={empate} onChange={e=>setEmpate(e.target.value as Criterio)}>
+          <option value="score">Classificação geral</option><option value="roids">Asteroides</option>
         </select></label>
           <div style={{ padding: "10px 14px", fontSize: 13, lineHeight: 1.6 }}>
             <div style={{ marginBottom: 8, color: "var(--muted, #9bb)" }}>
@@ -359,7 +360,7 @@ function RemoteRanking({tab,data,failed,historyKey}:RankProps & {tab:"galaxias"|
     loadGroup(tab).then(rows=>{ if(active) setResult({tick,rows}); })
       .catch(()=>{ if(active) setResult({tick}); });
     return ()=>{active=false;};
-  },[tab,tick,retry]);
+  },[tab,tick,retry,data]);
   if(!result || result.tick!==tick) return <p role="status">Carregando classificação…</p>;
   if(!result.rows) return <p role="alert">Falha ao carregar a classificação. <button onClick={()=>{
     setResult(undefined); setRetry(n=>n+1);
@@ -392,7 +393,7 @@ function GroupTable({tab,rows,tick,historyKey}:{
     <div className="rank-group-head">
       <input type="search" aria-label={"Buscar por "+label.toLowerCase()} value={search}
         onChange={e=>setSearch(e.target.value)} placeholder={alliance?"Nome ou tag":tab==="galaxias"?"Nome ou coordenada":"Número do setor"}/>
-      <span>{tab==="galaxias"?"Até 25 sistemas por pontuação":alliance?"Pontuação somada dos membros":"Pontuação somada dos planetas"}
+      <span>{alliance?"Empate por ordem alfabética da tag":tab==="galaxias"?"Empate pela menor coordenada":"Empate pelo menor número do setor"}
         {tick!==undefined && " · Tick #"+tick}</span>
     </div>
     {rows.length>0 && tick!==undefined && <p className="rank-note">{trend.tick!==undefined ?

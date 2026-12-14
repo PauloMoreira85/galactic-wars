@@ -151,7 +151,7 @@ export interface PlanetView {
     miningBonus: Record<Resource, number>;  // bônus FLAT de produção das minas
     travelReduction: number;                // ticks reduzidos no tempo de viagem
     score: number;
-    rank: number;
+    rank: number | null;
     cargo: string | null;
     fleetSlots: number;
     fleetsActive: number;

@@ -41,6 +41,7 @@ import {
 import { config } from "../config.js";
 import { nextScheduledStart } from "../game/tick.js";
 import { roundResults } from "../game/hall.js";
+import { allianceTotals, fleetFields, onMap, scoreFields, scorePlanets, systemTotals, teamFields } from "../game/standings.js";
 import { clientIp, trackIp, isLinked, linkedUserIds, MULTI_BLOCK_MSG } from "../game/ipguard.js";
 import bcrypt from "bcryptjs";
 
@@ -133,17 +134,10 @@ async function planetView(userId: string) {
   const score = planetScore(planet, shipTotals); // pontuação canônica
 
   // Rank global por pontuação canônica (naves + estoque + roids + agentes + evoluções).
-  const allP = await prisma.planet.findMany({ select: { id: true, units: true, metalium: true, carbonum: true, plutonium: true, roidMetalium: true, roidCarbonum: true, roidPlutonium: true, agents: true, tech: true } });
-  const allF = await prisma.fleet.findMany({ select: { ownerPlanetId: true, units: true } });
-  const fleetUnitsBy: Record<string, Record<string, number>> = {};
-  for (const f of allF) { const fu = parseUnits(f.units); const m = (fleetUnitsBy[f.ownerPlanetId] ??= {}); for (const n of Object.keys(fu)) m[n] = (m[n] || 0) + fu[n]; }
-  const fullScore = (p: typeof allP[number]) => {
-    const u: Record<string, number> = { ...parseUnits(p.units) };
-    const fl = fleetUnitsBy[p.id] ?? {}; for (const n of Object.keys(fl)) u[n] = (u[n] || 0) + fl[n];
-    return planetScore(p, u);
-  };
-  let rank = 1;
-  for (const p of allP) { if (fullScore(p) > score) rank++; }
+  const allP = await prisma.planet.findMany({ where: onMap, select: scoreFields });
+  const allF = await prisma.fleet.findMany({ select: fleetFields });
+  const position = scorePlanets(allP, allF).findIndex(r => r.planet.id === planet.id);
+  const rank = position < 0 ? null : position + 1;
   const onlineCount = await prisma.user.count({ where: { lastSeen: { gt: new Date(Date.now() - 5 * 60 * 1000) } } });
   const gstate = await prisma.galaxyState.findUnique({ where: { galaxy: galaxyId(planet.galaxy, planet.system) } });
   const income = production(planet,gstate);
@@ -1496,24 +1490,16 @@ gameRouter.get("/combats/:id", async (req: AuthedRequest, res) => {
 });
 
 gameRouter.get("/ranking", async (req: AuthedRequest, res) => {
-  // Só planetas NO UNIVERSO (setor 1..NUM_SETORES). No RUR, quem ainda não logou
-  // pra escolher raça fica no limbo (setor >NUM_SETORES) e não entra no ranking.
-  const planets = await prisma.planet.findMany({ where: { galaxy: { lte: NUM_SETORES } }, include: { user: { select: { username: true } } } });
-  // Qual planeta é o DO JOGADOR (pra destacar a própria linha no ranking).
-  const myP = await prisma.planet.findUnique({ where: { userId: req.userId! }, select: { id: true, galaxy: true, system: true, slot: true } });
-  const myPlanetId = myP?.id ?? null;
+  const planets = await prisma.planet.findMany({
+    where: onMap, select: { ...scoreFields, userId: true, name: true, createdTick: true, shieldUntilTick: true,
+      user: { select: { username: true } } },
+  });
   const nowTick = (await prisma.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;
-  // Soma as naves de TODAS as frotas de cada planeta (hangar + atacando + defendendo
-  // + voando + voltando), pra pontuação bater com /me e com a espionagem.
-  const allF = await prisma.fleet.findMany({ select: { ownerPlanetId: true, units: true } });
-  const fleetUnitsBy: Record<string, Record<string, number>> = {};
-  for (const f of allF) { const fu = parseUnits(f.units); const m = (fleetUnitsBy[f.ownerPlanetId] ??= {}); for (const n of Object.keys(fu)) m[n] = (m[n] || 0) + fu[n]; }
-  const scoreOf = (p: typeof planets[number]) => {
-    const u: Record<string, number> = { ...parseUnits(p.units) };
-    const fl = fleetUnitsBy[p.id] ?? {}; for (const n of Object.keys(fl)) u[n] = (u[n] || 0) + fl[n];
-    return planetScore(p, u);
-  };
-  const myScore = myPlanetId ? scoreOf(planets.find((p) => p.id === myPlanetId)!) : 0;
+  const scored = scorePlanets(planets, await prisma.fleet.findMany({ select: fleetFields }));
+  const mine = scored.find(r => r.planet.userId === req.userId);
+  const myP = mine?.planet;
+  const myPlanetId = myP?.id;
+  const myScore = mine?.score ?? 0;
   // Aliados (outros membros da minha aliança) — pra marcar a relação 🟢 no ranking.
   const allyIds = myPlanetId ? new Set(await allianceMateIds(myPlanetId)) : new Set<string>();
 
@@ -1537,9 +1523,7 @@ gameRouter.get("/ranking", async (req: AuthedRequest, res) => {
   const myGalaxyCoords = new Set<string>();
   if (myP) for (const p of planets) if (p.galaxy === myP.galaxy && p.system === myP.system && p.id !== myP.id) myGalaxyCoords.add(coordStr(p.galaxy, p.system, p.slot));
 
-  const ranked = planets
-    .map((p) => {
-      const score = scoreOf(p);
+  const ranked = scored.map(({planet: p, score}) => {
       const you = p.id === myPlanetId;
       // Relação com o jogador (estática): mesma galáxia / aliado.
       const sameGalaxy = !!myP && p.galaxy === myP.galaxy && p.system === myP.system;
@@ -1564,8 +1548,7 @@ gameRouter.get("/ranking", async (req: AuthedRequest, res) => {
         sameGalaxy, ally, // relações estáticas (🔵 mesma galáxia, 🟢 aliado)
         iAttack, attacksMe, attacksMyGalaxy, // estados de combate (só pro viewer)
       };
-    })
-    .sort((a, b) => b.score - a.score); // todos os planetas, por PONTUAÇÃO
+    });
   res.json({ ranking: ranked, tick: nowTick });
 });
 
@@ -1585,26 +1568,12 @@ gameRouter.get("/ranking/races", async (_req, res) => {
 
 // Ranking/lista de ALIANÇAS: pontuação somada dos membros + nº de membros.
 gameRouter.get("/ranking/alliances", async (_req, res) => {
-  const [alliances, members, planets, allF] = await Promise.all([
-    prisma.alliance.findMany({ select: { id: true, name: true, tag: true } }),
-    prisma.allianceMember.findMany({ select: { planetId: true, allianceId: true } }),
-    prisma.planet.findMany(),
-    prisma.fleet.findMany({ select: { ownerPlanetId: true, units: true } }),
+  const [teams, planets, fleets] = await Promise.all([
+    prisma.alliance.findMany({ select: teamFields }),
+    prisma.planet.findMany({ where: onMap, select: scoreFields }),
+    prisma.fleet.findMany({ select: fleetFields }),
   ]);
-  const fleetUnitsBy: Record<string, Record<string, number>> = {};
-  for (const f of allF) { const fu = parseUnits(f.units); const m = (fleetUnitsBy[f.ownerPlanetId] ??= {}); for (const n of Object.keys(fu)) m[n] = (m[n] || 0) + fu[n]; }
-  const scoreOf = (p: any) => { const u: Record<string, number> = { ...parseUnits(p.units) }; const fl = fleetUnitsBy[p.id] ?? {}; for (const n of Object.keys(fl)) u[n] = (u[n] || 0) + fl[n]; return planetScore(p, u); };
-  const pById = new Map(planets.map((p) => [p.id, p]));
-
-  const agg: Record<string, { score: number; members: number }> = {};
-  for (const a of alliances) agg[a.id] = { score: 0, members: 0 };
-  for (const m of members) {
-    const p = pById.get(m.planetId); if (!p || !agg[m.allianceId]) continue;
-    agg[m.allianceId].score += scoreOf(p); agg[m.allianceId].members++;
-  }
-  const ranking = alliances
-    .map((a) => ({ id: a.id, name: a.name, tag: a.tag, score: agg[a.id].score, members: agg[a.id].members, avg: agg[a.id].members ? Math.round(agg[a.id].score / agg[a.id].members) : 0 }))
-    .sort((a, b) => b.score - a.score);
+  const ranking = allianceTotals(scorePlanets(planets, fleets), teams);
   res.json({ ranking });
 });
 
@@ -1972,26 +1941,18 @@ gameRouter.get("/tools/units", async (_req, res) => {
   });
 });
 
-// Ranking das galáxias por pontuação (Top 25).
+// Classificação completa dos sistemas. O painel de ferramentas limita a exibição ao Top 25.
 gameRouter.get("/tools/galaxy-ranking", async (_req, res) => {
-  const planets = await prisma.planet.findMany({ select: { id: true, galaxy: true, system: true, units: true, metalium: true, carbonum: true, plutonium: true, roidMetalium: true, roidCarbonum: true, roidPlutonium: true, agents: true, tech: true } });
-  const fleets = await prisma.fleet.findMany({ select: { ownerPlanetId: true, units: true } });
-  const states = await prisma.galaxyState.findMany();
-  const nameOf = new Map(states.map((s) => [s.galaxy, s.name]));
-  const fleetUnitsBy: Record<string, Record<string, number>> = {};
-  for (const f of fleets) { const fu = parseUnits(f.units); const m = (fleetUnitsBy[f.ownerPlanetId] ??= {}); for (const n of Object.keys(fu)) m[n] = (m[n] || 0) + fu[n]; }
-  const byGalaxy: Record<number, { score: number; planets: number; roids: number }> = {};
-  for (const p of planets) {
-    const u: Record<string, number> = { ...parseUnits(p.units) };
-    const fl = fleetUnitsBy[p.id] ?? {}; for (const n of Object.keys(fl)) u[n] = (u[n] || 0) + fl[n];
-    const g = (byGalaxy[galaxyId(p.galaxy, p.system)] ??= { score: 0, planets: 0, roids: 0 });
-    g.score += planetScore(p, u);
-    g.roids += p.roidMetalium + p.roidCarbonum + p.roidPlutonium;
-    g.planets++;
-  }
-  const ranking = Object.entries(byGalaxy)
-    .map(([g, v]) => { const { setor, paralelo } = galaxyDecompose(Number(g)); return { galaxy: Number(g), coord: `${setor}:${paralelo}`, name: nameOf.get(Number(g)) ?? null, score: v.score, roids: v.roids, planets: v.planets, morale: null as number | null }; })
-    .sort((a, b) => b.score - a.score).slice(0, 25);
+  const [planets, fleets, states] = await Promise.all([
+    prisma.planet.findMany({ where: onMap, select: scoreFields }),
+    prisma.fleet.findMany({ select: fleetFields }),
+    prisma.galaxyState.findMany({ select: { galaxy: true, name: true } }),
+  ]);
+  const names = new Map(states.map(s => [s.galaxy, s.name]));
+  const ranking = systemTotals(scorePlanets(planets, fleets)).map(group => {
+    const { setor, paralelo } = galaxyDecompose(group.galaxy);
+    return { ...group, coord: setor + ":" + paralelo, name: names.get(group.galaxy) ?? null, morale: null };
+  });
   res.json({ ranking });
 });
 
