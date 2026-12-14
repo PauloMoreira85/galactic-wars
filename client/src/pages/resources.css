@@ -60,6 +60,18 @@
 .economy .give { border-top:1px solid var(--rule); }
 .economy .fund-stock { padding:10px 0; border-block:1px solid var(--rule); }
 .exchange-fields { grid-template-columns:1.4fr 1fr 1fr .7fr; gap:12px; margin:14px 0; }
+.trade-fields { grid-template-columns:1.4fr 1.2fr 1fr .7fr; }
+.trade-quantity { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:5px; }
+.command-ui .economy .trade-quantity button { background:var(--deck-bg); color:var(--deck-accent); padding:0 9px; }
+.trade-preview {
+  display:flex; flex-wrap:wrap; gap:8px 24px; padding:12px; margin:0 0 14px;
+  background:var(--deck-bg); border:1px solid var(--rule); border-radius:7px;
+  font:12px/1.5 system-ui; font-variant-numeric:tabular-nums; color:var(--dim);
+}
+.trade-preview div b { display:block; font-size:13px; color:var(--deck-ink); }
+.trade-preview div .trade-balances { display:flex; gap:0 14px; flex-wrap:wrap; }
+.trade-preview div:first-child b,.trade-preview span b { color:var(--deck-accent); }
+.trade-preview strong { color:var(--deck-gold); }
 .economy label { display:grid; gap:5px; font-size:13px; min-width:0; }
 .mine-ledger { overflow:auto; max-height:320px; margin-bottom:16px; }
 .mine-ledger table { width:100%; white-space:nowrap; }
@@ -68,7 +80,7 @@
   .economy .mine-rate { margin:8px 0; }
   .economy dl { margin-bottom:9px; padding-top:5px; }
   .economy .exchange { padding:0 10px; }
-  .exchange-fields { grid-template-columns:1.45fr 1fr; gap:8px; }
+  .exchange-fields { grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:8px; }
 }
 @container (max-width:420px) {
   .economy summary span { display:block; float:none; padding-left:15px; }

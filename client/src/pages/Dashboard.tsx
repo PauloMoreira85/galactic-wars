@@ -1113,7 +1113,9 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                     <div><dt>Em estoque</dt><dd>{fmt(balance)}</dd></div>
                     <div><dt>Próximo roid</dt><dd>{fmt(roidCost(key))}</dd></div>
                   </dl>
-                  {balance>=30000000 && <small role="status">Estoque cheio. A produção excedente será perdida.</small>}
+                  {balance>=30000000 ? <small role="status">Estoque cheio. A produção excedente será perdida.</small> :
+                    balance + planet.productionPerTick[key] > 30000000 &&
+                      <small role="status">Só cabem mais {fmt(30000000-balance)}. A produção de um tick supera esse espaço.</small>}
                   <div className="mine-order" data-guided={planet.roids.total < miningGoal && limit > 0}>
                     <input aria-label={"Quantidade de roids de "+label} type="number" min={1} max={1000} placeholder="1"
                       value={roidQty[key] || ""} onChange={e=>change(e.currentTarget.valueAsNumber)}/>
@@ -1140,24 +1142,61 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
               const amount=fund?fgAmt:mktAmt;
               const fee=fund?view.galaxyFund.marketFee:25;
               const locked=fund && view.galaxyFund.marketLocked;
-              const received=Math.floor(amount*(1-fee/100));
+              const rate=1-fee/100;
+              const received=Math.floor(amount*rate);
+              const balance=planet.resources[from];
+              const room=Math.max(0,30_000_000-planet.resources[to]);
+              const available=fund ? Math.min(room,view.galaxyFund[to]) : room;
+              const best=Math.min(available,Math.floor(balance*rate));
+              // Menor custo que atinge o maior recebimento possível, com o mesmo arredondamento do servidor.
+              let maximum=Math.floor(best/rate);
+              if (Math.floor(maximum*rate)<best) maximum++;
+              const fromLabel=RES_META.find(r=>r.key===from)!.label;
+              const toLabel=RES_META.find(r=>r.key===to)!.label;
+              const trading=fgBusy || mktBusy;
+              const changeAmount=(n:number)=>{
+                (fund?setFgErr:setMktErr)("");
+                (fund?setFgAmt:setMktAmt)(Number.isFinite(n)?Math.max(0,Math.floor(n)):0);
+              };
+              const warning=locked ? "O ministro bloqueou as trocas com o fundo. O Mercado Negro continua disponível." :
+                !room ? "Estoque de "+toLabel+" cheio." :
+                !available ? "O fundo está sem "+toLabel+"." :
+                amount>balance ? "Saldo insuficiente. Você tem "+fmt(balance)+" de "+fromLabel+"." :
+                !best ? "Saldo insuficiente para receber uma unidade após a taxa." :
+                amount>0 && !received ? "Aumente a quantidade para receber pelo menos uma unidade." :
+                received>room ? "Só cabem mais "+fmt(room)+" de "+toLabel+". Use Máx. para evitar perdas." :
+                received>available ? "O fundo só tem "+fmt(available)+" de "+toLabel+". Use Máx. para ajustar." : "";
               const message=fund?fgErr:mktErr;
               const fields = <>
-                <div className="exchange-fields">
-                  <label>Entregar<select value={from} onChange={e=>{
+                <div className="exchange-fields trade-fields">
+                  <label>Entregar<select disabled={trading} value={from} onChange={e=>{
                     const next=e.target.value as Resource;
+                    changeAmount(0);
                     setFrom(next);
                     if(next===to)setTo(from);
                   }}>{RES_META.map(r=><option key={r.key} value={r.key}>{r.label} ({fmt(planet.resources[r.key])})</option>)}</select></label>
-                  <label>Quantidade<input type="number" min={1} placeholder="0" value={amount||""}
-                    onChange={e=>(fund?setFgAmt:setMktAmt)(Math.max(0,Math.floor(e.currentTarget.valueAsNumber)||0))}/></label>
-                  <label>Receber<select value={to} onChange={e=>setTo(e.target.value as Resource)}>
+                  <div className="trade-quantity">
+                    <label>Quantidade<input type="number" inputMode="numeric" min={1} disabled={trading || locked} placeholder="0" value={amount||""}
+                      onChange={e=>changeAmount(e.currentTarget.valueAsNumber)}/></label>
+                    <button type="button" disabled={trading || locked || !maximum} title={"Entregar "+fmt(maximum)+" de "+fromLabel}
+                      onClick={()=>changeAmount(maximum)}>Máx.</button>
+                  </div>
+                  <label>Receber<select disabled={trading} value={to} onChange={e=>{setTo(e.target.value as Resource);changeAmount(0);}}>
                     {RES_META.filter(r=>r.key!==from).map(r=><option key={r.key} value={r.key}>{r.label}</option>)}
                   </select></label>
-                  <button disabled={locked || (fund?fgBusy:mktBusy) || amount<=0 || from===to} onClick={fund?doTradeFundo:doTradeMN}>
+                  <button disabled={!!warning || trading || amount<=0 || from===to} onClick={fund?doTradeFundo:doTradeMN}>
                     {(fund?fgBusy:mktBusy)?"Trocando…":"Trocar"}</button>
                 </div>
-                <p aria-live="polite">Você recebe <b>{fmt(received)} de {RES_META.find(r=>r.key===to)?.label}</b> após a taxa.</p>
+                <div className="trade-preview" aria-live="polite">
+                  {warning ? <strong>{warning}</strong> : amount ? <>
+                    <div>Você recebe<b>{fmt(received)} de {toLabel}</b></div>
+                    <div>Taxa de {fee}% e arredondamento<b>{fmt(amount-received)}</b></div>
+                    <div>Saldo após a troca<b className="trade-balances">
+                      <span>{fromLabel} {fmt(balance-amount)}</span>
+                      <span>{toLabel} {fmt(planet.resources[to]+received)}</span>
+                    </b></div>
+                  </> : <span>Você pode receber até <b>{fmt(best)} de {toLabel}</b> por {fmt(maximum)} de {fromLabel}.</span>}
+                </div>
                 {message && <div className="error" role="alert">{message}</div>}
               </>;
               return fund ? <FundoGalaxia key={channel} stock={view.galaxyFund} resources={planet.resources} refresh={refresh}>
