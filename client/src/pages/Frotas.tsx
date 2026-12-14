@@ -259,7 +259,7 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
   const totalCols = 2 + fleets.length; // Naves + Base + 1 por frota (colSpan do cabeçalho de raça)
   const nextCost = view.planet.nextFleetSlotCost;
 
-  // === Prévia do envio (pedido do Felipe): quantos ticks a viagem leva (G/S/U) e
+  // === Prévia do envio (pedido do Felipe): quantos ticks a viagem leva (Sis/Set/Gal) e
   // em qual tick o combate "bate", já considerando o delay do agendamento. ===
   const envioPreview = (() => {
     const g = parseInt(dGalaxy, 10), s = parseInt(dSystem, 10), sl = parseInt(dSlot, 10);
@@ -417,7 +417,7 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
                           (f.status === "outbound" || f.status === "returning") && " · " + f.ticksRemaining + "t"}
                       </div>}
                     </>)}
-                    {summaryRow("Viagem (G/S/U)", f => <>
+                    {summaryRow("Viagem (Sis/Set/Gal)", f => <>
                       {f.travel.galaxia}/{f.travel.setor}/{f.travel.universo}t
                       <div aria-label="Combustível">⛽{fmt(f.travel.fuel)}</div>
                     </>)}
@@ -521,7 +521,7 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
                   ))}
                 </tr>
                 <tr className="fg-meta">
-                  <td title="Mesmo sistema / mesmo setor ou paralelo / setor e paralelo diferentes">Viagem (G/S/U)</td><td>—</td>
+                  <td title="Sistema (mesmo sistema) / Setor (mesmo setor ou paralelo) / Galáxia (setor e paralelo diferentes)">Viagem (Sis/Set/Gal)</td><td>—</td>
                   {fleets.map((f) => (
                     <td key={f.id} data-current={f.id === selectedFleet.id} className="roid-count">{f.travel.galaxia}/{f.travel.setor}/{f.travel.universo}t<div>⛽{fmt(f.travel.fuel)}</div></td>
                   ))}
@@ -645,7 +645,7 @@ export function Frotas({ view, onChanged }: { view: PlanetView; onChanged: () =>
             <button disabled={busy || !dFleet} onClick={dispatch}>{busy ? "..." : dDelay > 0 ? `🕓 agendar (${dDelay}t)` : "🚀 enviar"}</button>
           </div>
         )}
-        {/* Prévia: ticks de viagem (G/S/U) e em qual tick o combate "bate" (Felipe). */}
+        {/* Prévia: ticks de viagem (Sis/Set/Gal) e em qual tick o combate "bate" (Felipe). */}
         {envioPreview && (
           <div className="cost" style={{ marginTop: 8, borderTop: "1px solid var(--border)", paddingTop: 8 }}>
             🧭 <b>{envioPreview.dist}</b> · viagem <b style={{ color: "var(--accent)" }}>{envioPreview.tt}t</b>
