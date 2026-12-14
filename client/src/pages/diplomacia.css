@@ -1,0 +1,75 @@
+.command-ui .content .diplomacy {
+  container: diplomacy / inline-size;
+  background: var(--deck-panel);
+  border: 1px solid var(--deck-line);
+  border-radius: 10px;
+  color: var(--deck-ink);
+  font: 13px/1.45 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.diplomacy :is(header, form, .dip-actions, .dip-filters) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.diplomacy header { padding: 16px; justify-content: space-between; }
+.diplomacy header strong { font-size: 16px; }
+.command-ui .diplomacy p { margin: 3px 0 0; color: var(--deck-muted); font: inherit; }
+.command-ui .diplomacy p:is([role], .dip-empty) { padding: 12px 16px; }
+.command-ui .diplomacy [role=status], .diplomacy [data-phase=active] span { color: var(--deck-accent); }
+.command-ui .diplomacy [role=alert] { color: var(--danger); }
+.command-ui .content .diplomacy :is(button,select,input:not([type=checkbox])) {
+  width: auto;
+  min-width: 0;
+  height: 34px;
+  margin: 0;
+  padding: 0 11px;
+  font: 600 12px system-ui, sans-serif;
+  letter-spacing: normal;
+  text-transform: none;
+  text-shadow: none;
+  box-shadow: none;
+  border: 1px solid var(--deck-line);
+  border-radius: 6px;
+  background: var(--deck-bg);
+  color: var(--deck-ink);
+}
+.command-ui .content .diplomacy button:is(:hover,[aria-pressed=true]) { border-color: var(--deck-accent); color: var(--deck-accent); }
+.command-ui .content .diplomacy button.dip-primary { background: var(--deck-accent); color: #081924; }
+.diplomacy :disabled { opacity: .55; }
+.command-ui .content .diplomacy form { padding: 14px 16px; align-items: end; gap: 12px; border-top: 1px solid var(--deck-line); }
+.diplomacy form small { flex-basis: 100%; color: var(--deck-muted); }
+:root:not([data-theme=light]) .diplomacy input[type=datetime-local] { color-scheme: dark; }
+.diplomacy form label { display: grid; gap: 5px; color: var(--deck-muted); font-size: 12px; min-width: 0; flex: 1 1 195px; }
+.diplomacy form .dip-check { display: flex; align-items: center; min-height: 34px; flex: none; }
+.diplomacy .dip-check input { width: 16px; margin: 0; }
+.diplomacy .dip-filters { background: var(--deck-bg); padding: 8px 12px; gap: 5px; }
+.diplomacy .dip-filters b { margin-left: 5px; color: var(--deck-muted); }
+.diplomacy article {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr 1.6fr minmax(155px,1fr);
+  gap: 10px;
+  align-items: center;
+  border-top: 1px solid var(--deck-line);
+  padding: 10px 16px;
+}
+.diplomacy article span, .diplomacy .dip-period small { color: var(--deck-muted); }
+.diplomacy article[data-phase=received] span { color: var(--deck-gold); }
+.diplomacy .dip-period, .diplomacy .dip-period small { display: block; font-size: 12px; }
+.diplomacy .dip-actions { justify-content: end; }
+@container diplomacy (max-width: 730px) {
+  .diplomacy article { grid-template-columns: 1fr auto; padding: 12px; }
+  .diplomacy article span { text-align: right; font-size: 12px; }
+  .diplomacy .dip-filters { display: grid; grid-template-columns: repeat(3,1fr); }
+  .command-ui .content .diplomacy .dip-filters button { padding: 0 2px; font-size: 11px; }
+  .diplomacy .dip-filters b { margin-left: 0; }
+}
+@container diplomacy (max-width: 410px) {
+  .diplomacy article { grid-template-columns: auto 1fr; gap: 6px; }
+  .diplomacy article > div { grid-column: 1 / -1; }
+  .diplomacy .dip-actions { justify-content: start; }
+  .command-ui .content .diplomacy form { flex-direction: column; align-items: stretch; }
+  .command-ui .content .diplomacy form > * { width: 100%; flex-basis: auto; }
+  .diplomacy form label { flex: none; }
+}

@@ -1,3 +1,4 @@
+import "./diplomacia.css";
 import { useEffect, useState } from "react";
 import { api, REFRESH_MS, type GovView, type MgPlanet, type WarInfoPlanet, type WarMove } from "../api";
 import { CoordLink } from "../components/CoordLink";
@@ -590,97 +591,140 @@ export function InfoEconomia() {
 // ===================================================================
 // 🕊️ MINISTRO DA DIPLOMACIA (MD) — tratados de não-agressão.
 // ===================================================================
-// Formata um ISO pra exibição curta em pt-BR (dd/mm hh:mm).
-function fmtDT(iso: string | null): string {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  return d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+type Treaty = GovView["treaties"][number];
+const phases = {
+  all: "Todos", received: "Recebidas", sent: "Enviadas",
+  active: "Vigentes", scheduled: "Agendados", ended: "Encerrados"
+};
+function phaseOf(t: Treaty) {
+  return t.phase === "pending" ? (t.proposedByMe ? "sent" : "received") : t.phase;
+}
+const phaseLabel = {
+  received: "Aguardando sua assinatura", sent: "Aguardando resposta",
+  active: "Vigente", scheduled: "Agendado", ended: "Encerrado"
+};
+function fmtDT(iso: string) {
+  return new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
 }
 
 export function CargoMD() {
-  const { gov, error, act } = useGov();
-  // Campos como texto livre: o clamp agressivo no onChange travava a digitação
-  // (o React reescrevia o valor a cada tecla). Clampamos só na hora de propor.
-  const [treatySetor, setTreatySetor] = useState("1");
-  const [treatySistema, setTreatySistema] = useState("1");
-  const [indefinido, setIndefinido] = useState(true);
+  const { gov, error, act, okMsg, reload, setError, setOkMsg } = useGov();
+  const [filter, setFilter] = useState<keyof typeof phases>("all");
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [systems, setSystems] = useState<Awaited<ReturnType<typeof api.universe>>["galaxies"] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, retry] = useState(0);
+  const [target, setTarget] = useState("");
+  const [indefinido, setIndefinido] = useState(false);
   const [inicio, setInicio] = useState("");
   const [fim, setFim] = useState("");
-  const setorNum = Math.max(1, Math.min(5, Math.floor(Number(treatySetor) || 1)));
-  const sistemaNum = Math.max(1, Math.min(6, Math.floor(Number(treatySistema) || 1)));
-  const treatyGalId = (setorNum - 1) * 6 + sistemaNum;
-  if (!gov) return LOADING;
-  if (!gov.iAmMD) return <div className="panel"><div className="roid-count">Você não é o Ministro da Diplomacia. (Este menu só aparece pra quem ocupa o cargo.)</div></div>;
 
-  function propor() {
-    const startISO = inicio ? new Date(inicio).toISOString() : null;
-    const endISO = indefinido || !fim ? null : new Date(fim).toISOString();
-    act(() => api.treatyAction("propose", treatyGalId, { startISO, endISO }));
+  useEffect(() => {
+    if (!open || !gov?.iAmMD) return;
+    let cancelled = false;
+    setFailed(false);
+    setSystems(null);
+    api.universe().then(({ galaxies }) => {
+      if (!cancelled) setSystems(galaxies.filter(g => !g.isMine && g.paralelo <= 6)
+        .sort((a,b) => a.setor - b.setor || a.paralelo - b.paralelo));
+    }).catch(() => { if (!cancelled) setFailed(true); });
+    return () => { cancelled = true; };
+  }, [open, gov?.iAmMD, attempt]);
+
+  if (!gov) return error ? <div role="alert">{error} <button onClick={() => { setError(""); reload(); }}>Tentar novamente</button></div> : LOADING;
+  if (!gov.iAmMD) return <p>Acesso reservado ao Ministro da Diplomacia.</p>;
+
+  const treaties = gov.treaties ?? [];
+  const available = systems?.filter(g => !treaties.some(t => t.phase !== "ended" && t.other === (g.setor - 1) * 6 + g.paralelo));
+  const selected = available?.find(g => g.coord === target);
+  const visible = treaties.filter(t => filter === "all" || phaseOf(t) === filter)
+    .sort((a,b) => Number(phaseOf(b) === "received") - Number(phaseOf(a) === "received") || a.other - b.other);
+
+  async function submit(action: "accept" | "cancel" | "propose", id: number, message: string) {
+    if (busy) return;
+    setBusy(true);
+    await act(async () => {
+      const result = action === "propose" ? await api.treatyAction(action, id, {
+        startISO: inicio ? new Date(inicio).toISOString() : null,
+        endISO: indefinido ? null : new Date(fim).toISOString()
+      }) : await api.treatyAction(action, id);
+      if (action === "propose") {
+        setOpen(false); setTarget(""); setInicio(""); setFim(""); setIndefinido(false);
+      }
+      setFilter("all");
+      return result;
+    }, message);
+    setBusy(false);
   }
 
-  // Rótulo de status + prazo pra cada tratado na lista.
-  function statusLabel(t: NonNullable<typeof gov>["treaties"][number]): string {
-    if (t.status !== "active") return t.proposedByMe ? "⏳ aguardando o outro sistema assinar" : "📨 proposta recebida — assine pra fechar";
-    if (t.phase === "scheduled") return "🗓️ assinado — começa " + fmtDT(t.startISO);
-    if (t.phase === "ended") return "⌛ encerrado (prazo acabou)";
-    return "✅ vigente" + (t.indefinite ? " (indefinido)" : " até " + fmtDT(t.endISO));
-  }
-
-  return (
-    <div className="panel">
-      <h2>🕊️ Ministro da Diplomacia</h2>
-      <div className="cost">Pactos de não-agressão (NAP) entre sistemas. Os <b>dois</b> Ministros da Diplomacia precisam assinar pra fechar. Enquanto o pacto estiver <b>vigente</b>, ninguém pode atacar o outro sistema. Dá pra definir <b>início e fim</b> (data/hora) ou deixar por tempo <b>indefinido</b>.</div>
-
-      <div style={{ display: "flex", gap: 6, alignItems: "center", margin: "10px 0 6px" }}>
-        <span className="roid-count">Sistema (setor:paralelo)</span>
-        <input type="number" min={1} max={5} value={treatySetor} title="Setor (1-5)"
-          onChange={(e) => setTreatySetor(e.target.value)}
-          onBlur={() => setTreatySetor(String(setorNum))}
-          style={{ width: 56, margin: 0, padding: "4px 8px" }} />
-        <span>:</span>
-        <input type="number" min={1} max={6} value={treatySistema} title="Paralelo (1-6)"
-          onChange={(e) => setTreatySistema(e.target.value)}
-          onBlur={() => setTreatySistema(String(sistemaNum))}
-          style={{ width: 56, margin: 0, padding: "4px 8px" }} />
+  return <section className="diplomacy">
+    <header>
+      <div><strong>Pactos de não agressão</strong>
+        <p>Ao enviar, você assina. Com as duas assinaturas, o pacto bloqueia ataques entre os sistemas durante a vigência.</p>
+        <p>Qualquer um dos dois ministros pode romper o pacto sem a aprovação do outro.</p>
       </div>
-
-      <div style={{ display: "flex", gap: 14, alignItems: "flex-end", flexWrap: "wrap", margin: "4px 0 8px" }}>
-        <label style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-          <span className="roid-count">Início (opcional)</span>
-          <input type="datetime-local" value={inicio} onChange={(e) => setInicio(e.target.value)} style={{ margin: 0, padding: "4px 8px" }} />
+      <button className="dip-primary" aria-expanded={open} disabled={busy}
+        onClick={() => { setOpen(!open); setError(""); setOkMsg(""); }}>{open ? "Fechar" : "Nova proposta"}</button>
+    </header>
+    {open && <form onSubmit={e => {
+      e.preventDefault();
+      if (!selected) return;
+      if (!indefinido && new Date(fim).getTime() <= Math.max(Date.now(), inicio ? new Date(inicio).getTime() : 0)) {
+        setError("O fim deve ser futuro e posterior ao início."); return;
+      }
+      // Mesmo identificador de sistema usado pelo governo em geo.ts.
+      submit("propose", (selected.setor - 1) * 6 + selected.paralelo, "Proposta enviada para " + selected.coord + ".");
+    }}>
+      {failed ? <button type="button" onClick={() => retry(attempt + 1)}>Recarregar sistemas</button>
+        : !available ? "Carregando sistemas…" : !available.length ? "Nenhum sistema disponível." : <>
+        <label>Sistema · setor e paralelo
+          <select required value={selected?.coord ?? ""} onChange={e => setTarget(e.target.value)}>
+            <option value="">Escolha o sistema</option>
+            {available.map(g => <option key={g.coord} value={g.coord}>{g.coord}{g.name && " · " + g.name}</option>)}
+          </select>
         </label>
-        <label style={{ display: "flex", flexDirection: "column", gap: 2, opacity: indefinido ? 0.4 : 1 }}>
-          <span className="roid-count">Fim</span>
-          <input type="datetime-local" value={fim} disabled={indefinido} onChange={(e) => setFim(e.target.value)} style={{ margin: 0, padding: "4px 8px" }} />
-        </label>
-        <label style={{ display: "flex", gap: 6, alignItems: "center", cursor: "pointer" }}>
-          <input type="checkbox" checked={indefinido} onChange={(e) => setIndefinido(e.target.checked)} style={{ margin: 0 }} />
-          <span className="roid-count">tempo indefinido</span>
-        </label>
-        <button onClick={propor}>propor pacto</button>
-      </div>
-
-      {(gov.treaties?.length ?? 0) === 0 ? <div className="roid-count">Nenhum pacto.</div> : (
-        <table>
-          <thead><tr><th>Sistema</th><th>Situação</th><th>Prazo</th><th></th></tr></thead>
-          <tbody>
-            {gov.treaties!.map((t) => (
-              <tr key={t.other}>
-                <td>Sistema {t.otherCoord ?? t.other}</td>
-                <td className="roid-count">{statusLabel(t)}</td>
-                <td className="roid-count">{t.startISO || t.endISO ? `${fmtDT(t.startISO)} → ${t.indefinite ? "∞" : fmtDT(t.endISO)}` : (t.indefinite ? "∞ indefinido" : "—")}</td>
-                <td>
-                  {t.status === "proposed" && !t.proposedByMe && <button onClick={() => act(() => api.treatyAction("accept", t.other))}>✍️ assinar</button>}{" "}
-                  <button onClick={() => act(() => api.treatyAction("cancel", t.other))}>cancelar</button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-      {error && <div className="error" style={{ marginTop: 8 }}>{error}</div>}
+        <label>Início opcional · hora local<input type="datetime-local" value={inicio} onChange={e => setInicio(e.target.value)} /></label>
+        <label>Fim · hora local<input type="datetime-local" value={fim} required={!indefinido} disabled={indefinido} onChange={e => setFim(e.target.value)} /></label>
+        <label className="dip-check"><input type="checkbox" checked={indefinido} onChange={e => setIndefinido(e.target.checked)} />Sem prazo final</label>
+        <button className="dip-primary" disabled={busy || !selected}>Assinar e enviar</button>
+        <small>O jogo ajusta os horários ao tick mais próximo. Sem início definido, a vigência começa na segunda assinatura.</small>
+      </>}
+    </form>}
+    {error ? <p role="alert">{error}</p> : okMsg && <p role="status">{okMsg}</p>}
+    <div className="dip-filters">
+      {(Object.keys(phases) as (keyof typeof phases)[]).map(key =>
+        <button key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>
+          {phases[key]} <b>{key === "all" ? treaties.length : treaties.filter(t => phaseOf(t) === key).length}</b>
+        </button>)}
     </div>
-  );
+    {!visible.length && <p className="dip-empty">{treaties.length ? "Nenhum resultado neste filtro." : "Ainda não há propostas ou pactos."}</p>}
+    {visible.map(t => {
+      const phase = phaseOf(t);
+      const cancel = phase === "received" ? "Recusar" : phase === "sent" ? "Retirar proposta" :
+        phase === "ended" ? "Remover" : "Romper pacto";
+      const system = "Sistema " + (t.otherCoord ?? t.other);
+      const signed = phase === "active" || phase === "scheduled";
+      return <article key={t.other} data-phase={phase}>
+        <strong>{system}</strong>
+        <span>{phaseLabel[phase]}</span>
+        <div className="dip-period">
+          {t.startISO ? "De " + fmtDT(t.startISO) : "A partir da segunda assinatura"}
+          <small>{t.endISO ? "Até " + fmtDT(t.endISO) : "Sem prazo final"}</small>
+        </div>
+        <div className="dip-actions">
+          {phase === "received" && <button className="dip-primary" disabled={busy}
+            onClick={() => submit("accept", t.other, "Pacto assinado com o " + system + ".")}>Assinar</button>}
+          <button disabled={busy} onClick={() => {
+            const question = signed
+              ? "Romper o pacto com o " + system + "? O acordo será desfeito imediatamente, sem aprovação do outro ministro."
+              : cancel + " · " + system + "?";
+            if (window.confirm(question)) submit("cancel", t.other, (signed ? "Pacto rompido" : "Registro removido") + " · " + system + ".");
+          }}>{cancel}</button>
+        </div>
+      </article>;
+    })}
+  </section>;
 }
 
 // Compat: "Governo" antigo = agora só a Votação (menu geral).
