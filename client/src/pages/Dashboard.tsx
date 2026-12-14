@@ -980,9 +980,8 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                   const key=IS_RUR?"tecnologia":"missoes";
                   go({key,label:TITLES[key]});
                 }}/>}
-            <CommandBrief key={planet.id} priority={center.priority} effects={view.sabotageEffects}
+            <CommandBrief key={"brief-"+planet.id} priority={center.priority} effects={view.sabotageEffects}
               messages={display.settings.reminders.messages ? unreadMsgs : 0}
-              news={display.settings.reminders.news ? newsUnread : 0}
               ready={!game.roundEnded && display.settings.reminders.ready ? view.tech.filter(available).length : 0}
               go={key=>go({key,label:TITLES[key]})} openReady={()=>{
                 setGuide(undefined); setTreeMode(false); setBranch(""); setTechFilter("ready"); setTechCat(false);

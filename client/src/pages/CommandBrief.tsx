@@ -4,15 +4,15 @@ import type { PlanetView } from "../api";
 
 const actions = {
   trafego:"Ver tráfego", frotas:"Ver frotas", recursos:"Ver recursos", tecnologia:"Ver tecnologia",
-  missoes:"Ver missões", intel:"Ver inteligência", mensagens:"Ler mensagens", noticias:"Ler notícias"
+  missoes:"Ver missões", intel:"Ver inteligência", mensagens:"Ler mensagens"
 };
 type Notice = {title:string; detail:string; urgent?:boolean; action:string; open:()=>void};
 
-export function CommandBrief({priority, effects, messages, news, ready, openReady, go}:{
+export function CommandBrief({priority, effects, messages, ready, openReady, go}:{
   priority:ReturnType<typeof useAlertCenter>["priority"];
   effects:PlanetView["sabotageEffects"];
-  messages:number; news:number; ready:number; openReady:()=>void;
-  go:(key:"mensagens"|"noticias")=>void;
+  messages:number; ready:number; openReady:()=>void;
+  go:(key:"mensagens")=>void;
 }) {
   const [expanded,setExpanded]=useState(false);
   const notices:Notice[]=[];
@@ -32,9 +32,6 @@ export function CommandBrief({priority, effects, messages, news, ready, openRead
   }
   if(messages>0) notices.push({title:messages===1?"1 mensagem privada":messages+" mensagens privadas",
     detail:messages===1?"Ainda não lida":"Ainda não lidas",action:actions.mensagens,open:()=>go("mensagens")});
-  if(news>priority.filter(item=>item.read===false).length) notices.push({
-    title:news===1?"1 notícia nova":news+" notícias novas",detail:"Boletim do planeta",
-    action:actions.noticias,open:()=>go("noticias")});
   if(ready && !seen.has("tecnologia")) notices.push({title:"Tecnologia disponível",
     detail:ready===1?"1 opção para iniciar agora":ready+" opções para iniciar agora",
     action:"Ver opções",open:openReady});

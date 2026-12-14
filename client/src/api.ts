@@ -463,6 +463,7 @@ export const api = {
         units: Record<string, number>;
         totalShips: number;
         ticksRemaining: number;
+        travelTicks?: number;
         captured: Record<Resource, number>;
         canRecall: boolean;
         recall?: { revision: string; ticks: number; returnTick: number; refund: number } | null;

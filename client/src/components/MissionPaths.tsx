@@ -1,3 +1,6 @@
+import { progress } from "./liveRoutes";
+import { Flagship } from "./FlightHull";
+import { flightFormation } from "./flightFormation";
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Line } from "@react-three/drei";
@@ -7,7 +10,7 @@ import { corridor } from "./universeGeometry";
 import { Route3D } from "./Route3D";
 
 type Fleet = Awaited<ReturnType<typeof api.fleets>>["fleets"][number];
-export type Mission = Pick<Fleet,"id"|"name"|"status"|"origin"|"target"|"mission"|"units"|"totalShips"|"ticksRemaining">;
+export type Mission = Pick<Fleet,"id"|"name"|"status"|"origin"|"target"|"mission"|"units"|"totalShips"|"ticksRemaining"|"travelTicks">;
 export const systemOf = (coord:string) => coord.slice(0,coord.lastIndexOf(":"));
 
 function describe(f:Mission) {
@@ -29,6 +32,9 @@ function Arc({ start,end,f,index,active,sector,sectors,parallels }: {
   start:THREE.Vector3; end:THREE.Vector3; f:Mission; index:number; active:boolean; sector:boolean; sectors:number; parallels:number;
 }) {
   const {color,waiting,arrived,from,to}=describe(f);
+  const flight=useRef(progress(f));
+  const drive=useRef(.65);
+  const leader=useMemo(()=>flightFormation({from,to,label:"",attack:f.mission==="attack",units:f.units,count:1})[0]?.name,[from,to,f.units,f.mission]);
   const head=useRef<THREE.Group>(null);
   const curve=useMemo(()=>{
     if (!sector && !arrived) {
@@ -43,7 +49,7 @@ function Arc({ start,end,f,index,active,sector,sectors,parallels }: {
   },[start,end,index,sector,arrived,from,to,sectors,parallels]);
   const points=useMemo(()=>curve.getPoints(56),[curve]);
   const target=useMemo(()=>new THREE.Vector3(),[]);
-  useFrame(({clock})=>{
+  useFrame(({clock},delta)=>{
     if(!head.current) return;
     const group=head.current;
     const t=clock.elapsedTime;
@@ -52,10 +58,10 @@ function Arc({ start,end,f,index,active,sector,sectors,parallels }: {
       group.scale.setScalar((1.1+.14*Math.sin(3*t)));
       return;
     }
-    const u=(t*.14+index*.21)%1;
+    const u=flight.current=THREE.MathUtils.damp(flight.current,progress(f),2,delta);
     curve.getPointAt(u,group.position);
-    group.lookAt(curve.getPointAt(Math.min(.99999,u+.001),target));
-    group.scale.setScalar(Math.min(1,u*12,(1-u)*12)*(active?1.25:1));
+    group.lookAt(curve.getTangentAt(u,target).add(group.position));
+    group.scale.setScalar(active?1.65:1.15);
   });
   return <>
     {active && !arrived && <>
@@ -72,11 +78,7 @@ function Arc({ start,end,f,index,active,sector,sectors,parallels }: {
     {!waiting && <group ref={head}>
       {arrived ? <mesh><torusGeometry args={[sector ? 2 : .68,.055,6,64]} />
         <meshBasicMaterial color={color} toneMapped={false} /></mesh> :
-        <group rotation={[Math.PI/2,0,0]}>
-          <mesh renderOrder={10}><coneGeometry args={[.24,.78,5]} /><meshBasicMaterial transparent depthTest={false} depthWrite={false} color="#fff9eb" /></mesh>
-          <mesh position={[0,-.8,0]} rotation={[Math.PI,0,0]}><coneGeometry args={[.14,1.2,5]} />
-            <meshBasicMaterial color={color} transparent opacity={.78} depthWrite={false} /></mesh>
-        </group>}
+        <Flagship name={leader} color={color} drive={drive}/>}
     </group>}
   </>;
 }
@@ -92,7 +94,7 @@ export function MissionPaths({ missions, positions, list, selected,sector=false 
     const end=nodes.get(systemOf(to));
     const start=arrived ? end : nodes.get(systemOf(from));
     if(!start || !end || (start===end && !arrived)) return null;
-    return <Arc sectors={sectors} parallels={parallels} sector={sector} key={f.id} start={start} end={end} f={f} index={index} active={selected===f.id}/>;
+    return <Arc sectors={sectors} parallels={parallels} sector={sector} key={f.id+f.status} start={start} end={end} f={f} index={index} active={selected===f.id}/>;
   })}</>;
 }
 
@@ -117,6 +119,6 @@ export function MissionPanel({ missions, selected, choose, go }: {
       <Route3D key={f.id+f.status} from={f.origin} to={f.target} label={f.name} attack={attack}
         returning={back} count={f.totalShips} units={f.units}/>
     </div>
-    <small>Trajetos ilustrativos</small>
+    <small>Posição estimada por tick</small>
   </details>;
 }

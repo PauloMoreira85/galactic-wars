@@ -1,3 +1,4 @@
+import { progress } from "./liveRoutes";
 import { useEffect, useRef, useState } from "react";
 import type { Gal } from "./UniverseMap3D";
 import type { Fleet3D, Planet3D } from "./GalaxyMap3D";
@@ -143,10 +144,9 @@ export function SoftwareGalaxy({galaxies,myCoord,fleets,onNavigate}:{
       if(hit && dist(hit)<23)onNavigate(hit.g.setor,hit.g.paralelo);
     }}/>
     {motion && <svg aria-hidden="true" width="100%" height="100%" style={{position:"absolute",inset:0,pointerEvents:"none"}}>
-      <g style={{filter:"drop-shadow(0 0 4px #78deff)"}}>
+      <g style={{filter:"drop-shadow(0 0 4px #78deff)",offsetPath:`path("${motion}")`,offsetDistance:`${selected?progress(selected)*100:0}%`,offsetAnchor:"0 0"}}>
         <path fill="#95ddfa" d="M-18 0 -4 -2 -4 2Z"/>
         <path fill="white" d="M8 0 -6 -4 -4 0 -6 4Z"/>
-        <animateMotion path={motion} dur="7s" rotate="auto" repeatCount="indefinite"/>
       </g>
     </svg>}
     {Array.from({length:sectors},(_,i)=><button className="sector-tag u3d-sector-btn" key={i} onClick={()=>{setSector(i+1);setPin("");}}><span>Setor </span>{i+1}</button>)}
@@ -300,15 +300,15 @@ export function SoftwareSector({planets,fleets,name,initialCoord,retry}:{
         c.fillStyle=disk;c.fill();c.restore();
 
         for(const [i,f] of fleets.entries()){
-          const end=bodies.find(b=>b.p.slot===f.toSlot);
+          const end=f.exiting?{x:i%2?w:0,y:h*.25}:bodies.find(b=>b.p.slot===f.toSlot);
           if(!end)continue;
           const start=bodies.find(b=>b.p.slot===f.fromSlot)??{x:i%2?w:0,y:h*.25};
-          const color=f.mission==="attack"?"#ff825e":"#50edbd";
+          const color=f.returning?"#40dfff":f.mission==="attack"?"#ff825e":"#50edbd";
           c.strokeStyle=color;c.beginPath();
           if(f.stationed){c.arc(end.x,end.y,20,0,7);c.stroke();continue;}
           const mx=(start.x+end.x)/2,my=(start.y+end.y)/2-h*.16;
           c.moveTo(start.x,start.y);c.quadraticCurveTo(mx,my,end.x,end.y);c.stroke();
-          const t=(time*.095+i*.19)%1,u=1-t;
+          const t=.09+.82*(f.progress??.5),u=1-t;
           const x=u*u*start.x+2*u*t*mx+t*t*end.x,y=u*u*start.y+2*u*t*my+t*t*end.y;
           c.save();c.translate(x,y);c.rotate(Math.atan2(u*(my-start.y)+t*(end.y-my),u*(mx-start.x)+t*(end.x-mx)));
           glow(c,-5,0,13,color);c.fillStyle="#fff";c.beginPath();c.moveTo(8,0);c.lineTo(-6,4);c.lineTo(-4,0);c.lineTo(-6,-4);c.fill();c.restore();

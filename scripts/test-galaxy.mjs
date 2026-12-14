@@ -28,7 +28,10 @@ let first = true;
 Object.assign(api,{
   markSeen:async()=>{}, privateView:async()=>({invites:[]}), spyReports:async()=>({reports:[]}),
   trafficAt:async()=>({fleets:[]}),
-  fleets:async()=>({fleets:[{id:'f1',name:'Atlas',idle:true,units:{Artemis:12},totalShips:12,
+  fleets:async()=>({fleets:[...(location.pathname==='/fleets'?[]:[{
+    id:'f2',name:'Aurora',idle:false,units:{Artemis:5},totalShips:5,
+    status:'outbound',origin:'3:1:1',target:'4:2:2',mission:'defense',travelTicks:7,ticksRemaining:2
+  }]),{id:'f1',name:'Atlas',idle:true,units:{Artemis:12},totalShips:12,
     captured:{metalium:0,carbonum:0,plutonium:0},travel:{galaxia:3,setor:5,universo:7,fuel:10,costs:{0:10,2:15,4:20}}}]}),
   universe:async()=>{
     if(first && location.search){first=false; throw new Error('Offline');}
@@ -86,6 +89,7 @@ async function run(browser,width,height,light){
   await page.goto('http://localhost/'+(light?'?retry':''));
   if(light)await click('Tentar novamente');
   await checkScene(page,light);
+  await page.locator('.mission-panel option[value="f2"]').waitFor({state:'attached'});
   if(!light)await click('Usar renderização alternativa');
   await page.locator('.software-map select[aria-label="Traçar rota"]').selectOption('4:2');
   await page.locator('.u3d-sys-card button').last().click();

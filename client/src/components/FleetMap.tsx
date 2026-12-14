@@ -1,3 +1,4 @@
+import { progress } from "./liveRoutes";
 import { useContext, useEffect, useState } from "react";
 import { api } from "../api";
 import { CoordLink, CoordNavContext } from "./CoordLink";
@@ -60,7 +61,7 @@ export function FleetMap({fleet,fleets,home,tick,select,close}:Props) {
       });
       if(![from,to].every(c=>planets.some(p=>p.coord===c))) return <p>Um dos planetas já não está disponível no sistema.</p>;
       const routes:Fleet3D[] = fleet.scheduled ? [] : [{
-        origin:from, fromSlot:Number(from.split(":")[2]),toSlot:Number(to.split(":")[2]),
+        progress:progress(fleet), origin:from, fromSlot:Number(from.split(":")[2]),toSlot:Number(to.split(":")[2]),
         ticks:fleet.ticksRemaining,ships:fleet.totalShips,stationed,ownUnits:fleet.units,returning:back,
         mission:fleet.mission==="attack"?"attack":"defense"
       }];

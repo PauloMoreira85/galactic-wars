@@ -19,7 +19,7 @@ export interface Planet3D {
   roids: number; score?: number; status: Status; coord: string;
   online?: boolean; skin?: string;
 }
-export interface Fleet3D { ownUnits?: Record<string,number>; returning?: boolean; origin?: string; ticks?: number; ships?: number; stationed?: boolean; fromSlot: number | null; toSlot: number; mission: "attack" | "defense"; }
+export interface Fleet3D { id?:string; progress?:number; exiting?:boolean; ownUnits?: Record<string,number>; returning?: boolean; origin?: string; ticks?: number; ships?: number; stationed?: boolean; fromSlot: number | null; toSlot: number; mission: "attack" | "defense"; }
 interface Props {
   initialCoord?: string;
   name?: string; planets?: Planet3D[]; fleets?: Fleet3D[];
@@ -129,6 +129,7 @@ function PlanetNode({ p, selected, focused, onClick }: {
 // ============ ESQUADRILHA DE NAVES COM RASTRO ============
 function Fleet({ fleet, index, focused }: { fleet: Fleet3D; index: number; focused: boolean }) {
   // Só o mapa privado recebe a composição. No radar público usamos o marcador genérico.
+  const flight=useRef(fleet.progress??.5);
   const drive=useRef(.55);
   const formation=useMemo(()=>fleet.ownUnits ? flightFormation({
     from:"",to:"",label:"",attack:fleet.mission==="attack",units:fleet.ownUnits,count:Math.min(3,fleet.ships??1)
@@ -145,7 +146,7 @@ function Fleet({ fleet, index, focused }: { fleet: Fleet3D; index: number; focus
   const path = useMemo(() => new THREE.BufferAttribute(new Float32Array(49 * 3), 3)
     .setUsage(THREE.DynamicDrawUsage), []);
   const segments = useMemo(() => new THREE.BufferAttribute(new Uint16Array(Array.from({length:48}, (_,i) => [i,i+1]).flat()),1), []);
-  useFrame(({ clock }) => {
+  useFrame(({ clock },delta) => {
     const g = grp.current;
     if (!g) return;
     const t = clock.elapsedTime;
@@ -179,6 +180,7 @@ function Fleet({ fleet, index, focused }: { fleet: Fleet3D; index: number; focus
       }
       return;
     }
+    if(fleet.exiting) dest.normalize().multiplyScalar(Math.max(38,to.radius+10));
     curve.v2.copy(dest);
     if (from) curve.v0.copy(orbitPoint(from, from.phase + t * from.speed));
     else curve.v0.copy(dest).normalize().multiplyScalar(Math.max(38, to.radius + 10));
@@ -186,19 +188,18 @@ function Fleet({ fleet, index, focused }: { fleet: Fleet3D; index: number; focus
     curve.v1.y += curve.v0.distanceTo(dest) * .28 + 3 + index % 3;
     // Encurta o arco nas duas extremidades para manter a formação fora da superfície.
     if (from) curve.v0.addScaledVector(next.subVectors(curve.v1,curve.v0).normalize(), from.size*1.3 + .85);
-    curve.v2.addScaledVector(next.subVectors(curve.v1,dest).normalize(), to.size*1.3 + .85);
+    if(!fleet.exiting) curve.v2.addScaledVector(next.subVectors(curve.v1,dest).normalize(), to.size*1.3 + .85);
     for (let i=0; i<path.count; i++) {
       curve.getPoint(i/(path.count-1),next);
       path.setXYZ(i,next.x,next.y,next.z);
     }
     path.needsUpdate = true;
-    // Ciclo ilustrativo. O tempo de chegada vem exclusivamente do radar.
-    const u = (t * .065 + phase * .17) % 1;
+    const u=flight.current=THREE.MathUtils.damp(flight.current,fleet.progress??.5,2,delta);
     drive.current=.22+.78*Math.sin(Math.PI*u);
     curve.getPoint(u, g.position);
     g.lookAt(curve.getPoint(u + .001, next));
     g.rotateZ(.22 * Math.sin(u * Math.PI * 2));
-    g.scale.setScalar(scale * THREE.MathUtils.smoothstep(Math.min(u,1-u), 0, .09));
+    g.scale.setScalar(scale);
   });
   return <>
     {fleet.stationed && fleet.mission==="attack" && <group ref={pulse}>
@@ -347,9 +348,9 @@ function PlanetCard({ p, fleets, onClose }: { fleets: Fleet3D[]; p: Planet3D; on
         <span>{p.online ? "Online" : "Offline"}</span>
       </div>
       {fleets.length > 0 && <div className="orbit-radar">
-        <div className="orbit-kicker">Radar · formações ilustrativas</div>
+        <div className="orbit-kicker">Radar · aproximações estimadas</div>
         {fleets.map((f,i) => <div key={i} style={{color:f.mission === "attack" ? "#ff8787" : "#68efbe",paddingBlock:6}}>
-          {f.stationed ? (f.mission === "attack" ? "Em combate" : "Em defesa") :
+          {f.returning ? "Retorno" : f.stationed ? (f.mission === "attack" ? "Em combate" : "Em defesa") :
             (f.mission === "attack" ? "Ataque" : "Defesa")}
           {f.origin && ` · origem ${f.origin}`}
           <br />{f.ships != null && `${f.ships.toLocaleString("pt-BR")} ${f.ships === 1 ? "nave visível" : "naves visíveis"}`}
@@ -414,7 +415,7 @@ export default function GalaxyMap3D({ name = "Sistema 4:1", planets = DEMO_SYSTE
           <PlanetNode key={p.slot} p={p} focused={!!sel} selected={sel?.slot === p.slot}
             onClick={() => { setCoord(p.coord); onPlanetClick?.(p); }} />
         ))}
-        {fleets.map((f, i) => (!sel || f.toSlot === sel.slot || f.fromSlot === sel.slot) && <Fleet key={i} index={i} focused={!!sel} fleet={f} />)}
+        {fleets.map((f, i) => (!sel || f.toSlot === sel.slot || f.fromSlot === sel.slot) && <Fleet key={f.id ? f.id+":"+!!f.returning : "contact-"+i+f.origin+f.toSlot} index={i} focused={!!sel} fleet={f} />)}
         <SystemCamera selected={sel} />
       </Canvas>
       {lost && (
@@ -426,7 +427,7 @@ export default function GalaxyMap3D({ name = "Sistema 4:1", planets = DEMO_SYSTE
       {!sel && <div className="g3d-picker" aria-label="Focar planeta">{planets.map(p => (
         <button key={p.slot} title={p.name} aria-label={`Focar ${p.name}, slot ${p.slot}`} style={{color: STATUS_COLOR[p.status]}} onClick={() => { setCoord(p.coord); onPlanetClick?.(p); }}>{p.slot}</button>
       ))}</div>}
-      {sel && <PlanetCard p={sel} fleets={fleets.filter(f => f.toSlot === sel.slot)} onClose={() => setCoord(null)} />}
+      {sel && <PlanetCard p={sel} fleets={fleets.filter(f => !f.exiting && f.toSlot === sel.slot)} onClose={() => setCoord(null)} />}
     </div>
   );
 }

@@ -440,6 +440,7 @@ gameRouter.get("/fleets", async (req: AuthedRequest, res) => {
       origin: `${f.originGalaxy}:${f.originSystem}:${f.originSlot}`,
       target: `${f.targetGalaxy}:${f.targetSystem}:${f.targetSlot}`,
       units, totalShips: totalUnits(units),
+      travelTicks: f.travelTicks,
       // Agendada (scheduled): ainda na base, parte em launchTick. Mostra a contagem até a partida.
       scheduled: f.status === "scheduled",
       launchIn: f.status === "scheduled" ? Math.max(0, f.launchTick - tick) : 0,

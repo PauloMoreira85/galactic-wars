@@ -1,3 +1,4 @@
+import { systemFlights } from "../components/liveRoutes";
 import "./cargos.css";
 import { GalaxyGuide, type GuideActions } from "./MissionGuide";
 import { useEffect, useRef, useState } from "react";
@@ -6,7 +7,7 @@ import { CoordLink } from "../components/CoordLink";
 import { IntelReport } from "../components/IntelReport";
 import { MapGuard } from "../components/MapGuard";
 
-import type { Planet3D, Fleet3D } from "../components/GalaxyMap3D";
+import type { Planet3D } from "../components/GalaxyMap3D";
 
 import GalaxyMap3D from "../components/GalaxyMap3D";
 import UniverseMap3D from "../components/UniverseMap3D";
@@ -345,19 +346,11 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide }: { view
             home.shipyard = view.tech.some(t => t.key === "estaleirosOrbitais" && t.level > 0);
             home.producing = view.queue.some(q => q.kind === "ship");
           }
-          const fleets: Fleet3D[] = traffic
-            .filter((f) => f.ships > 0)
-            .map((f) => {
-              const [og, os, oslot] = f.origin.split(":").map(Number);
-              const toSlot = Number(f.target.split(":")[2]);
-              const fromSlot = (og === galaxy && os === system) ? oslot : null;
-              return { fromSlot, toSlot, mission: f.mission === "attack" ? "attack" : "defense",
-                origin: f.origin, ticks: f.ticks, ships: f.ships, stationed: f.status === "engaged" || f.status === "garrison" } as Fleet3D;
-            });
+          const routes = systemFlights(galaxy+":"+system, fleets, traffic);
           const title = "Sistema " + galaxy + ":" + system + (data.name ? " · " + data.name : "");
           const scene = {
             initialCoord: planets.find(p => p.coord === focus)?.coord,
-            name: title + (stale ? " · radar desatualizado" : ""), planets, fleets
+            name: title + (stale ? " · radar desatualizado" : ""), planets, fleets:routes
           };
           return <div className="g3d-wrap">
             <button className="u3d-back" onClick={() => setGalaxyView("universe")}>‹ Voltar à galáxia</button>

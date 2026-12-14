@@ -11,7 +11,7 @@ export const alertLabels = {
 export const alertKeys = Object.keys(alertLabels) as (keyof typeof alertLabels)[];
 const sizes = { compact:"Compacta", normal:"Padrão", large:"Ampliada" };
 const spacing = { tight:"Reduzido", normal:"Padrão", roomy:"Amplo" };
-const reminders = { messages:"Mensagens privadas", news:"Notícias do planeta", ready:"Tecnologias disponíveis" };
+const reminders = { messages:"Mensagens privadas", ready:"Tecnologias disponíveis" };
 const reminderKeys=Object.keys(reminders) as (keyof typeof reminders)[];
 const qualities = { low:"Econômica", auto:"Automática", high:"Alta" };
 type Alerts = Record<keyof typeof alertLabels,boolean>;
@@ -21,7 +21,7 @@ type Settings = {
 };
 const defaults:Settings = {
   size:"normal", quality:"auto", spacing:"normal",
-  reminders:{messages:true,news:true,ready:true},
+  reminders:{messages:true,ready:true},
   alerts:{trafego:true,frotas:true,recursos:true,missoes:true,tecnologia:true,intel:true},
 };
 const storageKey="gw-display-v1";
