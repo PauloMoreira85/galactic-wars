@@ -548,20 +548,22 @@ export async function startEngagement(fleetId: string, _defenderPlanetId: string
 // evita duplicar aviso pra um dono já notificado por outra via.
 async function notifyDefendersAttackEnded(
   target: { galaxy: number; system: number; slot: number }, tick: number, motivo: string, defendedPlanetId?: string,
+  includeSameTick = false,
 ) {
   // Defensores do alvo = frotas de DEFESA (transport) nesse planeta, tanto as que
   // já guarnecem (garrison) quanto as que estão A CAMINHO (outbound) — os dois
-  // precisam saber que o ataque acabou pra decidir recuar. EXCETO as que acabaram
-  // de PARTIR neste mesmo tick (departTick === tick): elas nem saíram direito, avisar
-  // "já pode recuar" aí é falso/confuso (bug do envio agendado que parte e já recebe
-  // o aviso no mesmo tick).
+  // precisam saber que o ataque acabou pra decidir recuar.
+  // Por padrão EXCLUI as que acabaram de PARTIR neste mesmo tick (departTick === tick):
+  // avisar "já pode recuar" no envio agendado que parte e já recebe o aviso é confuso.
+  // Mas quando o gatilho é um RECUO do atacante (includeSameTick=true), cobrimos também
+  // quem partiu agora — é um defensor do alvo e o aviso é verdadeiro (pedido do usuário).
   const defs = await prisma.fleet.findMany({
     where: {
       mission: "transport",
       targetGalaxy: target.galaxy, targetSystem: target.system, targetSlot: target.slot,
       OR: [
         { status: "garrison" },
-        { status: "outbound", departTick: { lt: tick } },
+        { status: "outbound", departTick: includeSameTick ? { lte: tick } : { lt: tick } },
       ],
     },
     select: { ownerPlanetId: true },
@@ -961,7 +963,7 @@ export async function resolveSiege(target: { galaxy: number; system: number; slo
 }
 
 // Manda a frota de volta pra casa com o que sobrou (+ espólio já acumulado).
-export async function finalize(fleetId: string, tick: number, quiet = false) {
+export async function finalize(fleetId: string, tick: number, quiet = false, manualRecall = false) {
   const fleet = await prisma.fleet.findUnique({ where: { id: fleetId } });
   if (!fleet) return;
   const atkP = await prisma.planet.findUnique({ where: { id: fleet.ownerPlanetId } });
@@ -1008,7 +1010,7 @@ export async function finalize(fleetId: string, tick: number, quiet = false) {
       if (tgt0) await addNews(tgt0.id, tick, `🏳️ O ataque de ${atkLabel} recuou — desistiu antes de chegar`);
       await notifyDefendersAttackEnded(
         { galaxy: fleet.targetGalaxy, system: fleet.targetSystem, slot: fleet.targetSlot },
-        tick, `O ataque de ${atkLabel} recuou`, tgt0?.id);
+        tick, `O ataque de ${atkLabel} recuou`, tgt0?.id, true);
     }
     return;
   }
@@ -1031,6 +1033,22 @@ export async function finalize(fleetId: string, tick: number, quiet = false) {
   // Os roids saqueados já foram creditados no planeta (roidar instantâneo), então
   // aqui a notícia só avisa que a frota está voltando.
   if (atkP && arrived && !quiet) await addNews(atkP.id, tick, `⚔️ Sua frota terminou o combate em ${tgtLabel} e está voltando`);
+  // Recuo DURANTE o combate (a frota já tinha chegado e estava engajada/guarnecendo):
+  // o alvo e os defensores dele precisam saber que esse atacante desengajou e voltou.
+  // SÓ no recuo MANUAL (o jogador clicou recuar) — no fim NATURAL do cerco o
+  // resolveSiege já avisa a defesa, então não duplicamos.
+  // Só ATAQUE, não-fake e radar-visível (frota invisível não vaza o recuo).
+  if (arrived && manualRecall && fleet.mission === "attack" && !fleet.fake && radarVisibleCount(atkSurv) > 0) {
+    const tgtR = await prisma.planet.findUnique({
+      where: { galaxy_system_slot: { galaxy: fleet.targetGalaxy, system: fleet.targetSystem, slot: fleet.targetSlot } },
+      select: { id: true },
+    });
+    const atkLabel = atkP ? `${atkP.name} (${atkP.galaxy}:${atkP.system}:${atkP.slot})` : "um atacante";
+    if (tgtR) await addNews(tgtR.id, tick, `🏳️ O ataque de ${atkLabel} recuou do combate — a frota está voltando`);
+    await notifyDefendersAttackEnded(
+      { galaxy: fleet.targetGalaxy, system: fleet.targetSystem, slot: fleet.targetSlot },
+      tick, `O ataque de ${atkLabel} recuou do combate`, tgtR?.id, true);
+  }
   // Recuo ANTES de chegar (desistência): avisa os dois lados — ataque E defesa.
   const tgtCoord = tgtLabel;
   if (!arrived && !fleet.fake) {
@@ -1047,7 +1065,7 @@ export async function finalize(fleetId: string, tick: number, quiet = false) {
         if (tgt) await addNews(tgt.id, tick, `🏳️ O ataque de ${atkLabel} recuou — desistiu antes de chegar`);
         await notifyDefendersAttackEnded(
           { galaxy: fleet.targetGalaxy, system: fleet.targetSystem, slot: fleet.targetSlot },
-          tick, `O ataque de ${atkLabel} recuou`, tgt?.id);
+          tick, `O ataque de ${atkLabel} recuou`, tgt?.id, true);
       }
     } else {
       // Defesa recuada (o reforço voltou antes de chegar ao aliado).
@@ -1072,5 +1090,7 @@ export async function recallFleet(fleetId: string, ownerPlanetId: string, tick: 
     await addNews(ownerPlanetId, tick, `🚫 ${fleet.name} (agendada) cancelada — combustível (${fuel} P) devolvido.`).catch(() => {});
     return;
   }
-  await finalize(fleetId, tick);
+  // manualRecall=true: o jogador clicou recuar. Faz o finalize avisar o alvo e os
+  // defensores quando o recuo acontece DURANTE o combate (frota já tinha chegado).
+  await finalize(fleetId, tick, false, true);
 }

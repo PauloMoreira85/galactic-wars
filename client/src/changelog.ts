@@ -14,6 +14,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.10.0",
+    date: "2026-12-13",
+    title: "Recuo do atacante avisa o alvo e os defensores",
+    changes: [
+      "Notícias: quando o atacante recua DURANTE o combate (a frota já tinha chegado), o planeta atacado e os defensores dele agora recebem o aviso de que o ataque desengajou e está voltando. Antes só avisava o recuo antes da chegada. Também passamos a avisar os defensores que partiram no mesmo tick do recuo. (Frotas invisíveis/fake seguem sem vazar.)",
+    ],
+  },
+  {
     version: "1.9.0",
     date: "2026-12-13",
     title: "PEM (Daharan) para de desperdiçar paralisia em quem já atirou",
