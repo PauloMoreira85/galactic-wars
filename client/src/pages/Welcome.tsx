@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import "./welcome.css";
 
 type WelcomeProps = {
@@ -7,10 +7,11 @@ type WelcomeProps = {
   coords: string;
   groupUrl: string;
   onDismiss: () => void;
-  onMissions: () => void;
+  protectionTicks: number;
+  children: ReactNode;
 };
 
-export function Welcome({ commander, planet, coords, groupUrl, onDismiss, onMissions }: WelcomeProps) {
+export function Welcome({ commander, planet, coords, groupUrl, onDismiss, protectionTicks, children }: WelcomeProps) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current!;
@@ -26,16 +27,13 @@ export function Welcome({ commander, planet, coords, groupUrl, onDismiss, onMiss
     <header>
       <small>{planet} · {coords}</small>
       <h2 id="welcome-title">Boas-vindas, {commander}!</h2>
+      {protectionTicks>0 && <span>Proteção de novato por mais {protectionTicks} {protectionTicks===1?"tick":"ticks"}</span>}
       <button type="button" aria-label="Fechar boas-vindas" onClick={onDismiss}>×</button>
     </header>
-    <section>
-      <h3>Sua primeira missão</h3>
-      <p>Construa a Fundição de Metalium para começar a produzir recursos. Em Missões, você encontra o caminho para cada tarefa e recebe recompensas ao concluí-la.</p>
-      <button type="button" onClick={onMissions}>Ver missões <span aria-hidden="true">→</span></button>
-    </section>
+    {children}
     <section>
       <h3>Grupo do GW no WhatsApp</h3>
-      <p>Apresente seu planeta, tire dúvidas com outros comandantes e encontre aliados.</p>
+      <p>Apresente seu planeta, tire dúvidas sobre as missões e encontre aliados.</p>
       <a href={groupUrl} target="_blank" rel="noopener noreferrer">Entrar no grupo <span aria-hidden="true">↗</span></a>
     </section>
     <button type="button" onClick={onDismiss}>Explorar meu planeta</button>

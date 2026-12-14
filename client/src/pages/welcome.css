@@ -33,6 +33,16 @@
   background:#060b14b0; color:white; font-size:22px;
 }
 .command-ui .gw-welcome section button { background:var(--deck-accent); color:var(--deck-bg); }
+.gw-welcome header span { color:#dce9f7; font-size:13px; }
+.gw-welcome .welcome-task small { display:block; margin-bottom:5px; color:var(--deck-muted); }
+.gw-welcome .welcome-task .welcome-reward { color:var(--deck-accent); font-weight:600; font-size:13px; }
+.command-ui .gw-welcome .welcome-task .welcome-list { background:transparent; color:var(--deck-ink); margin-top:4px; }
+.command-ui .gw-welcome .welcome-task { padding-bottom:12px; }
+.command-ui .intro-guide .intro-links { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; margin-block:12px; }
+.command-ui .intro-guide .intro-links a { color:var(--deck-accent); }
+.command-ui .intro-guide details { margin:12px 0; }
+.command-ui .intro-guide details summary { font-size:14px; margin-bottom:6px; }
+.command-ui .intro-guide details:not([open]) summary:after { content:"⌄"; }
 .command-ui .gw-welcome section a { background:#8de6b4; color:#0b3021; }
 .command-ui .gw-welcome > button { min-height:48px; font-size:13px; }
 .command-ui .gw-welcome :is(a,button):hover { text-decoration:underline; }

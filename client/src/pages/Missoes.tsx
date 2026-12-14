@@ -30,7 +30,7 @@ const titles: Record<string,string> = {
 };
 
 const guide: Record<string, [Destination, string] | undefined> = {
-  m_fundicao: ["tecnologia", "Na trilha Mineração, construa a Fundição de Metalium."],
+  m_fundicao: ["tecnologia", "Abra a trilha Mineração e escolha Construir. A fundição inicia a produção de Metalium do seu planeta."],
   m_roids5: ["recursos", "Minere asteroides até ter 11 roids. Cada um produz recursos a cada tick."],
   m_carbonum_pesq: ["tecnologia", "Na trilha Mineração, pesquise Desenvolvimento de Carbonum."],
   m_carbonum_build: ["tecnologia", "Construa a Extração de Carbonum para começar a produzir esse recurso."],
@@ -81,20 +81,43 @@ function missionPlan(missions: Mission[], queue: QueueItem[]) {
   return { groups, done, remaining, next, queued };
 }
 
-export function NextMission({ tick, queue, onOpen, onList }: {
-  tick:number; queue:QueueItem[]; onOpen:OpenMission; onList:()=>void;
+export function NextMission({ tick, queue, onOpen, onList, welcome=false }: {
+  tick:number; queue:QueueItem[]; onOpen:OpenMission; onList:()=>void; welcome?:boolean;
 }) {
-  const [missions,setMissions] = useState<Mission[]>([]);
+  const [missions,setMissions] = useState<Mission[]>();
+  const [failed,setFailed] = useState(false);
   useEffect(()=>{
     let active=true;
-    api.missions().then(data=>{ if(active) setMissions(data.missions); })
-      .catch(()=>{ if(active) setMissions([]); });
+    api.missions().then(data=>{ if(active) { setMissions(data.missions); setFailed(false); } })
+      .catch(()=>{ if(active) setFailed(true); });
     return ()=>{ active=false; };
   },[tick]);
-  if (!missions.length) return null;
+  if (failed) return <section className={welcome?"welcome-task":"next-mission"}>
+    <span role="status">Não foi possível atualizar a próxima missão.</span>
+    <button onClick={onList}>Ver missões</button>
+  </section>;
+  if (!missions) return welcome ? <section role="status">Buscando sua missão…</section> : null;
   const { next,done,queued } = missionPlan(missions,queue);
-  if (!next) return null;
+  if (!next) return welcome ? <section className="welcome-task">
+    <h3>{missions.length?"Você concluiu todas as missões!":"Explore seu planeta"}</h3>
+    <p>Em Tecnologia, confira as pesquisas e construções disponíveis.</p>
+    <button onClick={()=>onOpen("tecnologia")}>Abrir Tecnologia →</button>
+  </section> : null;
   const step = guide[next.key];
+  if(welcome) {
+    const reward=rewardLabel(next.reward);
+    const waiting=queued(next);
+    return <section className="welcome-task">
+      <small>{waiting?"Em andamento":done?"Próxima missão":"Missão sugerida"} · {done} de {missions.length} concluídas</small>
+      <h3>{titles[next.key] ?? next.title}</h3>
+      <p>{waiting?"A tarefa já está na fila. Acompanhe a conclusão em Tecnologia.":step?.[1] ?? next.desc}</p>
+      {reward && <p className="welcome-reward">Recompensa · {reward}</p>}
+      {step && !waiting && <button onClick={()=>onOpen(step[0],tutorialTargets[next.key])}>
+        {step[0]==="ferramentas"?"Abrir Ferramentas ↗":"Abrir guia em "+destinations[step[0]]+" →"}
+      </button>}
+      <button className={step && !waiting?"welcome-list":undefined} onClick={onList}>Ver todas as missões</button>
+    </section>;
+  }
   return <section className="next-mission" aria-label="Próxima missão">
     <button className="mission-progress" onClick={onList} aria-label="Ver todas as missões">
       Missões · {done}/{missions.length}

@@ -594,6 +594,8 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
     }}/>;
 
   const { planet, game } = view;
+  const protectionTicks=planet.protection.active ? planet.protection.ticksLeft : 0;
+  const showMissions=()=>go({key:"missoes",label:TITLES.missoes});
   const guideActions = {
     onBack: () => go({ key:"missoes", label:TITLES.missoes }),
     onDismiss: () => setGuide(undefined),
@@ -752,8 +754,11 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
       data-size={display.settings.size} data-spacing={display.settings.spacing}>
       {center.panel}
       {welcome && <Welcome commander={view.commander} planet={planet.name} coords={planet.coords}
-        groupUrl={WHATSAPP_GROUP_URL} onDismiss={onDismissWelcome}
-        onMissions={() => { onDismissWelcome(); go({key:"missoes", label:TITLES.missoes}); }}/>}
+        groupUrl={WHATSAPP_GROUP_URL} onDismiss={onDismissWelcome} protectionTicks={protectionTicks}>
+        {!game.roundEnded && <NextMission welcome key={planet.id} tick={game.tickNumber} queue={view.queue}
+          onOpen={(key,target)=>{ onDismissWelcome(); openMission(key,target); }}
+          onList={()=>{ onDismissWelcome(); showMissions(); }}/>}
+      </Welcome>}
       <div className="mobile-bar">
         <button aria-expanded={menuOpen} aria-controls="main-menu" className="mobile-bar-menu" onClick={()=>setMenuOpen(true)} aria-label="Abrir menu">☰</button>
         <button className="nav-home" onClick={()=>go(shortcuts[0])} aria-label="Meu planeta"><BrandMark/></button>
@@ -1014,8 +1019,8 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                 <SymbolIcon name="traffic"/>{alerts.underAttack?"Ataque ao planeta":alerts.galaxyUnderAttack?"Ataque no sistema":alerts.incomingDefense?"Reforços a caminho":"Ver tráfego"}
               </button>
             </div>
-            {showIntro && <NextMission key={planet.id} tick={view.game.tickNumber} queue={view.queue}
-              onOpen={openMission} onList={()=>go({key:"missoes",label:TITLES.missoes})}/>}
+            {showIntro && !welcome && !game.roundEnded && <NextMission key={planet.id} tick={game.tickNumber} queue={view.queue}
+              onOpen={openMission} onList={showMissions}/>}
             <div className="command-queues">
               <button onClick={()=>setSection("frotas")}>
                 <strong><SymbolIcon name="fleet"/> Frotas <span>↗</span></strong>
@@ -1041,16 +1046,29 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                   <h2 style={{ margin: 0 }}>Guia do comandante</h2>
                   <button className="link" onClick={() => toggleIntro(false)}>ocultar</button>
                 </div>
-                <ol className="intro-steps">
-                  <li>Em <b>Recursos</b>, escolha a quantidade de roids e clique em <b>Minerar</b>. Mais roids aumentam sua produção por tick.</li>
-                  <li><b>Pesquise</b> (🔬) pra desbloquear e depois <b>construa</b> (🛠️). Em <b>Naves, Inteligência e Sabotagem</b> a cadeia é: pesquisa → construção → libera a próxima.</li>
-                  <li>Construa <b>naves</b> (em Naves) e monte uma <b>frota</b> em <b>Frotas</b>, com as coordenadas do alvo.</li>
-                  <li>Você pode <b>atacar</b> por até 3 ticks ou <b>defender</b> por até 6: no <b>seu sistema</b> só dá pra <b>defender</b> (aliados); em <b>outros sistemas</b> dá pra <b>atacar e defender</b>. Cada nave <b>roider</b> (⛏️) rouba <b>Qarm roids por tick</b> (ex.: Netuno 2/tick); o total por tick é limitado pelo <b>roidcap</b> (fórmula clássica): <b>cap% = 15% × √(pontuação do alvo ÷ pontuação da sua frota de combate)</b>. Ou seja: atacar com frota de valor <b>igual ou menor</b> que o alvo pega o <b>máximo (15%)</b>; quanto <b>mais você esmaga</b> (frota muito maior que o alvo), <b>menos</b> rouba — cai suave até o piso de <b>2%</b>. A <b>pontuação do alvo</b> é a dele <b>inteira</b> (roids, estoque, pesquisa, naves) + as <b>defesas aliadas</b>. Frota <b>só de roiders</b> (sem naves de combate) pega sempre os <b>15%</b>.</li>
-                  <li><b>Inteligência</b>: treine agentes <b>P/M/T/D</b> pra espionar (gasta 1 por missão). Pra se defender, treine <b>Contra-Espionagem (CE)</b>: a disputa é <b>AE do atacante vs seu CE</b> — quanto mais CE acima do AE dele, menor a chance de ele passar (com o dobro de CE você bloqueia a grande maioria; nunca é 100%). Sabotagem tem <b>cooldown de 5 ticks</b> entre tentativas.</li>
-                  <li><b>Sabotagem</b> prejudica o alvo (atrasa produção, rouba recurso/tecnologia…) — também é barrada pelo CE de quem você ataca.</li>
-                  <li>Você tem <b>proteção de novato por 72 ticks</b> — ninguém te ataca. Cresça à vontade.</li>
-                </ol>
-                <div className="roid-count">💡 A raça dos inimigos é segredo — descubra com um <b>Agente Padrão</b> (Inteligência). Tudo detalhado na <b>Árvore Tecnológica</b> (Ferramentas).</div>
+                <p>Um tick é um turno do jogo. A cada tick, seu planeta produz recursos e as tarefas na fila avançam.</p>
+                {protectionTicks>0 && <p>Proteção de novato por mais <b>{protectionTicks} {protectionTicks===1?"tick":"ticks"}</b>.</p>}
+                <div className="intro-links">
+                  <button onClick={showMissions}>Ver missões</button>
+                  <a href={WHATSAPP_GROUP_URL} target="_blank" rel="noopener noreferrer">Pedir ajuda no WhatsApp do GW ↗</a>
+                </div>
+                <details><summary>Produção e pesquisa</summary>
+                  <p>Comece pela Fundição de Metalium em Tecnologia. Depois, minere asteroides em Recursos. Cada asteroide, também chamado de roid, aumenta sua produção por tick.</p>
+                  <p>Na árvore de tecnologia, faça a pesquisa e depois construa a instalação para liberar a próxima etapa.</p>
+                </details>
+                <details><summary>Naves, frotas e combate</summary>
+                  <p>Construa naves no hangar, crie uma frota em Frotas e transfira as naves da base para ela.</p>
+                  <ul className="intro-steps">
+                    <li>Você pode <b>atacar</b> por até 3 ticks ou <b>defender</b> por até 6: no <b>seu sistema</b> só dá pra <b>defender</b> (aliados); em <b>outros sistemas</b> dá pra <b>atacar e defender</b>. Cada nave <b>roider</b> (⛏️) rouba <b>Qarm roids por tick</b> (ex.: Netuno 2/tick); o total por tick é limitado pelo <b>roidcap</b> (fórmula clássica): <b>cap% = 15% × √(pontuação do alvo ÷ pontuação da sua frota de combate)</b>. Ou seja: atacar com frota de valor <b>igual ou menor</b> que o alvo pega o <b>máximo (15%)</b>; quanto <b>mais você esmaga</b> (frota muito maior que o alvo), <b>menos</b> rouba — cai suave até o piso de <b>2%</b>. A <b>pontuação do alvo</b> é a dele <b>inteira</b> (roids, estoque, pesquisa, naves) + as <b>defesas aliadas</b>. Frota <b>só de roiders</b> (sem naves de combate) pega sempre os <b>15%</b>.</li>
+                  </ul>
+                </details>
+                <details><summary>Inteligência e sabotagem</summary>
+                  <ul className="intro-steps">
+                    <li><b>Inteligência</b>: treine agentes <b>P/M/T/D</b> pra espionar (gasta 1 por missão). Pra se defender, treine <b>Contra-Espionagem (CE)</b>: a disputa é <b>AE do atacante vs seu CE</b> — quanto mais CE acima do AE dele, menor a chance de ele passar (com o dobro de CE você bloqueia a grande maioria; nunca é 100%). Sabotagem tem <b>cooldown de 5 ticks</b> entre tentativas.</li>
+                    <li><b>Sabotagem</b> prejudica o alvo (atrasa produção, rouba recurso/tecnologia…) — também é barrada pelo CE de quem você ataca.</li>
+                  </ul>
+                  <div className="roid-count">💡 A raça dos inimigos é segredo — descubra com um <b>Agente Padrão</b> (Inteligência). Tudo detalhado na <b>Árvore Tecnológica</b> (Ferramentas).</div>
+                </details>
               </details>
             ) : (
               <button className="link" style={{ marginBottom: 12 }} onClick={() => toggleIntro(true)}>Mostrar guia</button>
