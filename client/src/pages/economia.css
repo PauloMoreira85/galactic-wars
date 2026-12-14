@@ -34,3 +34,44 @@
   .fund-balances div { display:grid; grid-template-columns:1fr auto; padding:6px 10px; }
   .fund-balances small { margin:0; grid-column:1/-1; }
 }
+
+.command-ui .content .eco-report {
+  container:economy / inline-size;
+  background:var(--deck-panel); color:var(--deck-ink);
+  border:1px solid var(--deck-line); border-radius:9px; min-width:0;
+  font:13px/1.45 system-ui,sans-serif; font-variant-numeric:tabular-nums;
+}
+.eco-tools,.eco-tools > div { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
+.eco-tools { padding:12px 14px; justify-content:space-between; gap:10px; }
+.command-ui .content .eco-report button {
+  width:auto; min-width:0; margin:0; padding:7px 10px;
+  background:var(--deck-bg); color:var(--deck-muted); border:1px solid var(--deck-line);
+  border-radius:6px; font:600 12px system-ui; text-transform:none; letter-spacing:normal;
+}
+.command-ui .content .eco-report button:is(:hover,:focus-visible) { border-color:var(--deck-accent); }
+.command-ui .content .eco-report button[aria-pressed=true] { background:var(--deck-accent); color:var(--deck-bg); }
+.command-ui .eco-report p { margin:0 14px 12px; color:var(--deck-muted); font:inherit; }
+.command-ui .content .eco-report table { width:100%; min-width:0; margin:0; border-collapse:collapse; font:inherit; font-variant-numeric:tabular-nums; }
+.command-ui .content .eco-report :is(th,td) {
+  padding:9px 14px; border:0; border-top:1px solid var(--deck-line);
+  text-align:right; color:inherit; font:inherit; text-transform:none;
+  background:none; letter-spacing:normal; white-space:nowrap;
+}
+.command-ui .content .eco-report th:first-child { text-align:left; white-space:normal; overflow-wrap:anywhere; font-weight:600; }
+.command-ui .content .eco-report thead th,.eco-report small { color:var(--deck-muted); font-size:12px; }
+.eco-report small { display:block; font-weight:400; }
+.eco-report td span { display:none; }
+.command-ui .content .eco-report tfoot tr { background:var(--deck-bg); color:var(--deck-accent); font-weight:700; }
+@container economy (max-width:760px) {
+  .command-ui .content .eco-report :is(table,tbody,tfoot) { display:block; }
+  .command-ui .content .eco-report thead { display:none; }
+  .command-ui .content .eco-report tr { display:grid; grid-template-columns:1fr 1fr; gap:6px 12px; padding:10px 12px; border-top:1px solid var(--deck-line); }
+  .command-ui .content .eco-report :is(th,td) { display:block; text-align:left; padding:0; border:0; }
+  .command-ui .content .eco-report th { grid-column:1/-1; }
+  .eco-report td span { display:block; font-size:11px; color:var(--deck-muted); font-weight:400; }
+  .command-ui .content .eco-report button { padding:9px 6px; }
+  .eco-tools { padding:10px; }
+}
+@container economy (min-width:490px) and (max-width:760px) {
+  .command-ui .content .eco-report tr { grid-template-columns:repeat(4,1fr); }
+}

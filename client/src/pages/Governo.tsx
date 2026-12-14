@@ -589,51 +589,86 @@ function InfoGuerra({minister}: {minister: boolean}) {
 // ===================================================================
 // 💰 INFORMAÇÃO DE ECONOMIA (ME + CG) — recursos e roids de cada planeta.
 // ===================================================================
+const economyViews = [
+  ["resources", "Estoque"],
+  ["roids", "Roids"],
+  ["production", "Produção / tick"],
+] as const;
+const economyColumns = [
+  ["metalium", "Metalium"],
+  ["carbonum", "Carbonum"],
+  ["plutonium", "Plutonium"],
+] as const;
+
 export function InfoEconomia() {
-  const { gov } = useGov();
-  const [data, setData] = useState<Awaited<ReturnType<typeof api.economyInfo>> | null>(null);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    let alive = true;
-    async function load() { try { const r = await api.economyInfo(); if (alive) { setData(r); setError(""); } } catch (e: any) { if (alive) setError(e.message ?? ""); } }
-    load(); const t = setInterval(load, REFRESH_MS); return () => { alive = false; clearInterval(t); };
-  }, []);
-  if (!gov) return LOADING;
-  if (!gov.iAmME && !gov.iAmCG) return <div className="panel"><div className="roid-count">Só o Ministro da Economia ou o Comandante Geral veem a Informação de Economia.</div></div>;
-  return (
-    <div className="panel">
-      <h2>💰 Informação de Economia</h2>
-      <div className="cost" style={{ marginBottom: 10 }}>
-        Recursos em estoque e <b>roids</b> de cada recurso, por planeta do sistema — pra planejar imposto e doações.
-      </div>
-      {error && <div className="error" style={{ marginBottom: 8 }}>{error}</div>}
-      {!data ? LOADING : (
-        <div style={{ overflowX: "auto" }}>
-          <table>
-            <thead><tr><th>Planeta</th><th title="Metalium / Carbonum / Plutonium em estoque">Recursos (M/C/P)</th><th title="Roids de cada recurso">Roids (M/C/P)</th><th>Total roids</th></tr></thead>
-            <tbody>
-              {data.planets.map((p) => (
-                <tr key={p.coords}>
-                  <td><b>{p.planet}</b> <span className="roid-count">({p.commander}) <CoordLink c={p.coords} /></span></td>
-                  <td className="roid-count">{fmt(p.resources.metalium)} / {fmt(p.resources.carbonum)} / {fmt(p.resources.plutonium)}</td>
-                  <td className="roid-count">{fmt(p.roids.metalium)} / {fmt(p.roids.carbonum)} / {fmt(p.roids.plutonium)}</td>
-                  <td><b style={{ color: "var(--accent)" }}>{fmt(p.roidTotal)}</b></td>
-                </tr>
-              ))}
-              <tr className="fg-meta">
-                <td><b>Total do sistema</b></td>
-                <td className="roid-count">{fmt(data.totals.metalium)} / {fmt(data.totals.carbonum)} / {fmt(data.totals.plutonium)}</td>
-                <td className="roid-count">—</td>
-                <td><b style={{ color: "var(--accent)" }}>{fmt(data.totals.roids)}</b></td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
-  );
+  const { gov, error, reload, setError } = useGov();
+  if (!gov) return error ? <p role="alert">{error} <button onClick={() => { setError(""); reload(); }}>Tentar novamente</button></p> : LOADING;
+  if (!gov.iAmME && !gov.iAmCG) return <p>Acesso reservado ao Ministro da Economia e ao Comandante Geral.</p>;
+  return <EconomyReport />;
 }
 
+function EconomyReport() {
+  const [data, setData] = useState<Awaited<ReturnType<typeof api.economyInfo>> | null>(null);
+  const [view, setView] = useState<typeof economyViews[number][0]>("resources");
+  const [failed, setFailed] = useState(false);
+  const [attempt, retry] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    async function load() {
+      try {
+        const result = await api.economyInfo();
+        if (active) { setData(result); setFailed(false); }
+      } catch {
+        if (active) { setData(null); setFailed(true); }
+      } finally {
+        if (active) timer = setTimeout(load, REFRESH_MS);
+      }
+    }
+    load();
+    return () => { active = false; clearTimeout(timer); };
+  }, [attempt]);
+
+  if (failed) return <p role="alert">Não foi possível consultar a economia do sistema. <button onClick={() => {
+    setFailed(false); retry(n => n + 1);
+  }}>Tentar novamente</button></p>;
+  if (!data) return <p role="status">Consultando a economia do sistema…</p>;
+  const { planets, totals } = data;
+  if (!planets.length) return <p>Nenhum planeta no sistema.</p>;
+
+  return <section className="eco-report">
+    <div className="eco-tools">
+      <strong>{planets.length} {planets.length === 1 ? "planeta" : "planetas"} · {fmt(totals.roids)} roids</strong>
+      <div role="group" aria-label="Indicador por planeta">
+        {economyViews.map(([key, label]) => <button key={key} aria-pressed={view === key}
+          onClick={() => setView(key)}>{label}</button>)}
+      </div>
+    </div>
+    {view === "production" && <p>Produção estimada dos roids por tick, sem bônus de tecnologia.</p>}
+    <table aria-label={economyViews.find(([key]) => view === key)?.[1]}>
+      <thead><tr>
+        <th scope="col">Planeta</th>
+        {economyColumns.map(([key,label]) => <th key={key} scope="col">{label}</th>)}
+        <th scope="col">Total de roids</th>
+      </tr></thead>
+      <tbody>
+        {planets.map(p => <tr key={p.coords}>
+          <th scope="row"><CoordLink c={p.coords} /> {p.planet}<small>{p.commander}</small></th>
+          {economyColumns.map(([key,label]) => <td key={key}><span>{label}</span>{fmt(p[view][key])}</td>)}
+          <td><span>Total de roids</span>{fmt(p.roidTotal)}</td>
+        </tr>)}
+      </tbody>
+      <tfoot><tr>
+        <th scope="row">Total do sistema</th>
+        {economyColumns.map(([key,label]) => <td key={key}><span>{label}</span>
+          {fmt(view === "resources" ? totals[key] : planets.reduce((sum,p) => sum + p[view][key],0))}
+        </td>)}
+        <td><span>Total de roids</span>{fmt(totals.roids)}</td>
+      </tr></tfoot>
+    </table>
+  </section>;
+}
 // ===================================================================
 // 🕊️ MINISTRO DA DIPLOMACIA (MD) — tratados de não-agressão.
 // ===================================================================
