@@ -1,3 +1,4 @@
+import { FlightLabels } from "./FlightLabels";
 // Sistema orbital. As animações ilustram o tráfego visível no radar.
 import { Suspense, type ComponentRef, useEffect, useMemo, useRef, useState } from "react";
 import { GameCanvas as Canvas } from "./GameCanvas";
@@ -19,7 +20,7 @@ export interface Planet3D {
   roids: number; score?: number; status: Status; coord: string;
   online?: boolean; skin?: string;
 }
-export interface Fleet3D { id?:string; progress?:number; exiting?:boolean; ownUnits?: Record<string,number>; returning?: boolean; origin?: string; ticks?: number; ships?: number; stationed?: boolean; fromSlot: number | null; toSlot: number; mission: "attack" | "defense"; }
+export interface Fleet3D { name?:string; target?:string; side?:number; lane?:number; id?:string; progress?:number; exiting?:boolean; ownUnits?: Record<string,number>; returning?: boolean; origin?: string; ticks?: number; ships?: number; stationed?: boolean; fromSlot: number | null; toSlot: number; mission: "attack" | "defense"; }
 interface Props {
   followId?: string;
   initialCoord?: string;
@@ -147,7 +148,7 @@ function Fleet({ fleet, index, focused, tracking }: { tracking?:THREE.Vector3; f
   const path = useMemo(() => new THREE.BufferAttribute(new Float32Array(49 * 3), 3)
     .setUsage(THREE.DynamicDrawUsage), []);
   const segments = useMemo(() => new THREE.BufferAttribute(new Uint16Array(Array.from({length:48}, (_,i) => [i,i+1]).flat()),1), []);
-  useFrame(({ clock },delta) => {
+  useFrame(({ clock,camera },delta) => {
     const g = grp.current;
     if (!g) return;
     const t = clock.elapsedTime;
@@ -182,12 +183,19 @@ function Fleet({ fleet, index, focused, tracking }: { tracking?:THREE.Vector3; f
       }
       return;
     }
-    if(fleet.exiting) dest.normalize().multiplyScalar(Math.max(38,to.radius+10));
+    // Na visão geral o ponto de saída acompanha a borda da tela mesmo ao girar a câmera.
+    const external=(point:THREE.Vector3)=>{
+      if(fleet.side && !tracking && !focused){
+        const depth=point.project(camera).z;
+        point.set(fleet.side,1-2*(fleet.lane??.5),depth).unproject(camera);
+      } else point.set((fleet.side??1)*40,6,((fleet.lane??.5)-.5)*42);
+    };
+    if(fleet.exiting) external(dest);
     curve.v2.copy(dest);
     if (from) curve.v0.copy(orbitPoint(from, from.phase + t * from.speed));
-    else curve.v0.copy(dest).normalize().multiplyScalar(Math.max(38, to.radius + 10));
+    else external(curve.v0.copy(dest));
     curve.v1.lerpVectors(curve.v0, dest, .5);
-    curve.v1.y += curve.v0.distanceTo(dest) * .28 + 3 + index % 3;
+    curve.v1.y += fleet.lane!=null ? (.6-fleet.lane)*18 : curve.v0.distanceTo(dest)*.28+3+index%3;
     // Encurta o arco nas duas extremidades para manter a formação fora da superfície.
     if (from) curve.v0.addScaledVector(next.subVectors(curve.v1,curve.v0).normalize(), from.size*1.3 + .85);
     if(!fleet.exiting) curve.v2.addScaledVector(next.subVectors(curve.v1,dest).normalize(), to.size*1.3 + .85);
@@ -198,9 +206,10 @@ function Fleet({ fleet, index, focused, tracking }: { tracking?:THREE.Vector3; f
     path.needsUpdate = true;
     const u=flight.current=THREE.MathUtils.damp(flight.current,fleet.progress??.5,2,delta);
     drive.current=.22+.78*Math.sin(Math.PI*u);
-    curve.getPoint(u, g.position);
+    const fraction=fleet.side ? .12+.76*u : u;
+    curve.getPoint(fraction, g.position);
     tracking?.copy(g.position);
-    g.lookAt(curve.getPoint(u + .001, next));
+    g.lookAt(curve.getPoint(fraction + .001, next));
     g.rotateZ(.22 * Math.sin(u * Math.PI * 2));
     g.scale.setScalar(scale);
   }, -3);
@@ -432,6 +441,7 @@ export default function GalaxyMap3D({ name = "Sistema 4:1", planets = DEMO_SYSTE
           <button onClick={() => window.location.reload()}>recarregar</button>
         </div>
       )}
+      {!sel && !tracking && <FlightLabels fleets={fleets}/>}
       {!sel && <div className="g3d-picker" aria-label="Focar planeta">{planets.map(p => (
         <button key={p.slot} title={p.name} aria-label={`Focar ${p.name}, slot ${p.slot}`} style={{color: STATUS_COLOR[p.status]}} onClick={() => { setCoord(p.coord); onPlanetClick?.(p); }}>{p.slot}</button>
       ))}</div>}

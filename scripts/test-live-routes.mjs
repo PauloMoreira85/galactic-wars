@@ -5,11 +5,11 @@ const fleet={id:"a",origin:"3:1:1",target:"4:2:3",mission:"defense",status:"outb
 const home=(f,contacts=[])=>systemFlights("3:1",[f],contacts);
 assert.equal(progress(fleet),.25);
 assert.equal(home(fleet)[0].exiting,true);
-assert.equal(home(fleet)[0].progress,.5);
-assert.equal(systemFlights("4:2",[fleet],[]).length,0);
-assert.equal(systemFlights("4:2",[{...fleet,ticksRemaining:2}],[])[0].progress,.5);
+assert.equal(home(fleet)[0].progress,.25);
+assert.equal(systemFlights("4:2",[fleet],[]).length,1);
+assert.equal(systemFlights("4:2",[{...fleet,ticksRemaining:2}],[])[0].progress,.75);
 assert.equal(home({...fleet,status:"returning",ticksRemaining:2})[0].toSlot,1);
-assert.equal(home({...fleet,status:"returning",ticksRemaining:2})[0].progress,.5);
+assert.equal(home({...fleet,status:"returning",ticksRemaining:2})[0].progress,.75);
 for(const status of ["engaged","garrison"]){
   const f={...fleet,status};
   assert.equal(home(f).length,0);
@@ -35,8 +35,16 @@ for(const status of ["outbound","returning"]){
     const expected=(status==="returning") === (ticksRemaining<=4) ? "3:1":"4:2";
     assert.equal(route,expected);
     assert.equal(systemFlights(route,[f],[]).length,1);
-    assert.equal(systemFlights(route=== "3:1"?"4:2":"3:1",[f],[]).length,0);
+    assert.equal(systemFlights(route=== "3:1"?"4:2":"3:1",[f],[]).length,1);
   }
 }
 assert.equal(flightSystem({...fleet,status:"garrison"}),"4:2");
 assert.equal(flightSystem({...fleet,status:"scheduled"}),"3:1");
+const outgoing=systemFlights("3:1",[
+ {...fleet,target:"4:1:1",ticksRemaining:5,totalShips:9467},
+ {...fleet,id:"b",target:"4:2:2",ticksRemaining:1,totalShips:1186},
+ {...fleet,id:"c",target:"2:1:1"}
+],[]);
+assert.deepEqual(outgoing.map(f=>f.side),[-1,-1,1]);
+assert.notEqual(outgoing[0].lane,outgoing[1].lane);
+assert.deepEqual(outgoing.map(f=>f.ships),[9467,1186,5]);

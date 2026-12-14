@@ -8,7 +8,8 @@ import { api } from "../api";
 import { flightFormation } from "./flightFormation";
 import { PlanetUltra } from "./PlanetUltra";
 import { WorldBoundary, RockyWorld } from "./OrbitalWorld";
-import { SceneBoundary } from "./ShipScene";
+import { MapGuard } from "./MapGuard";
+import { SoftwareVoyage } from "./SoftwareVoyage";
 import { Flagship } from "./FlightHull";
 import { departure, arrival, flightPlan, flightPoint } from "./flightPath";
 import type { RouteProps } from "./Route3D";
@@ -124,6 +125,7 @@ function Overview({span}:{span:number}) {
 }
 
 export default function Voyage(route: RouteProps) {
+  const [lite,setLite]=useState(false);
   const uhd = useUHD("rota");
   const [follow, setFollow] = useState(true);
   const [skins, setSkins] = useState<(string | undefined)[]>();
@@ -155,7 +157,10 @@ export default function Voyage(route: RouteProps) {
     return () => { active = false; };
   }, [route.from, route.to]);
   if (!skins) return <p>Localizando planetas…</p>;
-  return <SceneBoundary fallback={<p>Visualização 3D indisponível.</p>}>
+  return <>
+    {lite ? <div className="route-space"><SoftwareVoyage route={route} skins={skins} playing={playing}
+      time={time} slider={slider} select={select} finish={()=>setPlaying(false)}/></div> :
+    <MapGuard fallback={null} onFailure={()=>setLite(true)}>
     <div className="route-space">
       <Canvas onCreated={root => { uhd.renderer.current = root; }} camera={{ position: [0, 2.6, 11], fov: 40 }} dpr={[1.5, 2]}>
         <hemisphereLight args={["#b7dfff", "#627399", 1.2]} />
@@ -168,7 +173,8 @@ export default function Voyage(route: RouteProps) {
         <Formation playback={{time,slider,plan,select,finish:()=>setPlaying(false)}} route={route} playing={playing} follow={follow} />
         {!follow && <Overview span={span}/>}
       </Canvas>
-    </div>
+    </div></MapGuard>}
+    {lite && <small>Modo simplificado · WebGL indisponível neste navegador.</small>}
     <div className="voyage-track">
       <div className="voyage-steps">
         {phases.map((step,i)=><button key={step.at} type="button"
@@ -181,10 +187,10 @@ export default function Voyage(route: RouteProps) {
     </div>
     {skins.includes(undefined) && <small>Planeta sem dados exibido em cinza.</small>}
     <div className="world-actions">
-      <button onClick={() => setFollow(!follow)}>{follow ? "Visão geral" : "Seguir frota"}</button>
-      {uhd.button}
+      {lite ? <button onClick={()=>setLite(false)}>Tentar WebGL</button> : <><button onClick={() => setFollow(!follow)}>{follow ? "Visão geral" : "Seguir frota"}</button>
+      {uhd.button}</>}
       <button onClick={() => time.current>=duration ? seek(0,true) : setPlaying(!playing)}>{playing ? "Pausar" : "Continuar"}</button>
       <button onClick={() => { seek(0,true); }}>Repetir viagem</button>
     </div>
-  </SceneBoundary>;
+  </>;
 }

@@ -1,0 +1,12 @@
+.g3d-wrap .flight-label {
+  position:absolute; z-index:2; left:8px; transform:translateY(-50%); pointer-events:none;
+  font:12px/1.4 system-ui; font-variant-numeric:tabular-nums; padding:4px 8px;
+  max-width:min(35%,185px); color:#c7d7e5; background:#061321e8; border-left:3px solid;
+  border-radius:4px; text-align:left;
+}
+.g3d-wrap .flight-label[data-side="1"] { left:auto; right:8px; border-width:0 3px 0 0; border-style:solid; text-align:right; }
+.flight-label b,.flight-label span { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.flight-label b { color:#fff; }
+@media(max-width:600px) {
+  .g3d-wrap .flight-label { font-size:10px; padding:3px 4px; }
+}

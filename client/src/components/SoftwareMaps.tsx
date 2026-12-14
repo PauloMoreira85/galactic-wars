@@ -1,3 +1,4 @@
+import { FlightLabels } from "./FlightLabels";
 import { progress } from "./liveRoutes";
 import { useEffect, useRef, useState } from "react";
 import type { Gal } from "./UniverseMap3D";
@@ -176,7 +177,7 @@ export function SoftwareGalaxy({galaxies,myCoord,fleets,onNavigate}:{
 
 // Projeção em perspectiva e amostragem esférica de textura sem depender de WebGL.
 type Atlas={pixels:Uint8ClampedArray; width:number; height:number};
-function globe(atlas:Atlas,angle:number,light:number,n:number) {
+export function globe(atlas:Atlas,angle:number,light:number,n:number) {
   const el=document.createElement("canvas");el.width=el.height=n;
   const c=el.getContext("2d")!, image=c.createImageData(n,n);
   const {width,height,pixels}=atlas;
@@ -299,14 +300,15 @@ export function SoftwareSector({planets,fleets,name,initialCoord,retry}:{
         if(!photo.naturalWidth){c.fillStyle="#ffab32";c.fill();}
         c.fillStyle=disk;c.fill();c.restore();
 
-        for(const [i,f] of fleets.entries()){
-          const end=f.exiting?{x:i%2?w:0,y:h*.25}:bodies.find(b=>b.p.slot===f.toSlot);
+        for(const f of fleets){
+          const edge={x:f.side===1?w:0,y:h*(f.lane??.5)};
+          const end=f.exiting?edge:bodies.find(b=>b.p.slot===f.toSlot);
           if(!end)continue;
-          const start=bodies.find(b=>b.p.slot===f.fromSlot)??{x:i%2?w:0,y:h*.25};
+          const start=bodies.find(b=>b.p.slot===f.fromSlot)??edge;
           const color=f.returning?"#40dfff":f.mission==="attack"?"#ff825e":"#50edbd";
           c.strokeStyle=color;c.beginPath();
           if(f.stationed){c.arc(end.x,end.y,20,0,7);c.stroke();continue;}
-          const mx=(start.x+end.x)/2,my=(start.y+end.y)/2-h*.16;
+          const mx=(start.x+end.x)/2,my=(start.y+end.y)/2+h*((f.lane??.5)-.62);
           c.moveTo(start.x,start.y);c.quadraticCurveTo(mx,my,end.x,end.y);c.stroke();
           const t=.09+.82*(f.progress??.5),u=1-t;
           const x=u*u*start.x+2*u*t*mx+t*t*end.x,y=u*u*start.y+2*u*t*my+t*t*end.y;
@@ -368,6 +370,7 @@ export function SoftwareSector({planets,fleets,name,initialCoord,retry}:{
         drag.current=null;
       }}/>
     <div className="g3d-title">{name}</div>
+    {!selected && <FlightLabels fleets={fleets}/>}
     <div className="sector-camera">
       <button onClick={()=>camera.current.zoom=Math.max(.65,camera.current.zoom/1.2)} aria-label="Afastar">−</button>
       <button onClick={()=>camera.current.zoom=Math.min(3,camera.current.zoom*1.2)} aria-label="Aproximar">+</button>

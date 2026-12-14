@@ -1,0 +1,60 @@
+import {launchFixture} from "./browser-fixture.mjs";
+import assert from "node:assert/strict";
+const fixture=await launchFixture(`
+import React from 'react';
+import {createRoot} from 'react-dom/client';
+import {api} from './src/api';
+import {Route3D} from './src/components/Route3D';
+import {systemFlights} from './src/components/liveRoutes';
+import GalaxyMap3D from './src/components/GalaxyMap3D';
+import {SoftwareSector} from './src/components/SoftwareMaps';
+import './src/styles.css';
+import './src/theme-orbital-galaxy.css';
+const ships={Osíris:5000,Geb:4467};
+const origin='3:1:1';
+const base={origin,mission:'attack',status:'outbound',travelTicks:7};
+const fleets=systemFlights('3:1',[
+ {...base,id:'a',name:'Frota 3',target:'4:1:1',ticksRemaining:5,units:ships,totalShips:9467},
+ {...base,id:'b',name:'Frota 4',target:'4:2:2',ticksRemaining:1,units:{Isis:1186},totalShips:1186}
+],[]);
+api.galaxy=async()=>({slots:[{slot:1,occupied:true,skin:'terra'}]});
+const Scene=location.search?SoftwareSector:GalaxyMap3D;
+function Test(){
+ const [map,show]=React.useState(false);
+ return map?<Scene name="Sistema 3:1" planets={[{coord:origin,name:"Rastafari",slot:1,status:"self",skin:"terra"}]} fleets={fleets}/>:
+ <><button onClick={()=>show(true)}>Mapa</button><Route3D label="Frota 3" from={origin} to="4:1:1" units={ships} count={9467} attack/></>;
+}
+createRoot(document.querySelector('#root')).render(<Test/>);
+`);
+try{
+ for(const lite of [false,true]){
+  const {page,context,errors}=await fixture.open(1280,820);
+  if(lite)await page.addInitScript(()=>{
+    const get=HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext=function(type,...args){return type.includes("webgl")?null:get.call(this,type,...args)};
+  });
+  await page.goto('http://localhost/'+(lite?'?lite':''));
+  await page.getByText("Rota 3D").click();
+  await page.locator(lite?'canvas[aria-label="Rota orbital simplificada"]':'dialog canvas').first().waitFor();
+  await page.getByText("Pausar",{exact:true}).click();
+  await page.getByText("Salto",{exact:false}).first().click();
+  assert.equal(await page.locator('dialog input[type=range]').inputValue(),'400');
+  assert.equal(await page.getByText('Tentar WebGL').count(),lite?1:0);
+  if(process.env.GW_CAPTURE)await page.waitForTimeout(300);
+    if(process.env.GW_CAPTURE)await page.screenshot({path:'route-'+lite+'.jpg'});
+  await page.getByText('Fechar',{exact:true}).click();
+  await page.getByText('Mapa',{exact:true}).click();
+  await page.locator('.flight-label').first().waitFor();
+  const labels=page.locator('.flight-label[data-side="-1"]');
+  assert.equal(await labels.count(),2);
+  assert.match(await labels.first().innerText(),/4:1:1.*\s9\.467 naves/);
+  assert.match(await labels.last().innerText(),/4:2:2.*\s1\.186 naves/);
+  if(process.env.GW_CAPTURE){
+    await page.waitForTimeout(1500);
+    await page.screenshot({path:'two-'+lite+'.jpg'});
+  }
+  assert.deepEqual(errors,[]);
+  console.log('OK',lite?'software':'WebGL');
+  await context.close();
+ }
+}finally{await fixture.close()}
