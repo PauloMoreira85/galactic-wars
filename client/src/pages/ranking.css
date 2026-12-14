@@ -1,0 +1,62 @@
+.rank-board {
+  container: standings / inline-size;
+  font:13px/1.45 system-ui; color:var(--deck-ink); font-variant-numeric:tabular-nums;
+}
+.rank-tabs,.rank-tools,.rank-identity,.rank-compare header {
+  display:flex; align-items:center; gap:8px;
+}
+.rank-tabs { gap:4px; margin-bottom:14px; }
+.command-ui .rank-board :is(button,select,input) {
+  margin:0; min-height:36px; padding:7px 11px; width:auto; max-width:100%; min-width:0;
+  background:var(--deck-panel); color:var(--deck-ink); border:1px solid var(--deck-line);
+  border-radius:6px; font:550 13px system-ui; letter-spacing:normal; text-transform:none; box-shadow:none;
+}
+.command-ui .rank-board button:hover { border-color:var(--deck-accent); }
+.command-ui .rank-board button[aria-pressed=true] { color:var(--deck-bg); background:var(--deck-accent); }
+.rank-summary,.rank-compare,.rank-scroll {
+  background:var(--deck-panel); border:1px solid var(--deck-line); border-radius:10px; margin-bottom:12px;
+}
+.rank-summary {
+  display:grid; align-items:center; gap:12px; grid-template-columns:2fr 1fr 1fr auto;
+  padding:16px 18px; background:linear-gradient(100deg,#091523f7,#0a152bac),url(/art/galaxies/deep-field.webp) center/cover;
+  color:#f0f6ff; overflow-wrap:anywhere;
+}
+.rank-summary small { display:block; font-size:12px; color:#bed0de; }
+.rank-summary strong { font-size:18px; }
+.rank-summary div:first-child strong { color:#ffda9b; }
+.rank-tools { flex-wrap:wrap; }
+.command-ui .rank-tools input { flex:1 1 230px; }
+.rank-guide { margin:12px 0; }
+.rank-guide summary { cursor:pointer; color:var(--deck-muted); padding:3px 0; }
+.rank-guide label { display:block; margin-top:8px; }
+.rank-compare { padding:12px 16px; scroll-margin-block:95px; }
+.rank-compare header,.rank-identity { justify-content:space-between; }
+.rank-compare>div { display:grid; grid-template-columns:1.5fr 1fr 1fr; gap:6px; padding:6px 0; overflow-wrap:anywhere; }
+.rank-compare>div>*:not(:first-child) { text-align:right; }
+.rank-compare>div:first-of-type { color:var(--deck-muted); }
+.rank-compare>div:last-child { color:var(--deck-accent); border-top:1px solid var(--deck-line); }
+.rank-scroll { overflow:auto; max-height:68dvh; }
+.command-ui .rank-scroll table { margin:0; width:100%; border-spacing:0; border-collapse:separate; }
+.command-ui .rank-scroll :is(td,th) { font:500 13px/1.4 system-ui; padding:8px 12px; white-space:nowrap; text-align:left; }
+.command-ui .rank-scroll th { position:sticky; top:0; background:var(--deck-bg); color:var(--deck-muted); z-index:1; }
+.command-ui .rank-scroll :is(th,td):is(:nth-child(3),:nth-child(4),:nth-child(5)) { text-align:right; }
+.command-ui .rank-scroll .rank-me td { background:color-mix(in srgb,var(--deck-accent) 10%,var(--deck-panel)); }
+.command-ui .rank-board .rank-identity button { min-height:30px; padding:4px 8px; font-size:12px; }
+.rank-identity>div { white-space:normal; min-width:112px; overflow-wrap:anywhere; }
+.rank-board .race-dist { margin-top:16px; }
+@container standings (max-width:670px) {
+  .rank-summary,.rank-tools { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .rank-summary { padding:12px; }
+  .rank-summary strong { font-size:15px; }
+  .rank-summary div:first-child,.rank-tools input { grid-column:1/-1; }
+  .rank-summary button { grid-column:1/-1; }
+  .rank-tabs button { flex:auto; }
+  .command-ui .rank-board :is(button,select,input) { font-size:12px; padding:6px 4px; }
+  .rank-compare { padding:8px; font-size:12px; }
+  .command-ui .rank-scroll :is(td,th) { font-size:12px; padding:6px; }
+  .rank-identity { flex-direction:column; align-items:start; gap:4px; }
+  .rank-identity>div { min-width:90px; max-width:125px; }
+  .command-ui .rank-scroll :is(td,th):nth-child(2) { position:sticky; left:0; background:var(--deck-panel); z-index:1; }
+  .command-ui .rank-scroll th:nth-child(2) { z-index:2; }
+  .rank-scroll:before { content:"Deslize para ver as outras colunas"; position:sticky; left:8px; display:block; color:var(--deck-muted); font-size:11px; padding-block:6px; }
+}
