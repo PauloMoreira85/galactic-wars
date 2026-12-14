@@ -279,8 +279,8 @@ export function Frotas({ view, onChanged, guide }: { view: PlanetView; onChanged
     const sel = fleets.find((f) => f.id === dFleet);
     if (!sel) return null;
     const [og, os] = view.planet.coords.split(":").map(Number);
-    const penalty = g !== og ? 4 : s !== os ? 2 : 0;
-    const dist = penalty === 4 ? "outro setor" : penalty === 2 ? "mesmo setor" : "mesmo sistema";
+    const penalty = g === og && s === os ? 0 : g === og || s === os ? 2 : 4;
+    const dist = penalty === 0 ? "mesmo sistema" : g === og ? "mesmo setor" : s === os ? "mesmo paralelo" : "setor e paralelo diferentes";
     const tt = sel.travel.galaxia + penalty;
     const fuel = sel.travel.costs[penalty];
     const tick = view.game.tickNumber;
@@ -557,7 +557,7 @@ export function Frotas({ view, onChanged, guide }: { view: PlanetView; onChanged
                   ))}
                 </tr>
                 <tr className="fg-meta">
-                  <td title="Mesmo sistema / Outro sistema no setor / Outro setor">Viagem (Sis/Set/Gal)</td><td>—</td>
+                  <td title="Mesmo sistema / Mesmo setor ou paralelo / Setor e paralelo diferentes">Viagem (Sis/Set/Gal)</td><td>—</td>
                   {fleets.map((f) => (
                     <td key={f.id} data-current={f.id === selectedFleet.id} className="roid-count">{f.travel.galaxia}/{f.travel.setor}/{f.travel.universo}t<FuelSummary fleet={f}/></td>
                   ))}

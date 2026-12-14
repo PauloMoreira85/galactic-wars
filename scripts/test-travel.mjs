@@ -23,6 +23,11 @@ try {
   const {recallFleet}=await import('../server/src/game/combat.ts');
   const {fuelByDistance,travelTime}=await import('../server/src/game/travel.ts');
   const {galaxyId}=await import('../server/src/game/geo.ts');
+  const mixed={Artemis:1,Perseu:1};
+  for(const [s,p,expected] of [[3,1,3],[3,2,5],[4,1,5],[4,2,7]]) {
+    for(const [a,b] of [[galaxyId(3,1),galaxyId(s,p)],[galaxyId(s,p),galaxyId(3,1)]])
+      assert.equal(travelTime(a,b,mixed,4),expected);
+  }
   const tick=500;
   await db.gameState.create({data:{id:1,tickNumber:tick}});
   await db.user.create({data:{id:'u',username:'Teste',email:'u@example.invalid',password:'unused'}});
@@ -37,7 +42,7 @@ try {
   await recallFleet('f','p',tick);
   assert.equal(await balance(),1030,'legacy scheduled fleet paid full price');
   const initial=await balance();
-  for(const [sector,parallel,cost,extra] of [[3,1,15,0],[3,2,23,2],[4,1,30,4],[4,2,30,4]]){
+  for(const [sector,parallel,cost,extra] of [[3,1,15,0],[3,2,23,2],[4,1,23,2],[4,2,30,4]]){
     assert.equal(travelTime(galaxyId(3,1),galaxyId(sector,parallel),{...units,Perseu:1},4),3+extra);
     for(const delay of [0,2]){
       await send(sector,parallel,delay);
@@ -84,7 +89,7 @@ try {
   assert.equal(await balance(),1000);
   await send(4,1);
   const instant=recallPreview(await fleet(),504,0);
-  assert.equal(instant.refund,30);
+  assert.equal(instant.refund,23);
   assert.equal(instant.ticks,0);
   await setTick(507);
   await assert.rejects(recall(instant),/mudou/);
@@ -100,7 +105,7 @@ try {
   await processFleets(510);
   assert.equal((await fleet()).status,'idle');
   assert.deepEqual(JSON.parse((await fleet()).units),units);
-  assert.equal(await balance(),970);
+  assert.equal(await balance(),977);
   await setTick(510);
   await send(3,1);
   await db.fleet.update({where:{id:'f'},data:{status:'garrison',arriveTick:519}});
@@ -115,7 +120,7 @@ try {
   await processFleets(523);
   assert.equal((await db.planet.findUniqueOrThrow({where:{id:'p'}})).roidMetalium,before.roidMetalium+3);
   assert.equal((await fleet()).capMetalium,0);
-  assert.equal(await balance(),955);
+  assert.equal(await balance(),962);
   console.log('OK: duplicate recall, stale preview, travel back, garrison and cargo');
 } finally {
   await db?.$disconnect();

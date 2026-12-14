@@ -23,10 +23,11 @@ export function effectiveTec(classe: ClasseCode, propulsaoLevel: number): number
   return Math.max(1, BASE_TEC[classe] - red);
 }
 
-// Os IDs representam sistemas. Mudar de setor custa +4 mesmo no mesmo paralelo.
+// Mesmo sistema +0, mesmo braço ou anel +2, mudança de ambos +4.
 export function galaxyPenalty(a: number, b: number): 0 | 2 | 4 {
   if (a === b) return 0;
-  return galaxyDecompose(a).setor === galaxyDecompose(b).setor ? 2 : 4;
+  const from = galaxyDecompose(a), to = galaxyDecompose(b);
+  return from.setor === to.setor || from.paralelo === to.paralelo ? 2 : 4;
 }
 
 export function baseFuel(units: UnitMap): number {

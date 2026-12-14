@@ -127,10 +127,12 @@ async function run(browser,width,height,light){
   assert.equal(await page.evaluate(()=>localStorage.getItem('gw_fleet_target')),null);
   await page.locator('#fg-enviar select').filter({has:page.locator('option[value="f1"]')}).selectOption('f1');
   const preview=page.locator('#fg-enviar .cost').filter({hasText:'plutonium'});
-  for(const [sector,parallel,tec,fuel] of [[4,2,7,20],[4,1,7,20],[3,2,5,15],[3,1,3,10]]){
+  for(const [sector,parallel,tec,fuel] of [[4,2,7,20],[4,1,5,15],[3,2,5,15],[3,1,3,10]]){
     await page.locator('#fg-enviar input[title="Setor"]').fill(String(sector));
     await page.locator('#fg-enviar input[title="Paralelo"]').fill(String(parallel));
+    await slot.fill(sector===4?'1':'2');
     const text=await preview.innerText();
+    if(sector===4 && parallel===1)assert.match(text,/mesmo paralelo/);
     assert.ok(text.includes('viagem '+tec+'t') && text.includes(fuel+' plutonium'),text);
   }
   await page.reload();
