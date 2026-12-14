@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { TechGuide, type GuideActions } from "./MissionGuide";
 import type { PlanetView, TechItem } from "../api";
 import { BUILDING_ART } from "../buildingArt";
@@ -20,6 +20,9 @@ const normalize=(s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").to
 export function TechnologyMap({view,labels,branches,available,busy,upgrade,guide}:Props) {
   const [selected,select]=useState(guide?.target ?? "");
   const [query,search]=useState("");
+  useEffect(()=>{
+    if(guide?.target) { search(""); select(guide.target); }
+  },[guide?.target]);
   const {tech,queue,planet}=view;
   const running=(t:TechItem)=>queue.find(q=>q.kind==="tech" && q.key===t.key);
   const matches=(t:TechItem)=>normalize(t.name+" "+labels[t.category]+" "+t.desc).includes(normalize(query.trim()));

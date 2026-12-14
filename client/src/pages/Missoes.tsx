@@ -1,7 +1,6 @@
-import { useEffect, useState } from "react";
-import { api, type QueueItem } from "../api";
+import { useEffect, useRef, useState } from "react";
+import { api, type PlanetView, type QueueItem } from "../api";
 import "./next-mission.css";
-import { useCommandFeed } from "./useCommandFeed";
 import { tutorialTargets } from "./MissionGuide";
 
 type Mission = Awaited<ReturnType<typeof api.missions>>["missions"][number];
@@ -57,9 +56,13 @@ const guide: Record<string, [Destination, string] | undefined> = {
 };
 
 function rewardLabel(r: Mission["reward"]) {
-  const labels = { m:"Metalium", c:"Carbonum", p:"Plutonium", roidM:"roid M", roidC:"roid C", roidP:"roid P" };
+  const labels = { m:"Metalium", c:"Carbonum", p:"Plutonium", roidM:"de Metalium", roidC:"de Carbonum", roidP:"de Plutonium" };
   return (Object.keys(labels) as (keyof typeof labels)[]).filter(key => r[key])
-    .map(key => r[key]!.toLocaleString("pt-BR") + " " + labels[key]).join(" · ");
+    .map(key => {
+      const n=r[key]!;
+      const unit=key.startsWith("roid") ? (n===1?" asteroide ":" asteroides ") : " ";
+      return n.toLocaleString("pt-BR")+unit+labels[key];
+    }).join(" · ");
 }
 
 function missionPlan(missions: Mission[], queue: QueueItem[]) {
@@ -81,17 +84,95 @@ function missionPlan(missions: Mission[], queue: QueueItem[]) {
   return { groups, done, remaining, next, queued };
 }
 
-export function NextMission({ tick, queue, onOpen, onList, welcome=false }: {
-  tick:number; queue:QueueItem[]; onOpen:OpenMission; onList:()=>void; welcome?:boolean;
-}) {
-  const [missions,setMissions] = useState<Mission[]>();
-  const [failed,setFailed] = useState(false);
+type MissionState = {scope:string; missions?:Mission[]; earned:Mission[]; failed:boolean};
+
+// O servidor concede a recompensa ao atualizar o planeta e gera uma notícia.
+// Compartilhamos uma única leitura entre o guia, a lista e o aviso de conclusão.
+export function useMissions(view:PlanetView|null, listOpen:boolean, notify:boolean) {
+  const scope=view && !view.mustChooseRace ? "gw-missions-"+view.planet.id+"-"+view.game.roundStartAt : "";
+  const [state,setState]=useState<MissionState>({scope:"",earned:[],failed:false});
+  const [attempt,retry]=useState(0);
+  const memory=useRef<{scope:string; keys:string[]}>();
+  const tick=view?.game.tickNumber;
+  const news=view?.newsUnread;
+  const listRefresh=listOpen ? view : null;
   useEffect(()=>{
+    if(!scope) return;
     let active=true;
-    api.missions().then(data=>{ if(active) { setMissions(data.missions); setFailed(false); } })
-      .catch(()=>{ if(active) setFailed(true); });
-    return ()=>{ active=false; };
-  },[tick]);
+    let timer:ReturnType<typeof setTimeout>;
+    api.missions().then(({missions})=>{
+      if(!active) return;
+      let prior=memory.current?.scope===scope ? memory.current.keys : undefined;
+      try {
+        const stored=JSON.parse(localStorage.getItem(scope) || "null");
+        if(Array.isArray(stored)) prior=[...new Set([...(prior ?? []),...stored])];
+      } catch { /* Mantém a referência da sessão. */ }
+      const done=missions.filter(m=>m.done);
+      const keys=done.map(m=>m.key);
+      const added=prior ? done.filter(m=>!prior.includes(m.key)) : [];
+      memory.current={scope,keys};
+      try { if(!prior || added.length) localStorage.setItem(scope,JSON.stringify(keys)); } catch { /* Navegação privada. */ }
+      setState(old=>({scope,missions,failed:false,
+        earned:notify ? [...(old.scope===scope?old.earned:[]),...added] : []}));
+    }).catch(()=>{
+      if(!active) return;
+      setState(old=>old.scope===scope ? {...old,failed:true} : {scope,failed:true,earned:[]});
+      timer=setTimeout(()=>retry(n=>n+1),15000);
+    });
+    return ()=>{ active=false; clearTimeout(timer); };
+  },[scope,tick,news,listRefresh,notify,attempt]);
+  const current=state.scope===scope ? state : undefined;
+  return {missions:current?.missions,failed:!!current?.failed,earned:current?.earned ?? [],
+    retry:()=>retry(n=>n+1),dismiss:()=>setState(old=>({...old,earned:[]}))};
+}
+type Feed=ReturnType<typeof useMissions>;
+
+export function MissionReward({feed,queue,onOpen,onList}:{
+  feed:Feed; queue:QueueItem[]; onOpen:OpenMission; onList:()=>void;
+}) {
+  const [hover,setHover]=useState(false);
+  const [focused,setFocused]=useState(false);
+  const [hidden,setHidden]=useState(document.hidden);
+  const paused=hover || focused || hidden;
+  useEffect(()=>{
+    const sync=()=>setHidden(document.hidden);
+    document.addEventListener("visibilitychange",sync);
+    return ()=>document.removeEventListener("visibilitychange",sync);
+  },[]);
+  const dismiss=useRef(feed.dismiss);
+  dismiss.current=feed.dismiss;
+  const {earned,missions=[]}=feed;
+  useEffect(()=>{
+    if(paused || !earned.length) return;
+    const timer=setTimeout(()=>dismiss.current(),16000);
+    return ()=>clearTimeout(timer);
+  },[paused,earned.length]);
+  if(!earned.length) return null;
+  const {next,queued,done}=missionPlan(missions,queue);
+  const step=next && !queued(next) && guide[next.key];
+  return <aside className="mission-reward" aria-label="Recompensas de missões"
+    onPointerEnter={e=>{if(e.pointerType==="mouse") setHover(true);}} onPointerLeave={()=>setHover(false)}
+    onFocus={()=>setFocused(true)} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget)) setFocused(false);}}>
+    <button className="reward-close" onClick={feed.dismiss} aria-label="Fechar recompensa">×</button>
+    <div role="status" aria-atomic="true">
+      <header><span aria-hidden="true">✓</span>{earned.length===1?"Missão concluída":earned.length+" missões concluídas"}</header>
+      {earned.map(m=><div className="reward-item" key={m.key}>
+        <strong>{titles[m.key] ?? m.title}</strong>
+        <div>Recebido · {rewardLabel(m.reward)}</div>
+      </div>)}
+    </div>
+    <div className="reward-total"><progress value={done} max={missions.length} aria-label="Missões concluídas"/>{done} / {missions.length}</div>
+    {step && <button className="reward-next" onClick={()=>{
+      feed.dismiss(); onOpen(step[0],tutorialTargets[next.key]);
+    }}><small>Próxima missão {step[0]==="ferramentas"?"↗":"→"}</small>{titles[next.key] ?? next.title}</button>}
+    <button onClick={()=>{feed.dismiss();onList();}}>{next?"Ver missões":"Todas concluídas · Ver recompensas"}</button>
+  </aside>;
+}
+
+export function NextMission({ feed, queue, onOpen, onList, welcome=false }: {
+  feed:Feed; queue:QueueItem[]; onOpen:OpenMission; onList:()=>void; welcome?:boolean;
+}) {
+  const {missions,failed}=feed;
   if (failed) return <section className={welcome?"welcome-task":"next-mission"}>
     <span role="status">Não foi possível atualizar a próxima missão.</span>
     <button onClick={onList}>Ver missões</button>
@@ -132,10 +213,10 @@ export function NextMission({ tick, queue, onOpen, onList, welcome=false }: {
   </section>;
 }
 
-export function Missoes({ groupUrl, onOpen, queue=[] }: { groupUrl: string; onOpen: OpenMission; queue?:QueueItem[] }) {
-  const { data, failed, retry } = useCommandFeed(api.missions);
+export function Missoes({ feed, groupUrl, onOpen, queue=[] }: { feed:Feed; groupUrl: string; onOpen: OpenMission; queue?:QueueItem[] }) {
+  const { failed, retry } = feed;
   const [pending, setPending] = useState(false);
-  const missions = data?.missions ?? [];
+  const missions = feed.missions ?? [];
   const { groups, remaining, done, next, queued } = missionPlan(missions,queue);
 
   function task(m: Mission) {
@@ -161,7 +242,7 @@ export function Missoes({ groupUrl, onOpen, queue=[] }: { groupUrl: string; onOp
       <a href={groupUrl} target="_blank" rel="noopener noreferrer">Entrar no grupo ↗</a>
     </div>
     {failed && <p role="alert">Falha ao atualizar as missões. <button onClick={retry}>Tentar novamente</button></p>}
-    {!data ? !failed && <p role="status">Carregando missões…</p> : !missions.length ? <p>Nenhuma missão disponível.</p> : <>
+    {!feed.missions ? !failed && <p role="status">Carregando missões…</p> : !missions.length ? <p>Nenhuma missão disponível.</p> : <>
       <div className="feed-tools">
         <strong>{done} de {missions.length} concluídas</strong>
         <progress aria-label="Missões concluídas" max={missions.length} value={done}/>

@@ -16,7 +16,7 @@ import { api, clearToken, IS_RUR, MAIN_URL, RUR_URL, CAMPANHA_URL, REFRESH_MS, t
 import { CoordNavContext, CoordLink } from "../components/CoordLink";
 import { InfoHint } from "../components/InfoHint";
 import { VersionBadge } from "../components/VersionBadge";
-import { Missoes, NextMission, type OpenMission } from "./Missoes";
+import { Missoes, NextMission, MissionReward, useMissions, type OpenMission } from "./Missoes";
 import { firstShip, MiningGuide, ShipGuide } from "./MissionGuide";
 import { Welcome } from "./Welcome";
 import { Trafego } from "./Trafego";
@@ -564,6 +564,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
     go({ key, label: key === "ferramentas" ? "Ferramentas" : TITLES[key] }, target === "tools");
   };
   const display = useDisplaySettings();
+  const missions=useMissions(view,section==="missoes",display.settings.alerts.missoes);
   const center = useAlertCenter(view, radar, newsUnread, key=>go({key,label:TITLES[key]}),display.settings.alerts);
   if (!view) {
     if (loadError) return (
@@ -753,9 +754,11 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
     <div className="layout gw-dash-orbital command-ui planet-overview" data-wide={wide}
       data-size={display.settings.size} data-spacing={display.settings.spacing}>
       {center.panel}
+      {!welcome && display.settings.alerts.missoes && missions.earned.length>0 &&
+        <MissionReward feed={missions} queue={view.queue} onOpen={openMission} onList={showMissions}/>}
       {welcome && <Welcome commander={view.commander} planet={planet.name} coords={planet.coords}
         groupUrl={WHATSAPP_GROUP_URL} onDismiss={onDismissWelcome} protectionTicks={protectionTicks}>
-        {!game.roundEnded && <NextMission welcome key={planet.id} tick={game.tickNumber} queue={view.queue}
+        {!game.roundEnded && <NextMission welcome key={planet.id} feed={missions} queue={view.queue}
           onOpen={(key,target)=>{ onDismissWelcome(); openMission(key,target); }}
           onList={()=>{ onDismissWelcome(); showMissions(); }}/>}
       </Welcome>}
@@ -1019,7 +1022,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                 <SymbolIcon name="traffic"/>{alerts.underAttack?"Ataque ao planeta":alerts.galaxyUnderAttack?"Ataque no sistema":alerts.incomingDefense?"Reforços a caminho":"Ver tráfego"}
               </button>
             </div>
-            {showIntro && !welcome && !game.roundEnded && <NextMission key={planet.id} tick={game.tickNumber} queue={view.queue}
+            {showIntro && !welcome && !game.roundEnded && <NextMission key={planet.id} feed={missions} queue={view.queue}
               onOpen={openMission} onList={showMissions}/>}
             <div className="command-queues">
               <button onClick={()=>setSection("frotas")}>
@@ -1489,7 +1492,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
           );
         })()}
 
-        {section === "missoes" && <Missoes groupUrl={WHATSAPP_GROUP_URL} queue={view.queue} onOpen={openMission}/>}
+        {section === "missoes" && <Missoes feed={missions} groupUrl={WHATSAPP_GROUP_URL} queue={view.queue} onOpen={openMission}/>}
         {section === "enquetes" && <Enquetes />}
 
         {section === "galaxia" && <Galaxy view={view} guide={guideTarget === "galaxy" ? guideActions : undefined} gotoCoords={galaxyGoto} onChanged={refresh} onMessage={openMessage} />}
