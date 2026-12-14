@@ -554,83 +554,87 @@ function PainelMovimentacao({expanded,onOpen}: {expanded:boolean; onOpen:()=>voi
     <button onClick={onOpen}>Ver movimentação</button>
   </div> : null;
   return (
-    <div className="panel">
+    <div className="panel movement-panel">
       <h2>Movimentação da aliança</h2>
-      <p className="cost">Visível para o líder, o alto comando e os comandantes de ataque e defesa.</p>
-      {attacks.length ? <section className="alliance-threats">
-        <strong role="status">{summary}</strong>
+      <small>Restrito ao líder, alto comando e comandantes de ataque e defesa.</small>
+      {attacks.length ? <details className="alliance-threats">
+        <summary><strong>{summary}</strong> · {attacks.length} {attacks.length === 1 ? "frota inimiga" : "frotas inimigas"} · Ver origens</summary>
         {attacks.map((f,i) => <div key={i}>
           <b>Alvo <CoordLink c={f.target}/></b>
           <span>{f.attacker} · <CoordLink c={f.attackerCoords}/></span>
           <span>{f.ships.toLocaleString("pt-BR")} {f.ships === 1 ? "nave" : "naves"}</span>
           <b>{timing(f)}</b>
         </div>)}
-      </section> : <p>Nenhum ataque inimigo detectado.</p>}
-      {/* Tráfego da aliança — MESMO formato da tela de Tráfego da galáxia: um bloco por
-          slot (x:x:x) do aliado, com ATAQUES (−, vermelho) em cima e DEFESAS (+, verde)
-          embaixo, cada frota numa linha, ordenadas por TEC. */}
-      {(data?.traffic?.length ?? 0) > 0 && (() => {
-        const byTarget = new Map<string, { coord: string; name: string | null; fleets: NonNullable<typeof data>["traffic"] }>();
-        for (const f of data!.traffic) {
-          if (!byTarget.has(f.target)) byTarget.set(f.target, { coord: f.target, name: f.targetName, fleets: [] });
-          byTarget.get(f.target)!.fleets.push(f);
-        }
-        const blocos = [...byTarget.values()].sort((a, b) => a.coord.localeCompare(b.coord,"pt-BR",{numeric:true}));
-        const linha = (f: NonNullable<typeof data>["traffic"][number],i:number) => (
-          <tr key={JSON.stringify([f.origin,f.fleetName,f.attack,i])} style={{ color: f.attack ? "var(--danger)" : "var(--carbonum)" }}>
-            <td><span style={{ fontFamily: "var(--mono)" }}>{f.attack ? "− " : "+ "}</span>{f.owner}{f.originName ? <span style={{ opacity: 0.85 }}> de {f.originName}</span> : null} (<CoordLink c={f.origin} />)</td>
-            <td>{f.fleetName}</td>
-            <td>{f.ships.toLocaleString("pt-BR")}</td>
-            <td>{f.status === "engaged" ? "em combate" : f.status === "garrison" ? "✓ no local" : `${f.ticks}t`}</td>
-          </tr>
-        );
-        return (
-          <div style={{ marginBottom: 14 }}>
-            <div className="combat-ini" style={{ fontSize: 14, marginBottom: 6 }}>📡 Tráfego dos aliados ({blocos.length} slot{blocos.length > 1 ? "s" : ""})</div>
-            {blocos.map((b) => {
-              const ataques = b.fleets.filter((f) => f.attack).sort((a, c) => a.ticks - c.ticks);
-              const defesas = b.fleets.filter((f) => !f.attack).sort((a, c) => a.ticks - c.ticks);
-              return (
-                <div key={b.coord} style={{ marginBottom: 12, border: ataques.length > 0 ? "1px solid var(--danger)" : "1px solid var(--border)", borderRadius: 8, padding: "8px 10px", background: ataques.length > 0 ? "rgba(255,80,80,0.06)" : undefined }}>
-                  <div className="combat-ini" style={{ marginBottom: 4 }}>🪐 {b.name ? <b>{b.name}</b> : null} <span className="roid-count">(<CoordLink c={b.coord} />)</span></div>
-                  <div style={{ overflowX: "auto" }}>
-                    <table>
-                      <thead><tr><th>Origem</th><th>Frota</th><th>Naves</th><th>TEC</th></tr></thead>
-                      <tbody>{ataques.map(linha)}{defesas.map(linha)}</tbody>
-                    </table>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        );
-      })()}
-
-      {/* Frotas dos membros em movimento. */}
-      <div>
-        <div className="combat-ini" style={{ fontSize: 14, marginBottom: 6 }}>🚀 Frotas da aliança em movimento ({data?.memberFleets.length ?? 0})</div>
-        {(data?.memberFleets.length ?? 0) === 0 ? <div className="roid-count">Nenhuma frota da aliança em movimento.</div> : (
-          <div style={{ overflowX: "auto" }}>
-            <table>
-              <thead><tr><th>Membro</th><th>De</th><th>Frota</th><th>Missão</th><th>Alvo</th><th>Naves</th><th>Situação</th><th>Chega</th></tr></thead>
-              <tbody>
-                {data!.memberFleets.map((f, i) => (
-                  <tr key={i}>
-                    <td><b>{f.owner}</b></td>
-                    <td><CoordLink c={f.ownerCoords} /></td>
-                    <td className="roid-count">{f.name}</td>
-                    <td style={{ color: f.mission === "attack" ? "var(--danger)" : "var(--carbonum)" }}>{f.mission === "attack" ? "⚔️ ataque" : "🛡️ defesa"}</td>
-                    <td><CoordLink c={f.target} /></td>
-                    <td>{f.ships.toLocaleString("pt-BR")}</td>
-                    <td className="roid-count">{f.status}</td>
-                    <td><b>{f.ticksLeft === 0 ? "—" : `${f.ticksLeft}t`}</b></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+      </details> : <p>Nenhum ataque inimigo com naves visíveis no radar.</p>}
+      <FleetTraffic traffic={data.traffic ?? []} memberFleets={data.memberFleets}/>
     </div>
   );
+}
+
+type FleetData = Awaited<ReturnType<typeof api.allianceFleets>>;
+function FleetTraffic({traffic,memberFleets}:Pick<FleetData,"traffic"|"memberFleets">) {
+  const [members,setMembers] = useState(false);
+  const [filter,setFilter] = useState("all");
+  const [search,setSearch] = useState("");
+  const query = normalize(search.trim());
+  const grouped = new Map<string,FleetData["traffic"]>();
+  for (const fleet of traffic) {
+    const group = grouped.get(fleet.target);
+    if (group) group.push(fleet);
+    else grouped.set(fleet.target,[fleet]);
+  }
+  const slots = [...grouped].sort(([a],[b])=>a.localeCompare(b,"pt-BR",{numeric:true}))
+    .map(([coord,fleets])=>{
+      const attacks = fleets.filter(f=>f.attack).sort((a,b)=>a.ticks-b.ticks);
+      const defenses = fleets.filter(f=>!f.attack).sort((a,b)=>a.ticks-b.ticks);
+      return {coord,name:fleets[0].targetName,attacks,defenses};
+    });
+  const visible = slots.filter(s=>
+    (filter==="all" || (s.attacks.length>0 && (filter==="attacked" || !s.defenses.length))) &&
+    normalize([s.coord,s.name].join(" ")).includes(query));
+  const moving = memberFleets.filter(f=>normalize([f.owner,f.ownerCoords,f.name,f.target].join(" ")).includes(query));
+  const total = (fleets:FleetData["traffic"])=>fleets.length
+    ? fleets.reduce((sum,f)=>sum+f.ships,0).toLocaleString("pt-BR") : "—";
+  function selectView(next:boolean) { setMembers(next); setSearch(""); setFilter("all"); }
+  return <>
+    <div className="movement-tabs" role="group" aria-label="Visualização de frotas">
+      <button aria-pressed={!members} onClick={()=>selectView(false)}>Tráfego · {slots.length} {slots.length===1?"slot":"slots"}</button>
+      <button aria-pressed={members} onClick={()=>selectView(true)}>Frotas dos membros · {memberFleets.length}</button>
+    </div>
+    <div className="movement-tools">
+      <input type="search" aria-label="Buscar movimentação" value={search} onChange={e=>setSearch(e.target.value)}
+        placeholder={members?"Membro, frota ou coordenada":"Planeta ou coordenada"}/>
+      {!members && <select aria-label="Filtrar slots" value={filter} onChange={e=>setFilter(e.target.value)}>
+        <option value="all">Todos os slots</option>
+        <option value="attacked">Com ataque</option>
+        <option value="open">Ataque sem frota de defesa</option>
+      </select>}
+      {(search || filter!=="all") && <button onClick={()=>{setSearch("");setFilter("all")}}>Limpar filtros</button>}
+    </div>
+    {!members && <small>O radar soma naves visíveis no local e a caminho, sem contar a base. O traço indica ausência de frota.</small>}
+    {members ? moving.map((f,i)=>
+      <div className="movement-line" key={i}>
+        <div><b>{f.owner}</b> <CoordLink c={f.ownerCoords}/><small>{f.name}</small></div>
+        <div><b className={f.mission==="attack"?"incoming":"support"}>{f.mission==="attack"?"Ataque":"Defesa"}</b> · <CoordLink c={f.target}/></div>
+        <span>{f.ships.toLocaleString("pt-BR")} {f.ships===1?"nave":"naves"}</span>
+        <span>{f.status}{f.ticksLeft>0 && " · "+f.ticksLeft+"t"}</span>
+      </div>
+    ) : visible.map(s=>
+      <article className="movement-slot" key={s.coord}>
+        <header>
+          <strong><CoordLink c={s.coord}/> {s.name}</strong>
+          <b className="incoming">Ataque · {total(s.attacks)}</b>
+          <b className="support">Defesa · {total(s.defenses)}</b>
+        </header>
+        {[...s.attacks,...s.defenses].map((f,i)=>
+          <div className="movement-line" key={i}>
+            <div><b>{f.owner}</b> <CoordLink c={f.origin}/><small>{f.originName}</small></div>
+            <div><b className={f.attack?"incoming":"support"}>{f.attack?"− Ataque":"+ Defesa"}</b> · {f.fleetName}</div>
+            <span>{f.ships===0 ? "0 visíveis" : f.ships.toLocaleString("pt-BR")+(f.ships===1?" nave":" naves")}</span>
+            <span>{f.status==="engaged"?"Em combate":f.status==="garrison"?"No local":"TEC · "+f.ticks+"t"}</span>
+          </div>)}
+      </article>)}
+    {!(members?moving:visible).length && <p role="status">{search || filter!=="all" ? "Nenhum resultado para esses filtros." :
+      members ? "Nenhuma frota dos membros em movimento." : "Nenhum tráfego nos planetas aliados."}</p>}
+  </>;
 }
