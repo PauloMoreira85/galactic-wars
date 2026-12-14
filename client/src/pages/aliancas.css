@@ -4,6 +4,44 @@
   font-variant-numeric:tabular-nums; overflow-wrap:anywhere;
 }
 .alliance-hub [hidden] { display:none; }
+.attack-board :is(header,header>div,form,.attack-tools,.attack-actions) {
+  display:flex; align-items:center; flex-wrap:wrap; gap:6px;
+}
+.command-ui .alliance-hub .attack-board h2 { margin:0 6px 0 0; }
+.attack-board header>strong { color:var(--deck-accent); font-size:12px; }
+.attack-board header>strong.is-locked { color:var(--deck-muted); }
+.attack-board header>div { margin-left:auto; }
+.attack-board>p:not([role]),.attack-board article small,.attack-board label { color:var(--deck-muted); }
+.attack-board form { align-items:end; margin:12px 0; }
+.attack-board label { display:grid; gap:4px; min-width:0; }
+.attack-board label:nth-child(2) { flex:1 1 240px; }
+.attack-board form input { width:100%; }
+.attack-board .attack-tools { margin:14px 0; }
+.command-ui .alliance-hub .attack-tools input { margin-left:auto; width:min(100%,320px); }
+.command-ui .alliance-hub .attack-tools button[aria-pressed=true] {
+  background:var(--deck-accent); color:var(--deck-bg);
+}
+.attack-board article {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1.5fr);
+  gap:12px; align-items:center; padding:14px 8px; border-top:1px solid var(--deck-line);
+}
+.attack-board article.is-mine { box-shadow:inset 2px 0 var(--deck-accent); }
+.attack-board article small { display:block; font-size:12px; margin-top:3px; }
+.attack-board .attack-actions { justify-content:flex-end; }
+.attack-board .alliance-scan { margin-top:6px; }
+.attack-board .attack-note:not(:last-child) { margin-bottom:4px; }
+@container alliance (max-width:850px) {
+  .attack-board article { grid-template-columns:1fr 1fr; }
+  .attack-board .attack-actions { grid-column:1/-1; justify-content:start; }
+  .command-ui .alliance-hub .attack-tools input { width:100%; }
+}
+@container alliance (max-width:520px) {
+  .attack-board article { grid-template-columns:1fr; gap:8px; }
+  .attack-board article>div:empty { display:none; }
+  .attack-board header>div,.attack-board form>* { flex-basis:100%; }
+  .attack-board :is(header,.attack-actions) button { flex:auto; }
+  .attack-board .attack-tools button { flex:1 1 42%; }
+}
 .alliance-heading .alliance-nav {
   margin:12px 0 0; padding-top:12px; border-top:1px solid var(--deck-line);
 }

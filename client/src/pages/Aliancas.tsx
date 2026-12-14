@@ -309,88 +309,117 @@ function QuadroAtaque({active}:{active:boolean}) {
   const [err, setErr] = useState("");
   const [coord, setCoord] = useState("");
   const [note, setNote] = useState("");
-  async function load() { try { setB(await api.attackBoard()); setErr(""); } catch (e: any) { setErr(e.message ?? "Falha"); } }
-  useEffect(() => { if(!active)return; load(); const t = setInterval(load, REFRESH_MS); return () => clearInterval(t); }, [active]);
-  async function act(fn: () => Promise<AttackBoardView>) { setErr(""); try { setB(await fn()); } catch (e: any) { setErr(e.message ?? "Falha"); } }
-  if (!b) return err ? <p role="alert">{err} <button onClick={load}>Tentar novamente</button></p> : <p role="status">Carregando quadro…</p>;
+  const [filter,setFilter] = useState("all");
+  const [search,setSearch] = useState("");
+  const [adding,setAdding] = useState(false);
+  const [busy,setBusy] = useState(false);
+  const [loadError,setLoadError] = useState("");
+  const request = useRef(0);
+  const saving = useRef(false);
 
-  return (
-    <div className="panel" style={{ borderColor: "var(--danger)" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-        <h2>⚔️ Quadro de Ataque {b.locked ? <span className="roid-count" style={{ fontSize: 13 }}>🔒 travado</span> : <span style={{ color: "var(--carbonum)", fontSize: 13 }}>🔓 liberado — pegue os alvos!</span>}</h2>
-        {b.canManage && (
-          <button onClick={() => act(() => api.attackLock(!b.locked))} style={{ padding: "4px 12px" }}>
-            {b.locked ? "🔓 liberar quadro" : "🔒 travar quadro"}
-          </button>
-        )}
-      </div>
-      <div className="cost" style={{ marginBottom: 8 }}>
-        {b.canManage ? "Coloque os alvos e trave/libere a sala. " : ""}
-        Quem pega o alvo primeiro é o <b>dono</b> e decide se divide (MASS) ou mantém pra si.
-      </div>
+  async function load() {
+    if (saving.current) return;
+    const id = ++request.current;
+    try {
+      const board = await api.attackBoard();
+      if (id === request.current) { setB(board); setLoadError(""); }
+    } catch (e: any) {
+      if (id === request.current) setLoadError(e.message || "Falha ao atualizar o quadro.");
+    }
+  }
+  useEffect(() => {
+    if (!active) return;
+    load();
+    const timer = setInterval(load, REFRESH_MS);
+    return () => { clearInterval(timer); request.current++; };
+  }, [active]);
+  async function act(fn: () => Promise<AttackBoardView>) {
+    if (saving.current) return;
+    saving.current = true;
+    request.current++;
+    setBusy(true);
+    setErr("");
+    try { setB(await fn()); setLoadError(""); }
+    catch (e: any) { setErr(e.message || "Não foi possível concluir a ação."); }
+    finally { saving.current = false; setBusy(false); }
+  }
 
-      {b.canManage && (
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
-          <input placeholder="coord (g:s:slot)" value={coord} onChange={(e) => setCoord(e.target.value)} style={{ width: 130, margin: 0, padding: "6px 8px" }} />
-          <input placeholder="nota (ex: wave 2, 20h, leva tudo)" value={note} onChange={(e) => setNote(e.target.value)} style={{ width: 240, margin: 0, padding: "6px 8px" }} />
-          <button disabled={!coord.trim()} onClick={() => act(async () => { const r = await api.attackAdd(coord.trim(), note.trim()); setCoord(""); setNote(""); return r; })}>+ alvo</button>
-        </div>
-      )}
+  const warning = loadError && <p role="alert">{loadError} <button onClick={load}>Tentar novamente</button></p>;
+  if (!b) return warning || <p role="status">Carregando quadro…</p>;
 
-      {err && <div className="error" style={{ marginBottom: 8 }}>{err}</div>}
+  const groups = [
+    {key:"all", label:"Todos", items:b.targets},
+    {key:"mine", label:"Meus alvos", items:b.targets.filter(t=>t.mineClaimed)},
+    {key:"free", label:"Sem dono", items:b.targets.filter(t=>!t.ownerPlanetId)},
+    {key:"mass", label:"MASS aberto", items:b.targets.filter(t=>t.shared)}
+  ];
+  const query = normalize(search.trim());
+  const targets = (groups.find(g=>g.key===filter) ?? groups[0]).items.filter(t=>
+    normalize([t.coord,t.targetName,t.note,...t.claimers.map(c=>c.name)].join(" ")).includes(query));
+  function resetFilters() { setSearch(""); setFilter("all"); }
 
-      {b.targets.length === 0 ? (
-        <div className="roid-count">Nenhum alvo no quadro ainda.</div>
-      ) : (
-        <div style={{ overflowX: "auto" }}>
-          <table>
-            <thead><tr><th>Alvo</th><th>Nota</th><th>Quem vai</th><th></th></tr></thead>
-            <tbody>
-              {b.targets.map((t) => (
-                <tr key={t.id}>
-                  <td>
-                    <CoordLink c={t.coord} />{t.targetName && <span className="roid-count"> · {t.targetName}</span>}
-                    {t.shared && <span style={{ color: "var(--carbonum)", fontSize: 11 }}> · MASS aberto</span>}
-                    {t.intelHash && <ScanActions key={t.intelHash} hash={t.intelHash}/>}
-                  </td>
-                  <td className="roid-count">{t.note ?? "—"}</td>
-                  <td>
-                    {t.claimers.length === 0 ? <span className="roid-count">—</span> : t.claimers.map((c, i) => (
-                      <span key={c.planetId}>
-                        {i > 0 && ", "}
-                        <b style={{ color: c.isOwner ? "var(--accent)" : undefined }}>{c.name}</b>{c.isOwner && " 👑"}
-                      </span>
-                    ))}
-                  </td>
-                  <td style={{ whiteSpace: "nowrap" }}>
-                    {/* Ação direta: abre a aba Frotas com a coord do alvo já no envio */}
-                    <button className="link" style={{ marginRight: 8 }} title="Abrir a aba Frotas com este alvo já preenchido pra enviar sua frota" onClick={() => atacarAlvo(t.coord)}>⚔️ atacar</button>
-                    {/* Pegar / largar */}
-                    {t.mineClaimed ? (
-                      <button className="link" onClick={() => act(() => api.attackUnclaim(t.id))}>largar</button>
-                    ) : (
-                      <button disabled={b.locked || (!!t.ownerPlanetId && !t.shared)} onClick={() => act(() => api.attackClaim(t.id))}
-                        title={b.locked ? "quadro travado" : (!!t.ownerPlanetId && !t.shared ? "alvo fechado pelo dono" : "pegar este alvo")}>
-                        pegar
-                      </button>
-                    )}
-                    {/* Dono abre/fecha MASS */}
-                    {t.iAmOwner && (
-                      <button className="link" style={{ marginLeft: 8 }} onClick={() => act(() => api.attackShare(t.id, !t.shared))}>
-                        {t.shared ? "fechar" : "abrir p/ MASS"}
-                      </button>
-                    )}
-                    {/* Comando remove o alvo */}
-                    {b.canManage && <button className="link" style={{ marginLeft: 8, color: "var(--danger)" }} onClick={() => act(() => api.attackRemove(t.id))}>remover</button>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
-  );
+  return <section className="panel attack-board">
+    <header>
+      <h2>Quadro de ataque</h2>
+      <strong className={b.locked ? "is-locked" : ""}>{b.locked ? "Travado" : "Liberado"}</strong>
+      {b.canManage && <div>
+        <button disabled={busy} onClick={()=>act(()=>api.attackLock(!b.locked))}>{b.locked ? "Liberar quadro" : "Travar quadro"}</button>
+        <button aria-expanded={adding} onClick={()=>setAdding(!adding)}>{adding ? "Fechar" : "+ Novo alvo"}</button>
+      </div>}
+    </header>
+    <p>{b.locked ? "Aguarde o comando liberar o quadro para pegar alvos ou entrar em um MASS." :
+      "Quem pega um alvo primeiro pode abrir um MASS para outros membros participarem."}</p>
+    {b.canManage && adding && <form onSubmit={e=>{
+      e.preventDefault();
+      act(async()=>{
+        const result = await api.attackAdd(coord.trim(), note.trim());
+        setCoord(""); setNote(""); resetFilters(); setAdding(false);
+        return result;
+      });
+    }}>
+      <label>Setor:paralelo:slot<input placeholder="3:1:2" pattern="[0-9]+:[0-9]+:[0-9]+" required
+        disabled={busy} value={coord} onChange={e=>setCoord(e.target.value.trim())}/></label>
+      <label>Nota opcional<input placeholder="Ex. Segunda onda às 20h" maxLength={120}
+        disabled={busy} value={note} onChange={e=>setNote(e.target.value)}/></label>
+      <button disabled={busy} type="submit">Adicionar alvo</button>
+    </form>}
+    {warning}
+    {err && <p className="error" role="alert">{err}</p>}
+    {b.targets.length > 0 && <div className="attack-tools" role="group" aria-label="Filtrar alvos">
+      {groups.map(g=><button key={g.key} aria-pressed={filter===g.key} onClick={()=>setFilter(g.key)}>{g.label} <b>{g.items.length}</b></button>)}
+      <input type="search" aria-label="Buscar por coordenada, planeta, nota ou participante" placeholder="Alvo, nota ou participante" value={search} onChange={e=>setSearch(e.target.value)}/>
+    </div>}
+    {!b.targets.length ? <p>Nenhum alvo no quadro.</p> : !targets.length ?
+      <p role="status">Nenhum alvo encontrado. <button onClick={resetFilters}>Limpar filtros</button></p> :
+      targets.map(t=>{
+        const owner = t.claimers.find(c=>c.isOwner);
+        const others = t.claimers.filter(c=>!c.isOwner).map(c=>c.name);
+        return <article key={t.id} className={t.mineClaimed ? "is-mine" : ""}>
+          <div>
+            <strong><CoordLink c={t.coord}/> {t.targetName}</strong>
+            <small>{!t.ownerPlanetId ? "Sem dono" : t.shared ? "MASS aberto" : "Reservado"}{t.mineClaimed && " · Meu alvo"}</small>
+            {t.intelHash && <ScanActions key={t.intelHash} hash={t.intelHash}/>}
+          </div>
+          <div>
+            {t.note && <div className="attack-note">{t.note}</div>}
+            {owner && <div>Dono · <b>{owner.name}</b>{t.iAmOwner && " (você)"}</div>}
+            {!!others.length && <small>Com {others.join(", ")}</small>}
+          </div>
+          <div className="attack-actions">
+            {t.mineClaimed ?
+              <button disabled={busy} onClick={()=>act(()=>api.attackUnclaim(t.id))}>Largar</button> :
+              (!t.ownerPlanetId || t.shared) && <button disabled={busy || b.locked} onClick={()=>act(()=>api.attackClaim(t.id))}>
+                {t.ownerPlanetId ? "Entrar no MASS" : "Pegar alvo"}
+              </button>}
+            {t.iAmOwner && <button disabled={busy} onClick={()=>act(()=>api.attackShare(t.id,!t.shared))}>{t.shared ? "Fechar MASS" : "Abrir MASS"}</button>}
+            <button title="Abrir Frotas com o destino preenchido" onClick={()=>atacarAlvo(t.coord)}>Preparar ataque</button>
+            {b.canManage && <button className="btn-danger" disabled={busy} onClick={()=>{
+              if (window.confirm("Remover o alvo "+t.coord+" do quadro?")) act(()=>api.attackRemove(t.id));
+            }}>Remover</button>}
+          </div>
+        </article>;
+      })}
+  </section>;
 }
 
 // Intel da Tag — espionagens compartilhadas (qualquer membro compartilha e vê).
