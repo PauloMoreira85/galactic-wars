@@ -7,7 +7,7 @@ import { production, tradeResources } from "../game/economy.js";
 import { buildRoid, totalRoids } from "../game/roids.js";
 import { RACES, isRaceKey, RACE_KEYS } from "../game/races.js";
 import { PLANET_SKINS, SKIN_KEYS, DEFAULT_SKIN, isSkinKey } from "../game/skins.js";
-import { startUpgrade, buildUnit, buildAgent, parseTech, cancelOrder } from "../game/fleet.js";
+import { startUpgrade, buildUnit, buildAgent, parseTech, cancelOrder, orderRefund } from "../game/fleet.js";
 import { AGENTS, AGENT_KEYS, AGENT_FULL_NAME, isAgentKey, parseAgents, stringifyAgents, isShielded, ceNeeded, spySuccessChance, ROIDS_POR_CE } from "../game/agents.js";
 import { createFleet, setFleetComposition, transferUnits, renameFleet, dispatchFleet, viewSystem, galaxyTraffic, viewedTraffic, type ShipCounts } from "../game/galaxy.js";
 import { galaxyId, galaxyDecompose, NUM_SETORES, NUM_PARALELOS } from "../game/geo.js";
@@ -217,6 +217,7 @@ async function planetView(userId: string) {
       : `${TECH_BY_KEY[o.techKey ?? ""]?.name ?? o.techKey} (nv ${o.targetLevel})`,
     quantity: o.quantity,
     ticksRemaining: Math.max(0, o.completeTick - tick),
+    refund: o.kind === "tech" ? orderRefund(o, tick) : undefined,
   }));
 
   const roids = { metalium: planet.roidMetalium, carbonum: planet.roidCarbonum, plutonium: planet.roidPlutonium, total: totalRoids(planet) };

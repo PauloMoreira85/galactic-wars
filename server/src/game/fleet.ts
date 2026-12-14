@@ -1,3 +1,4 @@
+import type { BuildOrder } from "@prisma/client";
 import { prisma, TX_OPTS, withWrite } from "../db.js";
 import { isRaceKey, type RaceKey } from "./races.js";
 import { unitByName, raceTable, isUnitUnlocked } from "./catalog.js";
@@ -114,6 +115,29 @@ export async function buildAgent(planetId: string, agentKey: string, quantity: n
   }, TX_OPTS));
 }
 
+export function orderRefund(order: BuildOrder, tick: number) {
+  const total = Math.max(1, order.completeTick - order.startTick);
+  const remaining = Math.min(total, Math.max(0, order.completeTick - tick));
+  // Multiplicar antes de dividir evita perder uma unidade por imprecisão (ex. 30000 × 13/24).
+
+  let cost = { metalium: 0, carbonum: 0, plutonium: 0 };
+  if (order.kind === "tech" && order.techKey) {
+    const def = TECH_BY_KEY[order.techKey];
+    if (def) cost = upgradeCost(def, (order.targetLevel ?? 1) - 1);
+  } else if (order.kind === "ship" && order.shipClass) {
+    const u = unitByName(order.shipClass);
+    if (u) cost = { metalium: u.m * order.quantity, carbonum: u.c * order.quantity, plutonium: u.p * order.quantity };
+  } else if (order.kind === "agent" && order.shipClass && isAgentKey(order.shipClass)) {
+    const a = AGENTS[order.shipClass];
+    cost = { metalium: a.m * order.quantity, carbonum: a.c * order.quantity, plutonium: a.p * order.quantity };
+  }
+  return {
+    metalium: Math.floor(cost.metalium * remaining / total),
+    carbonum: Math.floor(cost.carbonum * remaining / total),
+    plutonium: Math.floor(cost.plutonium * remaining / total),
+  };
+}
+
 // Cancela uma ordem da fila (pesquisa/construção/nave) e reembolsa proporcional
 // ao tempo que FALTAVA (você perde a parte já feita).
 export async function cancelOrder(planetId: string, orderId: string) {
@@ -121,26 +145,8 @@ export async function cancelOrder(planetId: string, orderId: string) {
     const order = await tx.buildOrder.findUnique({ where: { id: orderId } });
     if (!order || order.planetId !== planetId) throw new Error("Ordem nao encontrada");
     const tick = await currentTick();
-    const total = Math.max(1, order.completeTick - order.startTick);
-    const elapsed = Math.max(0, Math.min(total, tick - order.startTick));
-    const remainingFrac = (total - elapsed) / total;
-
-    let cost = { metalium: 0, carbonum: 0, plutonium: 0 };
-    if (order.kind === "tech" && order.techKey) {
-      const def = TECH_BY_KEY[order.techKey];
-      if (def) cost = upgradeCost(def, (order.targetLevel ?? 1) - 1);
-    } else if (order.kind === "ship" && order.shipClass) {
-      const u = unitByName(order.shipClass);
-      if (u) cost = { metalium: u.m * order.quantity, carbonum: u.c * order.quantity, plutonium: u.p * order.quantity };
-    } else if (order.kind === "agent" && order.shipClass && isAgentKey(order.shipClass)) {
-      const a = AGENTS[order.shipClass];
-      cost = { metalium: a.m * order.quantity, carbonum: a.c * order.quantity, plutonium: a.p * order.quantity };
-    }
-    const refund = {
-      metalium: Math.floor(cost.metalium * remainingFrac),
-      carbonum: Math.floor(cost.carbonum * remainingFrac),
-      plutonium: Math.floor(cost.plutonium * remainingFrac),
-    };
+    if (tick >= order.completeTick) throw new Error("O prazo já terminou. Aguarde a conclusão da ordem.");
+    const refund = orderRefund(order, tick);
     await tx.planet.update({ where: { id: planetId }, data: {
       metalium: { increment: refund.metalium }, carbonum: { increment: refund.carbonum }, plutonium: { increment: refund.plutonium },
     } });

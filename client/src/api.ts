@@ -97,6 +97,7 @@ export interface QueueItem {
   label: string;
   quantity: number;
   ticksRemaining: number;
+  refund?: { metalium: number; carbonum: number; plutonium: number };
 }
 
 export type TechCategory = "mineracao" | "tec" | "espionagem" | "sabotagem" | "naves";

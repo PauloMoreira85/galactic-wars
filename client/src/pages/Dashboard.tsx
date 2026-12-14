@@ -513,7 +513,11 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
 
   async function doCancel(id: string, label?: string) {
     const what = label ? `"${label}"` : "este item";
-    if (!window.confirm(`Cancelar ${what}? O reembolso é proporcional ao tempo que ainda falta (parte dos recursos é perdida).`)) return;
+    const refund = view?.queue.find(item => item.id === id)?.refund;
+    const detail = refund
+      ? `Reembolso estimado no tick #${view?.game.tickNumber}\n${fmt(refund.metalium)} Metalium e ${fmt(refund.carbonum)} Carbonum.\nO valor diminui a cada tick.`
+      : "O reembolso é proporcional ao tempo que ainda falta.";
+    if (!window.confirm(`Cancelar ${what}?\n\n${detail}`)) return;
     setError("");
     try { setView(await api.cancelOrder(id)); } catch (e: any) { setError(e.message ?? "Falha ao cancelar"); }
   }
@@ -1254,8 +1258,10 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                 return <div key={q.id}>
                   <span>{q.techKind==="research"?"Pesquisa":"Construção"}{cat && " · "+CAT_LABELS[cat]}</span>
                   <b>{q.label}</b>
-                  <time>{q.ticksRemaining} {q.ticksRemaining===1?"tick":"ticks"}</time>
-                  <button onClick={()=>doCancel(q.id,q.label)} aria-label={"Cancelar "+q.label}
+                  <time>{q.ticksRemaining > 0
+                    ? `${q.ticksRemaining} ${q.ticksRemaining===1?"tick":"ticks"} · conclusão #${view.game.tickNumber + q.ticksRemaining}`
+                    : "Concluindo…"}</time>
+                  <button disabled={q.ticksRemaining===0} onClick={()=>doCancel(q.id,q.label)} aria-label={"Cancelar "+q.label}
                     title="Reembolso proporcional ao tempo restante">Cancelar</button>
                 </div>;
               })}
