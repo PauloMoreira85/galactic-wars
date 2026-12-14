@@ -10,6 +10,7 @@ import { MapGuard } from "../components/MapGuard";
 import { PlanetSky, Approach } from "../components/PlanetSky";
 import { OrbitSummary, type Radar } from "../components/OrbitSummary";
 import { useAlertCenter } from "./AlertCenter";
+import { CommandBrief } from "./CommandBrief";
 import { useEffect, useRef, useState, Fragment, lazy, Suspense } from "react";
 import { api, clearToken, IS_RUR, MAIN_URL, RUR_URL, CAMPANHA_URL, REFRESH_MS, type PlanetView, type Resource, type TechItem, type UnitItem } from "../api";
 import { CoordNavContext, CoordLink } from "../components/CoordLink";
@@ -966,18 +967,12 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                   const key=IS_RUR?"tecnologia":"missoes";
                   go({key,label:TITLES[key]});
                 }}/>}
-            {view.sabotageEffects && view.sabotageEffects.length > 0 && (
-              <div className="panel" style={{ borderColor: "var(--danger)", background: "rgba(255,80,80,0.06)" }}>
-                <h2 style={{ color: "var(--danger)" }}>💥 Sabotagens em vigor</h2>
-                <div className="roid-count" style={{ marginBottom: 6 }}>Efeitos de sabotagem ativos no seu planeta — somem quando o tempo acabar.</div>
-                {view.sabotageEffects.map((s, i) => (
-                  <div className="roid-row" key={i} style={{ alignItems: "center" }}>
-                    <div><b style={{ color: "#ffd9d9" }}>{s.label}</b></div>
-                    <div className="roid-count">faltam <b style={{ color: "var(--danger)" }}>{s.ticksRemaining}t</b></div>
-                  </div>
-                ))}
-              </div>
-            )}
+            <CommandBrief key={planet.id} priority={center.priority} effects={view.sabotageEffects}
+              messages={unreadMsgs} news={newsUnread} ready={game.roundEnded ? 0 : view.tech.filter(available).length}
+              go={key=>go({key,label:TITLES[key]})} openReady={()=>{
+                setGuide(undefined); setTreeMode(false); setBranch(""); setTechFilter("ready"); setTechCat(false);
+                go({key:"tecnologia",label:TITLES.tecnologia});
+              }}/>
             <section className="command-world" aria-label="Visão geral do planeta">
               <PlanetSky skin={planet.skin||"terra"} coords={planet.coords}/>
               <Approach radar={radar} home={planet.coords} onOpen={()=>setSection("trafego")}/>

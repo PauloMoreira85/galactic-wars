@@ -1,3 +1,26 @@
+.command-brief {
+  margin:0 0 12px; color:var(--deck-ink); background:var(--deck-panel);
+  border:1px solid var(--deck-line); border-radius:8px; overflow:hidden;
+  font:13px/1.45 "Segoe UI",system-ui;
+}
+.command-brief>* { padding:8px 12px; border-left:3px solid var(--deck-accent); }
+.command-brief>*+* { border-top:1px solid var(--deck-line); }
+.brief-row { display:flex; align-items:center; gap:8px; }
+.brief-row>div { flex:1; min-width:0; overflow-wrap:anywhere; }
+.brief-row span { color:var(--deck-muted); }
+.command-brief strong { margin-right:8px; font-weight:600; }
+.command-brief :is(.brief-effect,[data-urgent=true]) { border-left-color:var(--danger); background:#ef53460c; }
+.command-brief :is(.brief-effect,[data-urgent=true]) strong { color:var(--danger); }
+.command-ui .content .brief-row button {
+  margin:0; min-height:30px; padding:5px 10px; font:600 12px system-ui;
+  background:transparent; color:var(--deck-accent); border:1px solid var(--deck-line); border-radius:5px;
+}
+.command-ui .content .brief-row button:hover { border-color:currentColor; }
+@media(max-width:760px) {
+  .brief-row { flex-wrap:wrap; }
+  .brief-row>div { flex-basis:100%; }
+  .command-ui .content .brief-row button { min-height:36px; }
+}
 .command-ui button.gw-bell {
   display:inline-flex; position:relative; align-items:center; justify-content:center;
   flex:none; width:34px; height:34px; padding:0; color:var(--deck-ink);

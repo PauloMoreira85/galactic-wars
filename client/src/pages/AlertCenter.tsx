@@ -8,7 +8,7 @@ const topics = [
   ["🛠️ Construção concluída", "tecnologia"], ["🕵️ Treino concluído", "intel"],
 ] as const;
 type Destination = typeof topics[number][1] | "trafego" | "frotas" | "recursos";
-type Entry = { id:string; title:string; detail:string; dest:Destination; read?:boolean; urgent?:boolean };
+type Entry = { id:string; title:string; detail:string; dest:Destination; read?:boolean; urgent?:boolean; arrival?:number };
 
 export function useAlertCenter(view:PlanetView|null, radar:Radar|null, unread:number, go:(key:Destination)=>void, enabled:Record<Destination,boolean>) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -42,12 +42,13 @@ export function useAlertCenter(view:PlanetView|null, radar:Radar|null, unread:nu
     return ()=>{active=false;};
   },[scope,view?.game.tickNumber,unread,retry]);
 
-  if (!view || !scope) return {bell:null,panel:null};
+  if (!view || !scope) return {bell:null,panel:null,priority:[]};
   const live:Entry[] = [];
   for (const f of radar?.fleets ?? []) {
     if (!f.toMe || f.own || f.mission!=="attack" || !f.ships) continue;
     live.push({id:["attack",f.origin,f.fleetName,f.status,view.game.tickNumber+f.ticks].join("-"),
-      title:"Ataque ao seu planeta",detail:f.origin+" · "+f.ships.toLocaleString("pt-BR")+" naves · "+
+      title:"Ataque ao seu planeta",arrival:f.status==="engaged"?-1:f.ticks,
+      detail:f.origin+" · "+f.ships.toLocaleString("pt-BR")+(f.ships===1?" nave · ":" naves · ")+
         (f.status==="engaged" ? "em combate" : f.ticks+"t"),dest:"trafego",urgent:true});
   }
   const mine = radar?.movements?.find(m=>m.coords===view.planet.coords);
@@ -73,6 +74,9 @@ export function useAlertCenter(view:PlanetView|null, radar:Radar|null, unread:nu
     try { localStorage.setItem(scope!,JSON.stringify(ids)); } catch { /* Navegação privada */ }
   }
   return {
+    priority:all.filter(e=>e.urgent || fresh(e)).map(entry=>({
+      ...entry, open:()=>{mark([entry]);go(entry.dest);}
+    })),
     bell:<button className="gw-bell" data-urgent={all.some(e=>e.urgent)} aria-label={"Avisos pessoais ("+count+")"} aria-haspopup="dialog"
       onClick={()=>{dialog.current?.showModal();if(failed) refresh(n=>n+1);}}>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M5 10a7 7 0 0 1 14 0c0 5 2 5 2 7H3c0-2 2-2 2-7ZM10 20q2 3 4 0"/></svg>
