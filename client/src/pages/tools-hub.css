@@ -1,0 +1,83 @@
+.tools-layout.tools-hub {
+  max-width:1500px; margin:auto; font:13px/1.5 system-ui;
+  font-variant-numeric:tabular-nums;
+  --tool-ink:var(--text); --tool-gold:#ebc789;
+}
+:root[data-theme=light] .tools-layout.tools-hub { --tool-gold:#815219; }
+.tools-hub .tools-side { width:210px; padding:20px 14px; background:var(--panel); border-right:1px solid var(--border); }
+.tools-layout.tools-hub .tools-brand { color:var(--tool-ink); font:650 18px system-ui; margin:0 6px 18px; }
+.tools-hub .tools-side nav small { display:block; font:600 10px system-ui; text-transform:uppercase; letter-spacing:.14em; margin:18px 8px 6px; color:var(--muted); }
+.tools-hub .tools-side nav button.menu-link {
+  display:block; width:100%; text-align:left; margin:2px 0; border:1px solid transparent; border-radius:5px;
+  background:none; color:var(--text); font:500 13px system-ui; letter-spacing:0; padding:9px; text-transform:none; box-shadow:none;
+}
+.tools-hub .tools-side nav button.menu-link:is([aria-current],:hover) { background:var(--inset); border-color:var(--border); color:var(--tool-gold); }
+.tools-hub .tools-side nav > button.menu-link { margin-top:20px; color:var(--muted); }
+.tools-hub .tools-main { max-width:none; padding:22px 24px 60px; }
+.tools-hub .tools-main > .panel { border:1px solid var(--border); border-radius:10px; padding:18px; overflow-wrap:anywhere; }
+.tools-hub .tools-main > .panel > h2 { font:650 19px system-ui; margin:0 0 15px; letter-spacing:0; text-transform:none; color:var(--text); }
+.tools-hub .tool-bar { display:flex; align-items:center; flex-wrap:wrap; margin:10px 0 14px; gap:8px; }
+.tools-hub .tool-bar span { color:var(--muted); margin-left:auto; }
+.tools-hub .tool-bar label { display:flex; gap:5px; align-items:center; }
+.tools-hub :is(.tool-bar,.tool-form) :is(input,select,button),.tools-hub .tool-picker {
+  margin:0; width:auto; max-width:100%; min-width:0; border:1px solid var(--border); padding:7px 10px;
+  background:var(--inset-strong); color:var(--text); font:13px system-ui; border-radius:6px; min-height:36px;
+}
+.tools-hub .tool-bar input:not([type=number]) { flex:1 1 230px; max-width:390px; }
+.tools-hub .tool-bar input[type=number] { width:118px; }
+.tools-hub .tool-bar button[aria-pressed=true] { color:var(--tool-gold); border-color:currentColor; }
+.tools-hub .tool-form { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr)); gap:12px; padding:0; border:0; min-width:0; }
+.tools-hub .tool-form label { min-width:0; }
+.tools-hub .tool-odds { display:grid; gap:8px; max-width:520px; padding:14px; margin-top:16px; background:var(--inset); border-radius:8px; }
+.tools-hub .tool-odds progress { width:100%; accent-color:var(--carbonum); }
+.tools-hub .tool-branch { border-top:1px solid var(--border); }
+.tools-hub .tool-branch summary { cursor:pointer; color:var(--tool-gold); font-weight:600; padding:12px 0; }
+.tools-hub .tool-branch .tech-row { display:flex; flex-wrap:wrap; gap:10px; }
+.tools-hub .tool-branch .roid-label { flex:1 1 340px; min-width:0; }
+.tools-hub .panel:not(.combat-planner) > table { width:100%; font:13px system-ui; }
+.tools-hub[data-tool=universo] .grid3 { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.tools-hub .res-card { padding:14px; border-radius:8px; background:var(--inset); border:1px solid var(--border); }
+.tools-hub .res-card .amount { font:650 21px system-ui; color:var(--tool-gold); }
+.tools-hub .tools-side .tool-picker { display:none; }
+@media(max-width:900px) {
+  .tools-layout.tools-hub { flex-direction:column; }
+  .tools-hub .tools-side nav { display:none; }
+  .tools-layout.tools-hub .tools-side { position:static; display:flex; align-items:center; gap:8px; width:100%; height:auto; padding:10px; }
+  .tools-layout.tools-hub .tools-brand { margin:0; font-size:15px; }
+  .tools-hub .tools-side .tool-picker { display:block; flex:1; }
+  .tools-hub .tools-main { width:100%; padding:10px 8px 50px; }
+  .tools-hub .tools-main > .panel { padding:12px; }
+}
+@media(max-width:600px) {
+  .tools-hub[data-tool=universo] .grid3 { grid-template-columns:1fr; gap:5px; }
+  .tools-hub .res-card { display:flex; justify-content:space-between; align-items:center; padding:8px 12px; }
+  .tools-hub .res-card .amount { font-size:16px; }
+  .tools-hub .tool-bar label { width:100%; justify-content:space-between; }
+}
+.tools-hub .tools-main .tool-table { max-width:100%; overflow:auto; }
+.tools-hub .tool-table > table { width:100%; font:13px system-ui; }
+.tools-hub .tool-table > table > :is(thead,tbody) > tr > :is(td,th) { padding:9px 8px; white-space:nowrap; }
+.tools-hub .tool-table > table > tbody > tr > td[colspan] { white-space:normal; }
+.tools-hub[data-tool=unidades] .tool-table { max-height:65vh; }
+.tools-hub[data-tool=unidades] .tool-table th { position:sticky; top:0; background:var(--panel); z-index:2; }
+.tools-hub[data-tool=unidades] .tool-table td:first-child { position:sticky; left:0; background:var(--panel); }
+.tools-hub .tools-main > .panel::before { content:none; }
+.tools-hub .tools-side nav button.menu-link { text-shadow:none; }
+.tools-hub[data-tool=espionagem] .tool-table > table > tbody > tr > td:nth-child(5) { white-space:normal; }
+@media(max-width:760px) {
+  .tools-hub[data-tool=espionagem] .tool-table > table,
+  .tools-hub[data-tool=espionagem] .tool-table > table > tbody { display:block; width:100%; min-width:0; }
+  .tools-hub[data-tool=espionagem] .tool-table > table > thead { display:none; }
+  .tools-hub[data-tool=espionagem] .tool-table > table > tbody > tr {
+    display:grid; grid-template-columns:minmax(0,1fr) auto; gap:5px 8px; padding:10px 0;
+    border-top:1px solid var(--border);
+  }
+  .tools-hub[data-tool=espionagem] .tool-table > table > tbody > tr > td {
+    display:block; min-width:0; width:auto; white-space:normal; padding:0; border:0; text-align:left;
+  }
+  .tools-hub[data-tool=espionagem] .tool-table > table > tbody > tr > td:nth-child(2) { grid-area:1/1; }
+  .tools-hub[data-tool=espionagem] .tool-table > table > tbody > tr > td:nth-child(5) { grid-column:1/-1; }
+  .tools-hub[data-tool=espionagem] .tool-table > table > tbody > tr > td:nth-child(6) { grid-column:1/-1; }
+  .tools-hub[data-tool=espionagem] .tool-table > table > tbody > tr > td[colspan] { grid-column:1/-1; overflow:auto; }
+  .tools-hub[data-tool=espionagem] .tool-table td:nth-child(6) > button { width:100%; min-height:34px; margin:0; }
+}

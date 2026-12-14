@@ -1,4 +1,5 @@
 import "./combat-planner.css";
+import "./tools-hub.css";
 import { useEffect, useRef, useState, Fragment } from "react";
 import { api } from "../api";
 import { CoordLink, CoordNavContext } from "../components/CoordLink";
@@ -37,13 +38,51 @@ const RACE_LABEL: Record<string, string> = {
 // Kit de Ferramentas — página separada com menu próprio (estilo toolkit do GW).
 const VALID_TOOLS = ["universo", "unidades", "techtree", "calculadora", "sabocalc", "procura", "rankings", "graficos", "espionagem", "glossario"] as const;
 
+const groups = [
+  {name:"Universo", items:[["universo","Visão geral"],["procura","Buscar planetas"],["rankings","Ranking de sistemas"],["graficos","Gráficos"]]},
+  {name:"Simuladores", items:[["calculadora","Combate"],["sabocalc","Sabotagem"]]},
+  {name:"Consulta", items:[["espionagem","Espionagem"],["unidades","Naves"],["techtree","Árvore tecnológica"],["glossario","Glossário"]]},
+] as const;
+
+function readTool(): Tool {
+  const key = new URLSearchParams(location.search).get("tool") as Tool;
+  return VALID_TOOLS.includes(key) ? key : "universo";
+}
+
+const normalize = (text:string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+const matches = (text:string, query:string) => normalize(text).includes(normalize(query));
+
+function useToolData<T>(request:()=>Promise<T>) {
+  const [data,setData] = useState<T|null>(null);
+  const [failed,setFailed] = useState(false);
+  const [attempt,retry] = useState(0);
+  useEffect(()=>{
+    let active=true;
+    request().then(d=>{ if(active) setData(d); }).catch(()=>{ if(active) setFailed(true); });
+    return ()=>{ active=false; };
+  },[request,attempt]);
+  const notice = failed ? <p role="alert">Falha ao carregar. <button onClick={()=>{setFailed(false);retry(x=>x+1);}}>Tentar novamente</button></p>
+    : !data && <p role="status">Carregando…</p>;
+  return {data,notice};
+}
+
 export function Ferramentas({ onClose }: { onClose: () => void }) {
-  // Abre já numa ferramenta se veio por ?tool=... (ex: "Simular" da Galáxia).
-  const initialTool = (() => {
-    try { const t = new URLSearchParams(location.search).get("tool"); return (VALID_TOOLS as readonly string[]).includes(t ?? "") ? (t as Tool) : "universo"; }
-    catch { return "universo" as Tool; }
-  })();
-  const [tool, setTool] = useState<Tool>(initialTool);
+  const [tool, select] = useState<Tool>(readTool);
+  function setTool(next: Tool) {
+    const url = new URL(location.href);
+    if (readTool() !== next) {
+      url.searchParams.set("tool",next);
+      url.hash="";
+      history.pushState(history.state,"",url);
+    }
+    select(next);
+    window.scrollTo(0,0);
+  }
+  useEffect(()=>{
+    const back=()=>select(readTool());
+    window.addEventListener("popstate",back);
+    return ()=>window.removeEventListener("popstate",back);
+  },[]);
   const [guided, setGuided] = useState(() => new URLSearchParams(location.search).get("guia") === "missao");
   useEffect(() => { api.markSeen("tools"); }, []); // missão tutorial
   // "exportar pra calculadora" (botão da espionagem): troca pra aba calculadora sem
@@ -54,20 +93,6 @@ export function Ferramentas({ onClose }: { onClose: () => void }) {
     return () => window.removeEventListener("gw-open-calc", onOpenCalc);
   }, []);
 
-  const MENU: { key: Tool | "voltar"; label: string }[] = [
-    { key: "voltar", label: "‹ Tela principal" },
-    { key: "universo", label: "Universo" },
-    { key: "unidades", label: "Tabela de Unidades" },
-    { key: "techtree", label: "Árvore Tecnológica" },
-    { key: "calculadora", label: "Calculadora de Combate" },
-    { key: "sabocalc", label: "Calculadora de Sabotagem" },
-    { key: "procura", label: "Procura de Planetas" },
-    { key: "rankings", label: "Rankings (Sistemas)" },
-    { key: "graficos", label: "Gráficos Comparativos" },
-    { key: "espionagem", label: "Visualizar Espionagem" },
-    { key: "glossario", label: "Glossário (siglas)" },
-  ];
-
   // A Ferramentas abre numa aba separada, SEM o contexto de navegação do Dashboard —
   // por isso as coordenadas não ficavam clicáveis aqui. Fornecemos um contexto que
   // volta pra tela principal já na galáxia da coord (via ?goto=), tornando TODA
@@ -76,22 +101,24 @@ export function Ferramentas({ onClose }: { onClose: () => void }) {
 
   return (
     <CoordNavContext.Provider value={navToCoord}>
-    <div className="tools-layout">
+    <div className="tools-layout tools-hub" data-tool={tool}>
       <aside className="tools-side">
         <div className="tools-brand">Ferramentas</div>
         <select className="tool-picker" aria-label="Ferramenta" value={tool}
           onChange={e=>e.target.value==="voltar" ? onClose() : setTool(e.target.value as Tool)}>
-          {MENU.map(m=><option key={m.key} value={m.key}>{m.label}</option>)}
+          <option value="voltar">Voltar ao jogo</option>
+          {groups.map(g=><optgroup key={g.name} label={g.name}>
+            {g.items.map(([k,label])=><option key={k} value={k}>{label}</option>)}
+          </optgroup>)}
         </select>
-        {MENU.map((m) => (
-          <button
-            key={m.key}
-            className={`menu-link ${tool === m.key ? "active" : ""}`}
-            onClick={() => (m.key === "voltar" ? onClose() : setTool(m.key as Tool))}
-          >
-            {m.label}
-          </button>
-        ))}
+        <nav aria-label="Ferramentas">
+          {groups.map(g=><div key={g.name}>
+            <small>{g.name}</small>
+            {g.items.map(([k,label])=><button key={k} className="menu-link" aria-current={tool===k?"page":undefined}
+              onClick={()=>setTool(k)}>{label}</button>)}
+          </div>)}
+          <button className="menu-link" onClick={onClose}>‹ Voltar ao jogo</button>
+        </nav>
       </aside>
       <main className="tools-main">
         {guided && <section className="panel">
@@ -120,15 +147,18 @@ export function Ferramentas({ onClose }: { onClose: () => void }) {
 }
 
 function TabelaUnidades() {
-  const [units, setUnits] = useState<Awaited<ReturnType<typeof api.toolUnits>>["units"]>([]);
-  const [race, setRace] = useState<string>("todas");
-  useEffect(() => { api.toolUnits().then((d) => setUnits(d.units)).catch(() => {}); }, []);
+  const {data,notice}=useToolData(api.toolUnits);
+  const [race,setRace]=useState("todas");
+  const [query,setQuery]=useState("");
+  if (!data) return <div className="panel">{notice}</div>;
+  const units=data.units;
   const races = ["todas", ...Array.from(new Set(units.map((u) => u.race)))];
-  const shown = race === "todas" ? units : units.filter((u) => u.race === race);
+  const shown = units.filter(u=>(race==="todas" || u.race===race) && matches([u.name,u.classe,...u.alvos].join(" "),query));
 
   return (
     <div className="panel">
-      <h2>Tabela de Unidades</h2>
+      <h2>Naves</h2>
+      <div className="tool-bar"><input type="search" aria-label="Filtrar naves" placeholder="Nave, classe ou alvo" value={query} onChange={e=>setQuery(e.target.value)}/><span>{shown.length} de {units.length} modelos</span></div>
       <div style={{ marginBottom: 10, display: "flex", gap: 6, flexWrap: "wrap" }}>
         {races.map((r) => (
           <button key={r} className={`action-tab ${race === r ? "active" : ""}`} style={{ padding: "4px 10px" }} onClick={() => setRace(r)}>
@@ -136,7 +166,7 @@ function TabelaUnidades() {
           </button>
         ))}
       </div>
-      <div style={{ overflowX: "auto" }}>
+      <div className="tool-table">
         <table>
           <thead>
             <tr>
@@ -167,16 +197,19 @@ function TabelaUnidades() {
 }
 
 function RankingGalaxias() {
-  const [ranking, setRanking] = useState<Awaited<ReturnType<typeof api.galaxyRanking>>["ranking"]>([]);
-  useEffect(() => { api.galaxyRanking().then((d) => setRanking(d.ranking)).catch(() => {}); }, []);
+  const {data,notice}=useToolData(api.galaxyRanking);
+  const [query,setQuery]=useState("");
+  if(!data) return <div className="panel">{notice}</div>;
+  const ranking=data.ranking.slice(0,25);
   const max = ranking[0]?.score || 1;
   return (
     <div className="panel">
-      <h2>Top 25 Sistemas</h2>
-      <table>
-        <thead><tr><th className="rank-num">#</th><th>Sistema</th><th>Planetas</th><th>Pontuação</th></tr></thead>
+      <h2>Top 25 sistemas</h2>
+      <div className="tool-bar"><input type="search" aria-label="Filtrar sistemas" placeholder="Sistema ou coordenada" value={query} onChange={e=>setQuery(e.target.value)}/></div>
+      <div className="tool-table"><table>
+        <thead><tr><th className="rank-num">#</th><th>Sistema</th><th>Planetas</th><th>Pontuação</th><th>Até o líder</th></tr></thead>
         <tbody>
-          {ranking.map((g, i) => (
+          {ranking.map((g, i) => matches([g.name,g.coord].join(" "),query) && (
             <tr key={g.galaxy}>
               <td className="rank-num">{i + 1}º</td>
               <td><b>{g.name ?? `Sistema ${g.coord}`}</b> <span className="roid-count">(<CoordLink c={g.coord} />)</span></td>
@@ -187,10 +220,11 @@ function RankingGalaxias() {
                   <div style={{ width: `${Math.round((g.score / max) * 100)}%`, height: "100%", background: "var(--carbonum)", borderRadius: 3 }} />
                 </div>
               </td>
+              <td>{i===0?"—":fmt(ranking[0].score-g.score)}</td>
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
     </div>
   );
 }
@@ -691,8 +725,9 @@ function SimulationReport({result, roids}: {result: SimResult; roids: number}) {
 const SAB_RACES: [string, string][] = [["humanos", "Humanos"], ["daharan", "Daharan"], ["rakshasa", "Rakshasa"], ["mech", "c-Mech"], ["insecta", "Insecta"]];
 
 function SabotagemCalc() {
-  const [sabos, setSabos] = useState<Awaited<ReturnType<typeof api.toolSabotages>>["sabotages"]>([]);
-  const [key, setKey] = useState("");
+  const {data,notice}=useToolData(api.toolSabotages);
+  const [chosen,setKey]=useState("");
+  const [busy,setBusy]=useState(false);
   const [myAE, setMyAE] = useState(0);
   const [tgtRoids, setTgtRoids] = useState(20);
   const [tgtRace, setTgtRace] = useState("humanos");
@@ -700,11 +735,16 @@ function SabotagemCalc() {
   const [res, setRes] = useState<Awaited<ReturnType<typeof api.sabotageSim>> | null>(null);
   const [err, setErr] = useState("");
 
-  useEffect(() => { api.toolSabotages().then((d) => { setSabos(d.sabotages); setKey(d.sabotages[0]?.key ?? ""); }).catch(() => {}); }, []);
+  if(!data) return <div className="panel">{notice}</div>;
+  const sabos=data.sabotages;
+  const key=chosen || sabos[0]?.key;
+  const operation=sabos.find(s=>s.key===key);
   async function run() {
-    setErr(""); setRes(null);
+    if(busy || !key) return;
+    setBusy(true); setErr(""); setRes(null);
     try { setRes(await api.sabotageSim({ key, attackerAE: myAE, targetRoids: tgtRoids, targetRace: tgtRace, targetCE: tgtCE })); }
     catch (e: any) { setErr(e.message ?? "Falha"); }
+    finally { setBusy(false); }
   }
   const pct = (n: number) => `${Math.round(n * 100)}%`;
   const num = (label: string, val: number, set: (n: number) => void) => (
@@ -716,12 +756,9 @@ function SabotagemCalc() {
 
   return (
     <div className="panel">
-      <h2>Calculadora de Sabotagem</h2>
-      <div className="cost" style={{ marginBottom: 12 }}>
-        Disputa <b>AE</b> (sua força de espionagem) × <b>AC</b> (contra-espionagem do alvo), pesada pelos roids do alvo:
-        mais roids = mais AE pra furar e mais AC pra blindar. Nunca 0% nem 100%. Custo só em <b>plutônio</b>, pago mesmo se falhar.
-      </div>
-      <div className="grid3" style={{ marginBottom: 12 }}>
+      <h2>Simular sabotagem</h2>
+      <p>Compare sua espionagem com a contraespionagem do alvo. A simulação não consome recursos.</p>
+      <fieldset className="tool-form" disabled={busy} onChange={()=>{setRes(null);setErr("");}}>
         <label className="roid-count" style={{ display: "block" }}>
           Sabotagem
           <select value={key} onChange={(e) => setKey(e.target.value)} style={{ width: "100%", marginTop: 4, padding: "6px 8px", background: "var(--inset-strong)", color: "var(--text)", border: "1px solid var(--border)", borderRadius: 6 }}>
@@ -737,34 +774,24 @@ function SabotagemCalc() {
         {num("Seu AE (espionagem)", myAE, setMyAE)}
         {num("Roids do alvo (total)", tgtRoids, setTgtRoids)}
         {num("AC do alvo (contra-esp.)", tgtCE, setTgtCE)}
-      </div>
-      <button onClick={run}>🎯 Calcular</button>
-      {err && <div className="error" style={{ marginTop: 8 }}>{err}</div>}
-      {res && (
-        <div style={{ marginTop: 14 }}>
-          <div className="combat-ini">{res.name}</div>
-          <div className="grid3" style={{ marginTop: 8 }}>
-            <div className="res-card"><div className="name">Chance de SUCESSO</div><div className="amount">{pct(res.success)}</div></div>
-            <div className="res-card"><div className="name">Custo (plutônio)</div><div className="amount">{fmt(res.plut)}</div></div>
-            <div className="res-card"><div className="name">Tempo</div><div className="amount">{res.ticks}t</div></div>
-          </div>
-          <div className="cost" style={{ marginTop: 10 }}>
-            Chance = disputa do seu <b>AE</b> contra o <b>AC</b> do alvo (densidade por roid). O plutônio é gasto mesmo numa falha.
-          </div>
-        </div>
-      )}
+      </fieldset>
+      {operation && <p>Missão real · {fmt(operation.plut)} de Plutonium · {operation.ticks} ticks. O custo se aplica mesmo em caso de falha.</p>}
+      <button disabled={busy || !operation} onClick={run}>{busy?"Calculando…":"Calcular chance"}</button>
+      {err && <p role="alert">{err}</p>}
+      {res && <section className="tool-odds" role="status">
+        <b>{res.name} · {pct(res.success)} de sucesso</b>
+        <progress max={1} value={res.success} aria-label="Chance de sucesso"/>
+        <span>Falha · {pct(1-res.success)}</span>
+      </section>}
     </div>
   );
 }
 
 function Universo() {
-  const [data, setData] = useState<Awaited<ReturnType<typeof api.toolPlanets>> | null>(null);
-  const [gal, setGal] = useState<Awaited<ReturnType<typeof api.galaxyRanking>>["ranking"]>([]);
-  useEffect(() => {
-    api.toolPlanets().then(setData).catch(() => {});
-    api.galaxyRanking().then((d) => setGal(d.ranking)).catch(() => {});
-  }, []);
-  if (!data) return <div className="panel"><div className="roid-count">Carregando...</div></div>;
+  const {data,notice}=useToolData(api.toolPlanets);
+  const ranking=useToolData(api.galaxyRanking);
+  const gal=ranking.data?.ranking ?? [];
+  if(!data) return <div className="panel">{notice}</div>;
   const totalScore = data.planets.reduce((s, p) => s + p.score, 0);
   const populated = new Set(data.planets.map((p) => p.coords.split(":").slice(0, 2).join(":"))).size;
   return (
@@ -777,15 +804,16 @@ function Universo() {
       </div>
       <div className="cost">Pontuação total do universo: <b>{fmt(totalScore)}</b></div>
       <h2 style={{ marginTop: 16 }}>Top 10 comandantes</h2>
-      <table>
+      <div className="tool-table"><table>
         <thead><tr><th className="rank-num">#</th><th>Comandante</th><th>Planeta</th><th>Coord.</th><th>Pontuação</th></tr></thead>
         <tbody>
           {data.planets.slice(0, 10).map((p, i) => (
             <tr key={p.coords}><td className="rank-num">{i + 1}º</td><td>{p.commander}</td><td><b>{p.name}</b></td><td><CoordLink c={p.coords} /></td><td>{fmt(p.score)}</td></tr>
           ))}
         </tbody>
-      </table>
-      {gal.length > 0 && <div className="cost" style={{ marginTop: 10 }}>Maior sistema: <b>{gal[0].name ?? `Sistema ${gal[0].coord}`}</b> ({fmt(gal[0].score)} pts)</div>}
+      </table></div>
+      {ranking.notice}
+      {gal.length > 0 && <div className="cost" style={{ marginTop: 10 }}>Líder por pontuação · <b>{gal[0].name ?? `Sistema ${gal[0].coord}`}</b> ({fmt(gal[0].score)} pts)</div>}
     </div>
   );
 }
@@ -796,13 +824,17 @@ export function ArvoreTec() {
   const dialog = useRef<HTMLDialogElement>(null);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [failed, setFailed] = useState<string[]>([]);
-  const [techs, setTechs] = useState<Awaited<ReturnType<typeof api.toolTechtree>>["techs"]>([]);
+  const {data,notice}=useToolData(api.toolTechtree);
+  const [query,setQuery]=useState("");
+  const [category,setCategory]=useState("");
+  const techs=data?.techs ?? [];
   const selected = techs.find(t => t.key === selectedKey);
   const art = selected && buildingArtUrl(selected.key);
   useEffect(() => {
     if (art) dialog.current?.showModal();
   }, [art]);
-  useEffect(() => { api.toolTechtree().then((d) => setTechs(d.techs)).catch(() => {}); }, []);
+  if (!data) return <div className="panel">{notice}</div>;
+  const filtered=techs.filter(t=>(!category || t.category===category) && matches([t.name,t.desc,...t.requires.map(r=>r.name)].join(" "),query));
   const cats = Array.from(new Set(techs.map((t) => t.category)));
   return (
     <div className="panel">
@@ -818,11 +850,18 @@ export function ArvoreTec() {
           {selected.requires.length > 0 && <p>Requer {selected.requires.map(r => r.name + " nv " + r.level).join(", ")}</p>}
         </dialog>
       )}
-      <div className="cost" style={{ marginBottom: 10 }}>🔬 Pesquisa desbloqueia 🛠️ Construção. Pré-requisitos entre parênteses.</div>
-      {cats.map((c) => (
-        <div key={c} style={{ marginBottom: 14 }}>
-          <div className="combat-ini">{TEC_CAT[c] ?? c}</div>
-          {techs.filter((t) => t.category === c).map((t) => (
+      <div className="tool-bar">
+        <input type="search" aria-label="Buscar tecnologia" placeholder="Tecnologia ou requisito" value={query} onChange={e=>setQuery(e.target.value)}/>
+        <select aria-label="Área tecnológica" value={category} onChange={e=>setCategory(e.target.value)}>
+          <option value="">Todas as áreas</option>
+          {cats.map(c=><option key={c} value={c}>{TEC_CAT[c]??c}</option>)}
+        </select>
+        <span>{filtered.length} de {techs.length}</span>
+      </div>
+      {cats.filter(c=>filtered.some(t=>t.category===c)).map(c=>(
+        <details className="tool-branch" key={c+":"+!!query+":"+category} open={!!query || !!category}>
+          <summary>{TEC_CAT[c] ?? c} · {filtered.filter(t=>t.category===c).length}</summary>
+          {filtered.filter(t=>t.category===c).map(t=>(
             <div key={t.key} className="roid-row tech-row">
               <div className="roid-label">
                 {t.kind === "building" && buildingArtUrl(t.key) && !failed.includes(t.key) && (
@@ -843,62 +882,64 @@ export function ArvoreTec() {
               </div>
             </div>
           ))}
-        </div>
+        </details>
       ))}
     </div>
   );
 }
 
 function ProcuraPlanetas() {
-  const [data, setData] = useState<Awaited<ReturnType<typeof api.toolPlanets>> | null>(null);
+  const {data,notice}=useToolData(api.toolPlanets);
+  const [limit,setLimit]=useState(50);
   const [min, setMin] = useState(0);
   const [max, setMax] = useState(0);
   const [q, setQ] = useState("");
-  useEffect(() => { api.toolPlanets().then(setData).catch(() => {}); }, []);
-  if (!data) return <div className="panel"><div className="roid-count">Carregando...</div></div>;
+  if(!data) return <div className="panel">{notice}</div>;
   const shown = data.planets.filter((p) =>
     (min <= 0 || p.score >= min) && (max <= 0 || p.score <= max) &&
-    (!q || p.name.toLowerCase().includes(q.toLowerCase()) || p.commander.toLowerCase().includes(q.toLowerCase()))
+    matches([p.name,p.commander,p.coords].join(" "),q)
   );
   return (
     <div className="panel">
-      <h2>Procura de Planetas</h2>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 12 }}>
-        <input placeholder="nome/comandante..." value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 180, margin: 0, padding: "6px 10px" }} />
-        <span className="roid-count">pontuação de</span>
-        <input type="number" value={min} onChange={(e) => setMin(Number(e.target.value))} style={{ width: 110, margin: 0, padding: "6px 8px" }} />
-        <span className="roid-count">até</span>
-        <input type="number" value={max} onChange={(e) => setMax(Number(e.target.value))} style={{ width: 110, margin: 0, padding: "6px 8px" }} />
-        <span className="roid-count">(0 = sem limite)</span>
+      <h2>Buscar planetas</h2>
+      <div className="tool-bar" onChange={()=>setLimit(50)}>
+        <input type="search" aria-label="Buscar planeta" placeholder="Planeta, comandante ou coordenada" value={q} onChange={e=>setQ(e.target.value)}/>
+        <label>Pontos de <input type="number" min={0} placeholder="0" value={min||""} onChange={e=>setMin(Number(e.target.value))}/></label>
+        <label>Até <input type="number" min={0} placeholder="Sem limite" value={max||""} onChange={e=>setMax(Number(e.target.value))}/></label>
+        <span>{Math.min(shown.length,limit)} de {shown.length} planetas</span>
       </div>
-      <div className="cost" style={{ marginBottom: 6 }}>{shown.length} planeta(s)</div>
-      <table>
+      <div className="tool-table"><table>
         <thead><tr><th>Planeta</th><th>Comandante</th><th>Coord.</th><th>Roids</th><th>Pontuação</th></tr></thead>
         <tbody>
-          {shown.slice(0, 100).map((p) => (
+          {shown.slice(0,limit).map((p) => (
             <tr key={p.coords}><td><b>{p.name}</b>{p.protected && " 🛡️"}</td><td>{p.commander}</td><td><CoordLink c={p.coords} /></td><td>{fmt(p.roids)}</td><td>{fmt(p.score)}</td></tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
+      {shown.length>limit && <button onClick={()=>setLimit(limit+50)}>Mostrar mais planetas</button>}
     </div>
   );
 }
 
 function Graficos() {
-  const [data, setData] = useState<Awaited<ReturnType<typeof api.toolPlanets>> | null>(null);
-  useEffect(() => { api.toolPlanets().then(setData).catch(() => {}); }, []);
-  if (!data) return <div className="panel"><div className="roid-count">Carregando...</div></div>;
-  const top = data.planets.slice(0, 12);
-  const maxv = top[0]?.score || 1;
+  const {data,notice}=useToolData(api.toolPlanets);
+  const [metric,setMetric]=useState<"score"|"roids">("score");
+  if(!data) return <div className="panel">{notice}</div>;
+  const top = [...data.planets].sort((a,b)=>b[metric]-a[metric]).slice(0,12);
+  const maxv = top[0]?.[metric] || 1;
   return (
     <div className="panel">
-      <h2>Gráficos Comparativos — Top comandantes</h2>
-      <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 10 }}>
+      <h2>Top 12 comandantes</h2>
+      <div className="tool-bar">
+        <button aria-pressed={metric==="score"} onClick={()=>setMetric("score")}>Pontuação</button>
+        <button aria-pressed={metric==="roids"} onClick={()=>setMetric("roids")}>Roids</button>
+      </div>
+      <div style={{display:"grid",gap:12}}>
         {top.map((p) => (
           <div key={p.coords}>
-            <div className="roid-count" style={{ display: "flex", justifyContent: "space-between" }}><span>{p.commander} <span style={{ opacity: 0.6 }}>(<CoordLink c={p.coords} />)</span></span><b>{fmt(p.score)}</b></div>
+            <div className="roid-count" style={{ display: "flex", justifyContent: "space-between" }}><span>{p.commander} <span style={{ opacity: 0.6 }}>(<CoordLink c={p.coords} />)</span></span><b>{fmt(p[metric])}</b></div>
             <div style={{ height: 14, background: "rgba(255,255,255,0.06)", borderRadius: 4 }}>
-              <div style={{ width: `${Math.max(2, Math.round((p.score / maxv) * 100))}%`, height: "100%", background: "linear-gradient(90deg, var(--accent-dim), var(--accent))", borderRadius: 4 }} />
+              <div style={{ width: `${Math.round((p[metric] / maxv) * 100)}%`, height: "100%", background: "linear-gradient(90deg, var(--accent-dim), var(--accent))", borderRadius: 4 }} />
             </div>
           </div>
         ))}
@@ -908,13 +949,18 @@ function Graficos() {
 }
 
 function Espionagem() {
-  const [reports, setReports] = useState<Awaited<ReturnType<typeof api.spyReports>>["reports"]>([]);
+  const {data,notice}=useToolData(api.spyReports);
+  const [query,setQuery]=useState("");
+  const [agent,setAgent]=useState("");
+  const [busy,setBusy]=useState(false);
+  const reports=data?.reports ?? [];
+  const visible=reports.filter(r=>(!agent||agent===r.agent)&&matches([r.hash,r.targetName,r.targetCoords,r.tick].join(" "),query));
   const [open, setOpen] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [looked, setLooked] = useState<Awaited<ReturnType<typeof api.spyLookup>>[]>([]);
   const [err, setErr] = useState("");
   const [shareMsg, setShareMsg] = useState<Record<string, string>>({}); // feedback de "compartilhar" por relatório (id → msg)
-  useEffect(() => { api.spyReports().then((d) => setReports(d.reports)).catch(() => {}); }, []);
+
 
   async function shareWithAlliance(id: string, hash: string) {
     setShareMsg((m) => ({ ...m, [id]: "…" }));
@@ -927,25 +973,25 @@ function Espionagem() {
     setErr(""); setLooked([]);
     // Vários códigos de uma vez, separados por ";" (igual ao toolkit original).
     const codes = code.split(";").map((c) => c.trim()).filter(Boolean);
-    if (codes.length === 0) return;
+    if (!codes.length || busy) return;
+    setBusy(true);
     const out: Awaited<ReturnType<typeof api.spyLookup>>[] = [];
     const bad: string[] = [];
     for (const c of codes) {
       try { out.push(await api.spyLookup(c)); } catch { bad.push(c); }
     }
-    setLooked(out);
+    setLooked(out); setBusy(false);
     if (bad.length) setErr(`Não encontrado: ${bad.join(", ")}`);
   }
 
   return (
     <>
       <div className="panel">
-        <h2>Visualizar Espionagem</h2>
-        <div className="cost" style={{ marginBottom: 10 }}>Cole um <b>código</b> de espionagem (ou vários, separados por <b>;</b>) para ver os relatórios.</div>
-        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-          <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="código(s): A1B2C3D4; E5F6G7H8" style={{ width: 280, margin: 0, padding: "6px 10px", letterSpacing: 1 }} />
-          <button disabled={!code.trim()} onClick={lookup}>abrir</button>
-        </div>
+        <h2>Espionagem</h2>
+        <form className="tool-bar" onSubmit={e=>{e.preventDefault();lookup();}}>
+          <input disabled={busy} aria-label="Códigos de espionagem" value={code} onChange={e=>setCode(e.target.value)} placeholder="Códigos separados por ponto e vírgula"/>
+          <button disabled={busy || !code.trim()}>{busy?"Abrindo…":"Abrir relatórios"}</button>
+        </form>
         {err && <div className="error" style={{ marginTop: 8 }}>{err}</div>}
         {looked.map((lk, i) => (
           <div key={i} style={{ marginTop: 12 }}>
@@ -957,13 +1003,21 @@ function Espionagem() {
 
       <div className="panel">
         <h2>Minhas espionagens</h2>
-        {reports.length === 0 ? (
+        <div className="tool-bar">
+          <input type="search" aria-label="Buscar espionagens" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Alvo, coordenada, tick ou código"/>
+          <select aria-label="Agente" value={agent} onChange={e=>setAgent(e.target.value)}>
+            <option value="">Todos os agentes</option>
+            {Object.entries(AGENT).map(([k,v])=><option key={k} value={k}>{v}</option>)}
+          </select>
+          {data && <span>{visible.length} de {reports.length} relatórios</span>}
+        </div>
+        {!data ? notice : !reports.length ? (
           <div className="roid-count">Nenhuma ainda. Use os agentes P/M/T/D na aba Galáxia — cada missão gera um código.</div>
         ) : (
-          <table>
+          <div className="tool-table"><table>
             <thead><tr><th>Tick</th><th>Alvo</th><th>Coord.</th><th>Agente</th><th>Código</th><th></th></tr></thead>
             <tbody>
-              {reports.map((r) => (
+              {visible.map((r) => (
                 <Fragment key={r.id}>
                   <tr>
                     <td className="rank-num">#{r.tick}</td><td><b>{r.targetName}</b></td><td><CoordLink c={r.targetCoords} /></td><td>{AGENT[r.agent] ?? r.agent}</td>
@@ -981,7 +1035,7 @@ function Espionagem() {
                 </Fragment>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
       </div>
     </>
@@ -990,6 +1044,7 @@ function Espionagem() {
 
 // Glossário das siglas/jargões do jogo (consulta rápida pro novato).
 function Glossario() {
+  const [query,setQuery]=useState("");
   const GROUPS: { title: string; keys: string[] }[] = [
     { title: "Inteligência & Sabotagem", keys: ["AE", "CE", "AC", "AM", "AD"] },
     { title: "Combate & Frotas", keys: ["TEC", "PEM", "CMA", "roider"] },
@@ -997,11 +1052,11 @@ function Glossario() {
   ];
   return (
     <div className="panel">
-      <h2>Glossário — siglas do jogo</h2>
-      <div className="cost" style={{ marginBottom: 12 }}>
-        As abreviações que mais confundem no começo. Elas também aparecem <b>sublinhadas</b> pelo jogo — passe o mouse pra ver a explicação.
+      <h2>Glossário</h2>
+      <div className="tool-bar">
+        <input type="search" aria-label="Buscar no glossário" placeholder="Sigla ou significado" value={query} onChange={e=>setQuery(e.target.value)}/>
       </div>
-      {GROUPS.map((g) => (
+      {GROUPS.map(g=>({...g,keys:g.keys.filter(k=>matches([g.title,k,GLOSSARIO[k]].join(" "),query))})).filter(g=>g.keys.length).map((g) => (
         <div key={g.title} style={{ marginBottom: 14 }}>
           <div className="combat-ini" style={{ fontSize: 14, marginBottom: 6 }}>{g.title}</div>
           <table>
