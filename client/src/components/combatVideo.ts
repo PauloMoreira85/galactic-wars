@@ -15,38 +15,10 @@ function raceKey(raw?: string): string | null {
   return null;
 }
 
-type Row = { lost: number; pem: number; assim: number };
-
-/**
- * Decide o vídeo do combate do ponto de vista do jogador.
- * @param iAmAtk  se o jogador é o atacante
- * @param atkRace raça do atacante (string do servidor)
- * @param defRace raça do defensor
- * @param myLost  total de naves que EU perdi
- * @param oppLost total de naves que o inimigo perdeu
- * Retorna o caminho do vídeo ou null (sem vídeo disponível).
- */
-export function pickCombatVideo(
-  iAmAtk: boolean,
-  atkRace?: string,
-  defRace?: string,
-  myLost = 0,
-  oppLost = 0,
-): string | null {
-  const atk = raceKey(atkRace);
-  const def = raceKey(defRace);
-  if (!atk || !def) return null;
-
-  // Venci se o inimigo perdeu mais naves que eu (empate técnico = não vitória clara).
-  const iWon = oppLost > myLost;
-  const myRace = iAmAtk ? atk : def;
-  const oppRace = iAmAtk ? def : atk;
-
-  // Por ora só temos os vídeos de VITÓRIA (win-*). Os de derrota (lose-*) virão
-  // depois; enquanto não existem, só mostramos vídeo pra quem venceu.
-  if (iWon) {
-    // Eu venci: minha raça executando a ação contra a raça inimiga.
-    return `/art/videos/win-${myRace}-vs-${oppRace}.mp4`;
-  }
-  return null;
+// Chamado apenas para vitórias confirmadas pelo resumo do tick.
+export function pickCombatVideo(iAmAtk:boolean, atkRace?:string, defRace?:string):string|null {
+  const atk=raceKey(atkRace);
+  const def=raceKey(defRace);
+  if(!atk || !def) return null;
+  return `/art/videos/win-${iAmAtk ? atk : def}-vs-${iAmAtk ? def : atk}.mp4`;
 }

@@ -9,7 +9,7 @@ import { CombatChart } from "../components/CombatChart";
 import { CombatStats } from "../components/CombatStats";
 import { pickCombatVideo } from "../components/combatVideo";
 
-import { BattleSummary } from "./BattleSummary";
+import { BattleSummary, battleResult } from "./BattleSummary";
 
 const roles={all:"Todos",attacker:"Ataque",defender:"Defesa","defense-sent":"Defendi","defense-received":"Recebi defesa"};
 type RecordRole = Exclude<keyof typeof roles,"all">;
@@ -127,19 +127,14 @@ export function Combats() {
     const youDef = youIsDefender ? { background: "rgba(37,211,255,0.06)" } : undefined;
     const youAtk = !youIsDefender ? { background: "rgba(37,211,255,0.06)" } : undefined;
 
-    // Vídeo cinematográfico do combate (mostra a raça vencedora em ação).
-    // No ally-defense você é DEFENSOR (iAmAtk vem true no registro, mas é falso aqui).
-    const iAmAtkReal = d.allyDefense ? false : iAmAtk;
-    const atkLostTot = d.attacker.reduce((s, r) => s + r.lost, 0);
-    const defLostTot = d.defender.reduce((s, r) => s + r.lost, 0);
-    const myLostTot = iAmAtkReal ? atkLostTot : defLostTot;
-    const oppLostTot = iAmAtkReal ? defLostTot : atkLostTot;
-    const videoSrc = pickCombatVideo(iAmAtkReal, d.attackerRace, d.defenderRace, myLostTot, oppLostTot);
+    const result=battleResult(detail);
+    const iAmAtkReal=result.attacking;
+    const videoSrc = result.tone==="win" ? pickCombatVideo(iAmAtkReal,d.attackerRace,d.defenderRace) : null;
 
     return (
       <>
         <button className="battle-back" onClick={back}>‹ Voltar aos combates</button>
-        <BattleSummary report={detail}/>
+        <BattleSummary report={detail} result={result}/>
         {videoSrc && (
           <details className="battle-expand">
             <summary>Vídeo ilustrativo</summary>
@@ -203,19 +198,6 @@ export function Combats() {
                   const isYou = d.allyDefense ? x.name === detail.defenderName : x.you;
                   return <div key={i}><b style={{ color: isYou ? "var(--accent)" : "var(--carbonum)" }}>{x.name}</b>{x.coords ? <span className="roid-count"> (<CoordLink c={x.coords} />)</span> : null} <span className="roid-count">{isYou ? "(você) " : "· aliado "}{fmt(x.ships)} naves</span></div>;
                 })}
-              </div>
-            </div>
-          )}
-          {/* Pontos perdidos por lado (pontuação das naves destruídas neste combate). */}
-          {(d.aScoreLost != null || d.dScoreLost != null) && (
-            <div style={{ display: "flex", gap: 24, flexWrap: "wrap", marginTop: 10, borderTop: "1px solid var(--border)", paddingTop: 10 }}>
-              <div>
-                <div className="roid-count">💥 Pontos perdidos — ataque</div>
-                <div style={{ color: (d.aScoreLost ?? 0) > 0 ? "var(--danger)" : "var(--text)", fontWeight: 700 }}>{fmt(Math.round(d.aScoreLost ?? 0))}</div>
-              </div>
-              <div>
-                <div className="roid-count">💥 Pontos perdidos — defesa</div>
-                <div style={{ color: (d.dScoreLost ?? 0) > 0 ? "var(--danger)" : "var(--text)", fontWeight: 700 }}>{fmt(Math.round(d.dScoreLost ?? 0))}</div>
               </div>
             </div>
           )}
