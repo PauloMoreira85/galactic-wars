@@ -221,7 +221,9 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
   onDismissWelcome: () => void;
 }) {
   const [view, setView] = useState<PlanetView | null>(null);
-  const [ranking, setRanking] = useState<Awaited<ReturnType<typeof api.ranking>>["ranking"]>([]);
+  const [standings, setStandings] = useState<Awaited<ReturnType<typeof api.ranking>>>();
+  const [rankFailed, setRankFailed] = useState(false);
+  const ranking = standings?.ranking ?? [];
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState(""); // falha ao carregar o /me (fora loading eterno)
   const [busy, setBusy] = useState<Resource | null>(null);
@@ -382,7 +384,8 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
       setView(v);
       setLoadError("");
       setNewsUnread(v.newsUnread ?? 0);
-      try { setRanking((await api.ranking()).ranking); } catch {}
+      try { setStandings(await api.ranking()); setRankFailed(false); }
+      catch { setRankFailed(true); }
       try {
         const t = await api.traffic();
         setRadar(t);
@@ -1037,7 +1040,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                           {r.coords}
                         </button>
                       </td>
-                      <td>{r.you ? <span className="roid-count">–</span> : <Relacoes sameGalaxy={r.sameGalaxy} ally={r.ally} iAttack={r.iAttack} attacksMe={r.attacksMe} attacksMyGalaxy={r.attacksMyGalaxy} attacksAlly={r.attacksAlly} />}</td>
+                      <td>{r.you ? <span className="roid-count">–</span> : <Relacoes sameGalaxy={r.sameGalaxy} ally={r.ally} iAttack={r.iAttack} attacksMe={r.attacksMe} attacksMyGalaxy={r.attacksMyGalaxy} />}</td>
                       <td><b>{(r.score ?? 0).toLocaleString("pt-BR")}</b></td>
                       <td>{r.roids}</td>
                     </tr>
@@ -1397,7 +1400,8 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
         {section === "noticias" && <Noticias guide={activeGuide} />}
 
         {section === "aliancas" && <Aliancas guide={activeGuide} />}
-        {section === "ranking" && <Ranking />}
+        {section === "ranking" && <Ranking data={standings} failed={rankFailed}
+          historyKey={`gw-ranking-${planet.id}-${view.game.roundStartAt}`}/>}
 
         {section === "associados" && <Associados onChanged={refresh} />}
         {section === "museu" && <Museu />}

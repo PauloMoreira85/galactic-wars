@@ -1496,14 +1496,12 @@ gameRouter.get("/ranking", async (req: AuthedRequest, res) => {
   // Aliados (outros membros da minha aliança) — pra marcar a relação 🟢 no ranking.
   const allyIds = myPlanetId ? new Set(await allianceMateIds(myPlanetId)) : new Set<string>();
 
-  // Estados de COMBATE do ponto de vista do VIEWER (só o que envolve ele/galáxia/aliados).
-  // Não vaza nada: cada jogador só vê os combates que já aparecem no Tráfego dele.
+  // Alertas coletivos da aliança ficam apenas em allianceFleetsView.
   // Ataques ativos (frota mission=attack, ainda a caminho ou engajada).
   const atkFleets = myP ? await prisma.fleet.findMany({
     where: { mission: "attack", status: { in: ["outbound", "engaged"] } },
     select: { ownerPlanetId: true, targetGalaxy: true, targetSystem: true, targetSlot: true },
   }) : [];
-  const planetById = new Map(planets.map((p) => [p.id, p]));
   const coordStr = (g: number, s: number, sl: number) => `${g}:${s}:${sl}`;
   // Pra cada planeta ATACANTE, as coords que ele está atacando.
   const attacksByOwner = new Map<string, Set<string>>();
@@ -1514,9 +1512,6 @@ gameRouter.get("/ranking", async (req: AuthedRequest, res) => {
     set.add(coordStr(f.targetGalaxy, f.targetSystem, f.targetSlot));
   }
   const myCoord = myP ? coordStr(myP.galaxy, myP.system, myP.slot) : "";
-  // coords dos meus aliados (pra marcar "ataca um aliado").
-  const allyCoords = new Set<string>();
-  for (const id of allyIds) { const ap = planetById.get(id); if (ap) allyCoords.add(coordStr(ap.galaxy, ap.system, ap.slot)); }
   // coords da MINHA galáxia (setor:paralelo), menos eu, pra "ataca alguém da minha galáxia".
   const myGalaxyCoords = new Set<string>();
   if (myP) for (const p of planets) if (p.galaxy === myP.galaxy && p.system === myP.system && p.id !== myP.id) myGalaxyCoords.add(coordStr(p.galaxy, p.system, p.slot));
@@ -1539,7 +1534,6 @@ gameRouter.get("/ranking", async (req: AuthedRequest, res) => {
       const iAttack = !you && !!myP && (attacksByOwner.get(myP.id)?.has(pCoord) ?? false); // EU ataco p
       const attacksMe = !you && pAttacks.has(myCoord);                                      // p me ataca
       const attacksMyGalaxy = !you && [...pAttacks].some((c) => myGalaxyCoords.has(c));      // p ataca minha galáxia
-      const attacksAlly = !you && [...pAttacks].some((c) => allyCoords.has(c));              // p ataca um aliado meu
       return {
         username: p.user.username,
         planet: p.name, coords: pCoord,
@@ -1547,11 +1541,11 @@ gameRouter.get("/ranking", async (req: AuthedRequest, res) => {
         you, // marca a própria linha
         inRange, // dá pra atacar a partir do meu planeta?
         sameGalaxy, ally, // relações estáticas (🔵 mesma galáxia, 🟢 aliado)
-        iAttack, attacksMe, attacksMyGalaxy, attacksAlly, // estados de combate (só pro viewer)
+        iAttack, attacksMe, attacksMyGalaxy, // estados de combate (só pro viewer)
       };
     })
     .sort((a, b) => b.score - a.score); // todos os planetas, por PONTUAÇÃO
-  res.json({ ranking: ranked });
+  res.json({ ranking: ranked, tick: nowTick });
 });
 
 // Distribuição de raças no universo (só contagem agregada — NUNCA liga raça a planeta/jogador).

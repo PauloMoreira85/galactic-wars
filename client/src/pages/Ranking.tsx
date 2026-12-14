@@ -8,19 +8,18 @@ type Tab = "planetas" | "galaxias" | "setores" | "aliancas";
 
 // Símbolos de relação (cumulativos). Estáticos: 🔵 mesmo sistema, 🟢 aliado.
 // Combate (só o VIEWER vê, não vaza — mesma info do Tráfego dele):
-// ⚔️ eu ataco · 🔴 me ataca · 🟠 ataca minha galáxia · ⚠️ ataca um aliado.
+// ⚔️ eu ataco · 🔴 me ataca · 🟠 ataca minha galáxia.
 export type RelacoesProps = {
   sameGalaxy?: boolean; ally?: boolean;
-  iAttack?: boolean; attacksMe?: boolean; attacksMyGalaxy?: boolean; attacksAlly?: boolean;
+  iAttack?: boolean; attacksMe?: boolean; attacksMyGalaxy?: boolean;
 };
-export function Relacoes({ sameGalaxy, ally, iAttack, attacksMe, attacksMyGalaxy, attacksAlly }: RelacoesProps) {
+export function Relacoes({ sameGalaxy, ally, iAttack, attacksMe, attacksMyGalaxy }: RelacoesProps) {
   const sym: { e: string; t: string }[] = [];
   if (sameGalaxy) sym.push({ e: "🔵", t: "Mesmo sistema" });
   if (ally) sym.push({ e: "🟢", t: "Aliado" });
   if (iAttack) sym.push({ e: "⚔️", t: "Você está atacando este planeta" });
   if (attacksMe) sym.push({ e: "🔴", t: "Este planeta está atacando VOCÊ" });
   if (attacksMyGalaxy) sym.push({ e: "🟠", t: "Está atacando um planeta do seu sistema" });
-  if (attacksAlly) sym.push({ e: "⚠️", t: "Está atacando um aliado seu" });
   if (sym.length === 0) return <span className="roid-count">–</span>;
   return (
     <span style={{ display: "inline-flex", gap: 3, flexWrap: "wrap" }}>
@@ -59,7 +58,13 @@ function RaceDistribution() {
   );
 }
 
-export function Ranking() {
+type RankProps = {
+  data?: Awaited<ReturnType<typeof api.ranking>>;
+  failed:boolean;
+  historyKey:string;
+};
+
+export function Ranking(props:RankProps) {
   const [tab, setTab] = useState<Tab>("planetas");
   return (
     <div className="rank-board">
@@ -69,7 +74,7 @@ export function Ranking() {
             {["Planetas","Sistemas","Setores","Alianças"][i]}
           </button>)}
       </div>
-      {tab === "planetas" && <RankPlanetas />}
+      {tab === "planetas" && <RankPlanetas {...props}/>}
       {tab === "galaxias" && <RankGalaxias />}
       {tab === "setores" && <RankSetores />}
       {tab === "aliancas" && <RankAliancas />}
@@ -83,23 +88,33 @@ type Criterio = "score" | "roids";
 const normalize=(value:string)=>value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 const signed=(value:number)=>(value>0?"+":"")+fmt(value);
 
-function RankPlanetas() {
-  const [rows, setRows] = useState<Awaited<ReturnType<typeof api.ranking>>["ranking"]>([]);
+type Sample = {tick:number; rank:number; score:number};
+function usePreviousRank(key:string, tick:number|undefined, rank:number, score:number|undefined) {
+  const [previous,setPrevious] = useState<Sample>();
+  useEffect(()=>{
+    if (tick===undefined || !rank || score===undefined) return;
+    try {
+      const saved = JSON.parse(localStorage.getItem(key) || "[]");
+      const prior = Array.isArray(saved) && saved.find(s=>s && Number.isInteger(s.tick) &&
+        s.tick<tick && Number.isInteger(s.rank) && s.rank>0 && Number.isFinite(s.score));
+      setPrevious(prior || undefined);
+      const current = {tick,rank,score};
+      localStorage.setItem(key,JSON.stringify(prior ? [current,prior] : [current]));
+    } catch { setPrevious(undefined); }
+  },[key,tick,rank,score]);
+  return previous;
+}
+
+function RankPlanetas({data,failed,historyKey}:RankProps) {
+  const rows = data?.ranking ?? [];
   const [ordenar, setOrdenar] = useState<Criterio>("score");   // Ordenar por
-  const [empate, setEmpate] = useState<Criterio>("roids");     // Em caso de empate decidir por
+  const [empate, setEmpate] = useState<Criterio>("score");     // Empate mantém a ordem geral por padrão
   const [setor, setSetor] = useState<string>("todos");         // Do setor (1º número da coord)
   const [paralelo, setParalelo] = useState<string>("todos");   // Do paralelo (2º número da coord)
   const [query,setQuery]=useState("");
   const [selected,select]=useState("");
-  const [status,setStatus]=useState<"loading"|"ready"|"error">("loading");
   const myRowRef=useRef<HTMLTableRowElement>(null);
   const comparison=useRef<HTMLDivElement>(null);
-  async function load(){
-    setStatus("loading");
-    try { setRows((await api.ranking()).ranking); setStatus("ready"); }
-    catch { setStatus("error"); }
-  }
-  useEffect(()=>{void load();},[]);
 
   const coordParts = (c: string) => { const [s, p] = c.split(":"); return { setor: s ?? "", paralelo: p ?? "" }; };
   // Rank GERAL = posição por pontuação no universo inteiro (ordem que o servidor manda).
@@ -122,6 +137,8 @@ function RankPlanetas() {
 
   const myPos = rows.findIndex((r) => r.you);
   const me=rows[myPos];
+  const previous=usePreviousRank(historyKey,data?.tick,myPos+1,me?.score);
+  const change=previous ? previous.rank-(myPos+1) : 0;
   const other=rows.find(r=>r.coords===selected);
   const terms=normalize(query).split(/\s+/).filter(Boolean);
   const visible=filtered.map((row,index)=>({row,index})).filter(({row})=>{
@@ -137,15 +154,35 @@ function RankPlanetas() {
     select(coords===selected?"":coords);
     if(coords!==selected) requestAnimationFrame(()=>comparison.current?.scrollIntoView({block:"nearest"}));
   }
-  if(status==="loading") return <p role="status">Carregando classificação…</p>;
-  if(status==="error") return <p role="alert">Falha ao carregar o ranking. <button onClick={load}>Tentar novamente</button></p>;
+  if(!data && !failed) return <p role="status">Carregando classificação…</p>;
   return (
     <>
+      {failed && <p role="alert">Falha ao atualizar o ranking. Nova tentativa automática em instantes.</p>}
       {me && <div className="rank-summary">
-        <div><small>Sua posição geral</small><strong>#{myPos+1} · {me.planet}</strong></div>
+        <div><small>Classificação geral · {fmt(rows.length)} planetas</small><strong>#{myPos+1} · {me.planet}</strong></div>
         <div><small>Pontuação</small><strong>{fmt(me.score)}</strong></div>
         <div><small>Asteroides</small><strong>{fmt(me.roids)}</strong></div>
         <button onClick={scrollToMe}>Minha posição</button>
+        <div className="rank-trend">
+          <span>Tick #{data?.tick}</span>
+          {previous ? <>
+            <span>Desde o tick #{previous.tick}</span>
+            <b data-direction={Math.sign(change)}>{change ? (change>0?"↑ ":"↓ ")+Math.abs(change)+(Math.abs(change)===1?" posição":" posições") : "Mesma posição"}</b>
+            <b>{signed(me.score-previous.score)} pts</b>
+          </> : <span>Volte em outro tick para comparar sua evolução neste navegador.</span>}
+        </div>
+      </div>}
+      {me && rows.length>1 && <div className="rank-neighbors" role="group" aria-label="Vizinhos na classificação geral">
+        {[myPos-1,myPos+1].map(i=>{
+          const rival=rows[i];
+          if (!rival) return null;
+          const gap=Math.abs(rival.score-me.score);
+          return <button key={rival.coords} aria-pressed={selected===rival.coords} onClick={()=>compare(rival.coords)}>
+            <strong>#{i+1} · {rival.planet}</strong>
+            <span>{gap ? fmt(gap)+(gap===1?" ponto":" pontos")+(i<myPos?" à frente":" atrás") : "Empate em pontos"}</span>
+            <span>Comparar</span>
+          </button>;
+        })}
       </div>}
       <div className="rank-tools">
         <input type="search" placeholder="Planeta, comandante ou coordenada" aria-label="Buscar planeta" value={query} onChange={e=>setQuery(e.target.value)}/>
@@ -188,7 +225,6 @@ function RankPlanetas() {
         <span>⚔️ você ataca</span>
         <span>🔴 te ataca</span>
         <span>🟠 ataca seu sistema</span>
-        <span>⚠️ ataca aliado</span>
         <span style={{ opacity: 0.6 }}>–  nenhuma</span>
         <span style={{ marginLeft: 8 }}><b>Alvo:</b></span>
         <span>🎯 no seu alcance</span>
@@ -224,7 +260,7 @@ function RankPlanetas() {
                 <td>{fmt(r.score)}</td>
                 <td className="roid-count">{fmt(r.roids)}</td>
                 <td className="rank-num roid-count">{geral}º</td>
-                <td>{r.you ? <span className="roid-count">–</span> : <Relacoes sameGalaxy={r.sameGalaxy} ally={r.ally} iAttack={r.iAttack} attacksMe={r.attacksMe} attacksMyGalaxy={r.attacksMyGalaxy} attacksAlly={r.attacksAlly} />}</td>
+                <td>{r.you ? <span className="roid-count">–</span> : <Relacoes sameGalaxy={r.sameGalaxy} ally={r.ally} iAttack={r.iAttack} attacksMe={r.attacksMe} attacksMyGalaxy={r.attacksMyGalaxy} />}</td>
                 <td>
                   {r.you ? <span className="roid-count">—</span>
                     : r.inRange
