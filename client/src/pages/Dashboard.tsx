@@ -1423,7 +1423,9 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
         {section === "combates" && <Combats />}
 
         {section === "votacao" && <Votacao guide={activeGuide} />}
-        {section === "cargoCG" && <CargoCG />}
+        {section === "cargoCG" && <CargoCG
+          onOpen={key => go({key, label:TITLES[key]})}
+          onMessage={coords => { setPmTo(coords); go({key:"mensagens", label:TITLES.mensagens}); }} />}
         {section === "cargoME" && <CargoME />}
         {section === "cargoMG" && <CargoMG />}
         {section === "cargoMD" && <CargoMD />}

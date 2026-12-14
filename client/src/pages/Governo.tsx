@@ -205,7 +205,15 @@ const ministries = [
   { key: "md", id: "mdId", name: "Diplomacia" },
 ] as const;
 
-export function CargoCG() {
+const commandLinks = [
+  ["cargoMG", "Radar de guerra"], ["economia", "Economia"],
+  ["votacao", "Votação"], ["chatGalaxia", "Chat do sistema"],
+] as const;
+
+export function CargoCG({onOpen, onMessage}: {
+  onOpen: (key: typeof commandLinks[number][0]) => void;
+  onMessage: (coords: string) => void;
+}) {
   const { gov, error, okMsg, act, setError, setOkMsg, reload } = useGov();
   const [role, setRole] = useState<typeof ministries[number]["key"] | null>(null);
   const [candidate, setCandidate] = useState("");
@@ -263,17 +271,26 @@ export function CargoCG() {
 
   const currentName = gov.galaxyName ?? "";
   const newName = (name ?? currentName).trim();
-  const occupied = ministries.filter(m => gov[m.id]).length;
+  const vacancies = ministries.filter(m => !gov[m.id]);
+  const leader = gov.members.find(p => p.id === gov.cgId);
   const selected = gov.members.find(m => m.id === candidate && m.id !== gov.cgId);
   const previous = ministries.find(m => gov[m.id] === candidate);
   return <div className="cg-office">
     <header>
       {gov.flag && <img src={gov.flag} alt="Bandeira atual" />}
-      <div><small>Sistema {gov.galaxyCoord}</small><strong>{currentName || "Sem nome"}</strong></div>
-      <span>{gov.members.length} {gov.members.length === 1 ? "planeta" : "planetas"}</span>
+      <div className="cg-identity">
+        <small>Sistema {gov.galaxyCoord ?? gov.galaxy} · {gov.members.length} {gov.members.length === 1 ? "planeta" : "planetas"}</small>
+        <strong>{currentName || "Sem nome"}</strong>
+        <span data-office="cg">CG · {leader?.commander ?? gov.cg}</span>
+      </div>
+      <nav aria-label="Atalhos do comando">
+        {commandLinks.map(([key,label]) => <button key={key} onClick={()=>onOpen(key)}>{label}</button>)}
+      </nav>
     </header>
     <section>
-      <div className="cg-heading"><strong>Ministros</strong><span>{occupied} de 3 cargos ocupados</span></div>
+      <div className="cg-heading"><strong>Ministros</strong>
+        <span>{vacancies.length ? (vacancies.length === 1 ? "Pasta vaga" : "Pastas vagas") + " · " + vacancies.map(m=>m.name).join(", ") : "Equipe completa"}</span>
+      </div>
       {ministries.map(m => {
         const holder = gov.members.find(p => p.id === gov[m.id]);
         const options = gov.members.filter(p => p.id !== gov.cgId && p.id !== gov[m.id]);
@@ -284,8 +301,12 @@ export function CargoCG() {
             <div>{holder ? <PlanetTag planet={holder.name} commander={holder.commander} bold/> :
               gov[m.key] || <span className="cg-vacant">Cargo vago</span>}</div>
             <span>{holder && <CoordLink c={holder.coords}/>}</span>
-            <button disabled={busy} aria-expanded={open} aria-controls={"cg-" + m.key}
-              onClick={() => edit(open ? null : m.key)}>{open ? "Cancelar" : gov[m.id] ? "Substituir" : "Nomear"}</button>
+            <div className="cg-actions">
+              {holder && <button aria-label={"Mensagem para " + holder.commander} onClick={()=>onMessage(holder.coords)}>Mensagem</button>}
+              <button disabled={busy} aria-expanded={open} aria-controls={"cg-" + m.key}
+                className={!gov[m.id] && !open ? "cg-save" : undefined}
+                onClick={() => edit(open ? null : m.key)}>{open ? "Cancelar" : gov[m.id] ? "Substituir" : "Nomear"}</button>
+            </div>
           </div>
           {open && <div className="cg-edit" id={"cg-" + m.key}>
             {options.length ? <>
@@ -297,6 +318,11 @@ export function CargoCG() {
                   return <option key={p.id} value={p.id}>{p.coords} · {p.name} ({p.commander}){office && " · " + office.key.toUpperCase()}</option>;
                 })}
               </select>
+              {selected && previous !== m && <p role="status">
+                {selected.commander} ({selected.name}) assumirá a pasta de {m.name}
+                {holder && " no lugar de " + holder.commander}.
+                {previous && " A pasta de " + previous.name + " ficará vaga."}
+              </p>}
               <button className="cg-save" disabled={busy || !selected || previous === m} onClick={() => {
                 if (!selected || previous === m) return;
                 save(async () => {
@@ -305,12 +331,22 @@ export function CargoCG() {
                   return result;
                 }, selected.name + " assumiu a pasta de " + m.name + ".");
               }}>Confirmar nomeação</button>
-              {previous && previous !== m && <p role="status">O cargo de {previous.name} ficará vago. Cada planeta só pode ocupar um cargo.</p>}
             </> : <p>Não há outro planeta disponível para este cargo. O CG não pode acumular ministérios.</p>}
           </div>}
         </article>;
       })}
     </section>
+    {error ? <p role="alert">{error}</p> : okMsg && <p role="status">{okMsg}</p>}
+    <details>
+      <summary>Fundo e impostos · {gov.marketLocked ? "Mercado fechado" : "Taxa de troca " + gov.marketFee + "%"}</summary>
+      <dl className="cg-fund">
+        {fundKeys.map(k => <div key={k}>
+          <dt>{fundLabels[k]}</dt>
+          <dd>{fmt(gov.fund[k])}</dd>
+          <dd>Imposto · {gov.taxMode === "perResource" ? gov.taxPerResource[k] : gov.taxRate}%</dd>
+        </div>)}
+      </dl>
+    </details>
     <details>
       <summary>Nome e bandeira do sistema</summary>
       <div className="cg-edit">
@@ -338,7 +374,6 @@ export function CargoCG() {
         </>}
       </div>
     </details>
-    {error ? <p role="alert">{error}</p> : okMsg && <p role="status">{okMsg}</p>}
   </div>;
 }
 
