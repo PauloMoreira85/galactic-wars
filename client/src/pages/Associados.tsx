@@ -3,7 +3,7 @@ import { api, type AssociadoView, type PrivateView } from "../api";
 import { CoordLink } from "../components/CoordLink";
 import { PlanetGLB } from "../components/PlanetGLB";
 import { PlanetScene } from "../components/PlanetScene";
-import { OrbitalScope, Panel, OrbitalButton, Tag, Notice, Icon } from "../components/orbital";
+import "./associados.css";
 
 // Associados: status premium (grátis no início). Benefícios: trocar nome 3x,
 // escolher aparência do planeta (cosmética neutra), escudo, sistema privado.
@@ -21,6 +21,7 @@ export function Associados({ onChanged }: { onChanged: () => void }) {
   const viewer = useRef<HTMLDialogElement>(null);
 
   async function load() {
+    setError("");
     try { setView(await api.associado()); } catch (e: any) { setError(e.message ?? "Falha"); }
   }
   useEffect(() => { load(); }, []);
@@ -31,151 +32,100 @@ export function Associados({ onChanged }: { onChanged: () => void }) {
     finally { setBusy(false); }
   }
 
-  if (!view) return (
-    <OrbitalScope>
-      <Panel>{error ? <div role="alert">{error} <button onClick={load}>Tentar novamente</button></div> : <div className="smallnote">Carregando...</div>}</Panel>
-    </OrbitalScope>
-  );
+  if (!view) return error ? <p role="alert">{error} <button onClick={load}>Tentar novamente</button></p> : <p>Carregando…</p>;
+  const skins = view.skins ?? [];
+  const selected = skins.find(s => s.key === (preview || view.skin)) ?? skins[0];
+  const current = skins.find(s => s.key === view.skin);
+  const shield = view.shield;
+  const applied = selected?.key === view.skin;
 
-  // Skin atualmente selecionada (pro preview 3D grande da direita).
-  const selected = view.skins?.find((s) => s.key === (preview || view.skin)) ?? view.skins?.[0];
-
-  return (
-    <OrbitalScope>
-
-
-      {/* ---- Status do associado ---- */}
-      <Panel title="Benefícios" icon="premium" headExtra={<Tag tone={view.associado ? "cyan" : undefined}>{view.associado ? "⭐ Associado" : "comum"}</Tag>}>
-        <p style={{ marginBottom: 12 }}>
-          No início do jogo qualquer comandante pode se tornar Associado (grátis). Benefícios: <b>escolher a aparência do seu planeta</b>, trocar de nome até 3×, criar sistema privado e escolher quem participa.
-        </p>
-        <div className="item"><div style={{ flex: 1 }}>Comandante</div><b>{view.username}</b></div>
-        {view.associado && <div className="item"><div style={{ flex: 1 }}>Trocas de nome</div><b>{view.nameChanges}/{view.maxNameChanges} usadas</b></div>}
-        {!view.associado && (
-          <div className="actions">
-            <OrbitalButton variant="primary" icon="premium" disabled={busy} onClick={() => act(() => api.associadoJoin())}>
-              {busy ? "..." : "Tornar-se Associado (grátis)"}
-            </OrbitalButton>
-          </div>
-        )}
-        {error && <Notice>{error}</Notice>}
-      </Panel>
-
-      {/* ---- Trocar nomes ---- */}
-      {view.associado && (
-        <Panel title="Trocar nomes" icon="settings" className="sectiongap">
-          <p>Restam <b>{view.nameChangesLeft}</b> de {view.maxNameChanges} trocas. Cada troca (comandante <b>ou</b> planeta) usa 1.</p>
-          {view.nameChangesLeft > 0 ? (
-            <>
-              <div className="field" style={{ marginTop: 14 }}>
-                <label>Nome do comandante <span className="smallnote">(atual: {view.username})</span></label>
-                <div className="inline">
-                  <input value={name} onChange={(e) => setName(e.target.value)} placeholder="novo nome do comandante..." maxLength={30} />
-                  <OrbitalButton disabled={busy || !name.trim()} onClick={() => act(async () => { const v = await api.associadoRename(name.trim()); setName(""); return v; })}>{busy ? "..." : "Trocar"}</OrbitalButton>
-                </div>
-              </div>
-              <div className="field">
-                <label>Nome do planeta <span className="smallnote">(atual: {view.planetName})</span></label>
-                <div className="inline">
-                  <input value={planetName} onChange={(e) => setPlanetName(e.target.value)} placeholder="novo nome do planeta..." maxLength={30} />
-                  <OrbitalButton disabled={busy || !planetName.trim()} onClick={() => act(async () => { const v = await api.associadoRenamePlanet(planetName.trim()); setPlanetName(""); return v; })}>{busy ? "..." : "Trocar"}</OrbitalButton>
-                </div>
-              </div>
-            </>
-          ) : <p className="smallnote" style={{ marginTop: 8 }}>Você já usou todas as trocas de nome.</p>}
-        </Panel>
-      )}
-
-      {/* ---- Aparência do planeta: grid 2D (esq) + 1 preview 3D grande (dir) ---- */}
-      {view.associado && view.skins && selected && (
-        <div className="layout split sectiongap">
-          <Panel title="Aparência do planeta" icon="planet" headExtra={<Tag>{view.skins.length} aparências</Tag>}>
-            <p style={{ marginBottom: 12 }}>
-              Escolha como seu planeta aparece no mapa da galáxia. A aparência é só visual e <b>não revela sua raça</b> — todos veem a mesma, mas ninguém descobre quem você é por ela.
-            </p>
-            <div className="planetgrid">
-              {view.skins.map((s) => (
-                <button
-                  type="button"
-                  key={s.key}
-                  className={`planetcard ${selected.key === s.key ? "active" : ""}`}
-                  disabled={busy}
-                  onClick={() => setPreview(s.key)}
-                  title={s.name}
-                  aria-pressed={selected.key === s.key}
-                >
-                  {/* grid = thumbnails 2D (sem 11 canvas 3D, por performance mobile) */}
-                  <img src={`/art/planets3d/thumbs/${s.key}.webp`} alt="" loading="lazy"
-                    onError={e => {
-                      if (!e.currentTarget.src.endsWith(".jpg")) e.currentTarget.src = `/art/planets/${s.key}.jpg`;
-                    }} />
-                  <span>{s.name}</span>
-                </button>
-              ))}
-            </div>
-          </Panel>
-
-          <Panel title={selected.name} icon="planet" variant="selected" headExtra={<Tag tone="amber">{view.skin === selected.key ? "Em uso" : "Prévia"}</Tag>}>
-            {/* 1 ÚNICO PlanetGLB grande, só da skin selecionada (fallback JPG embutido) */}
-            <div className="planetpreview">
-              {!large && <PlanetGLB skin={selected.key} size={540} interactive spin={spin} alt={selected.name} />}
-            </div>
-            <div className="world-actions">
-              <button onClick={() => { setLarge(true); viewer.current?.showModal(); }}>Ampliar 3D</button>
-              <button onClick={() => setSpin(!spin)}>{spin ? "Pausar" : "Girar"}</button>
-              {view.skin !== selected.key && <button disabled={busy} onClick={() => act(() => api.associadoSkin(selected.key))}>Aplicar aparência</button>}
-            </div>
-            <dialog className="world-large" aria-label="Visualizador de planetas 3D" ref={viewer} onClose={() => setLarge(false)}>
-              {large && <PlanetGLB skin={selected.key} size={3840} interactive wide ultra={ultra} spin={spin} alt={selected.name} />}
-              <div className="world-actions">
-                <select aria-label="Aparência em prévia" value={selected.key} onChange={e => setPreview(e.target.value)}>
-                  {view.skins.map(s => <option key={s.key} value={s.key}>{s.name}</option>)}
-                </select>
-                <button aria-pressed={ultra} onClick={() => setUltra(!ultra)}>{ultra ? "Modo leve" : "Ativar 4K"}</button>
-                <button onClick={() => setSpin(!spin)}>{spin ? "Pausar" : "Girar"}</button>
-                <button onClick={() => viewer.current?.close()}>Fechar</button>
-              </div>
-            </dialog>
-            <PlanetScene skin={selected.key} />
-            <Notice>A aparência não altera recursos, atributos ou mecânicas.</Notice>
-          </Panel>
+  return <div className="member-hub">
+    <header>
+      <div><strong>{view.planetName}</strong> · {view.username}</div>
+      <span>{view.associado ? "Associado" : "Conta comum"}</span>
+    </header>
+    {!view.associado && <section>
+      <strong>Benefícios de associado</strong>
+      <p>Personalize o planeta e altere o nome dele ou do comandante até {view.maxNameChanges} vezes.</p>
+      <button className="member-primary" disabled={busy} onClick={() => act(() => api.associadoJoin())}>Tornar-se associado grátis</button>
+    </section>}
+    {view.associado && selected && <section className="member-atlas">
+      <div className="member-catalog">
+        <strong>Aparência do planeta</strong>
+        <p>Escolha entre {skins.length} aparências. A mudança é visual e não revela sua raça.</p>
+        <div className="member-options" role="group" aria-label="Aparências do planeta">
+          {skins.map(s => <button key={s.key} disabled={busy} aria-pressed={selected.key === s.key}
+            aria-label={s.name + (view.skin === s.key ? " · em uso" : "")} onClick={() => setPreview(s.key)}>
+            <img src={`/art/planets3d/thumbs/${s.key}.webp`} alt="" decoding="async"
+              onError={e => { if (!e.currentTarget.src.endsWith(".jpg")) e.currentTarget.src = `/art/planets/${s.key}.jpg`; }}/>
+            <span>{s.name}</span>
+            {view.skin === s.key && <b title="Em uso">✓</b>}
+          </button>)}
         </div>
-      )}
-
-      {/* ---- Escudo ---- */}
-      {view.shield && (
-        <Panel title="Escudo de proteção" icon="shield" className="sectiongap">
-          <p style={{ marginBottom: 10 }}>
-            Ativa uma proteção de <b>{view.shield.ticks} ticks</b> — ninguém pode te atacar enquanto durar.
-            É um recurso de <b>uso único</b>: só dá pra usar <b>1 vez</b>. Se você ainda estiver sob proteção de novato, o escudo começa a contar quando ela acabar.
-          </p>
-          {view.shield.active ? (
-            <>
-              <div className="item"><div style={{ flex: 1 }}>Escudo</div><b style={{ color: "var(--gw-plasma)" }}>🛡️ ativo — {view.shield.ticksLeft} tick(s) restantes</b></div>
-              <div className="actions">
-                <OrbitalButton variant="danger" disabled={busy} onClick={() => {
-                  if (!window.confirm("Desativar o escudo AGORA?\n\nVocê poderá atacar/interagir, mas também ficará vulnerável a ataques. O escudo é de uso único — desligar NÃO devolve o recurso.")) return;
-                  act(() => api.associadoShieldOff());
-                }}>{busy ? "..." : "🔓 Desativar proteção agora"}</OrbitalButton>
-              </div>
-            </>
-          ) : view.shield.used ? (
-            <div className="item"><div style={{ flex: 1 }}>Escudo</div><b className="muted">já utilizado (acabou)</b></div>
-          ) : (
-            <div className="actions">
-              <OrbitalButton variant="primary" icon="shield" disabled={busy} onClick={() => {
-                if (!window.confirm(`Ativar o escudo de proteção por ${view.shield!.ticks} ticks? É 1 vez só — não dá pra usar de novo depois.`)) return;
-                act(() => api.associadoShield());
-              }}>{busy ? "..." : `Ativar proteção (${view.shield.ticks} ticks) — 1 uso`}</OrbitalButton>
-            </div>
-          )}
-        </Panel>
-      )}
-
-      {/* Sistema privado liberada pra TODOS (não só Associados). */}
-      <GalaxiaPrivada onChanged={onChanged} />
-    </OrbitalScope>
-  );
+        {current && <p>Em uso · <b>{current.name}</b></p>}
+      </div>
+      <div className="member-view">
+        <header aria-live="polite"><strong>{selected.name}</strong><span>{applied ? "Em uso" : "Prévia"}</span></header>
+        <div className="member-orbit">
+          {!large && <PlanetGLB skin={selected.key} size={540} interactive spin={spin} alt={selected.name}/>}
+        </div>
+        <div className="world-actions">
+          <button onClick={() => { viewer.current?.showModal(); setLarge(true); }}>Ampliar<span className="member-3d"> 3D</span></button>
+          <button className="member-3d" onClick={() => setSpin(!spin)}>{spin ? "Pausar" : "Girar"}</button>
+          {!applied && <button className="member-primary" disabled={busy} onClick={() => act(() => api.associadoSkin(selected.key))}>Aplicar aparência</button>}
+        </div>
+        <dialog className="world-large" aria-label="Visualizador de planetas 3D" ref={viewer} onClose={() => setLarge(false)}>
+          {large && <PlanetGLB skin={selected.key} size={3840} interactive wide ultra={ultra} spin={spin} alt={selected.name}/>}
+          <div className="world-actions">
+            <select aria-label="Aparência em prévia" disabled={busy} value={selected.key} onChange={e => setPreview(e.target.value)}>
+              {skins.map(s => <option key={s.key} value={s.key}>{s.name}</option>)}
+            </select>
+            <button className="member-3d" aria-pressed={ultra} onClick={() => setUltra(!ultra)}>{ultra ? "Modo leve" : "Ativar 4K"}</button>
+            <button className="member-3d" onClick={() => setSpin(!spin)}>{spin ? "Pausar" : "Girar"}</button>
+            <button onClick={() => viewer.current?.close()}>Fechar</button>
+          </div>
+        </dialog>
+      </div>
+    </section>}
+    {error && <p role="alert">{error}</p>}
+    {view.associado && selected && <details>
+      <summary>Atlas planetário · {selected.name}</summary>
+      <PlanetScene key={selected.key} skin={selected.key}/>
+    </details>}
+    {view.associado && <details>
+      <summary>Trocar nomes · {view.nameChangesLeft} de {view.maxNameChanges} disponíveis</summary>
+      {view.nameChangesLeft > 0 ? <>
+        <p>Cada alteração usa uma troca. O limite é compartilhado entre comandante e planeta.</p>
+        {(["comandante", "planeta"] as const).map(kind => {
+          const commander = kind === "comandante";
+          const original = commander ? view.username : view.planetName;
+          const value = commander ? name : planetName;
+          const update = commander ? setName : setPlanetName;
+          return <div key={kind} className="member-form">
+            <label>Novo nome do {kind}<input placeholder={original} disabled={busy} maxLength={30} value={value} onChange={e => update(e.target.value)}/></label>
+            <button disabled={busy || !value.trim() || value.trim() === original} onClick={() => {
+              if (!window.confirm("Alterar " + original + " para " + value.trim() + "? Isso usa uma troca de nome.")) return;
+              act(async () => {
+                const result = await (commander ? api.associadoRename(value.trim()) : api.associadoRenamePlanet(value.trim()));
+                update("");
+                return result;
+              });
+            }}>Trocar</button>
+          </div>;
+        })}
+      </> : <p>Você já usou todas as trocas de nome.</p>}
+    </details>}
+    {shield && <details>
+      <summary>Escudo de proteção · {shield.active ? shield.ticksLeft + " ticks restantes" : shield.used ? "Já utilizado" : "Disponível"}</summary>
+      <p>O escudo protege seu planeta contra ataques por {shield.ticks} ticks. Só pode ser usado uma vez e começa após a proteção de novato.</p>
+      {shield.active ? <button disabled={busy} onClick={() => {
+        if (window.confirm("Desativar o escudo agora? Você voltará a poder atacar e receber ataques. O escudo não poderá ser usado novamente.")) act(() => api.associadoShieldOff());
+      }}>Desativar proteção</button> : !shield.used && <button disabled={busy} onClick={() => {
+        if (window.confirm("Usar o único escudo de proteção por " + shield.ticks + " ticks?")) act(() => api.associadoShield());
+      }}>Ativar proteção</button>}
+    </details>}
+    <GalaxiaPrivada onChanged={onChanged}/>
+  </div>;
 }
 
 function GalaxiaPrivada({ onChanged }: { onChanged: () => void }) {
@@ -185,7 +135,7 @@ function GalaxiaPrivada({ onChanged }: { onChanged: () => void }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  async function load() { try { setPv(await api.privateView()); } catch {} }
+  async function load() { setError(""); try { setPv(await api.privateView()); } catch { setError("Não foi possível carregar o sistema privado."); } }
   useEffect(() => { load(); }, []);
   async function act(fn: () => Promise<PrivateView>) {
     setBusy(true); setError("");
@@ -193,34 +143,35 @@ function GalaxiaPrivada({ onChanged }: { onChanged: () => void }) {
     finally { setBusy(false); }
   }
 
-  if (!pv) return null;
+  if (!pv) return error ? <p role="alert">{error} <button onClick={load}>Tentar novamente</button></p> : <p>Carregando sistema privado…</p>;
 
   return (
-    <Panel title="Sistema privado" icon="lock" className="sectiongap">
+    <details>
+      <summary>Sistema privado{pv.owned && " · " + pv.owned.name}{pv.invites.length > 0 && " · Convites (" + pv.invites.length + ")"}</summary>
       <p style={{ marginBottom: 10 }}>Crie um sistema fechado e convide quem pode entrar. O auto-exílio nunca cai num sistema privado.</p>
 
       {!pv.owned ? (
         <div className="inline" style={{ justifyContent: "flex-start", flexWrap: "wrap" }}>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="nome do sistema..." maxLength={40} style={{ maxWidth: 220 }} />
-          <OrbitalButton disabled={busy} onClick={() => act(() => api.privateCreate(name.trim()))}>{busy ? "..." : "Criar sistema privado"}</OrbitalButton>
+          <input value={name} onChange={(e) => setName(e.target.value)} aria-label="Nome do sistema" placeholder="Nome do sistema" maxLength={40} style={{ maxWidth: 220 }} />
+          <button disabled={busy} onClick={() => act(() => api.privateCreate(name.trim()))}>{busy ? "..." : "Criar sistema privado"}</button>
         </div>
       ) : (
         <>
           <div className="item"><div style={{ flex: 1 }}>Seu sistema</div><b>{pv.owned.name} (ID {pv.owned.galaxy})</b></div>
           {pv.canRecreate && (
-            <Notice>
+            <div role="alert">
               <div style={{ marginBottom: 6 }}>
                 Seu sistema privado é de uma versão antiga do jogo. Você pode <b>recriá-lo no universo novo</b> — <b>só você</b> muda de lugar (sorteado); os membros atuais continuam onde estão.
               </div>
-              <OrbitalButton disabled={busy} onClick={() => {
+              <button disabled={busy} onClick={() => {
                 if (!window.confirm("Recriar seu sistema privado no universo novo? Só VOCÊ será movido (sorteado); os outros membros ficam onde estão.")) return;
                 act(() => api.privateRecreate());
-              }}>{busy ? "..." : "🔄 Recriar no universo novo"}</OrbitalButton>
-            </Notice>
+              }}>{busy ? "..." : "🔄 Recriar no universo novo"}</button>
+            </div>
           )}
           <div className="inline" style={{ justifyContent: "flex-start", flexWrap: "wrap", margin: "12px 0" }}>
-            <input value={invite} onChange={(e) => setInvite(e.target.value)} placeholder="convidar (nome do líder)..." style={{ maxWidth: 220 }} />
-            <OrbitalButton disabled={busy || !invite.trim()} onClick={() => act(() => api.privateInvite(invite.trim()))}>{busy ? "..." : "Convidar"}</OrbitalButton>
+            <input value={invite} onChange={(e) => setInvite(e.target.value)} aria-label="Nome do líder" placeholder="Nome do líder" style={{ maxWidth: 220 }} />
+            <button disabled={busy || !invite.trim()} onClick={() => act(() => api.privateInvite(invite.trim()))}>{busy ? "..." : "Convidar"}</button>
           </div>
           <p className="smallnote">Membros ({pv.owned.members.length}):</p>
           <div className="tablewrap">
@@ -238,16 +189,16 @@ function GalaxiaPrivada({ onChanged }: { onChanged: () => void }) {
           <p className="smallnote">Convites recebidos:</p>
           {pv.invites.map((i) => (
             <div className="item" key={i.galaxy}>
-              <div style={{ flex: 1 }}><Icon name="lock" size={14} /> {i.name} <span className="smallnote">(ID {i.galaxy})</span></div>
+              <div style={{ flex: 1 }}>{i.name} <span className="smallnote">(ID {i.galaxy})</span></div>
               <div className="inline">
-                <OrbitalButton disabled={busy} onClick={() => act(() => api.privateJoin(i.galaxy))}>Entrar</OrbitalButton>
-                <OrbitalButton variant="danger" disabled={busy} onClick={() => act(() => api.privateDecline(i.galaxy))}>Recusar</OrbitalButton>
+                <button disabled={busy} onClick={() => act(() => api.privateJoin(i.galaxy))}>Entrar</button>
+                <button className="member-danger" disabled={busy} onClick={() => act(() => api.privateDecline(i.galaxy))}>Recusar</button>
               </div>
             </div>
           ))}
         </div>
       )}
-      {error && <Notice>{error}</Notice>}
-    </Panel>
+      {error && <div role="alert">{error}</div>}
+    </details>
   );
 }

@@ -1,0 +1,61 @@
+.command-ui .content .member-hub {
+  container: member / inline-size; display:grid; grid-template-columns:minmax(0,1fr); gap:10px;
+  font:13px/1.5 system-ui,sans-serif; color:var(--deck-ink); overflow-wrap:anywhere;
+}
+.member-hub > :is(section,details,header) { padding:14px 18px; border:1px solid var(--deck-line); border-radius:9px; background:var(--deck-panel); }
+.member-hub header,.member-hub .item,.member-hub .inline,.member-form { display:flex; gap:10px; align-items:center; flex-wrap:wrap; justify-content:space-between; }
+.member-hub header > span { color:var(--deck-accent); font-size:12px; }
+.member-hub strong { font-size:16px; }
+.command-ui .member-hub p { margin:6px 0 12px; font:inherit; color:var(--deck-muted); }
+.member-hub .member-atlas { display:grid; grid-template-columns:1fr 1fr; gap:16px; padding:0; overflow:hidden; }
+.member-catalog { padding:18px 0 10px 18px; min-width:0; }
+.member-options { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:7px; }
+.command-ui .content .member-hub :is(input,select,button) {
+  width:auto; max-width:100%; min-width:0; min-height:36px; margin:0; padding:6px 11px;
+  color:var(--deck-ink); background:var(--deck-bg); border:1px solid var(--deck-line); border-radius:6px;
+  box-shadow:none; font:600 12px system-ui; text-transform:none; letter-spacing:normal; text-shadow:none;
+}
+.command-ui .content .member-options button {
+  position:relative; display:grid; justify-items:center; padding:6px 2px 9px;
+  gap:5px; background:#060d18; color:#cad9e8;
+}
+.member-options img { width:100%; height:clamp(72px,7cqw,106px); object-fit:contain; }
+.member-options b { position:absolute; right:6px; top:3px; color:#78e1d5; }
+.command-ui .content .member-hub button:is(:hover,[aria-pressed=true]) { border-color:var(--deck-accent); }
+.command-ui .content .member-options button[aria-pressed=true] { background:#142438; color:white; }
+.member-view { min-width:0; display:flex; flex-direction:column; background:#030812 url('/art/galaxies/deep-field.webp') center/cover; }
+.member-view header { padding:16px 18px 0; color:white; }
+.member-orbit { display:grid; place-items:center; flex:1; }
+.member-orbit .uhd-save { position:absolute; top:8px; right:8px; z-index:2; }
+.member-view:has(.member-orbit > img) > .world-actions .member-3d,
+.member-view dialog:has(> img) .member-3d { display:none; }
+.member-orbit > img,.member-view dialog > img { mix-blend-mode:screen; }
+.member-orbit > :is(div,img) { width:min(100%,36cqw,500px) !important; }
+.member-view .world-actions { padding:10px; margin:0; }
+.member-view dialog { background:#030812 url('/art/galaxies/deep-field.webp') center/cover; border:1px solid var(--deck-line); margin:auto; border-radius:10px; }
+.member-view dialog::backdrop { background:#01050bef; }
+.member-view dialog > img { display:block; margin:auto; max-height:70dvh; }
+.command-ui .content .member-hub button.member-primary { background:var(--deck-accent); color:#101820; }
+.member-hub button:disabled { opacity:.55; }
+.member-hub summary { cursor:pointer; font-weight:600; }
+.member-hub summary::marker { color:var(--deck-accent); }
+.member-hub details[open] summary { margin-bottom:12px; }
+.member-hub .member-form { max-width:530px; margin-top:10px; align-items:end; }
+.member-form label { display:grid; gap:4px; flex:1; min-width:0; }
+.member-hub .item { padding:8px 0; }
+.member-hub .tablewrap { overflow:auto; }
+.command-ui .content .member-hub :is([role=alert],button.member-danger) { color:var(--danger); }
+@container member (max-width:950px) {
+  .member-options { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .member-orbit > :is(div,img) { width:100% !important; }
+}
+@container member (max-width:710px) {
+  .member-hub .member-atlas { grid-template-columns:minmax(0,1fr); gap:0; }
+  .member-catalog { padding:12px; }
+  .member-options { display:flex; overflow-x:auto; scroll-snap-type:x proximity; padding-bottom:6px; }
+  .command-ui .content .member-options button { flex:0 0 88px; scroll-snap-align:start; font-size:11px; }
+  .member-options img { height:55px; }
+  .member-orbit > :is(div,img) { max-width:340px !important; }
+  .member-hub > :is(header,details) { padding:12px; }
+  .command-ui .content .member-hub input { font-size:16px; }
+}
