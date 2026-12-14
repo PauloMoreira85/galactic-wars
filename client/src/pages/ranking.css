@@ -60,7 +60,18 @@
 .command-ui .rank-board .rank-identity button { min-height:30px; padding:4px 8px; font-size:12px; }
 .rank-identity>div { white-space:normal; min-width:112px; overflow-wrap:anywhere; }
 .rank-board .race-dist { margin-top:16px; }
+.rank-note,.rank-group-head { font-size:12px; color:var(--deck-muted); margin:0 0 10px; }
+.rank-group-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; }
+.rank-delta { display:flex; gap:7px; justify-content:flex-end; font:600 11px/1.5 system-ui; }
+.rank-delta [data-sign="1"],.rank-groups strong { color:var(--deck-accent); }
+.rank-delta [data-sign="-1"] { color:var(--danger); }
+.command-ui .rank-groups th button {
+  min-height:30px; border:none; padding:0 2px; font-size:12px; background:transparent; color:inherit;
+}
+.command-ui .rank-groups th[aria-sort] button,.command-ui .rank-groups th button:hover { color:var(--deck-accent); }
 @container standings (max-width:670px) {
+  .command-ui .rank-group-head input { width:100%; }
+  .command-ui .rank-groups td:nth-child(2) { max-width:125px; white-space:normal; overflow-wrap:anywhere; }
   .rank-neighbors { flex-direction:column; }
   .rank-summary,.rank-tools { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
   .rank-summary { padding:12px; }

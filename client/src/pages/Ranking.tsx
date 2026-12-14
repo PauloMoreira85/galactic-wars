@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import "./ranking.css";
 import { api } from "../api";
 import { CoordLink } from "../components/CoordLink";
@@ -74,10 +74,8 @@ export function Ranking(props:RankProps) {
             {["Planetas","Sistemas","Setores","Alianças"][i]}
           </button>)}
       </div>
-      {tab === "planetas" && <RankPlanetas {...props}/>}
-      {tab === "galaxias" && <RankGalaxias />}
-      {tab === "setores" && <RankSetores />}
-      {tab === "aliancas" && <RankAliancas />}
+      {tab === "planetas" ? <RankPlanetas {...props}/> : tab === "setores" ?
+        <RankSetores {...props}/> : <RemoteRanking key={tab} tab={tab} {...props}/>}
       <RaceDistribution />
     </div>
   );
@@ -87,6 +85,45 @@ type Criterio = "score" | "roids";
 
 const normalize=(value:string)=>value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 const signed=(value:number)=>(value>0?"+":"")+fmt(value);
+
+type Standing = { id:string; score:number };
+type Snapshot = { tick:number; rows:Standing[] };
+
+// Mantém duas leituras por aba. Reabrir no mesmo tick não apaga a referência.
+function useEvolution(key:string,tick:number|undefined,rows:Standing[]) {
+  const [base,setBase]=useState<{key:string; tick:number; prior?:Snapshot}>();
+  useEffect(()=>{
+    if(tick===undefined || !rows.length) return;
+    try {
+      const saved:Snapshot[]=JSON.parse(localStorage.getItem(key) || "[]");
+      const prior=saved.find(s=>Number.isInteger(s.tick) && s.tick<tick && Array.isArray(s.rows)
+        && s.rows.every(r=>r && typeof r.id==="string" && Number.isFinite(r.score)));
+      const current={tick,rows:rows.map(({id,score})=>({id,score}))};
+      if(!saved.some(s=>s.tick>tick)) localStorage.setItem(key,JSON.stringify(prior?[current,prior]:[current]));
+      setBase({key,tick,prior});
+    } catch { setBase(undefined); }
+  },[key,tick,rows]);
+  const prior=base && base.key===key && base.tick===tick ? base.prior : undefined;
+  return useMemo(()=>{
+    const before=new Map(prior?.rows.map((r,i)=>[r.id,{rank:i+1,score:r.score}]));
+    return {
+      tick:prior?.tick,
+      delta(row:Standing,rank:number) {
+        const old=before.get(row.id);
+        if(!old) return null;
+        const move=old.rank-rank;
+        const points=row.score-old.score;
+        if(!move && !points) return null;
+        return <small className="rank-delta" title={"Desde o tick #"+prior?.tick+" · posição geral por pontos"}>
+          {move!==0 && <b data-sign={Math.sign(move)} aria-label={(move>0?"Subiu ":"Caiu ")+Math.abs(move)}>
+            {move>0?"↑":"↓"}{Math.abs(move)}
+          </b>}
+          {points!==0 && <span data-sign={Math.sign(points)}>{signed(points)} pts</span>}
+        </small>;
+      }
+    };
+  },[prior]);
+}
 
 type Sample = {tick:number; rank:number; score:number};
 function usePreviousRank(key:string, tick:number|undefined, rank:number, score:number|undefined) {
@@ -135,9 +172,11 @@ function RankPlanetas({data,failed,historyKey}:RankProps) {
     return cmp;
   });
 
+  const standings=useMemo(()=>data?.ranking.map(r=>({id:JSON.stringify([r.coords,r.username]),score:r.score})) ?? [],[data]);
+  const trend=useEvolution(historyKey+"-planetas",failed?undefined:data?.tick,standings);
   const myPos = rows.findIndex((r) => r.you);
   const me=rows[myPos];
-  const previous=usePreviousRank(historyKey,data?.tick,myPos+1,me?.score);
+  const previous=usePreviousRank(historyKey,failed?undefined:data?.tick,myPos+1,me?.score);
   const change=previous ? previous.rank-(myPos+1) : 0;
   const other=rows.find(r=>r.coords===selected);
   const terms=normalize(query).split(/\s+/).filter(Boolean);
@@ -237,6 +276,7 @@ function RankPlanetas({data,failed,historyKey}:RankProps) {
         {[me,other].map(r=><div key={r.coords}><b>#{geralPos.get(r)!+1} {r.planet}</b><span>{fmt(r.score)}</span><span>{fmt(r.roids)}</span></div>)}
         <div><b>Sua diferença</b><b>{signed(me.score-other.score)}</b><b>{signed(me.roids-other.roids)}</b></div>
       </div>}
+      {trend.tick!==undefined && <p className="rank-note">Variações desde o tick #{trend.tick} · ↑ subida e ↓ queda na classificação geral por pontos.</p>}
       <div className="rank-scroll" tabIndex={0} role="region" aria-label="Classificação de planetas">
         <table>
           <thead><tr>
@@ -257,7 +297,7 @@ function RankPlanetas({data,failed,historyKey}:RankProps) {
                 <td><div className="rank-identity"><div><b>{r.planet}</b> <span className="roid-count">de {r.username}</span>{r.you && <span className="roid-count" style={{ color: "var(--accent)" }}> (você)</span>}<div className="roid-count" style={{ fontSize: 11 }}><CoordLink c={r.coords} /></div></div>
                   {me && !r.you && <button aria-label={"Comparar com "+r.planet} aria-pressed={selected===r.coords} onClick={()=>compare(r.coords)}>Comparar</button>}
                 </div></td>
-                <td>{fmt(r.score)}</td>
+                <td>{fmt(r.score)}{trend.delta(standings[geral-1],geral)}</td>
                 <td className="roid-count">{fmt(r.roids)}</td>
                 <td className="rank-num roid-count">{geral}º</td>
                 <td>{r.you ? <span className="roid-count">–</span> : <Relacoes sameGalaxy={r.sameGalaxy} ally={r.ally} iAttack={r.iAttack} attacksMe={r.attacksMe} attacksMyGalaxy={r.attacksMyGalaxy} />}</td>
@@ -278,111 +318,103 @@ function RankPlanetas({data,failed,historyKey}:RankProps) {
   );
 }
 
-function RankGalaxias() {
-  const [rows, setRows] = useState<Awaited<ReturnType<typeof api.galaxyRanking>>["ranking"]>([]);
-  const [sortKey, setSortKey] = useState<"score" | "roids" | "planets">("score");
-  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
-  useEffect(() => { api.galaxyRanking().then((d) => setRows(d.ranking)).catch(() => {}); }, []);
-  const clickSort = (k: "score" | "roids" | "planets") => {
-    if (k === sortKey) setSortDir((d) => (d === "desc" ? "asc" : "desc"));
-    else { setSortKey(k); setSortDir("desc"); }
-  };
-  const arrow = (k: string) => (k === sortKey ? (sortDir === "desc" ? " ▼" : " ▲") : "");
-  const thSort = { cursor: "pointer", userSelect: "none" as const, whiteSpace: "nowrap" as const };
-  const sorted = [...rows].sort((a, b) => {
-    const cmp = (a[sortKey] as number) - (b[sortKey] as number);
-    return sortDir === "desc" ? -cmp : cmp;
-  });
-  return (
-    <div style={{ overflowX: "auto" }}>
-      <div className="cost" style={{ marginBottom: 8, fontSize: 12 }}>Clique no cabeçalho pra ordenar por pontuação, roids ou planetas. 📊</div>
-      <table>
-        <thead><tr><th className="rank-num">#</th><th>Sistema</th><th style={thSort} onClick={() => clickSort("planets")}>Planetas{arrow("planets")}</th><th style={thSort} onClick={() => clickSort("score")}>Pontuação{arrow("score")}</th><th style={thSort} onClick={() => clickSort("roids")} title="total de roids do sistema">Roids{arrow("roids")}</th></tr></thead>
-        <tbody>
-          {sorted.map((g, i) => (
-            <tr key={g.galaxy}>
-              <td className="rank-num">{i + 1}º</td>
-              <td><b>{g.name ?? `Sistema ${g.coord}`}</b> <span className="roid-count">(<CoordLink c={g.coord} />)</span></td>
-              <td>{g.planets}</td>
-              <td>{fmt(g.score)}</td>
-              <td className="roid-count">{fmt(g.roids)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
+type Group = Standing & {
+  name:string; coord?:string; tag?:string; count:number; extra:number;
+};
+type GroupTab = Exclude<Tab,"planetas">;
+
+function RankSetores({data,failed,historyKey}:RankProps) {
+  const rows=useMemo(()=>{
+    const sectors=new Map<string,Group>();
+    for(const planet of data?.ranking ?? []) {
+      const id=planet.coords.split(":")[0];
+      const row=sectors.get(id) ?? {id,name:"Setor "+id,score:0,count:0,extra:0};
+      row.count++;
+      row.score+=planet.score;
+      row.extra+=planet.roids;
+      sectors.set(id,row);
+    }
+    return [...sectors.values()].sort((a,b)=>b.score-a.score || Number(a.id)-Number(b.id));
+  },[data]);
+  if(failed) return <p role="alert">Falha ao atualizar os setores. Nova tentativa automática em instantes.</p>;
+  if(!data) return <p role="status">Carregando setores…</p>;
+  return <GroupTable rows={rows} tab="setores" tick={data.tick} historyKey={historyKey}/>;
 }
 
-// Ranking por SETOR (o 1º número da coord). Agrega pontuação/roids/planetas dos
-// planetas de cada setor. O original tinha essa aba (Planetas/Galáxias/Setores/Alianças).
-function RankSetores() {
-  const [rows, setRows] = useState<Awaited<ReturnType<typeof api.ranking>>["ranking"]>([]);
-  const [sortKey, setSortKey] = useState<"score" | "roids" | "planets">("score");
-  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
-  useEffect(() => { api.ranking().then((d) => setRows(d.ranking)).catch(() => {}); }, []);
-  // Agrega por setor (coord = "setor:paralelo:slot").
-  const bySetor = new Map<string, { setor: string; planets: number; score: number; roids: number }>();
-  for (const r of rows) {
-    const setor = r.coords.split(":")[0] ?? "?";
-    const g = bySetor.get(setor) ?? { setor, planets: 0, score: 0, roids: 0 };
-    g.planets++; g.score += r.score; g.roids += r.roids;
-    bySetor.set(setor, g);
+async function loadGroup(tab:"galaxias"|"aliancas"):Promise<Group[]> {
+  if(tab==="galaxias") return (await api.galaxyRanking()).ranking.map(g=>({
+    id:g.coord,name:g.name || "Sistema",coord:g.coord,score:g.score,count:g.planets,extra:g.roids
+  }));
+  return (await api.allianceRanking()).ranking.map(a=>({
+    id:a.id,name:a.name,tag:a.tag,score:a.score,count:a.members,extra:a.avg
+  }));
+}
+
+function RemoteRanking({tab,data,failed,historyKey}:RankProps & {tab:"galaxias"|"aliancas"}) {
+  const tick=failed?undefined:data?.tick;
+  const [result,setResult]=useState<{tick?:number; rows?:Group[]}>();
+  const [retry,setRetry]=useState(0);
+  useEffect(()=>{
+    let active=true;
+    loadGroup(tab).then(rows=>{ if(active) setResult({tick,rows}); })
+      .catch(()=>{ if(active) setResult({tick}); });
+    return ()=>{active=false;};
+  },[tab,tick,retry]);
+  if(!result || result.tick!==tick) return <p role="status">Carregando classificação…</p>;
+  if(!result.rows) return <p role="alert">Falha ao carregar a classificação. <button onClick={()=>{
+    setResult(undefined); setRetry(n=>n+1);
+  }}>Tentar novamente</button></p>;
+  return <GroupTable rows={result.rows} tab={tab} tick={tick} historyKey={historyKey}/>;
+}
+
+function GroupTable({tab,rows,tick,historyKey}:{
+  tab:GroupTab; rows:Group[]; tick?:number; historyKey:string;
+}) {
+  const [sort,setSort]=useState<{key:"score"|"count"|"extra";desc:boolean}>({key:"score",desc:true});
+  const [search,setSearch]=useState("");
+  const alliance=tab==="aliancas";
+  const label=alliance?"Aliança":tab==="galaxias"?"Sistema":"Setor";
+  const trend=useEvolution(historyKey+"-"+tab,tick,rows);
+  const terms=normalize(search.trim()).split(/\s+/);
+  const visible=rows.map((row,i)=>({row,rank:i+1})).filter(({row})=>{
+    const text=normalize([row.tag,row.name,row.coord].join(" "));
+    return terms.every(term=>text.includes(term));
+  }).sort((a,b)=>(a.row[sort.key]-b.row[sort.key])*(sort.desc?-1:1));
+  function column(key:typeof sort.key,name:string) {
+    const active=sort.key===key;
+    return <th aria-sort={active?(sort.desc?"descending":"ascending"):undefined}>
+      <button onClick={()=>setSort({key,desc:!active || !sort.desc})}>
+        {name}{active?(sort.desc?" ↓":" ↑"):""}
+      </button>
+    </th>;
   }
-  const clickSort = (k: "score" | "roids" | "planets") => {
-    if (k === sortKey) setSortDir((d) => (d === "desc" ? "asc" : "desc"));
-    else { setSortKey(k); setSortDir("desc"); }
-  };
-  const arrow = (k: string) => (k === sortKey ? (sortDir === "desc" ? " ▼" : " ▲") : "");
-  const thSort = { cursor: "pointer", userSelect: "none" as const, whiteSpace: "nowrap" as const };
-  const sorted = [...bySetor.values()].sort((a, b) => {
-    const cmp = (a[sortKey] as number) - (b[sortKey] as number);
-    return sortDir === "desc" ? -cmp : cmp;
-  });
-  return (
-    <div style={{ overflowX: "auto" }}>
-      <div className="cost" style={{ marginBottom: 8, fontSize: 12 }}>Soma de cada setor (todos os sistemas dele). Clique no cabeçalho pra ordenar. 🗺️</div>
+  return <>
+    <div className="rank-group-head">
+      <input type="search" aria-label={"Buscar por "+label.toLowerCase()} value={search}
+        onChange={e=>setSearch(e.target.value)} placeholder={alliance?"Nome ou tag":tab==="galaxias"?"Nome ou coordenada":"Número do setor"}/>
+      <span>{tab==="galaxias"?"Até 25 sistemas por pontuação":alliance?"Pontuação somada dos membros":"Pontuação somada dos planetas"}
+        {tick!==undefined && " · Tick #"+tick}</span>
+    </div>
+    {rows.length>0 && tick!==undefined && <p className="rank-note">{trend.tick!==undefined ?
+      "Variações desde o tick #"+trend.tick+" · ↑ subida e ↓ queda na classificação por pontos." :
+      "Abra esta aba em outro tick neste navegador para comparar posições e pontos."}</p>}
+    <div className="rank-scroll rank-groups" tabIndex={0} role="region" aria-label={"Classificação por "+label.toLowerCase()}>
       <table>
-        <thead><tr><th className="rank-num">#</th><th>Setor</th><th style={thSort} onClick={() => clickSort("planets")}>Planetas{arrow("planets")}</th><th style={thSort} onClick={() => clickSort("score")}>Pontuação{arrow("score")}</th><th style={thSort} onClick={() => clickSort("roids")}>Asteroides{arrow("roids")}</th></tr></thead>
+        <thead><tr><th title="Posição por pontuação">Geral</th><th>{label}</th>
+          {column("score","Pontuação")}{column("count",alliance?"Membros":"Planetas")}
+          {column("extra",alliance?"Média por membro":"Asteroides")}
+        </tr></thead>
         <tbody>
-          {sorted.map((s, i) => (
-            <tr key={s.setor}>
-              <td className="rank-num">{i + 1}º</td>
-              <td><b>Setor {s.setor}</b></td>
-              <td>{s.planets}</td>
-              <td>{fmt(s.score)}</td>
-              <td className="roid-count">{fmt(s.roids)}</td>
-            </tr>
-          ))}
+          {visible.map(({row,rank})=><tr key={row.id}>
+            <td className="rank-num">{rank}º</td>
+            <td>{row.tag && <strong>[{row.tag}] </strong>}{row.name}
+              {row.coord && <> · <CoordLink c={row.coord}/></>}</td>
+            <td>{fmt(row.score)}{trend.delta(row,rank)}</td>
+            <td>{fmt(row.count)}</td><td>{fmt(row.extra)}</td>
+          </tr>)}
+          {!visible.length && <tr><td colSpan={5}>{rows.length?"Nenhum resultado para esta busca.":"Sem registros no momento."}</td></tr>}
         </tbody>
       </table>
     </div>
-  );
-}
-
-function RankAliancas() {
-  const [rows, setRows] = useState<Awaited<ReturnType<typeof api.allianceRanking>>["ranking"]>([]);
-  useEffect(() => { api.allianceRanking().then((d) => setRows(d.ranking)).catch(() => {}); }, []);
-  return (
-    <>
-      <div className="cost" style={{ marginBottom: 8, fontSize: 12 }}>Todas as alianças do universo, por pontuação somada dos membros.</div>
-      <div style={{ overflowX: "auto" }}>
-        <table>
-          <thead><tr><th className="rank-num">#</th><th>Tag</th><th>Nome</th><th>Membros</th><th>Pontuação</th><th className="hide-sm">Média/membro</th></tr></thead>
-          <tbody>
-            {rows.length === 0 ? <tr><td colSpan={6} className="roid-count">Nenhuma aliança ainda.</td></tr> : rows.map((a, i) => (
-              <tr key={a.id}>
-                <td className="rank-num">{i + 1}º</td>
-                <td><b style={{ color: "var(--accent)" }}>{a.tag}</b></td>
-                <td>{a.name}</td>
-                <td>{a.members}</td>
-                <td>{fmt(a.score)}</td>
-                <td className="hide-sm roid-count">{fmt(a.avg)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </>
-  );
+  </>;
 }
