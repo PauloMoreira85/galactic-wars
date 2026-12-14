@@ -1,6 +1,6 @@
 import { BUILDING_ART } from "../buildingArt";
 import { shipModels } from "../shipModels";
-import { ShipComparison } from "../components/ShipComparison";
+import { affordableShips, ShipComparison } from "../components/ShipComparison";
 import { RotatingPlanet } from "../components/RotatingPlanet";
 import "./resources.css";
 import "./command-pages.css";
@@ -1282,6 +1282,9 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
             (shipFilter==="all" || (shipFilter==="open" && u.unlocked) || (shipFilter==="owned" && u.total>0) ||
              (shipFilter==="locked" && !u.unlocked && !u.captured) || (shipFilter==="captured" && u.captured)));
           const freeze = view.sabotageEffects?.find((s) => s.kind === "prodfreeze");
+          const orders = view.queue.filter(q=>q.kind==="ship").sort((a,b)=>a.ticksRemaining-b.ticksRemaining);
+          const nextDelivery = orders[0]?.ticksRemaining;
+          const shipCount = (n:number) => fmt(n)+(n===1?" nave":" naves");
           const suggested = guideTarget === "ship" ? firstShip(view) : undefined;
           return (
           <>
@@ -1309,20 +1312,25 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
               </div>
             )}
             {/* Fila de produção no TOPO (pedido do lythorf). */}
-            {view.queue.some((q) => q.kind === "ship") && (
+            {orders.length > 0 && (
               <div className="panel" style={{ borderColor: freeze ? "var(--danger)" : "var(--accent)" }}>
-                <h2>Em produção {freeze && <span style={{ color: "var(--danger)", fontSize: 13 }}>⏸️ sabotado</span>}</h2>
-                <ShipTimeline items={view.queue} />
-                {view.queue.filter((q) => q.kind === "ship").map((q) => (
+                <h2>Em produção · {shipCount(orders.reduce((sum,q)=>sum+q.quantity,0))}</h2>
+                <div className="hangar-next">Próxima entrega · Tick #{view.game.tickNumber+nextDelivery}
+                  <b>{shipCount(orders.filter(q=>q.ticksRemaining===nextDelivery).reduce((sum,q)=>sum+q.quantity,0))}</b>
+                </div>
+                <details className="hangar-timeline"><summary>Linha do tempo · {orders.length} {orders.length===1?"lote":"lotes"}</summary>
+                  <ShipTimeline items={orders} />
+                </details>
+                {orders.map((q) => (
                   <div className="roid-row" key={q.id} style={{ alignItems: "center" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                       {q.shipClass && <ShipIcon name={q.shipClass} size={36} />}
                       <div>
-                        <b style={{ color: "#eafcff" }}>{q.quantity}x {q.shipClass ?? q.label}</b>
+                        <b>{fmt(q.quantity)} × {q.shipClass ?? q.label}</b>
                         {freeze ? (
                           <div className="roid-count" style={{ color: "var(--danger)" }}>⏸️ sabotado — retoma em <b>{freeze.ticksRemaining}t</b>, conclui em <b>{q.ticksRemaining}t</b></div>
                         ) : (
-                          <div className="roid-count">faltam <b style={{ color: "var(--accent)" }}>{q.ticksRemaining}t</b></div>
+                          <div className="roid-count">Tick #{view.game.tickNumber+q.ticksRemaining} · {q.ticksRemaining}t</div>
                         )}
                       </div>
                     </div>
@@ -1339,7 +1347,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                   <button aria-pressed={compact} onClick={()=>setCompact(true)}>Tabela</button>
                 </div>
               </div>
-              <ShipComparison units={view.units} onZoom={(src,alt)=>setZoom({src,alt})}/>
+              <ShipComparison units={view.units} stock={planet.resources} onZoom={(src,alt)=>setZoom({src,alt})}/>
               <div className="dock-tools">
                 <select aria-label="Modelo de nave" value={shipModel} onChange={e=>setShipModel(e.target.value)}>
                   <option value="">Todos os modelos</option>
@@ -1389,7 +1397,11 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                           </td>
                         </tr>
                       )}
-                      {grp.units.map((u) => (
+                      {grp.units.map((u) => {
+                        const max = affordableShips(u,planet.resources);
+                        const amount = qty[u.name] || 1;
+                        const missing = RES_META.filter(({key})=>u.cost[key]*amount>planet.resources[key]);
+                        return (
                     <tr key={u.name} className={u.unlocked || u.captured ? "" : "dock-locked"}>
                       <td>
                         <div className="ship-cell" data-class={u.classe}>
@@ -1408,28 +1420,23 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                       <td>
                         {u.unlocked ? (
                           <div>
-                            <div ref={suggested === u ? shipOrder : undefined} data-guide-ship={suggested === u} style={{ display: "flex", gap: 6 }}>
+                            <div ref={suggested === u ? shipOrder : undefined} data-guide-ship={suggested === u} className="hangar-order">
                               <input
-                                aria-label={`Quantidade de ${u.name}`} type="number" min={1} placeholder="1" value={qty[u.name] || ""}
-                                onChange={(e) => setQty({ ...qty, [u.name]: e.target.value === "" ? 0 : Math.max(1, Math.floor(Number(e.target.value))) })}
-                                style={{ width: 80, margin: 0, padding: "4px 6px" }}
+                                aria-label={`Quantidade de ${u.name}`} type="number" inputMode="numeric" min={1} placeholder="1" value={qty[u.name] || ""}
+                                disabled={shipBusy!==null}
+                                onChange={e => setQty({...qty, [u.name]:Math.min(100_000_000, Math.max(0,Math.floor(e.currentTarget.valueAsNumber)||0))})}
                               />
-                              <button aria-label={`Construir ${u.name}`} disabled={shipBusy !== null} onClick={() => doBuildUnit(u.name)}>
+                              <button aria-label={"Máximo de "+u.name} title={"Máximo: "+fmt(max)} disabled={!max || shipBusy!==null}
+                                onClick={()=>setQty({...qty,[u.name]:max})}>Máx.</button>
+                              <button aria-label={`Construir ${u.name}`} disabled={shipBusy !== null || amount>max} onClick={() => doBuildUnit(u.name)}>
                                 {shipBusy === u.name ? "..." : "Construir"}
                               </button>
                             </div>
-                            {(() => {
-                              const n = qty[u.name] || 0;
-                              if (n < 1) return null;
-                              const tm = u.cost.metalium * n, tc = u.cost.carbonum * n, tp = u.cost.plutonium * n;
-                              // Dá pra pagar? (compara com os recursos em estoque)
-                              const ok = view.planet.resources.metalium >= tm && view.planet.resources.carbonum >= tc && view.planet.resources.plutonium >= tp;
-                              return (
-                                <div className="roid-count" style={{ marginTop: 3, fontSize: 11, color: ok ? undefined : "var(--danger)" }}>
-                                  total: {fmt(tm)}/{fmt(tc)}/{fmt(tp)}{!ok && " ⚠️ falta recurso"}
-                                </div>
-                              );
-                            })()}
+                            <div className="hangar-estimate">
+                              Máx. {fmt(max)}{amount<=max && " · Entrega #"+(view.game.tickNumber+u.ticks+(freeze?.ticksRemaining??0))}
+                              {amount>1 && <div>Lote · {RES_META.filter(({key})=>u.cost[key]>0).map(({key,label})=>fmt(u.cost[key]*amount)+" "+label[0]).join(" / ")}</div>}
+                              {!!missing.length && <strong>Falta · {missing.map(({key,label})=>fmt(u.cost[key]*amount-planet.resources[key])+" "+label).join(" · ")}</strong>}
+                            </div>
                           </div>
                         ) : u.captured ? (
                           <span className="roid-count" title="nave de outra raça, assimilada — não dá pra construir, mas pode carregar em frota">🛸 capturada</span>
@@ -1438,7 +1445,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                         )}
                       </td>
                     </tr>
-                      ))}
+                      );})}
                     </Fragment>
                   ))}
                 </tbody>

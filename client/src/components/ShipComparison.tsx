@@ -1,6 +1,16 @@
 import { useState } from "react";
-import type { UnitItem } from "../api";
+import type { Resource, UnitItem } from "../api";
 import "./ship-comparison.css";
+import "./hangar-orders.css";
+
+const materials = ["metalium","carbonum","plutonium"] as const;
+type Stock = Record<Resource, number>;
+
+export function affordableShips(u:UnitItem, stock:Stock) {
+  if (!u.unlocked || u.captured) return 0;
+  return materials.reduce((limit,k) => u.cost[k] > 0
+    ? Math.min(limit, Math.floor(stock[k] / u.cost[k])) : limit, 100_000_000);
+}
 
 const fields: [string, (u: UnitItem) => string | number][] = [
   ["Classe", u => u.classeLabel],
@@ -10,16 +20,14 @@ const fields: [string, (u: UnitItem) => string | number][] = [
   ["Fuselagem", u => u.stats.fusel],
   ["Iniciativa", u => u.stats.ini],
   ["Viagem", u => u.travelTec+" ticks"],
-  ["Metalium", u => u.cost.metalium],
-  ["Carbonum", u => u.cost.carbonum],
-  ["Plutonium", u => u.cost.plutonium],
   ["Construção", u => u.captured ? "Capturada" : !u.unlocked ? "Bloqueada" : u.ticks+" ticks"],
   ["Na base", u => u.count],
   ["Em frotas", u => u.total-u.count],
 ];
 
-export function ShipComparison({units,onZoom}: {units:UnitItem[];onZoom:(src:string,name:string)=>void}) {
+export function ShipComparison({units,onZoom,stock}: {units:UnitItem[];onZoom:(src:string,name:string)=>void;stock:Stock}) {
   const [open,setOpen] = useState(false);
+  const [batch,setBatch] = useState(1);
   const [names,setNames] = useState(["",""]);
   if (units.length < 2) return null;
   const first = units.find(u=>u.name===names[0]) ?? units.find(u=>u.name!==names[1])!;
@@ -42,6 +50,18 @@ export function ShipComparison({units,onZoom}: {units:UnitItem[];onZoom:(src:str
         </div>)}
       </div>
       <div className="compare-info">Escala ilustrativa por classe · Toque na nave para ampliar</div>
+      <label className="compare-batch">Custo por lote
+        <select value={batch} onChange={e=>setBatch(Number(e.target.value))}>
+          {[1,10,100,1000].map(n=><option key={n} value={n}>{n.toLocaleString("pt-BR")} {n===1?"nave":"naves"}</option>)}
+        </select>
+      </label>
+      {materials.map(k=><div className="compare-row" key={k}>
+        <span>{k[0].toUpperCase()+k.slice(1)}</span>
+        {pair.map(u=><b key={u.name}>{(u.cost[k]*batch).toLocaleString("pt-BR")}</b>)}
+      </div>)}
+      <div className="compare-row"><span>Máx. agora</span>
+        {pair.map(u=><b key={u.name}>{u.captured || !u.unlocked ? "—" : affordableShips(u,stock).toLocaleString("pt-BR")}</b>)}
+      </div>
       {fields.map(([label,get])=><div className="compare-row" key={label}>
         <span>{label}</span>
         {pair.map(u=><b key={u.name}>{get(u).toLocaleString("pt-BR")}</b>)}

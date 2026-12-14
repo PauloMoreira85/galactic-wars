@@ -1,0 +1,20 @@
+.hangar-next,.compare-batch {
+  display:flex; align-items:center; flex-wrap:wrap; gap:8px 16px;
+  padding:10px 12px; color:var(--deck-ink); background:var(--deck-bg);
+  font:600 13px system-ui; border-radius:6px;
+}
+.hangar-next b { color:var(--deck-accent); }
+.hangar-timeline summary { cursor:pointer; padding:10px 0; font-size:13px; color:var(--deck-muted); }
+.compare-batch { justify-content:center; }
+.command-ui .dock-panel .compare-batch select { width:auto; margin:0; font-size:13px; }
+.hangar-order { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:5px; }
+.dock-list .hangar-order { min-width:202px; }
+.command-ui .dock-panel .hangar-order :is(button,input) {
+  margin:0; width:auto; min-width:0; padding:5px 7px; font:600 12px system-ui; min-height:34px;
+}
+.command-ui .dock-panel .dock-gallery td:last-child .hangar-order button:first-of-type {
+  color:var(--deck-accent); background:var(--deck-bg);
+}
+.hangar-estimate { margin-top:5px; font:12px/1.5 system-ui; color:var(--deck-muted); white-space:normal; }
+.hangar-estimate strong { display:block; color:var(--danger); }
+.hangar-order button:disabled { opacity:.5; }
