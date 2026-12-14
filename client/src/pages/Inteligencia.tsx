@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
+import { Guide, type GuideActions } from "./MissionGuide";
 import { CoordLink } from "../components/CoordLink";
 import { IntelReport } from "../components/IntelReport";
 import { OperationsBar, Target, useOperations, valid, type Coords } from "./Operations";
@@ -68,9 +69,10 @@ type Report = Awaited<ReturnType<typeof api.spyReports>>["reports"][number];
 type Agent = "P"|"M"|"T"|"D";
 const roles = {P:"Padrão",M:"Militar",T:"Transmissão",D:"Duplo"};
 
-export function Inteligencia({onChanged}:{onChanged:()=>void}) {
+export function Inteligencia({onChanged,guide}:{onChanged:()=>void; guide?:GuideActions & {target:string}}) {
   const {data,refresh,warning}=useOperations(api.agents);
-  const [tab,setTab]=useState(0);
+  const trainingMission = guide?.target === "train" || guide?.target === "defense";
+  const [tab,setTab]=useState(trainingMission ? 1 : 0);
   const [coords,setCoords]=useState<Coords>(["","",""]);
   const [agent,setAgent]=useState<Agent>();
   const [qty,setQty]=useState<Record<string,number>>({});
@@ -108,6 +110,20 @@ export function Inteligencia({onChanged}:{onChanged:()=>void}) {
   }
   if(!data)return <div className="op-room">{warning}</div>;
   const count=(k:string)=>data.catalog.find(a=>a.key===k)?.count??0;
+  const defense = guide?.target === "defense";
+  const matchesMission = (key:string) => !defense || key === "CE";
+  const trained = data.catalog.some(a => matchesMission(a.key) && a.count > 0);
+  const queued = data.training.find(t => matchesMission(t.key));
+  const candidate = data.catalog.find(a => matchesMission(a.key) && a.unlocked);
+  const canSpy = ["P","M","T","D"].some(k => count(k) > 0);
+  const showTab = trainingMission || !canSpy ? 1 : 0;
+  const trainingHint = trained ? "Agente em estoque. Volte às missões para conferir seu progresso." :
+    queued ? "Treinamento em andamento. A missão exige um agente pronto em estoque." :
+    !candidate ? "Confira os requisitos do agente em Treinamento e libere a tecnologia necessária." :
+    "Informe a quantidade e clique em Treinar. " + (defense ? "Escolha Contraespionagem (CE)." : "Qualquer tipo de agente conta.");
+  const spyHint = report ? "Relatório gerado. Confira o resultado e volte às missões." :
+    !canSpy ? "Treine um agente P, M, T ou D antes de tentar o reconhecimento." :
+    "Confira o destino e escolha um agente. Cada tentativa consome um agente. A missão exige gerar um relatório.";
   const portrait=(key:string,size:number)=><AgentIcon key={data.race+key} k={key} race={data.race} size={size} onZoom={(src,alt)=>setZoom({src,alt})}/>;
   const reports=history?.filter(r=>[r.targetName,r.targetCoords,r.agent,"#"+r.tick].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
   const notice=<>{error && <div role="alert" className="op-message">{error}</div>}
@@ -124,11 +140,15 @@ export function Inteligencia({onChanged}:{onChanged:()=>void}) {
 
   return <>
     <div className="op-room" ref={room}>
+      {guide && <Guide {...guide} title={defense ? "Contraespionagem" : trainingMission ? "Treine um agente" : "Gere um relatório de espionagem"}
+        hint={trainingMission ? trainingHint : spyHint}
+        restore={tab !== showTab && !busy && !report ? () => select(showTab) : undefined}
+        action={showTab ? "Abrir treinamento" : "Abrir reconhecimento"}/>}
       <OperationsBar stats={[["Espionagem · AE",count("AE")],["Defesa · CE",data.protection?.ce??count("CE")],["Em treino",data.training.reduce((n,t)=>n+t.quantity,0)]]}
         tabs={["Espionar","Treinamento","Relatórios"]} active={tab} select={select} disabled={busy}/>
       {warning}
       {tab===0 && <>
-        <section className="op-block">
+        <section className="op-block" data-guide-action={guide?.target === "spy" && canSpy && !report}>
           <header><h2>Reconhecimento</h2><span>Custo por tentativa · 1 agente</span></header>
           <Target coords={coords} disabled={busy} change={next=>{setCoords(next);setReport(undefined);setFeedback("");setError("");}}/>
           <div className="op-agents">
@@ -174,7 +194,7 @@ export function Inteligencia({onChanged}:{onChanged:()=>void}) {
             const n=qty[a.key]||0;
             const cost=[a.cost.metalium,a.cost.carbonum,a.cost.plutonium];
             const enough=(Object.keys(a.cost) as (keyof AgentCat["cost"])[]).every(k=>a.cost[k]*n<=data.resources[k]);
-            return <article key={a.key} className="op-block">
+            return <article key={a.key} className="op-block" data-guide-action={trainingMission && !trained && !queued && a === candidate}>
               <header>{portrait(a.key,72)}<div><small>{a.key} · {fmt(a.count)} em estoque</small><h3>{a.name}</h3></div></header>
               <p>{a.desc}</p>
               <div className="op-metrics"><span>Metalium / Carbonum / Plutonium</span><b>{cost.map(fmt).join(" / ")} · {a.ticks}t</b></div>

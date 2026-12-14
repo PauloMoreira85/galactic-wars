@@ -1,7 +1,7 @@
 import { useEffect, useState, Fragment, lazy, Suspense } from "react";
 import { api, REFRESH_MS, type PlanetView } from "../api";
 import { ShipIcon } from "../components/ShipIcon";
-import { FleetGuide, type GuideActions } from "./MissionGuide";
+import { FleetGuide, Guide, type GuideActions } from "./MissionGuide";
 import { CoordLink } from "../components/CoordLink";
 import { Route3D } from "../components/Route3D";
 const FleetMap = lazy(()=>import("../components/FleetMap").then(m=>({default:m.FleetMap})));
@@ -24,7 +24,7 @@ function missionInfo(f: Awaited<ReturnType<typeof api.fleets>>["fleets"][number]
 
 // Gerenciamento de frotas (estilo "Frotas sob o seu comando"): Base + frotas
 // persistentes nomeadas. Move naves entre a Base e cada frota idle.
-export function Frotas({ view, onChanged, guide }: { view: PlanetView; onChanged: () => void; guide?: GuideActions }) {
+export function Frotas({ view, onChanged, guide }: { view: PlanetView; onChanged: () => void; guide?: GuideActions & {target:string} }) {
   const [fleets, setFleets] = useState<Awaited<ReturnType<typeof api.fleets>>["fleets"]>([]);
   const [busy, setBusy] = useState(false);
   const [tracking, track] = useState("");
@@ -296,14 +296,32 @@ export function Frotas({ view, onChanged, guide }: { view: PlanetView; onChanged
   }
 
   const jumpTo=(id:string)=>document.getElementById(id)?.scrollIntoView({block:"start"});
+  const createGuide = guide?.target === "fleet";
+  const battle = guide?.target === "battle";
+  const movement = battle || guide?.target === "dispatch";
+  const loaded = fleets.some(f => f.idle && f.totalShips > 0);
+  const inFlight = fleets.some(f => !f.idle);
+  const step = !view.planet.fleetSlots ? "fg-criar" : loaded ? "fg-enviar" :
+    fleets.some(f => f.idle) ? "fg-transferir" : "";
+  const highlight = movement && !inFlight && !stale ? step : "";
+  const movementHint = stale ? "Aguarde a atualização dos dados das frotas." :
+    inFlight ? (battle ? "Acompanhe as frotas em missão. Para concluir esta etapa, é preciso participar de uma batalha com relatório." :
+      "Há frotas em missão. Confira o estado de cada uma e volte às missões para ver o progresso.") :
+    step === "fg-criar" ? "Crie uma frota para começar." :
+    step === "fg-transferir" ? "Transfira naves da base para uma frota disponível." :
+    !loaded ? "Consultando as frotas disponíveis…" :
+    battle ? "Participe de um combate de ataque ou defesa. O envio sozinho não garante uma batalha. Confira o relatório em Combates." :
+    "Abra Enviar frota. Confira destino, missão, frota e combustível antes de enviar. No mesmo sistema, só é possível defender.";
   return (
     <>
-      {guide && <FleetGuide {...guide} view={view}/>}
+      {guide && createGuide && <FleetGuide {...guide} view={view}/>}
+      {guide && movement && <Guide {...guide} title={battle ? "Primeiro combate" : "Mova uma frota"}
+        hint={movementHint} restore={highlight ? () => jumpTo(highlight) : undefined}/>}
       <div className="ops-head fleet-navigation">
         <span>{view.planet.fleetSlots} de 5 frotas</span>
         <div className="ops-switch">
           {fleets.length>0 && <button onClick={()=>jumpTo("fg-transferir")}>Transferir</button>}
-          <button data-guide-action={!!guide && !view.planet.fleetSlots} onClick={()=>jumpTo("fg-criar")}>Criar frota</button>
+          <button data-guide-action={createGuide && !view.planet.fleetSlots} onClick={()=>jumpTo("fg-criar")}>Criar frota</button>
           <button className="ops-primary" onClick={()=>jumpTo("fg-enviar")}>Enviar frota</button>
         </div>
       </div>
@@ -554,7 +572,7 @@ export function Frotas({ view, onChanged, guide }: { view: PlanetView; onChanged
       </div>
 
       {fleets.length > 0 && (
-        <div className="panel" id="fg-transferir">
+        <div className="panel" id="fg-transferir" data-guide-action={highlight === "fg-transferir"}>
           <h2>Transferir naves</h2>
           <div className="cost" style={{ marginBottom: 10 }}>
             Mova naves <b>direto de uma frota pra outra</b> (ou da Base), sem precisar descarregar antes. Escolha a origem e o destino e quantas naves de cada tipo.
@@ -600,7 +618,7 @@ export function Frotas({ view, onChanged, guide }: { view: PlanetView; onChanged
         </div>
       )}
 
-      <div className="panel" id="fg-enviar">
+      <div className="panel" id="fg-enviar" data-guide-action={highlight === "fg-enviar"}>
         <h2>Enviar frota</h2>
         <div className="cost" style={{ marginBottom: 10 }}>
           Digite as coordenadas do alvo, escolha a ação e a frota (carregada e na base).
@@ -666,9 +684,9 @@ export function Frotas({ view, onChanged, guide }: { view: PlanetView; onChanged
         )}
       </div>
 
-      <div className="panel" id="fg-criar" data-guide-action={!!guide && !view.planet.fleetSlots}>
+      <div className="panel" id="fg-criar" data-guide-action={(createGuide && !view.planet.fleetSlots) || highlight === "fg-criar"}>
         <h2>Criar frota</h2>
-        {guide && view.planet.fleetSlots > 0
+        {guide && createGuide && view.planet.fleetSlots > 0
           ? <p role="status">Primeira frota criada. <button onClick={guide.onBack}>Voltar às missões</button></p>
           : <div className="cost">Cada nova frota custa cinco vezes o valor da anterior. Limite de 5 frotas.</div>}
         <div className="roid-row">

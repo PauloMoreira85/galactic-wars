@@ -2,12 +2,13 @@ import { useState } from "react";
 import { api } from "../api";
 import { linkifyCoords } from "../components/CoordLink";
 import { useCommandFeed } from "./useCommandFeed";
+import { Guide, type GuideActions } from "./MissionGuide";
 
 function normalize(value: string) {
   return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }
 
-export function Noticias() {
+export function Noticias({guide}: {guide?: GuideActions}) {
   const { data, failed, retry } = useCommandFeed(api.news);
   const [query, setQuery] = useState("");
   const term = normalize(query.trim());
@@ -15,8 +16,11 @@ export function Noticias() {
   const filtered = news.filter(n => normalize("#" + n.tick + " " + n.message).includes(term));
 
   return <section className="command-feed">
+    {guide && <Guide {...guide} title="Leia as notícias"
+      hint={query ? "Limpe a busca para voltar a todos os eventos." :
+        "Abrir esta tela é suficiente para a missão. Cada número indica o tick do evento. Experimente buscar por coordenada ou assunto."}/>}
     <div className="feed-tools">
-      <input type="search" placeholder="Evento, tick ou coordenada" aria-label="Buscar notícias"
+      <input data-guide-action={!!guide} type="search" placeholder="Evento, tick ou coordenada" aria-label="Buscar notícias"
         value={query} onChange={e => setQuery(e.target.value)}/>
       {query && <button onClick={() => setQuery("")}>Limpar</button>}
       {data && <span role="status">{filtered.length} de {news.length} {news.length === 1 ? "evento" : "eventos"}</span>}

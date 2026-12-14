@@ -43,6 +43,7 @@ export function Ferramentas({ onClose }: { onClose: () => void }) {
     catch { return "universo" as Tool; }
   })();
   const [tool, setTool] = useState<Tool>(initialTool);
+  const [guided, setGuided] = useState(() => new URLSearchParams(location.search).get("guia") === "missao");
   useEffect(() => { api.markSeen("tools"); }, []); // missão tutorial
   // "exportar pra calculadora" (botão da espionagem): troca pra aba calculadora sem
   // recarregar. Marca a flag pra o fallback de navegação do IntelReport não disparar.
@@ -92,6 +93,15 @@ export function Ferramentas({ onClose }: { onClose: () => void }) {
         ))}
       </aside>
       <main className="tools-main">
+        {guided && <section className="panel">
+          <h2>Conheça as Ferramentas</h2>
+          <p>Abrir esta aba basta para a missão. {tool === "calculadora"
+            ? "Use a calculadora para simular um combate sem movimentar suas frotas."
+            : "Experimente a calculadora de combate ou escolha outra ferramenta no menu."}</p>
+          <p>Para conferir o progresso, volte à aba do jogo.</p>
+          {tool !== "calculadora" && <button onClick={() => setTool("calculadora")}>Abrir calculadora</button>}
+          <button onClick={() => setGuided(false)}>Encerrar guia</button>
+        </section>}
         {tool === "universo" && <Universo />}
         {tool === "unidades" && <TabelaUnidades />}
         {tool === "techtree" && <ArvoreTec />}

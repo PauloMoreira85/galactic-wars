@@ -5,7 +5,9 @@ import { CoordLink } from "../components/CoordLink";
 import { PlanetTag } from "../components/PlanetTag";
 import { OperationsBar, Target, useOperations, valid, type Coords } from "./Operations";
 
-export function Sabotagem({view,onChanged}:{view:PlanetView;onChanged:()=>void}) {
+import { Guide, type GuideActions } from "./MissionGuide";
+
+export function Sabotagem({view,onChanged,guide}:{view:PlanetView;onChanged:()=>void;guide?:GuideActions}) {
   const {data,refresh,warning}=useOperations(api.sabotage);
   const [coords,setCoords]=useState<Coords>(["","",""]);
   const [tab,setTab]=useState(0);
@@ -37,13 +39,20 @@ export function Sabotagem({view,onChanged}:{view:PlanetView;onChanged:()=>void})
   const clear=()=>{setError("");setMsg("");};
 
   return <div className="op-room op-sabotage">
+    {guide && <Guide {...guide} title="Faça uma sabotagem"
+      hint={msg ? msg : data.pending.length ? "Há operações em andamento. Consulte Em curso e confira o progresso em Missões." :
+        !data.available.length ? "Confira no catálogo qual tecnologia libera cada operação." :
+        !selected ? "Escolha uma operação disponível no catálogo. A seleção permite revisar o custo antes do envio." :
+        stock < selected.plut ? "Aguarde até ter Plutonium suficiente." :
+        "Confira as coordenadas e o custo. Executar envia a operação para o planeta selecionado."}
+      restore={tab !== 0 && !busy ? () => setTab(0) : undefined} action="Ver operações"/>}
     <OperationsBar stats={[["Liberadas",data.available.length],["Em curso",data.pending.length],["Plutonium",stock]]}
       tabs={["Operações","Em curso","Histórico"]} active={tab} disabled={busy} select={i=>{clear();setTab(i);}}/>
     {warning}
     {error && <div role="alert" className="op-message">{error}</div>}
     {msg && <div role="status" className="op-message">{msg}</div>}
     {tab===0 && <>
-      <section className="op-block">
+      <section className="op-block" data-guide-action={!!guide && !!selected}>
         <header><h2>Nova operação</h2><span>Tick #{data.tick}</span></header>
         <Target coords={coords} disabled={busy} change={next=>{setCoords(next);clear();}}/>
         <p>Escolha um planeta de outro sistema. A operação exige agentes de espionagem (AE) e pode ser repelida pela defesa do alvo. Cada tipo só pode ter uma operação em curso.</p>
@@ -59,7 +68,7 @@ export function Sabotagem({view,onChanged}:{view:PlanetView;onChanged:()=>void})
             })}>{busy?"Aguarde…":"Executar"+(valid(coords)?" em "+coords.join(":"):"")}</button>
         </div> : <small>Selecione uma operação abaixo para revisar o envio.</small>}
       </section>
-      <div className="op-filter">
+      <div className="op-filter" data-guide-action={!!guide && !selected && !msg && !data.pending.length}>
         <b>Catálogo · {options.length}</b>
         <label><input type="checkbox" checked={availableOnly} onChange={e=>setAvailableOnly(e.target.checked)}/> Só liberadas e livres</label>
       </div>

@@ -1,4 +1,5 @@
 import "./votacao.css";
+import { Guide, type GuideActions } from "./MissionGuide";
 import "./cargos.css";
 import "./comando-geral.css";
 import "./guerra.css";
@@ -56,7 +57,7 @@ const LOADING = <div className="panel"><div className="roid-count">Carregando go
 // VOTAÇÃO — item próprio do menu (todos veem): quem são os ministros +
 // votar para Comandante Geral.
 // ===================================================================
-export function Votacao() {
+export function Votacao({guide}: {guide?: GuideActions}) {
   const {gov, error, okMsg, act, reload, setError} = useGov();
   const [busy, setBusy] = useState(false);
   if (!gov) return error ? <div role="alert">{error} <button onClick={() => {setError(""); reload();}}>Tentar novamente</button></div> : LOADING;
@@ -93,6 +94,9 @@ export function Votacao() {
   }
 
   return <div className="system-vote">
+    {guide && <Guide {...guide} title="Vote para Comandante Geral" hint={gov.myVote ?
+      "Seu voto está registrado. A linha marcada com Seu voto mostra sua escolha." :
+      "Na eleição do Comandante Geral, confira os nomes e clique em Votar ao lado de quem escolher. O voto é registrado imediatamente."}/>}
     <section>
       <header><strong>Sistema {gov.galaxyCoord ?? gov.galaxy}{gov.galaxyName && " · " + gov.galaxyName}</strong>
         <span>Taxa do mercado · {gov.marketFee}%</span>
@@ -112,7 +116,7 @@ export function Votacao() {
         <p>Ao assumir um cargo, você encontra suas funções no menu principal.</p>
       </details>
     </section>
-    <section>
+    <section data-guide-action={!!guide && !gov.myVote}>
       <header><strong>Eleição do Comandante Geral</strong><span>{gov.members.reduce((n,m) => n + m.votes, 0)} de {gov.members.length} votos</span></header>
       <p>O planeta mais votado assume o comando. Se o CG mudar, os três ministérios ficam vagos até as novas nomeações.</p>
       {ballot(gov, false)}

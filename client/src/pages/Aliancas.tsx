@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { IntelReport } from "../components/IntelReport";
 import "./aliancas.css";
+import { Guide, type GuideActions } from "./MissionGuide";
 import { api, REFRESH_MS, type AllianceView, type AttackBoardView, type AllianceIntelItem, ROLE_LABEL, ALLIANCE_ROLES } from "../api";
 import { CoordLink } from "../components/CoordLink";
 
@@ -47,7 +48,7 @@ function atacarAlvo(coord: string) {
   window.dispatchEvent(new CustomEvent("gw:goto-frota"));
 }
 
-export function Aliancas() {
+export function Aliancas({guide}: {guide?: GuideActions}) {
   const [a, setA] = useState<AllianceView | null>(null);
   const [error, setError] = useState("");
   const [name, setName] = useState("");
@@ -70,8 +71,11 @@ export function Aliancas() {
   if (!a.inAlliance) {
     return (
       <section className="alliance-hub">
+        {guide && <Guide {...guide} title="Entre em uma aliança" hint={a.myRequests?.length ?
+          "Seu pedido está pendente. A missão conta quando a aliança aceitar sua entrada." :
+          "Peça entrada usando a tag ou o nome da aliança. Você também pode criar a sua. A missão exige fazer parte de uma aliança."}/>}
         {warning}
-        <div className="panel">
+        <div className="panel" data-guide-action={!!guide && !a.myRequests?.length}>
           <h2>Entrar em uma aliança</h2>
           <div className="cost">Digite a <b>tag</b> (ou o nome) da aliança. Os líderes recebem seu pedido e aceitam ou recusam.</div>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
@@ -113,6 +117,7 @@ export function Aliancas() {
   const members=(a.members??[]).filter(m=>normalize([m.commander,m.name,m.coords,ROLE_LABEL[m.role],m.role].join(" ")).includes(normalize(search.trim())));
   return (
     <section className="alliance-hub" key={a.id}>
+      {guide && <Guide {...guide} title="Você já faz parte de uma aliança" hint="Volte às missões para conferir seu progresso."/>}
       {warning}
       <div className="panel alliance-heading">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>

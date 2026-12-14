@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, REFRESH_MS } from "../api";
 import { CoordLink } from "../components/CoordLink";
 import { useEnterToSend } from "../hooks/useEnterToSend";
+import { Guide, type GuideActions } from "./MissionGuide";
 
 function hhmm(s: string) { return new Date(s).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); }
 function when(s: string) { return new Date(s).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }); }
@@ -10,7 +11,8 @@ type Convs = Awaited<ReturnType<typeof api.pmConversations>>["conversations"];
 type Msgs = Awaited<ReturnType<typeof api.pmConversation>>["messages"];
 
 // Mensagens privadas em modo CHAT (conversas por jogador, estilo WhatsApp).
-export function Mensagens({ initialTo }: { initialTo?: string }) {
+export function Mensagens({ initialTo, guide }: { initialTo?: string; guide?: GuideActions }) {
+  const [sent,setSent] = useState(false);
   const [convs, setConvs] = useState<Convs>([]);
   const [openId, setOpenId] = useState<string | null>(null); // otherId da conversa aberta
   const [openName, setOpenName] = useState<string>("");
@@ -48,6 +50,7 @@ export function Mensagens({ initialTo }: { initialTo?: string }) {
       // Conversa aberta → responde por uid; modo nova → envia pela coordenada.
       const to = newMode ? newTo.trim() : `uid:${openId}`;
       await api.pmSend(to, "", t, false);
+      setSent(true);
       setText(""); atBottom.current = true;
       await loadConvs();
       if (newMode) {
@@ -66,10 +69,15 @@ export function Mensagens({ initialTo }: { initialTo?: string }) {
   const [search,setSearch]=useState("");
   return (
     <div className="panel">
+      {guide && <Guide {...guide} title="Mande uma mensagem" hint={sent ?
+        "Mensagem enviada. Volte às missões para conferir seu progresso." :
+        newMode && !newTo.trim() ? "Informe o nome do comandante ou as coordenadas do planeta de destino." :
+        openId || newMode ? "Confira o destinatário, escreva sua mensagem e clique em Enviar quando quiser." :
+        "Escolha Nova conversa ou abra uma conversa existente. A missão exige enviar uma mensagem privada."}/>}
       <div style={{ display: "flex", gap: 14, flexWrap: "wrap", alignItems: "flex-start" }}>
         {/* Lista de conversas */}
         <div style={{ flex: "1 1 240px", minWidth: 220, maxWidth: 340 }}>
-          <button onClick={() => { setNewMode(true); setOpenId(null); setNewTo(""); }}
+          <button data-guide-action={!!guide && !sent && !openId && !newMode} onClick={() => { setNewMode(true); setOpenId(null); setNewTo(""); }}
             style={{ width: "100%", marginBottom: 8 }}>✍️ Nova conversa</button>
           <input aria-label="Filtrar conversas" placeholder="Nome ou coordenada" type="search" value={search} onChange={e=>setSearch(e.target.value)}/>
           <div className="conversations">
@@ -100,7 +108,7 @@ export function Mensagens({ initialTo }: { initialTo?: string }) {
           {newMode ? (
             <div>
               <div className="cost" style={{ marginBottom: 8 }}>Nova mensagem — digite a coordenada <b>setor:paralelo:slot</b> (ou o nome do comandante) do destino:</div>
-              <input placeholder="ex: 2:1:3" value={newTo} onChange={(e) => setNewTo(e.target.value)} style={{ width: "100%", marginBottom: 8 }} />
+              <input data-guide-action={!!guide && !sent && !newTo.trim()} placeholder="ex: 2:1:3" value={newTo} onChange={(e) => setNewTo(e.target.value)} style={{ width: "100%", marginBottom: 8 }} />
             </div>
           ) : openId ? (
             <div style={{ fontFamily: "Orbitron, sans-serif", fontSize: 15, color: "var(--deck-ink)", marginBottom: 8 }}>

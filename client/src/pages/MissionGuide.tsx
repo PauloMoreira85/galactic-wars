@@ -15,6 +15,17 @@ export const tutorialTargets: Readonly<Record<string, string | undefined>> = {
   m_nave1: "ship",
   m_frota: "fleet",
   m_galaxia: "galaxy",
+  m_calc: "tools",
+  m_envio: "dispatch",
+  m_combate: "battle",
+  m_agente: "train",
+  m_ce: "defense",
+  m_espionar: "spy",
+  m_sabotar: "sabotage",
+  m_msg: "message",
+  m_news: "news",
+  m_voto: "vote",
+  m_alianca: "alliance",
 };
 
 export type GuideActions = {
@@ -22,7 +33,7 @@ export type GuideActions = {
   onDismiss: () => void;
 };
 
-function Guide({title, hint, onBack, onDismiss, restore, action = "Mostrar etapa"}: GuideActions & {
+export function Guide({title, hint, onBack, onDismiss, restore, action = "Mostrar etapa"}: GuideActions & {
   title: string; hint: string; restore?: () => void; action?: string;
 }) {
   return <aside className="mission-guide" aria-label="Guia da missão">

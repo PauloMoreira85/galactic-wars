@@ -512,10 +512,10 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
     }
   }
 
-  function go(it: MenuItem) {
+  function go(it: MenuItem, toolGuide = false) {
     setPageQuery("");
     setMenuOpen(false);
-    if (it.key === "ferramentas") { window.open("/ferramentas", "_blank", "noopener"); return; }
+    if (it.key === "ferramentas") { window.open(toolGuide ? "/ferramentas?guia=missao" : "/ferramentas", "_blank", "noopener"); return; }
     if (it.key === "forum") { window.open("https://forum.galacticwar.com.br", "_blank", "noopener"); return; }
     if (it.key === "whatsapp") { window.open(WHATSAPP_GROUP_URL, "_blank", "noopener"); return; }
     // Abrir a Galáxia pelo MENU sempre começa na galáxia do próprio jogador
@@ -549,6 +549,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
     onBack: () => go({ key:"missoes", label:TITLES.missoes }),
     onDismiss: () => setGuide(undefined),
   };
+  const activeGuide = guideTarget ? { ...guideActions, target: guideTarget } : undefined;
   const shipyard = view.tech.find(t=>t.key==="estaleirosOrbitais")?.level ?? 0;
   const producing = view.queue.some(q=>q.kind==="ship") && !view.sabotageEffects?.some(s=>s.kind==="prodfreeze");
   const thumbnail = <RotatingPlanet skin={planet.skin || "terra"}/>;
@@ -1364,30 +1365,31 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
 
         {section === "missoes" && <Missoes groupUrl={WHATSAPP_GROUP_URL}
           onOpen={(key, target) => {
-            setGuide(target ? {section:key, target} : undefined);
+            if (key === "mensagens") setPmTo("");
+            setGuide(target && key !== "ferramentas" ? {section:key, target} : undefined);
             if (target && key === "tecnologia") setTreeMode(true);
-            go({ key, label: key === "ferramentas" ? "Ferramentas" : TITLES[key] });
+            go({ key, label: key === "ferramentas" ? "Ferramentas" : TITLES[key] }, target === "tools");
           }} />}
         {section === "enquetes" && <Enquetes />}
 
         {section === "galaxia" && <Galaxy view={view} guide={guideTarget === "galaxy" ? guideActions : undefined} gotoCoords={galaxyGoto} onChanged={refresh} onMessage={(c) => { setPmTo(c); setSection("mensagens"); }} />}
 
-        {section === "frotas" && <Frotas view={view} guide={guideTarget === "fleet" ? guideActions : undefined} onChanged={refresh} />}
+        {section === "frotas" && <Frotas view={view} guide={activeGuide} onChanged={refresh} />}
 
         {section === "trafego" && <Trafego systemCoord={planet.coords.split(":").slice(0,2).join(":")} onGoto={(c) => { setGalaxyGoto(c + "#" + Date.now()); setSection("galaxia"); }} />}
 
         {section === "combates" && <Combats />}
 
-        {section === "votacao" && <Votacao />}
+        {section === "votacao" && <Votacao guide={activeGuide} />}
         {section === "cargoCG" && <CargoCG />}
         {section === "cargoME" && <CargoME />}
         {section === "cargoMG" && <CargoMG />}
         {section === "cargoMD" && <CargoMD />}
         {section === "economia" && <InfoEconomia />}
 
-        {section === "noticias" && <Noticias />}
+        {section === "noticias" && <Noticias guide={activeGuide} />}
 
-        {section === "aliancas" && <Aliancas />}
+        {section === "aliancas" && <Aliancas guide={activeGuide} />}
         {section === "ranking" && <Ranking />}
 
         {section === "associados" && <Associados onChanged={refresh} />}
@@ -1409,11 +1411,11 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
         {section === "chatAlianca" && <Chat myName={view.commander} initialRoom="alianca" />}
         {section === "chatAtaque" && <Chat myName={view.commander} initialRoom="ataque" />}
 
-        {section === "mensagens" && <Mensagens initialTo={pmTo} />}
+        {section === "mensagens" && <Mensagens initialTo={pmTo} guide={activeGuide} />}
 
-        {section === "sabotagem" && <Sabotagem view={view} onChanged={refresh} />}
+        {section === "sabotagem" && <Sabotagem view={view} guide={activeGuide} onChanged={refresh} />}
 
-        {section === "intel" && <Inteligencia onChanged={refresh} />}
+        {section === "intel" && <Inteligencia guide={activeGuide} onChanged={refresh} />}
 
         <AdBanner variant="partners" placement="game" />
         <VersionBadge />
