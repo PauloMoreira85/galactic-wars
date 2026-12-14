@@ -328,7 +328,7 @@ export function Preferencias({ view, onChanged }: { view: PlanetView; onChanged:
             {view.planet.onVacation ? "Encerrar férias" : "Entrar em modo férias"}
           </button>
         </header>
-        <p>As férias pausam a produção, a mineração e as pesquisas. O planeta não pode atacar, ser atacado, espionar ou sabotar. Para entrar, mantenha todas as frotas na base e aguarde o fim de qualquer ataque contra você.</p>
+        <p>As férias pausam a produção, a mineração e as pesquisas. O planeta não pode atacar, ser atacado, espionar ou sabotar. Para entrar, mantenha as frotas na base, esvazie as filas de produção, pesquisa e treino e aguarde o fim dos ataques contra você e das sabotagens enviadas ou recebidas.</p>
       </section>
       {error && <p role="alert">{error}</p>}
       <section>
@@ -343,7 +343,7 @@ export function Preferencias({ view, onChanged }: { view: PlanetView; onChanged:
       </section>
       <details>
         <summary>Auto-exílio · {view.planet.autoExiles} de 3 disponíveis</summary>
-        <p>Seu planeta vai para um sistema público aleatório e perde os cargos do sistema atual.</p>
+        <p>Seu planeta vai para um sistema público aleatório e perde os cargos do sistema atual. Ataques, defesas e sabotagens acompanham o planeta sem reiniciar os prazos.</p>
         <button disabled={pending || view.planet.autoExiles <= 0} onClick={() => run(doAutoExile)}>Exilar planeta</button>
       </details>
       <details className="pref-danger">
@@ -355,7 +355,7 @@ export function Preferencias({ view, onChanged }: { view: PlanetView; onChanged:
     {delOpen && <dialog aria-labelledby="delete-title" ref={el => { if (el && !el.open) el.showModal(); }}
       onCancel={e => { if (pending) e.preventDefault(); else setDelOpen(false); }}>
       <strong id="delete-title">Excluir {view.planet.name} e sua conta?</strong>
-      <p>Você perderá permanentemente suas naves, roids, recursos, pontuação e cargos. Esta ação não pode ser desfeita.</p>
+      <p>Você perderá permanentemente suas naves, roids, recursos, pontuação e cargos. Você sai agora. Se houver ataques ou defesas em curso, a exclusão aguarda o fim das suas missões e dos combates no planeta. Esta ação não pode ser desfeita.</p>
       <label><input type="checkbox" checked={delChecked} disabled={pending} onChange={e => setDelChecked(e.target.checked)}/>Confirmo a exclusão definitiva.</label>
       <div className="pref-buttons">
         <button disabled={pending} onClick={() => setDelOpen(false)}>Cancelar</button>

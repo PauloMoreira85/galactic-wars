@@ -154,8 +154,9 @@ export async function dispatchFleet(planetId: string, fleetId: string, target: C
 
     const origin: Coords = { galaxy: planet.galaxy, system: planet.system, slot: planet.slot };
     // Nome + coord do alvo pras notícias (toda coord mostra o nome do planeta).
-    const tgtNamed = await tx.planet.findUnique({ where: { galaxy_system_slot: { galaxy: target.galaxy, system: target.system, slot: target.slot } }, select: { name: true, onVacation: true } });
+    const tgtNamed = await tx.planet.findUnique({ where: { galaxy_system_slot: { galaxy: target.galaxy, system: target.system, slot: target.slot } }, select: { name: true, onVacation: true, pendingDeleteTick: true } });
     // Modo férias: planeta congelado não pode ser atacado nem defendido.
+    if (tgtNamed?.pendingDeleteTick) throw new Error("O planeta está aguardando exclusão.");
     if (tgtNamed?.onVacation) {
       throw new Error(mission === "attack" ? "Esse planeta está em modo férias — não pode ser atacado." : "Esse planeta está em modo férias — não pode ser defendido.");
     }

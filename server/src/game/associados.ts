@@ -95,7 +95,8 @@ export async function associadoView(userId: string) {
   if (!user) throw new Error("Usuario nao encontrado");
   const tick = (await prisma.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;
   const p = user.planet;
-  const shieldActive = !!p && tick < (p.shieldUntilTick ?? 0);
+  const startsIn = p && tick < p.shieldUntilTick ? Math.max(0, p.createdTick + NEWBIE_PROTECTION_TICKS - tick) : 0;
+  const shieldActive = !!p && startsIn === 0 && tick < p.shieldUntilTick;
   return {
     associado: user.associado,
     username: user.username,
@@ -110,7 +111,7 @@ export async function associadoView(userId: string) {
     shield: {
       ticks: SHIELD_TICKS,
       used: !!p?.shieldUsed,
-      active: shieldActive,
+      active: shieldActive, startsIn,
       ticksLeft: shieldActive ? (p!.shieldUntilTick - tick) : 0,
     },
   };

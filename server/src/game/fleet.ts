@@ -27,6 +27,7 @@ export async function startUpgrade(planetId: string, key: string) {
   return withWrite(() => prisma.$transaction(async (tx) => {
     const planet = await tx.planet.findUnique({ where: { id: planetId } });
     if (!planet) throw new Error("Planeta nao encontrado");
+    if (planet.onVacation) throw new Error("O planeta está de férias.");
     const levels = parseTech(planet.tech);
     const cur = levelOf(levels, key);
     if (cur >= def.max) throw new Error("Nivel maximo atingido");
@@ -59,6 +60,7 @@ export async function buildUnit(planetId: string, unitName: string, quantity: nu
   return withWrite(() => prisma.$transaction(async (tx) => {
     const planet = await tx.planet.findUnique({ where: { id: planetId }, include: { user: { select: { race: true } } } });
     if (!planet) throw new Error("Planeta nao encontrado");
+    if (planet.onVacation) throw new Error("O planeta está de férias.");
     const race = raceOf(planet.user.race);
     const u = unitByName(unitName);
     if (!u || u.race !== raceTable(race)) throw new Error("Nave invalida para sua raca");
@@ -96,6 +98,7 @@ export async function buildAgent(planetId: string, agentKey: string, quantity: n
   return withWrite(() => prisma.$transaction(async (tx) => {
     const planet = await tx.planet.findUnique({ where: { id: planetId } });
     if (!planet) throw new Error("Planeta nao encontrado");
+    if (planet.onVacation) throw new Error("O planeta está de férias.");
     const levels = parseTech(planet.tech);
     if (espionageLevel(levels) < def.level) throw new Error(`Pesquise mais Inteligência p/ treinar ${def.name}`);
     const cost = { metalium: def.m * quantity, carbonum: def.c * quantity, plutonium: def.p * quantity };

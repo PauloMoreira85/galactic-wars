@@ -23,6 +23,7 @@ export async function buildRoid(planetId: string, resource: ResourceKey, count =
   return withWrite(() => prisma.$transaction(async (tx) => {
     const planet = await tx.planet.findUnique({ where: { id: planetId } });
     if (!planet) throw new Error("Planeta nao encontrado");
+    if (planet.onVacation) throw new Error("O planeta está de férias.");
 
     const field = ROID_FIELD[resource];
     let have = { metalium: planet.metalium, carbonum: planet.carbonum, plutonium: planet.plutonium };

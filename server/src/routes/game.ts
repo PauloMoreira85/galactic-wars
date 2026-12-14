@@ -51,8 +51,10 @@ gameRouter.use(requireAuth);
 // Round encerrado: congela AÇÕES (mutações). Leituras (GET) seguem liberadas.
 // A janela de entrada do próximo round abre no soft-reset (roundResetLeadMinutes
 // antes do início), quando o tick volta a 0 e este congelamento deixa de valer.
-gameRouter.use(async (req, res, next) => {
+gameRouter.use(async (req: AuthedRequest, res, next) => {
   if (req.method === "GET") return next();
+  const owner = await prisma.planet.findUnique({ where: { userId: req.userId! }, select: { pendingDeleteTick: true } });
+  if (owner?.pendingDeleteTick) return res.status(403).json({ error: "Exclusão em andamento." });
   try {
     const st = await prisma.gameState.findUnique({ where: { id: 1 } });
     if (st && st.tickNumber >= config.roundTicks) {
@@ -1706,9 +1708,9 @@ gameRouter.post("/account/delete", async (req: AuthedRequest, res) => {
   if (!user) return res.status(404).json({ error: "Usuario nao encontrado" });
   const ok = parsed.data.confirm === true || String(parsed.data.confirm).trim().toLowerCase() === "true";
   if (!ok) return res.status(400).json({ error: "Confirmação necessária." });
-  try { await deleteOwnPlanet(user.id); }
+  try { res.json({ ok: true, ...await deleteOwnPlanet(user.id) }); }
   catch (e: any) { return res.status(500).json({ error: e.message ?? "Falha ao excluir" }); }
-  res.json({ ok: true, deleted: true });
+
 });
 
 // Auto-exílio: cai numa galáxia aleatória não-privada (máx 3 por planeta).
@@ -1726,33 +1728,44 @@ const vacationSchema = z.object({ on: z.boolean() });
 gameRouter.post("/vacation", async (req: AuthedRequest, res) => {
   const parsed = vacationSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Pedido invalido" });
-  const planet = await prisma.planet.findUnique({ where: { userId: req.userId! } });
-  if (!planet) return res.status(404).json({ error: "Planeta nao encontrado" });
+  const failure = await withWrite(async () => {
+    const planet = await prisma.planet.findUnique({ where: { userId: req.userId! } });
+    if (!planet) return { status: 404, error: "Planeta nao encontrado" };
 
-  if (parsed.data.on) {
-    if (planet.onVacation) return res.json(await planetView(req.userId!)); // já está
-    // Não pode entrar de férias com combate NELE ou indo até ele.
-    const incoming = await prisma.fleet.count({
-      where: {
-        ownerPlanetId: { not: planet.id },
-        mission: "attack",
-        targetGalaxy: planet.galaxy, targetSystem: planet.system, targetSlot: planet.slot,
-        status: { in: ["scheduled", "outbound", "engaged", "garrison"] },
-      },
-    });
-    if (incoming > 0) return res.status(400).json({ error: "Há ataque em andamento contra o seu planeta — não dá pra entrar de férias agora." });
-    // Não pode entrar com frotas SUAS fora da base (em missão/voltando).
-    const away = await prisma.fleet.count({
-      where: { ownerPlanetId: planet.id, status: { in: ["scheduled", "outbound", "engaged", "garrison", "returning"] } },
-    });
-    if (away > 0) return res.status(400).json({ error: "Você tem frotas fora da base — recolha todas antes de entrar de férias." });
-    // Não pode entrar com construção/pesquisa/treino na fila (senão evoluiria de férias).
-    const building = await prisma.buildOrder.count({ where: { planetId: planet.id } });
-    if (building > 0) return res.status(400).json({ error: "Você tem itens na fila (construção/pesquisa/treino) — espere terminar ou cancele antes de entrar de férias." });
-    await prisma.planet.update({ where: { id: planet.id }, data: { onVacation: true } });
-  } else {
-    await prisma.planet.update({ where: { id: planet.id }, data: { onVacation: false } });
-  }
+    if (parsed.data.on) {
+      if (planet.onVacation) return;
+      const sabotage = await prisma.sabotageOrder.findFirst({
+        where: { OR: [
+          { saboteurPlanetId: planet.id },
+          { targetGalaxy: planet.galaxy, targetSystem: planet.system, targetSlot: planet.slot },
+        ] },
+        select: { id: true },
+      });
+      if (sabotage) return { status: 400, error: "Aguarde o fim das sabotagens enviadas ou recebidas para entrar de férias." };
+      // Não pode entrar de férias com combate NELE ou indo até ele.
+      const incoming = await prisma.fleet.count({
+        where: {
+          ownerPlanetId: { not: planet.id },
+          mission: "attack",
+          targetGalaxy: planet.galaxy, targetSystem: planet.system, targetSlot: planet.slot,
+          status: { in: ["scheduled", "outbound", "engaged", "garrison"] },
+        },
+      });
+      if (incoming > 0) return { status: 400, error: "Há ataque em andamento contra o seu planeta — não dá pra entrar de férias agora." };
+      // Não pode entrar com frotas SUAS fora da base (em missão/voltando).
+      const away = await prisma.fleet.count({
+        where: { ownerPlanetId: planet.id, status: { in: ["scheduled", "outbound", "engaged", "garrison", "returning"] } },
+      });
+      if (away > 0) return { status: 400, error: "Você tem frotas fora da base — recolha todas antes de entrar de férias." };
+      // Não pode entrar com construção/pesquisa/treino na fila (senão evoluiria de férias).
+      const building = await prisma.buildOrder.count({ where: { planetId: planet.id } });
+      if (building > 0) return { status: 400, error: "Você tem itens na fila (construção/pesquisa/treino) — espere terminar ou cancele antes de entrar de férias." };
+      await prisma.planet.update({ where: { id: planet.id }, data: { onVacation: true } });
+    } else {
+      await prisma.planet.update({ where: { id: planet.id }, data: { onVacation: false } });
+    }
+  });
+  if (failure) return res.status(failure.status).json({ error: failure.error });
   res.json(await planetView(req.userId!));
 });
 
@@ -1787,12 +1800,12 @@ gameRouter.post("/associado/skin", async (req: AuthedRequest, res) => {
 });
 // Ativar o ESCUDO de proteção (72 ticks) — uso ÚNICO por planeta.
 gameRouter.post("/associado/shield", async (req: AuthedRequest, res) => {
-  try { await activateShield(req.userId!); }
+  try { await withWrite(() => activateShield(req.userId!)); }
   catch (e: any) { return res.status(400).json({ error: e.message ?? "Falha" }); }
   res.json(await associadoView(req.userId!));
 });
 gameRouter.post("/associado/shield/off", async (req: AuthedRequest, res) => {
-  try { await deactivateShield(req.userId!); }
+  try { await withWrite(() => deactivateShield(req.userId!)); }
   catch (e: any) { return res.status(400).json({ error: e.message ?? "Falha" }); }
   res.json(await associadoView(req.userId!));
 });

@@ -116,7 +116,7 @@ export function Associados({ onChanged }: { onChanged: () => void }) {
       </> : <p>Você já usou todas as trocas de nome.</p>}
     </details>}
     {shield && <details>
-      <summary>Escudo de proteção · {shield.active ? shield.ticksLeft + " ticks restantes" : shield.used ? "Já utilizado" : "Disponível"}</summary>
+      <summary>Escudo de proteção · {shield.startsIn > 0 ? "Agendado · começa em " + shield.startsIn + " ticks" : shield.active ? shield.ticksLeft + " ticks restantes" : shield.used ? "Já utilizado" : "Disponível"}</summary>
       <p>O escudo protege seu planeta contra ataques por {shield.ticks} ticks. Só pode ser usado uma vez por round e começa após a proteção de novato.</p>
       {shield.active ? <button disabled={busy} onClick={() => {
         if (window.confirm("Desativar o escudo agora? Você voltará a poder atacar e receber ataques. O escudo não poderá ser usado novamente neste round.")) act(() => api.associadoShieldOff());
