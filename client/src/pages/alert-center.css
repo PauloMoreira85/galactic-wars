@@ -1,0 +1,28 @@
+.command-ui button.gw-bell {
+  display:inline-flex; position:relative; align-items:center; justify-content:center;
+  flex:none; width:34px; height:34px; padding:0; color:var(--deck-ink);
+  border:1px solid var(--deck-line); background:transparent; border-radius:8px;
+}
+.command-ui .gw-bell b {
+  position:absolute; top:-5px; right:-6px; padding:2px 4px; min-width:15px;
+  font:700 10px/12px system-ui; border-radius:10px; background:var(--deck-accent); color:var(--deck-bg);
+}
+.command-ui .gw-bell[data-urgent=true], .command-ui .alerts-entry[data-urgent=true] strong { color:#fc786e; }
+.command-ui .alerts-dialog {
+  box-sizing:border-box; width:min(420px,92vw); max-height:80dvh; padding:16px; margin:auto;
+  background:var(--deck-panel); color:var(--deck-ink); border:1px solid var(--deck-line);
+  border-radius:12px; overflow:auto; overscroll-behavior:contain;
+}
+.alerts-dialog::backdrop { background:#020710aa; }
+.command-ui .alerts-dialog header { display:flex; align-items:center; justify-content:space-between; font-size:16px; }
+.command-ui .alerts-dialog button { background:transparent; color:var(--deck-accent); border:0; padding:7px 0; font-size:13px; }
+.command-ui .alerts-dialog header button { width:32px; font-size:22px; padding:0; }
+.command-ui .alerts-dialog h3 { margin:14px 0 4px; color:var(--deck-muted); font:600 12px system-ui; }
+.command-ui .alerts-dialog .alerts-entry {
+  display:grid; gap:3px; width:100%; padding:10px; text-align:left; white-space:normal; overflow-wrap:anywhere;
+  color:var(--deck-ink); border-top:1px solid var(--deck-line); border-radius:0;
+}
+.command-ui .alerts-entry[data-new=true] { box-shadow:inset 2px 0 var(--deck-accent); }
+.command-ui .alerts-entry:hover { background:#809abd19; }
+.command-ui .alerts-entry span { color:var(--deck-muted); }
+@media(max-width:760px){ .command-ui .status-header .gw-bell { display:none; } }

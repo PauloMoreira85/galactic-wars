@@ -23,7 +23,7 @@ import { effectiveTec, galaxyPenalty, travelTime } from "../game/travel.js";
 import { vote, banVote, banUnvote, appoint, setTax, setTaxPerResource, setMarketFee, setMarketLocked, donate, contributeToFund, govView, mgFleets, warInfo, economyInfo, setGalaxyName, setGalaxyFlag, proposeTreaty, acceptTreaty, cancelTreaty, hasActiveTreaty } from "../game/governance.js";
 import { planetScore } from "../game/score.js";
 import { clampMorale, moraleMult } from "../game/morale.js";
-import { addNews, recentNews } from "../game/news.js";
+import { addNews, personalNews, readSpyIntel, recentNews } from "../game/news.js";
 import { createAlliance, renameAlliance, requestJoin, cancelJoinRequest, acceptRequest, rejectRequest, leaveAlliance, kickMember, setMemberRole, allianceView, allianceFleetsView, setOrders, attackBoardView, toggleAttackLock, addAttackTarget, removeAttackTarget, claimTarget, unclaimTarget, setTargetShared, shareIntel, allianceIntelView, unshareIntel, runAttackCommand, pushAlliance, allianceMateIds } from "../game/alliance.js";
 import { forumIndex, listTopics, createTopic, getTopic, reply as forumReply, deleteTopic, isForum } from "../game/forum.js";
 import { sendChat, recentChat, olderChat, resolveRoom } from "../game/chat.js";
@@ -284,7 +284,7 @@ async function planetView(userId: string) {
       };
     })(),
     onlineCount,
-    newsUnread: await prisma.news.count({ where: { planetId: planet.id, createdAt: { gt: planet.newsSeenAt ?? new Date(0) } } }),
+    newsUnread: await prisma.news.count({ where: { planetId: planet.id, ...personalNews, createdAt: { gt: planet.newsSeenAt ?? new Date(0) } } }),
     admin: config.adminUsers.includes(planet.user.username.toLowerCase()),
     galaxyFund: {
       metalium: gstate?.fundMetalium ?? 0, carbonum: gstate?.fundCarbonum ?? 0, plutonium: gstate?.fundPlutonium ?? 0,
@@ -773,14 +773,14 @@ gameRouter.get("/spy-reports", async (req: AuthedRequest, res) => {
   const planet = await myPlanet(req.userId!);
   if (!planet) return res.status(404).json({ error: "Planeta nao encontrado" });
   const reports = await prisma.spyReport.findMany({ where: { spyPlanetId: planet.id }, orderBy: { createdAt: "desc" }, take: 50 });
-  res.json({ reports: reports.map((r) => ({ id: r.id, hash: r.hash, targetName: r.targetName, targetCoords: r.targetCoords, agent: r.agent, tick: r.tick, intel: JSON.parse(r.data) })) });
+  res.json({ reports: reports.map((r) => ({ id: r.id, hash: r.hash, targetName: r.targetName, targetCoords: r.targetCoords, agent: r.agent, tick: r.tick, intel: readSpyIntel(r.data) })) });
 });
 
 // Abrir uma espionagem por código (qualquer jogador com o hash pode ver).
 gameRouter.get("/spy/lookup/:hash", async (req: AuthedRequest, res) => {
   const r = await prisma.spyReport.findUnique({ where: { hash: req.params.hash.trim().toUpperCase() } });
   if (!r) return res.status(404).json({ error: "Código não encontrado" });
-  res.json({ hash: r.hash, targetName: r.targetName, targetCoords: r.targetCoords, agent: r.agent, tick: r.tick, intel: JSON.parse(r.data) });
+  res.json({ hash: r.hash, targetName: r.targetName, targetCoords: r.targetCoords, agent: r.agent, tick: r.tick, intel: readSpyIntel(r.data) });
 });
 
 // Notícias do meu planeta.

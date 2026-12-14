@@ -70,3 +70,16 @@
   .alliance-members td:nth-child(4) { grid-area:role; }
   .alliance-members td:nth-child(5) { grid-area:action; }
 }
+
+.alliance-hub :is(.alliance-alert,.alliance-threats) {
+  margin:12px 0; padding:12px; background:#dc535311; border:1px solid #dc535366; border-radius:8px;
+}
+.alliance-hub .alliance-alert { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
+.alliance-hub :is(.alliance-alert,.alliance-threats) strong { color:var(--danger); }
+.alliance-hub .alliance-threats > div {
+  display:grid; grid-template-columns:1fr 2fr 1fr 1fr; gap:6px 12px;
+  margin-top:8px; padding-top:8px; border-top:1px solid var(--deck-line);
+}
+@container alliance (max-width:600px) {
+  .alliance-hub .alliance-threats > div { grid-template-columns:1fr 1fr; }
+}

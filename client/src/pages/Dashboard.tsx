@@ -9,6 +9,7 @@ import { TechnologyMap } from "./TechnologyMap";
 import { MapGuard } from "../components/MapGuard";
 import { PlanetSky, Approach } from "../components/PlanetSky";
 import { OrbitSummary, type Radar } from "../components/OrbitSummary";
+import { useAlertCenter } from "./AlertCenter";
 import { useEffect, useRef, useState, Fragment, lazy, Suspense } from "react";
 import { api, clearToken, IS_RUR, MAIN_URL, RUR_URL, CAMPANHA_URL, REFRESH_MS, type PlanetView, type Resource, type TechItem, type UnitItem } from "../api";
 import { CoordNavContext, CoordLink } from "../components/CoordLink";
@@ -526,6 +527,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
 
   }
 
+  const center = useAlertCenter(view, radar, newsUnread, key=>go({key,label:TITLES[key]}));
   if (!view) {
     if (loadError) return (
       <div className="app" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 12, alignItems: "flex-start" }}>
@@ -695,6 +697,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
   return (
     <CoordNavContext.Provider value={(c, focus3D) => { setGalaxyGoto(c + (focus3D ? "#3d#" : "#") + Date.now()); setSection("galaxia"); }}>
     <div className="layout gw-dash-orbital command-ui planet-overview" data-wide={wide}>
+      {center.panel}
       {welcome && <Welcome commander={view.commander} planet={planet.name} coords={planet.coords}
         groupUrl={WHATSAPP_GROUP_URL} onDismiss={onDismissWelcome}
         onMissions={() => { onDismissWelcome(); go({key:"missoes", label:TITLES.missoes}); }}/>}
@@ -702,6 +705,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
         <button aria-expanded={menuOpen} aria-controls="main-menu" className="mobile-bar-menu" onClick={()=>setMenuOpen(true)} aria-label="Abrir menu">☰</button>
         <button className="nav-home" onClick={()=>go(shortcuts[0])} aria-label="Meu planeta"><BrandMark/></button>
         <span className="mobile-bar-title" data-office={officeBySection[section]}>{TITLES[section]}</span>
+        {center.bell}
       </div>
       {menuOpen && <div className="menu-backdrop" onClick={()=>setMenuOpen(false)}/>}
       <aside id="main-menu" ref={drawer} className={`sidebar stellar-nav ${menuOpen?"open":""}`}
@@ -832,6 +836,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
               O número <b>entre parênteses ({planet.moralePct}%)</b> é quanto da sua produção a moral está rendendo agora.
             </InfoHint></span><b style={{ color: planet.morale >= 100 ? "#37e07a" : planet.morale >= 70 ? "var(--text)" : "#ff6b6b" }}>{planet.morale} <span style={{ fontWeight: 400, opacity: 0.7, fontSize: 12 }}>({planet.moralePct}%)</span></b></div>
           </div></details>
+          {center.bell}
         </div>
 
         {/* Ações rápidas (como os botões do topo do print) */}

@@ -276,12 +276,7 @@ export async function dispatchFleet(planetId: string, fleetId: string, target: C
         if (visible > 0) {
           await tx.news.create({ data: { planetId: tgtP.id, tick, message: `🚨 ATAQUE! ${planet.name} (${fromCoord}) está te atacando com ${visible} nave(s) — chega em ${tt} tick(s)!` } });
           pushMsg = { userId: tgtP.userId, title: "🚨 ATAQUE a caminho!", body: `${planet.name} (${fromCoord}) está te atacando com ${visible} nave(s) — chega em ${tt} tick(s)!`, tag: "ataque" };
-          // Avisa os aliados do ALVO pra correrem defender (mesmo radar: se não é
-          // visível, nem o aliado fica sabendo).
-          const mates = await allianceMateIds(tgtP.id);
-          if (mates.length) {
-            await tx.news.createMany({ data: mates.map((pid) => ({ planetId: pid, tick, message: `🛡️ Aliado sob ataque! ${planet.name} (${fromCoord}) está atacando o aliado em ${targetLabel} — chega em ${tt}t. Mande defesa!` })) });
-          }
+          // O comando consulta os ataques em allianceFleetsView. Notícias são pessoais.
         }
       } else {
         // Radar esconde invisíveis (Rakshasa): a contagem é só das visíveis; se a frota
@@ -339,10 +334,6 @@ export async function launchScheduledFleets(tick: number) {
       if (visible > 0) {
         await addNews(tgtP.id, tick, `🚨 ATAQUE! ${planet.name} (${fromCoord}) está te atacando com ${visible} nave(s) — chega em ${tt} tick(s)!`);
         pushToUser(tgtP.userId, { title: "🚨 ATAQUE a caminho!", body: `${planet.name} (${fromCoord}) está te atacando com ${visible} nave(s) — chega em ${tt} tick(s)!`, tag: "ataque", url: "/" }).catch(() => {});
-        const mates = await allianceMateIds(tgtP.id);
-        if (mates.length) {
-          for (const pid of mates) await addNews(pid, tick, `🛡️ Aliado sob ataque! ${planet.name} (${fromCoord}) está atacando o aliado em ${targetLabel} — chega em ${tt}t. Mande defesa!`);
-        }
       }
     } else {
       // Radar esconde invisíveis (Rakshasa): só conta as visíveis; frota toda invisível

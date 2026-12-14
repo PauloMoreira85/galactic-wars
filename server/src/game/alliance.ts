@@ -535,7 +535,7 @@ export async function allianceMateIds(planetId: string): Promise<string[]> {
 export async function allianceFleetsView(planetId: string) {
   const me = await prisma.allianceMember.findUnique({ where: { planetId } });
   if (!me) throw new Error("Voce nao esta em uma alianca");
-  if (!canSeeFleets(me.role)) throw new Error("Apenas DC e AC veem a movimentação da aliança");
+  if (!canSeeFleets(me.role)) throw new Error("Movimentação restrita ao líder, alto comando, AC e DC.");
 
   const members = await prisma.allianceMember.findMany({ where: { allianceId: me.allianceId }, select: { planetId: true } });
   const memberIds = members.map((m) => m.planetId);

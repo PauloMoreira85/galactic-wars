@@ -147,6 +147,7 @@ export function Aliancas({guide}: {guide?: GuideActions}) {
       <div className="alliance-nav" role="group" aria-label="Seções da aliança">
         {tabs.map(([key,label])=><button key={key} aria-pressed={current===key} onClick={()=>setTab(key)}>{label}</button>)}
       </div>
+      {command && !loadError && <PainelMovimentacao expanded={current==="movement"} onOpen={()=>setTab("movement")}/>}
       <div hidden={current!=="members"}><MuralOrdens a={a} act={act} /></div>
 
       <div hidden={current!=="board"}><QuadroAtaque active={current==="board"}/></div>
@@ -172,7 +173,7 @@ export function Aliancas({guide}: {guide?: GuideActions}) {
         </div>
       )}
 
-      {current==="movement" && command && <PainelMovimentacao />}
+
 
       {current==="members" && <div className="panel alliance-members">
         <header><h2>Membros · {members.length}</h2>
@@ -414,23 +415,52 @@ function IntelDaTag({active}:{active:boolean}) {
 }
 
 // Painel de Comando — movimentação da aliança (DC/AC/TL/HC veem). Atualiza sozinho.
-function PainelMovimentacao() {
-  const [data, setData] = useState<Awaited<ReturnType<typeof api.allianceFleets>> | null>(null);
-  const [err, setErr] = useState("");
-  async function load() { try { setData(await api.allianceFleets()); setErr(""); } catch (e: any) { setErr(e.message ?? "Sem acesso"); } }
-  useEffect(() => { load(); const t = setInterval(load, REFRESH_MS); return () => clearInterval(t); }, []);
+function PainelMovimentacao({expanded,onOpen}: {expanded:boolean; onOpen:()=>void}) {
+  const [data,setData] = useState<Awaited<ReturnType<typeof api.allianceFleets>>>();
+  const [err,setErr] = useState(false);
+  const [attempt,retry] = useState(0);
+  useEffect(() => {
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    async function load() {
+      try {
+        const result = await api.allianceFleets();
+        if (active) { setData(result); setErr(false); }
+      } catch {
+        if (active) { setData(undefined); setErr(true); }
+      } finally {
+        if (active) timer = setTimeout(load, REFRESH_MS);
+      }
+    }
+    load();
+    return () => { active = false; clearTimeout(timer); };
+  }, [attempt]);
 
-  const isAC = data?.role === "ac";
-  if(!data) return err ? <p role="alert">{err} <button onClick={load}>Tentar novamente</button></p> : <p role="status">Consultando movimentação…</p>;
-  // DC foca em defesa; AC foca em ataque. Ambos veem tudo, só muda a ordem/ênfase.
+  if (!data) return err ? <p role="alert">Não foi possível atualizar os alertas do comando. <button onClick={()=>{setErr(false);retry(n=>n+1);}}>Tentar novamente</button></p>
+    : expanded ? <p role="status">Consultando movimentação…</p> : null;
+
+  const attacks = data.attacks.filter(f => f.ships > 0);
+  const targets = new Set(attacks.map(f => f.target)).size;
+  const summary = targets === 1 ? "1 planeta sob ataque" : targets + " planetas sob ataque";
+  const timing = (f:typeof attacks[number]) => f.status === "em combate" ? "Em combate" :
+    f.ticksLeft === 0 ? "Chegando" : f.ticksLeft === 1 ? "Em 1 tick" : "Em " + f.ticksLeft + " ticks";
+  if (!expanded) return attacks.length ? <div className="alliance-alert">
+    <strong role="status">{summary} · {attacks.length} {attacks.length === 1 ? "frota" : "frotas"}</strong>
+    <button onClick={onOpen}>Ver movimentação</button>
+  </div> : null;
   return (
-    <div className="panel" style={{ borderColor: "var(--accent)" }}>
-      <h2>🎯 Painel de Comando {isAC ? "— Ataque (AC)" : "— Defesa (DC)"}</h2>
-      <div className="cost" style={{ marginBottom: 10 }}>
-        Movimentação da aliança — visível ao comando (<b>DC</b>, <b>AC</b>, <b>HC</b> e <b>TL</b>). Organize {isAC ? "as waves de ataque" : "a defesa dos aliados"} e reporte-se ao Alto Comando.
-      </div>
-      {err && <div className="error">{err}</div>}
-
+    <div className="panel">
+      <h2>Movimentação da aliança</h2>
+      <p className="cost">Visível para o líder, o alto comando e os comandantes de ataque e defesa.</p>
+      {attacks.length ? <section className="alliance-threats">
+        <strong role="status">{summary}</strong>
+        {attacks.map((f,i) => <div key={i}>
+          <b>Alvo <CoordLink c={f.target}/></b>
+          <span>{f.attacker} · <CoordLink c={f.attackerCoords}/></span>
+          <span>{f.ships.toLocaleString("pt-BR")} {f.ships === 1 ? "nave" : "naves"}</span>
+          <b>{timing(f)}</b>
+        </div>)}
+      </section> : <p>Nenhum ataque inimigo detectado.</p>}
       {/* Tráfego da aliança — MESMO formato da tela de Tráfego da galáxia: um bloco por
           slot (x:x:x) do aliado, com ATAQUES (−, vermelho) em cima e DEFESAS (+, verde)
           embaixo, cada frota numa linha, ordenadas por TEC. */}
@@ -470,30 +500,6 @@ function PainelMovimentacao() {
           </div>
         );
       })()}
-
-      {/* Ataques inimigos a caminho dos aliados (prioridade do DC). */}
-      <div style={{ marginBottom: 14 }}>
-        <div className="combat-ini" style={{ fontSize: 14, marginBottom: 6 }}>🚨 Ataques inimigos a caminho de aliados ({data?.attacks.length ?? 0})</div>
-        {(data?.attacks.length ?? 0) === 0 ? <div className="roid-count">Nenhum ataque detectado a caminho dos aliados. 👍</div> : (
-          <div style={{ overflowX: "auto" }}>
-            <table>
-              <thead><tr><th>Atacante</th><th>De</th><th>Alvo (aliado)</th><th>Naves</th><th>Situação</th><th>Chega</th></tr></thead>
-              <tbody>
-                {data!.attacks.map((x, i) => (
-                  <tr key={i}>
-                    <td style={{ color: "var(--danger)" }}><b>{x.attacker}</b></td>
-                    <td><CoordLink c={x.attackerCoords} /></td>
-                    <td><CoordLink c={x.target} /></td>
-                    <td><b>{x.ships > 0 ? x.ships.toLocaleString("pt-BR") : "—"}</b></td>
-                    <td className="roid-count">{x.status}</td>
-                    <td><b>{x.ticksLeft === 0 ? "agora" : `${x.ticksLeft}t`}</b></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
 
       {/* Frotas dos membros em movimento. */}
       <div>
