@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api } from "../api";
 import { useCommandFeed } from "./useCommandFeed";
+import { tutorialTargets } from "./MissionGuide";
 
 type Mission = Awaited<ReturnType<typeof api.missions>>["missions"][number];
 const destinations = {
@@ -44,7 +45,7 @@ function rewardLabel(r: Mission["reward"]) {
     .map(key => r[key]!.toLocaleString("pt-BR") + " " + labels[key]).join(" · ");
 }
 
-export function Missoes({ groupUrl, onOpen }: { groupUrl: string; onOpen: (key: Destination) => void }) {
+export function Missoes({ groupUrl, onOpen }: { groupUrl: string; onOpen: (key: Destination, target?: string) => void }) {
   const { data, failed, retry } = useCommandFeed(api.missions);
   const [pending, setPending] = useState(false);
   const missions = data?.missions ?? [];
@@ -54,6 +55,7 @@ export function Missoes({ groupUrl, onOpen }: { groupUrl: string; onOpen: (key: 
 
   function task(m: Mission) {
     const step = guide[m.key];
+    const target = tutorialTargets[m.key];
     return <article key={m.key} data-next={m === next} data-done={m.done}>
       <div>
         {m === next && <small>Próxima missão</small>}
@@ -61,7 +63,9 @@ export function Missoes({ groupUrl, onOpen }: { groupUrl: string; onOpen: (key: 
         {!m.done && <p>{step?.[1] ?? m.desc}</p>}
         <span>{m.done ? "Recebido" : "Recompensa"} · {rewardLabel(m.reward)}</span>
       </div>
-      {m.done ? <small>✓ Concluída</small> : step && <button onClick={() => onOpen(step[0])}>{destinations[step[0]]}</button>}
+      {m.done ? <small>✓ Concluída</small> : step && <button onClick={() => onOpen(step[0], target)}>
+        {target ? "Guia · " : ""}{destinations[step[0]]}
+      </button>}
     </article>;
   }
 

@@ -15,6 +15,7 @@ import { CoordNavContext, CoordLink } from "../components/CoordLink";
 import { InfoHint } from "../components/InfoHint";
 import { VersionBadge } from "../components/VersionBadge";
 import { Missoes } from "./Missoes";
+import { MiningGuide } from "./MissionGuide";
 import { Welcome } from "./Welcome";
 import { Trafego } from "./Trafego";
 import { Enquetes } from "./Enquetes";
@@ -236,6 +237,12 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
   const [qty, setQty] = useState<Record<string, number>>({});
   const [shipBusy, setShipBusy] = useState<string | null>(null);
   const [section, setSection] = useState<Section>("planeta");
+  const [guideTarget, setGuideTarget] = useState<string>();
+  useEffect(() => {
+    if (guideTarget && section !== (guideTarget === "roids" ? "recursos" : "tecnologia")) {
+      setGuideTarget(undefined);
+    }
+  }, [section, guideTarget]);
   const [menuOpen,setMenuOpen] = useState(false);
   const [expanded,setExpanded] = useState<string | null>(null);
   const drawer = useRef<HTMLElement>(null);
@@ -537,6 +544,10 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
   if (view.mustChooseRace) return <RaceChoiceScreen view={view} onChosen={refresh} onLogout={onLogout} />;
 
   const { planet, game } = view;
+  const guideActions = {
+    onBack: () => go({ key:"missoes", label:TITLES.missoes }),
+    onDismiss: () => setGuideTarget(undefined),
+  };
   const shipyard = view.tech.find(t=>t.key==="estaleirosOrbitais")?.level ?? 0;
   const producing = view.queue.some(q=>q.kind==="ship") && !view.sabotageEffects?.some(s=>s.kind==="prodfreeze");
   const thumbnail = <RotatingPlanet skin={planet.skin || "terra"}/>;
@@ -1025,6 +1036,8 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
 
         {section === "recursos" && (
           <section className="economy">
+            {guideTarget === "roids" && <MiningGuide {...guideActions} total={planet.roids.total}
+              canMine={RES_META.some(({key}) => planet.resources[key] >= roidCost(key))}/>}
             <div className="mine-head">
               <h2>Mineração</h2>
               <span>{fmt(planet.roids.total)} roids em atividade</span>
@@ -1051,7 +1064,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                     <div><dt>Próximo roid</dt><dd>{fmt(roidCost(key))}</dd></div>
                   </dl>
                   {balance>=30000000 && <small role="status">Estoque cheio. A produção excedente será perdida.</small>}
-                  <div className="mine-order">
+                  <div className="mine-order" data-guided={guideTarget === "roids" && planet.roids.total < 11 && limit > 0}>
                     <input aria-label={"Quantidade de roids de "+label} type="number" min={1} max={1000} placeholder="1"
                       value={roidQty[key] || ""} onChange={e=>change(e.currentTarget.valueAsNumber)}/>
                     <button disabled={!limit} onClick={()=>change(limit)} aria-label={"Máximo de roids de "+label}>Máx.</button>
@@ -1125,7 +1138,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
             <div className="study-modes">
               <div className="ops-switch" role="group" aria-label="Exibição de tecnologias">
                 <button aria-pressed={treeMode} onClick={()=>setTreeMode(true)}>Árvore</button>
-                <button aria-pressed={!treeMode} onClick={()=>setTreeMode(false)}>Lista</button>
+                <button aria-pressed={!treeMode} onClick={()=>{setGuideTarget(undefined); setTreeMode(false);}}>Lista</button>
               </div>
               <span>Uma pesquisa e uma construção podem avançar ao mesmo tempo.</span>
               <details><summary>Bônus ativos</summary>
@@ -1134,7 +1147,8 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
               </details>
             </div>
             {error && <div className="error" role="alert">{error}</div>}
-            {treeMode ? <TechnologyMap view={view} labels={CAT_LABELS} branches={branches} available={available} busy={shipBusy} upgrade={doUpgrade}/> : <>
+            {treeMode ? <TechnologyMap view={view} labels={CAT_LABELS} branches={branches} available={available} busy={shipBusy} upgrade={doUpgrade}
+              guide={guideTarget ? {...guideActions, target:guideTarget} : undefined}/> : <>
             <div className="research-branches" role="group" aria-label="Áreas de tecnologia">
               {["",...branches].map(cat=>{
                 const entries=view.tech.filter(t=>!cat || t.category===cat);
@@ -1334,7 +1348,11 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
         })()}
 
         {section === "missoes" && <Missoes groupUrl={WHATSAPP_GROUP_URL}
-          onOpen={key => go({ key, label: key === "ferramentas" ? "Ferramentas" : TITLES[key] })} />}
+          onOpen={(key, target) => {
+            setGuideTarget(target);
+            if (target && key === "tecnologia") setTreeMode(true);
+            go({ key, label: key === "ferramentas" ? "Ferramentas" : TITLES[key] });
+          }} />}
         {section === "enquetes" && <Enquetes />}
 
         {section === "galaxia" && <Galaxy view={view} gotoCoords={galaxyGoto} onChanged={refresh} onMessage={(c) => { setPmTo(c); setSection("mensagens"); }} />}

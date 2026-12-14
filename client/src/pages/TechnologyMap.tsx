@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { TechGuide, type GuideActions } from "./MissionGuide";
 import type { PlanetView, TechItem } from "../api";
 import { BUILDING_ART } from "../buildingArt";
 import { TECH_ICON } from "../techIcons";
@@ -10,13 +11,14 @@ type Props = {
   available: (t:TechItem)=>boolean;
   busy: string|null;
   upgrade: (key:string)=>void;
+  guide?: GuideActions & {target:string};
 };
 
 const fmt=(v:number)=>v.toLocaleString("pt-BR");
 const normalize=(s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 
-export function TechnologyMap({view,labels,branches,available,busy,upgrade}:Props) {
-  const [selected,select]=useState("");
+export function TechnologyMap({view,labels,branches,available,busy,upgrade,guide}:Props) {
+  const [selected,select]=useState(guide?.target ?? "");
   const [query,search]=useState("");
   const {tech,queue,planet}=view;
   const running=(t:TechItem)=>queue.find(q=>q.kind==="tech" && q.key===t.key);
@@ -34,7 +36,7 @@ export function TechnologyMap({view,labels,branches,available,busy,upgrade}:Prop
     const occupied=queue.some(q=>q.kind==="tech" && q.techKind===t.kind);
     const previous=track[index-1], next=track[index+1];
     const cost=t.cost;
-    return <article className="study-detail" aria-live="polite">
+    return <article className="study-detail" data-guided={guide?.target === t.key} aria-live="polite">
       {BUILDING_ART.has(t.key) && <img src={"/art/buildings/"+t.key+".webp"} alt=""/>}
       <div className="study-copy">
         <small>{building?"Construção":"Pesquisa"} · Etapa {index+1} de {track.length}{t.max>1 && " · Nível "+t.level+"/"+t.max}</small>
@@ -61,6 +63,8 @@ export function TechnologyMap({view,labels,branches,available,busy,upgrade}:Prop
     </article>;
   }
   return <section className="study-map" aria-label="Árvore de tecnologia">
+    {guide && <TechGuide {...guide} view={view} selected={current?.key === guide.target}
+      restore={() => { search(""); select(guide.target); }}/>}
     <div className="study-toolbar">
       <input type="search" aria-label="Buscar tecnologia" placeholder="Buscar tecnologia ou efeito" value={query} onChange={e=>search(e.target.value)}/>
       <div className="study-legend">{Object.entries(status).map(([key,text])=><span key={key} data-step={key}>{text}</span>)}</div>

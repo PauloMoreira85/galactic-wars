@@ -1,0 +1,30 @@
+.command-ui .content .mission-guide {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+  gap:10px 16px; margin:0 0 14px; padding:14px 16px;
+  background:var(--deck-panel); border:1px solid var(--deck-line);
+  border-inline-start:3px solid var(--deck-gold); border-radius:8px;
+  font:13px/1.5 system-ui,sans-serif; color:var(--deck-ink); overflow-wrap:anywhere;
+}
+.command-ui .mission-guide > div:first-child { flex:1 1 340px; min-width:0; }
+.command-ui .content .mission-guide small { color:var(--deck-gold); font:600 12px system-ui; }
+.command-ui .content .mission-guide strong { display:block; font:600 16px/1.4 system-ui; margin:3px 0; }
+.command-ui .content .mission-guide p { margin:0; font:inherit; color:var(--deck-muted); }
+.command-ui .mission-guide > div:last-child { display:flex; flex-wrap:wrap; gap:6px; }
+.command-ui .content .mission-guide button {
+  flex:none; width:auto; min-width:0; margin:0; padding:9px 10px;
+  background:var(--deck-bg); color:var(--deck-ink); border:1px solid var(--deck-line);
+  border-radius:6px; box-shadow:none; text-transform:none; letter-spacing:normal; font:600 12px system-ui;
+}
+.command-ui .content .mission-guide button:hover { border-color:var(--deck-accent); }
+.command-ui .content .mission-guide button:first-child { color:var(--deck-accent); }
+.command-ui .content :is(.mine-order,.study-detail)[data-guided=true] {
+  outline:2px solid var(--deck-gold); outline-offset:2px; border-radius:7px;
+}
+.command-ui .content .study-detail[data-guided=true] .study-order button:enabled,
+.command-ui .content .mine-order[data-guided=true] .mine-buy:enabled {
+  background:var(--deck-gold); color:var(--deck-bg);
+}
+@media(max-width:540px) {
+  .command-ui .content .mission-guide { padding:12px; }
+  .command-ui .content .mission-guide button { min-height:40px; }
+}
