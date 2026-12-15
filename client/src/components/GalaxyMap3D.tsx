@@ -415,7 +415,7 @@ export default function GalaxyMap3D({ name = "Sistema 4:1", planets = DEMO_SYSTE
       <div className="g3d-title">{name}</div>
       <Canvas
         camera={{ position: [0, 34, 38], fov: 46 }}
-        dpr={[1, sel ? 2 : 1.5]}
+        dpr={[1, sel ? 1.5 : 1.25]}
         frameloop="always"
         gl={{ antialias: true, powerPreference: "high-performance", failIfMajorPerformanceCaveat: false }}
         onCreated={onCreated}
@@ -437,7 +437,7 @@ export default function GalaxyMap3D({ name = "Sistema 4:1", planets = DEMO_SYSTE
       </Canvas>
       {lost && (
         <div className="g3d-lost">
-          ⚠️ O navegador soltou a placa de vídeo. Tentando restaurar…<br />
+          A visualização 3D foi interrompida.<br />
           <button onClick={() => window.location.reload()}>recarregar</button>
         </div>
       )}

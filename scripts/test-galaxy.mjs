@@ -87,9 +87,11 @@ async function checkScene(page,light){
 async function run(browser,width,height,light){
   const {page,errors,context}=await browser.open(width,height);
   await page.addInitScript(noWebGL=>{
+    window.glAttempts=0;
     const get=HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext=function(type,...args){
       if(!type.includes('webgl'))return get.call(this,type,...args);
+      window.glAttempts++;
       if(noWebGL)return null;
       // Keep the last WebGL frame readable after compositing in the test only.
       return get.call(this,type,{...args[0],preserveDrawingBuffer:true});
@@ -100,11 +102,25 @@ async function run(browser,width,height,light){
   if(light)await click('Tentar novamente');
   await checkScene(page,light);
   await page.locator('.mission-panel option[value="f2"]').waitFor({state:'attached'});
-  if(!light)await click('Usar renderização alternativa');
+  if(!light){
+    const canvas=page.locator('.g3d-wrap canvas[data-engine]').first();
+    await canvas.dispatchEvent('webglcontextlost',{bubbles:false,cancelable:true});
+    await checkScene(page,true);
+  }
+  await page.reload();
+  if(light)await click('Tentar novamente');
+  await checkScene(page,true);
+  assert.equal(await page.evaluate(()=>window.glAttempts),0,'no GPU initialization after reload');
   await page.locator('.software-map select[aria-label="Traçar rota"]').selectOption('4:2');
   await page.locator('.u3d-sys-card button').last().click();
   await page.locator('.g3d-picker button').first().waitFor();
-  await checkScene(page,light);
+  await checkScene(page,true);
+  assert.equal(await page.evaluate(()=>window.glAttempts),0,'system inherits light mode');
+  if(!light){
+    await click('Tentar WebGL');
+    await checkScene(page,false);
+    assert.ok(await page.evaluate(()=>window.glAttempts)>0);
+  }
   assert.equal(await page.getByLabel('Setor',{exact:true}).inputValue(),'4');
   assert.equal(await page.getByLabel('Paralelo',{exact:true}).inputValue(),'2');
   await click('Sistema');
@@ -151,18 +167,22 @@ async function run(browser,width,height,light){
   await page.goto('http://localhost/?appearance');
   const selected=async name=>assert.equal(await page.getByRole('button',{name,exact:true}).getAttribute('aria-pressed'),'true');
   await selected('Moderno');
+  await selected(light?'Modo leve':'WebGL');
+  await click('Modo leve');
   await click('Claro');
   await click('Coral');
   await click('Clássico');
   await page.reload();
   await selected('Clássico');
+  await selected('Modo leve');
   await selected('Claro');
   await selected('Coral');
   await page.goto('http://localhost/');
   await page.locator('.stellar-world').first().waitFor();
   assert.equal(await page.locator('.stellar-world img,canvas').count(),0);
   await click('Galáxia 3D');
-  await page.locator('canvas').first().waitFor();
+  await checkScene(page,true);
+  assert.equal(await page.evaluate(()=>window.glAttempts),0);
   await page.goto('http://localhost/?appearance');
   await click('Moderno');
   await page.reload();

@@ -16,7 +16,7 @@ export async function launchFixture(source) {
   <div id="root"></div><link rel="stylesheet" href="/${bundle.output.find(f=>f.fileName.endsWith('.css')).fileName}">
   <script type="module" src="/${bundle.output.find(f=>f.isEntry).fileName}"></script>`;
   const art = resolve(root,'public/art');
-  const browser=await chromium.launch({channel:existsSync(chromium.executablePath())?undefined:'chrome'});
+  const browser=await chromium.launch({args:process.env.GW_SOFTWARE_GPU==='1'?['--use-angle=swiftshader','--disable-gpu-compositing']:[],channel:existsSync(chromium.executablePath())?undefined:'chrome'});
   async function open(width,height){
     const context=await browser.newContext({viewport:{width,height},serviceWorkers:'block'});
     context.setDefaultTimeout(10000);

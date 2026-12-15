@@ -1,3 +1,4 @@
+import { setLightMaps, useLightMaps } from "../components/MapGuard";
 import { setTheme, useTheme } from "../components/ThemeToggle";
 import { createContext, useContext, useState, type CSSProperties } from "react";
 
@@ -98,6 +99,7 @@ export function useClassicMode(){
 
 export function DisplayPanel({settings,update}:ReturnType<typeof useDisplaySettings>){
   const theme=useTheme();
+  const lightMaps=useLightMaps();
   return <>
   <section className="pref-display">
     <div className="pref-choice">
@@ -150,6 +152,14 @@ export function DisplayPanel({settings,update}:ReturnType<typeof useDisplaySetti
       <div role="group" aria-label="Espaçamento">
         {(Object.keys(spacing) as Settings["spacing"][]).map(value=>
           <button key={value} aria-pressed={settings.spacing===value} onClick={()=>update({spacing:value})}>{spacing[value]}</button>)}
+      </div>
+    </div>
+    <div className="pref-choice">
+      <div><strong>Mapas e rotas</strong>
+        <p>O modo leve abre a Galáxia, o Sistema e as rotas sem WebGL. Após uma falha gráfica, ele fica ativo neste navegador até você reativar o WebGL.</p></div>
+      <div className="theme-options" role="group" aria-label="Mapas e rotas">
+        <button type="button" aria-pressed={!lightMaps} onClick={()=>setLightMaps(false)}>WebGL</button>
+        <button type="button" aria-pressed={lightMaps} onClick={()=>setLightMaps(true)}>Modo leve</button>
       </div>
     </div>
     <div className="pref-choice">

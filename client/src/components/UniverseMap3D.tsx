@@ -458,7 +458,7 @@ export default function UniverseMap3D({ galaxies, myCoord, initialCoord, tick, f
         </div>
       )}
 
-      <Canvas frameloop={sector || missions.length ? "always" : "demand"} camera={{ position: [0, 0, 34], fov: 50 }} dpr={[1,compactGPU ? 1.5 : 2]} gl={{ antialias: !compactGPU, powerPreference: "high-performance" }} onCreated={onCreated}>
+      <Canvas frameloop={sector || missions.length ? "always" : "demand"} camera={{ position: [0, 0, 34], fov: 50 }} dpr={[1,compactGPU ? 1 : 1.5]} gl={{ antialias: !compactGPU, powerPreference: "high-performance" }} onCreated={onCreated}>
         {sector ? (
           <SectorScene missions={missions} selected={selected} galaxies={galaxies} setor={sector} mySetor={mySetor} myParalelo={myParalelo}
             sel={sel} setSel={setSel} openGalaxy={openGalaxy} />
@@ -470,7 +470,7 @@ export default function UniverseMap3D({ galaxies, myCoord, initialCoord, tick, f
 
       {lost && (
         <div className="g3d-lost">
-          ⚠️ O navegador soltou a placa de vídeo. Tentando restaurar…<br />
+          A visualização 3D foi interrompida.<br />
           <button onClick={() => window.location.reload()}>recarregar</button>
         </div>
       )}

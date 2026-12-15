@@ -8,7 +8,7 @@ import { api } from "../api";
 import { flightFormation } from "./flightFormation";
 import { PlanetUltra } from "./PlanetUltra";
 import { WorldBoundary, RockyWorld } from "./OrbitalWorld";
-import { MapGuard } from "./MapGuard";
+import { MapGuard, setLightMaps, useLightMaps } from "./MapGuard";
 import { SoftwareVoyage } from "./SoftwareVoyage";
 import { Flagship } from "./FlightHull";
 import { departure, arrival, flightPlan, flightPoint } from "./flightPath";
@@ -125,7 +125,9 @@ function Overview({span}:{span:number}) {
 }
 
 export default function Voyage(route: RouteProps) {
-  const [lite,setLite]=useState(false);
+  const [failed,setFailed]=useState(false);
+  const lightMaps=useLightMaps();
+  const lite=failed || lightMaps;
   const uhd = useUHD("rota");
   const [follow, setFollow] = useState(true);
   const [skins, setSkins] = useState<(string | undefined)[]>();
@@ -179,7 +181,7 @@ export default function Voyage(route: RouteProps) {
     </div>
     {lite ? <div className="route-space"><SoftwareVoyage route={route} skins={skins} playing={playing}
       time={time} slider={slider} select={select} finish={()=>setPlaying(false)}/></div> :
-    <MapGuard fallback={null} onFailure={()=>setLite(true)}>
+    <MapGuard fallback={null} onFailure={()=>setFailed(true)}>
     <div className="route-space">
       <Canvas onCreated={root => { uhd.renderer.current = root; }} camera={{ position: [0, 2.6, 11], fov: 40 }} dpr={[1.5, 2]}>
         <hemisphereLight args={["#b7dfff", "#627399", 1.2]} />
@@ -193,7 +195,7 @@ export default function Voyage(route: RouteProps) {
         {!follow && <Overview span={span}/>}
       </Canvas>
     </div></MapGuard>}
-    {lite && <small>Modo simplificado · WebGL indisponível neste navegador.</small>}
+    {lite && <small>Modo leve ativo · Rota sem WebGL.</small>}
     <div className="voyage-track">
       <div className="voyage-steps">
         {phases.map((step,i)=><button key={step.at} type="button"
@@ -206,7 +208,7 @@ export default function Voyage(route: RouteProps) {
     </div>
     {skins.includes(undefined) && <small>Planeta sem dados exibido em cinza.</small>}
     <div className="world-actions">
-      {lite ? <button onClick={()=>setLite(false)}>Tentar WebGL</button> : <><button onClick={() => setFollow(!follow)}>{follow ? "Visão geral" : "Seguir frota"}</button>
+      {lite ? <button onClick={()=>{setLightMaps(false);setFailed(false);}}>Tentar WebGL</button> : <><button onClick={() => setFollow(!follow)}>{follow ? "Visão geral" : "Seguir frota"}</button>
       {uhd.button}</>}
       {!live && <><button onClick={() => time.current>=duration ? seek(0,true) : setPlaying(!playing)}>{playing ? "Pausar" : "Continuar"}</button>
       <button onClick={() => { seek(0,true); }}>Repetir viagem</button></>}

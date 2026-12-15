@@ -2,7 +2,7 @@ import { flightSystem, systemFlights } from "./liveRoutes";
 import { useContext, useEffect, useState } from "react";
 import { api } from "../api";
 import { CoordLink, CoordNavContext } from "./CoordLink";
-import { MapGuard } from "./MapGuard";
+import { MapGuard, setLightMaps } from "./MapGuard";
 import GalaxyMap3D, { type Planet3D } from "./GalaxyMap3D";
 import UniverseMap3D from "./UniverseMap3D";
 import { SoftwareGalaxy, SoftwareSector } from "./SoftwareMaps";
@@ -64,7 +64,7 @@ export function FleetMap({fleet,fleets,home,tick,select,close}:Props) {
       if(![from,to].filter(c=>systemOf(c)===location).every(c=>planets.some(p=>p.coord===c))) return <p>Um dos planetas já não está disponível no sistema.</p>;
       const routes=systemFlights(location,[fleet],[]);
       const props = {name:"Sistema "+location+(sector.name?" · "+sector.name:""), planets, fleets:routes};
-      return <MapGuard key={fleet.id+":"+location+":"+attempt} fallback={<SoftwareSector {...props} retry={()=>retry(n=>n+1)}/>}>
+      return <MapGuard key={fleet.id+":"+location+":"+attempt} fallback={<SoftwareSector {...props} retry={()=>{setLightMaps(false); retry(n=>n+1);}}/>}>
         <GalaxyMap3D {...props} followId={following?fleet.id:undefined}/>
       </MapGuard>;
     }
