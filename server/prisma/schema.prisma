@@ -39,6 +39,16 @@ model User {
   notifOff  String?
   planet    Planet?
   campaignSave CampaignSave?
+  memberRounds MemberRound[]
+}
+
+// Histórico da conta, independente do planeta e do escudo de proteção.
+model MemberRound {
+  userId       String
+  roundStartAt DateTime
+  user         User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([userId, roundStartAt])
 }
 
 // Save da Campanha (single-player) na nuvem, por conta. Guarda o JSON dos slots

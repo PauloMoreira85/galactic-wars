@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { MemberCrest } from "../components/MemberCrest";
 import "./ranking.css";
 import { api } from "../api";
 import { CoordLink } from "../components/CoordLink";
@@ -286,7 +287,7 @@ function RankPlanetas({data,failed,historyKey}:RankProps) {
               return (
               <tr key={geral} ref={r.you ? myRowRef : undefined} className={r.you ? "rank-me" : undefined}>
                 <td className="rank-num">{r.you && "⭐ "}{i + 1}º</td>
-                <td><div className="rank-identity"><div><b>{r.planet}</b> <span className="roid-count">de {r.username}</span>{r.you && <span className="roid-count" style={{ color: "var(--accent)" }}> (você)</span>}<div className="roid-count" style={{ fontSize: 11 }}><CoordLink c={r.coords} /></div></div>
+                <td><div className="rank-identity"><div><b>{r.planet}</b> <span className="roid-count">de {r.username}<MemberCrest rounds={r.memberRounds}/></span>{r.you && <span className="roid-count" style={{ color: "var(--accent)" }}> (você)</span>}<div className="roid-count" style={{ fontSize: 11 }}><CoordLink c={r.coords} /></div></div>
                   {me && !r.you && <button aria-label={"Comparar com "+r.planet} aria-pressed={selected===r.coords} onClick={()=>compare(r.coords)}>Comparar</button>}
                 </div></td>
                 <td>{fmt(r.score)}{trend.delta(standings[geral-1],geral)}</td>

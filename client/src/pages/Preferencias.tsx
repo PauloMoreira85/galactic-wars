@@ -1,3 +1,4 @@
+import { CommanderTitle } from "../components/MemberCrest";
 import "./preferencias.css";
 import { useContext, useEffect, useState } from "react";
 import { BellPanel, DisplayContext, DisplayPanel } from "./DisplaySettings";
@@ -277,7 +278,7 @@ export function Preferencias({ view, onChanged }: { view: PlanetView; onChanged:
       <header>
         <div className="pref-photo">
           {avatar ? <img src={avatar} alt="Foto de perfil"/> : <span aria-hidden="true">{view.planet.name.slice(0,1)}</span>}
-          <div><strong>{view.planet.name}</strong><p>Tempo de jogo · {fmtOnline(view.onlineMs)}</p></div>
+          <div><strong><CommanderTitle view={view}/></strong><p>Tempo de jogo · {fmtOnline(view.onlineMs)}</p></div>
         </div>
         <div className="pref-buttons">
           <label className="pref-file">Trocar foto<input type="file" accept="image/*" disabled={pending}

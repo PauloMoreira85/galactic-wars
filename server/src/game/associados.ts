@@ -1,4 +1,7 @@
-import { prisma } from "../db.js";
+import type { GameState, Prisma } from "@prisma/client";
+import { prisma, withWrite } from "../db.js";
+import { BETA2_START } from "./beta2.js";
+import { onMap } from "./standings.js";
 import { PLANET_SKINS, isSkinKey, DEFAULT_SKIN } from "./skins.js";
 import { NEWBIE_PROTECTION_TICKS, RUR_BOTS_PER_GALAXY, RUR_PREFILL } from "./constants.js";
 import { config } from "../config.js";
@@ -38,13 +41,34 @@ export async function deactivateShield(userId: string) {
   return { ok: true };
 }
 
+// Um crédito por conta e início de round oficial. A adesão pode sobreviver ao
+// reset, mas só quem entrar no novo round com planeta no mapa recebe o crédito.
+// Chamado dentro da fila de escrita, nunca pelo reset ou pelo motor de ticks.
+export async function recordMemberRound(tx: Prisma.TransactionClient, userId: string, state: GameState | null) {
+  const start = state?.roundStartAt;
+  if (RUR_PREFILL || RUR_BOTS_PER_GALAXY > 0 || !state || !start ||
+      start.getTime() < BETA2_START || start.getTime() > Date.now() ||
+      state.tickNumber < 1 || state.tickNumber >= config.roundTicks) return;
+  const eligible = await tx.user.findFirst({
+    where: {
+      id: userId, associado: true, raceRound: start,
+      planet: { is: { ...onMap, isBot: false, pendingDeleteTick: 0 } },
+      memberRounds: { none: { roundStartAt: start } },
+    },
+    select: { id: true },
+  });
+  if (eligible) await tx.memberRound.create({ data: { userId, roundStartAt: start } });
+}
+
 // No início do jogo, qualquer um pode virar Associado (grátis).
 export async function becomeAssociado(userId: string) {
-  const user = await prisma.user.findUnique({ where: { id: userId } });
-  if (!user) throw new Error("Usuario nao encontrado");
-  if (user.associado) return { associado: true };
-  await prisma.user.update({ where: { id: userId }, data: { associado: true } });
-  return { associado: true };
+  return withWrite(() => prisma.$transaction(async tx => {
+    const user = await tx.user.findUnique({ where: { id: userId }, select: { associado: true } });
+    if (!user) throw new Error("Usuario nao encontrado");
+    if (!user.associado) await tx.user.update({ where: { id: userId }, data: { associado: true } });
+    await recordMemberRound(tx, userId, await tx.gameState.findUnique({ where: { id: 1 } }));
+    return { associado: true };
+  }));
 }
 
 // Associado pode trocar o nome de comandante até 3 vezes.
@@ -95,7 +119,9 @@ export async function changeSkin(userId: string, skin: string) {
 }
 
 export async function associadoView(userId: string) {
-  const user = await prisma.user.findUnique({ where: { id: userId }, include: { planet: true } });
+  const user = await prisma.user.findUnique({ where: { id: userId }, include: {
+    planet: true, _count: { select: { memberRounds: true } },
+  } });
   if (!user) throw new Error("Usuario nao encontrado");
   const tick = (await prisma.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;
   const p = user.planet;
@@ -103,6 +129,7 @@ export async function associadoView(userId: string) {
   const shieldActive = !!p && startsIn === 0 && tick < p.shieldUntilTick;
   return {
     associado: user.associado,
+    memberRounds: user._count.memberRounds,
     username: user.username,
     planetName: p?.name ?? "",
     nameChanges: user.nameChanges,

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { MemberCrest } from "../components/MemberCrest";
 import "./comunidade.css";
 
 type Board = { key: string; name: string };
@@ -100,7 +101,7 @@ function ForumBrowser({board}: {board?: Board}) {
             <button className="forum-row" key={f.key} onClick={() => openRoom(f)}>
               <span><b>{f.name}</b><small>{f.desc}</small></span>
               <span>{f.topics} tópicos · {f.messages} mensagens</span>
-              <small>{f.last ? f.last.authorName + " · " + when(f.last.at) : "Sem mensagens"}</small>
+              <small>{f.last ? <>{f.last.authorName}<MemberCrest rounds={f.last.memberRounds}/> · {when(f.last.at)}</> : "Sem mensagens"}</small>
             </button>)}
         </section>)}
       </> : !id ? <>
@@ -119,7 +120,7 @@ function ForumBrowser({board}: {board?: Board}) {
         <section>
           {!filtered.length && <p>{term ? "Nenhum tópico encontrado." : "Ainda não há tópicos neste fórum."}</p>}
           {filtered.map(t => <button disabled={busy} className="forum-row" key={t.id} onClick={() => openTopic(t.id)}>
-            <span><b>{t.title}</b><small>{t.author}</small></span>
+            <span><b>{t.title}</b><small>{t.author}<MemberCrest rounds={t.memberRounds}/></small></span>
             <span>{t.replies} {t.replies === 1 ? "resposta" : "respostas"}</span>
             <small>Atividade · {when(t.bumpedAt)}</small>
           </button>)}
@@ -134,7 +135,7 @@ function ForumBrowser({board}: {board?: Board}) {
             }}>Apagar tópico</button>}
           </header>
           {topic.posts.map((p,i) => <article key={i}>
-            <div><b>{p.author}</b><small>{when(p.at)}</small></div>
+            <div><b>{p.author}<MemberCrest rounds={p.memberRounds}/></b><small>{when(p.at)}</small></div>
             <p>{p.body}</p>
           </article>)}
         </section>

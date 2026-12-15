@@ -1,5 +1,6 @@
 import { useClassicMode, useGalaxyList } from "./DisplaySettings";
 import { systemFlights } from "../components/liveRoutes";
+import { MemberCrest } from "../components/MemberCrest";
 import "./cargos.css";
 import { GalaxyGuide, type GuideActions } from "./MissionGuide";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
@@ -380,7 +381,10 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide, standing
                   {!classic && <img src={"/art/planets3d/thumbs/"+(sl.skin || "terra")+".webp"} alt=""/>}
                   <span>
                     <b data-office={sl.role ?? undefined}>{sl.name}</b> [{sl.raceTag ?? "?"}] {sl.allianceTag && "{"+sl.allianceTag+"}"} {sl.protected && <span className="prot-badge" title="Proteção ativa">P</span>}
-                    <span data-office={sl.role ?? undefined} title={sl.role ? ROLE_LABEL[sl.role] : undefined}>{sl.commander} {sl.role && ROLE_TAG[sl.role]}</span>
+                    <span className="stellar-commander" data-office={sl.role ?? undefined} title={sl.role ? ROLE_LABEL[sl.role] : undefined}>
+                      {sl.commander}<MemberCrest rounds={sl.memberRounds}/>
+                      {sl.role && <span className="stellar-office">{ROLE_TAG[sl.role]}</span>}
+                    </span>
                   </span>
                 </button>
                 <span className="stellar-presence" data-on={sl.online ?? false}>

@@ -3,6 +3,7 @@ import { api, type AssociadoView, type PrivateView } from "../api";
 import { CoordLink } from "../components/CoordLink";
 import { PlanetGLB } from "../components/PlanetGLB";
 import { PlanetScene } from "../components/PlanetScene";
+import { MemberCrest, MemberLevels } from "../components/MemberCrest";
 import "./associados.css";
 
 // Associados: status premium (grátis no início). Benefícios: trocar nome 3x,
@@ -41,7 +42,7 @@ export function Associados({ onChanged }: { onChanged: () => void }) {
 
   return <div className="member-hub">
     <header>
-      <div><strong>{view.planetName}</strong> · {view.username}</div>
+      <div><strong>{view.planetName}</strong> · {view.username}<MemberCrest rounds={view.memberRounds}/></div>
       <span>{view.associado ? "Associado" : "Conta comum"}</span>
     </header>
     {!view.associado && <section>
@@ -49,6 +50,7 @@ export function Associados({ onChanged }: { onChanged: () => void }) {
       <p>Personalize o planeta e altere o nome dele ou do comandante até {view.maxNameChanges} vezes.</p>
       <button className="member-primary" disabled={busy} onClick={() => act(() => api.associadoJoin())}>Tornar-se associado grátis</button>
     </section>}
+    <MemberLevels key={view.memberRounds} rounds={view.memberRounds}/>
     {view.associado && selected && <section className="member-atlas">
       <div className="member-catalog">
         <strong>Aparência do planeta</strong>

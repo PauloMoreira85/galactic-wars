@@ -1,3 +1,4 @@
+import { CommanderTitle, MemberCrest } from "../components/MemberCrest";
 import "./classic.css";
 import "../components/planet-rules.css";
 import { BUILDING_ART } from "../buildingArt";
@@ -903,7 +904,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
               : !classic && <span className="sh-planet-icon">🪐</span>}
             <div>
               <div className="sh-name">
-                {view.commanderTitle || view.commander}
+                <CommanderTitle view={view}/>
                 {planet.protection?.active && (
                   <span className="prot-badge has-text" title={`Proteção de novato — ninguém pode te atacar (faltam ${planet.protection.ticksLeft} ticks)`}>
                     🛡️ {planet.protection.ticksLeft}t
@@ -1145,7 +1146,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                   {ranking.map((r, i) => (
                     <tr key={i} className={r.you ? "rank-me" : undefined}>
                       <td className="rank-num">{r.you && "⭐ "}{i + 1}</td>
-                      <td><b>{r.username}</b>{r.you && <span className="roid-count" style={{ color: "var(--accent)" }}> (você)</span>}</td>
+                      <td><b>{r.username}</b><MemberCrest rounds={r.memberRounds}/>{r.you && <span className="roid-count" style={{ color: "var(--accent)" }}> (você)</span>}</td>
                       <td>{r.planet}</td>
                       <td>
                         <button className="coord-link" title={`Ver o planeta ${r.coords}`}

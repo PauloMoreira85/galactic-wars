@@ -15,7 +15,7 @@ import { allocateRurSlot, startingPlanet } from "../game/round.js";
 import { BATTLE_TICKS, simulateCombat, roidCapRate, simulatedDefense } from "../game/combat.js";
 import { unitsOfRace, isUnitUnlocked, CLASS_LABEL, unitByName, shipImage, radarVisibleCount, isInvisibleShip, raceTable } from "../game/catalog.js";
 import { UNIT_TABLE, unitTableYear } from "../game/unitTable.js";
-import { associadoView, becomeAssociado, changeName, changePlanetName, changeSkin, activateShield, deactivateShield } from "../game/associados.js";
+import { associadoView, becomeAssociado, recordMemberRound, changeName, changePlanetName, changeSkin, activateShield, deactivateShield } from "../game/associados.js";
 import { autoExile } from "../game/relocation.js";
 import { deleteOwnPlanet } from "../game/deleteplanet.js";
 import { randomBytes } from "node:crypto";
@@ -118,7 +118,8 @@ function sortUnitMap(u: Record<string, number>): Record<string, number> {
 async function planetView(userId: string) {
   const planet = await prisma.planet.findUnique({
     where: { userId },
-    include: { user: { select: { username: true, race: true, avatar: true, raceRound: true, onlineMs: true } } },
+    include: { user: { select: { username: true, race: true, avatar: true, raceRound: true, onlineMs: true,
+      _count: { select: { memberRounds: true } } } } },
   });
   if (!planet) return null;
   // Planeta "abandonado" (o dono já pediu exclusão; só espera os combates nele
@@ -246,6 +247,7 @@ async function planetView(userId: string) {
 
   return {
     commander: planet.user.username,
+    memberRounds: planet.user._count.memberRounds,
     commanderAvatar: planet.user.avatar ?? null,
     commanderTitle: `${planet.user.username} ${planet.preposition} ${planet.name}`,
     onlineMs: Number(planet.user.onlineMs ?? 0n), // tempo total no GW (brincadeira do Lythorf)
@@ -351,12 +353,13 @@ gameRouter.get("/me", async (req: AuthedRequest, res) => {
   // Verifica/concede missões de novato cumpridas (recompensa automática).
   await withWrite(async () => {
     const myP = await prisma.planet.findUnique({ where: { userId: req.userId! },
-      select: { id: true, galaxy: true, user: { select: { raceRound: true } } } });
+      select: { id: true, galaxy: true, user: { select: { raceRound: true, associado: true } } } });
     if (!myP || myP.galaxy > NUM_SETORES) return;
     const state = await prisma.gameState.findUnique({ where: { id: 1 } });
     if (state?.roundStartAt && myP.user.raceRound?.getTime() !== state.roundStartAt.getTime()) return;
     if (state && (state.tickNumber >= config.roundTicks || awaitingStart(state))) return;
     await checkMissions(myP.id);
+    if (myP.user.associado) await recordMemberRound(prisma, req.userId!, state);
   }).catch(() => {});
   const view = await planetView(req.userId!);
   if (!view) return res.status(404).json({ error: "Planeta nao encontrado" });
@@ -1517,7 +1520,7 @@ gameRouter.get("/ranking", async (req: AuthedRequest, res) => {
   const planets = await prisma.planet.findMany({
     where: onMap, select: { ...scoreFields, userId: true, name: true, createdTick: true, shieldUntilTick: true,
       onVacation: true, pendingDeleteTick: true,
-      user: { select: { username: true } } },
+      user: { select: { username: true, _count: { select: { memberRounds: true } } } } },
   });
   const state = await prisma.gameState.findUnique({ where: { id: 1 }, select: { tickNumber: true, roundStartAt: true } });
   const nowTick = state?.tickNumber ?? 0;
@@ -1563,6 +1566,7 @@ gameRouter.get("/ranking", async (req: AuthedRequest, res) => {
       const attacksMyGalaxy = !you && [...pAttacks].some((c) => myGalaxyCoords.has(c));      // p ataca minha galáxia
       return {
         username: p.user.username,
+        memberRounds: p.user._count.memberRounds,
         planet: p.name, coords: pCoord,
         score, roids: totalRoids(p),
         you, // marca a própria linha
@@ -1701,6 +1705,7 @@ gameRouter.post("/account/race", async (req: AuthedRequest, res) => {
     await tx.buildOrder.deleteMany({ where: { planetId: planet.id } });
     await tx.user.update({ where: { id: userId }, data: { race: parsed.data.race, raceRound: start } });
     await tx.planet.update({ where: { id: planet.id }, data: { ...coords, ...startingPlanet() } });
+    await recordMemberRound(tx, userId, state);
     return null;
   }, TX_OPTS));
   if (error) return res.status(error.status).json({ error: error.message });

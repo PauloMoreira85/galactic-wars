@@ -138,6 +138,7 @@ export interface ScoreBreakdown {
 
 export interface PlanetView {
   commander: string;
+  memberRounds?: number;
   commanderAvatar: string | null;
   commanderTitle: string;
   onlineMs: number; // tempo total online no GW
@@ -344,6 +345,7 @@ export const api = {
         name?: string;
         preposition?: string;
         commander?: string;
+        memberRounds?: number;
         skin?: string;
         race?: string | null;
         raceTag?: string | null;
@@ -401,11 +403,11 @@ export const api = {
   newsSeen: () => request<{ ok: boolean }>("/game/news/seen", { method: "POST" }).catch(() => {}),
   markSeen: (what: "tools" | "galaxy") => request<{ ok: boolean }>(`/game/seen/${what}`, { method: "POST" }).catch(() => {}),
 
-  forum: () => request<{ forums: { key: string; cat: string; name: string; desc: string; topics: number; messages: number; last: { authorName: string; at: string } | null }[] }>("/game/forum"),
-  forumTopics: (key: string) => request<{ topics: { id: string; title: string; author: string; createdAt: string; bumpedAt: string; replies: number }[] }>(`/game/forum/topics/${key}`),
+  forum: () => request<{ forums: { key: string; cat: string; name: string; desc: string; topics: number; messages: number; last: { authorName: string; memberRounds?: number; at: string } | null }[] }>("/game/forum"),
+  forumTopics: (key: string) => request<{ topics: { id: string; title: string; author: string; memberRounds?: number; createdAt: string; bumpedAt: string; replies: number }[] }>(`/game/forum/topics/${key}`),
   forumCreateTopic: (key: string, title: string, body: string) =>
     request<{ id: string }>(`/game/forum/topics/${key}`, { method: "POST", body: JSON.stringify({ title, body }) }),
-  forumTopic: (id: string) => request<{ id: string; forum: string; title: string; canDelete: boolean; posts: { author: string; body: string; at: string }[] }>(`/game/forum/topic/${id}`),
+  forumTopic: (id: string) => request<{ id: string; forum: string; title: string; canDelete: boolean; posts: { author: string; memberRounds?: number; body: string; at: string }[] }>(`/game/forum/topic/${id}`),
   forumReply: (id: string, body: string) =>
     request<{ ok: true }>(`/game/forum/topic/${id}/reply`, { method: "POST", body: JSON.stringify({ body }) }),
   forumDeleteTopic: (id: string) =>
@@ -637,7 +639,7 @@ export const api = {
       tick: number;
       myScoreBreakdown?: ScoreBreakdown;
       attackLimit?: { minimum: number; percent: number } | null;
-      ranking: { username: string; planet: string; coords: string; roids: number; score: number; you?: boolean; inRange?: boolean; attackBlock?: string | null; sameGalaxy?: boolean; ally?: boolean; iAttack?: boolean; attacksMe?: boolean; attacksMyGalaxy?: boolean }[];
+      ranking: { username: string; memberRounds?: number; planet: string; coords: string; roids: number; score: number; you?: boolean; inRange?: boolean; attackBlock?: string | null; sameGalaxy?: boolean; ally?: boolean; iAttack?: boolean; attacksMe?: boolean; attacksMyGalaxy?: boolean }[];
     }>("/game/ranking"),
   allianceRanking: () =>
     request<{ ranking: { id: string; name: string; tag: string; score: number; members: number; avg: number }[] }>("/game/ranking/alliances"),
@@ -764,6 +766,7 @@ export interface PrivateView {
 
 export interface AssociadoView {
   associado: boolean;
+  memberRounds?: number;
   username: string;
   planetName: string;
   nameChanges: number;

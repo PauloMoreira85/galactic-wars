@@ -573,7 +573,9 @@ const ONLINE_MS = 5 * 60 * 1000;
 export async function viewSystem(galaxy: number, system: number, viewer: { id: string; galaxy: number; system: number } | null = null) {
   const thisGalId = galaxyId(galaxy, system);
   const nowMs = Date.now();
-  const all = await prisma.planet.findMany({ where: onMap, include: { user: { select: { username: true, race: true, lastSeen: true } } } });
+  const all = await prisma.planet.findMany({ where: onMap, include: { user: { select: {
+    username: true, race: true, lastSeen: true, _count: { select: { memberRounds: true } },
+  } } } });
   const ranked = scorePlanets(all, await prisma.fleet.findMany({ select: fleetFields }));
   const byId = new Map(ranked.map((r,i) => [r.planet.id, { rank: i+1, score: r.score }]));
   const systems = systemTotals(ranked);
@@ -623,6 +625,7 @@ export async function viewSystem(galaxy: number, system: number, viewer: { id: s
     slots.push({
       slot, occupied: true, planetId: p.id, name: p.name, preposition: p.preposition,
       commander: p.user.username,
+      memberRounds: p.user._count.memberRounds,
       skin: typeof p.skin === "string" && p.skin ? p.skin : "terra",
       race: showRace ? p.user.race : null,
       raceTag: showRace ? (RACE_TAG[p.user.race] ?? "?") : null,
