@@ -24,7 +24,7 @@ export async function launchFixture(source) {
     context.on('page',p=>p.on('pageerror',e=>{errors.push(e.message);console.error(e.message);}));
     await context.route('**/*',route=>{
       const url = new URL(route.request().url());
-      if(url.origin!=='http://localhost')return route.abort();
+      if(!['http://localhost','http://rur.localhost'].includes(url.origin))return route.abort();
       const path = decodeURIComponent(url.pathname);
       if(path==='/' || path==='/fleets' || path==='/ferramentas')return route.fulfill({contentType:'text/html',body:html});
       const file=files.get(path);

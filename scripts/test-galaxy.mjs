@@ -27,6 +27,7 @@ const galaxies = [[3,1],[4,2]].map(([setor,paralelo])=>({
   distanceTicks:setor===3?0:4
 }));
 window.sent = [];
+window.mapRequests=0;
 let first = true;
 Object.assign(api,{
   markSeen:async()=>{}, privateView:async()=>({invites:[]}), spyReports:async()=>({reports:[]}),
@@ -37,6 +38,7 @@ Object.assign(api,{
   }]),{id:'f1',name:'Atlas',idle:true,units:{Artemis:12},totalShips:12,
     captured:{metalium:0,carbonum:0,plutonium:0},travel:{galaxia:3,setor:5,universo:7,fuel:10,costs:{0:10,2:15,4:20}}}]}),
   universe:async()=>{
+    window.mapRequests++;
     if(first && location.search){first=false; throw new Error('Offline');}
     return {galaxies};
   },
@@ -57,7 +59,7 @@ function Fixture(){
     <div className="command-ui"><main className="content"><div className="pref-center"><DisplayPanel {...display}/></div></main></div> :
   <div className="layout command-ui gw-dash-orbital" style={{display:'block'}}>
     <main className="content sec-galaxia" style={{margin:0,width:'100%'}}>
-      {location.pathname==='/fleets' ? <Frotas view={view} onChanged={()=>{}}/> : <Galaxy view={view} onChanged={()=>{}}/>}
+      {location.pathname==='/fleets' ? <Frotas view={view} onChanged={()=>{}}/> : <Galaxy view={view} gotoCoords={new URLSearchParams(location.search).get("goto") || undefined} onChanged={()=>{}}/>}
     </main>
   </div>}
   </DisplayContext.Provider>
@@ -192,8 +194,43 @@ async function run(browser,width,height,light){
   console.log(width,height,light?'sem WebGL':'WebGL','OK');
   await context.close();
 }
+async function rurMenu(browser,width,height){
+  const {page,context,errors}=await browser.open(width,height);
+  await page.addInitScript(()=>{
+    window.glAttempts=0;
+    const get=HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext=function(type,...args){
+      if(type.includes("webgl")){window.glAttempts++;return null;}
+      return get.call(this,type,...args);
+    };
+  });
+  const click=name=>page.getByRole("button",{name,exact:true}).click();
+  for(const suffix of ["","?goto=4:2:2","?goto=3:1:1%23123"]){
+    await page.goto("http://rur.localhost/"+suffix);
+    await page.locator(".stellar-world").first().waitFor();
+    assert.equal(await page.getByRole("button",{name:"Sistema",exact:true}).getAttribute("aria-pressed"),"true");
+    assert.equal(await page.locator("canvas").count(),0);
+    assert.deepEqual(await page.evaluate(()=>[window.glAttempts,window.mapRequests]),[0,0]);
+    if(suffix.includes("4:2"))assert.match(await page.locator(".stellar-summary").innerText(),/Sistema 4/i);
+  }
+  await click("Sistema 3D");
+  await checkScene(page,true);
+  await click("Sistema");
+  await page.locator(".stellar-world").first().waitFor();
+  assert.equal(await page.locator("canvas").count(),0);
+  await page.goto("http://rur.localhost/");
+  await page.locator(".stellar-world").first().waitFor();
+  assert.deepEqual(await page.evaluate(()=>[window.glAttempts,window.mapRequests]),[0,0]);
+  await click("Galáxia 3D");
+  await checkScene(page,true);
+  assert.deepEqual(errors,[]);
+  await context.close();
+  console.log("RUR",width,"lista sem WebGL e mapas sob demanda OK");
+}
 const browser=await launchFixture(source);
 try {
+  await rurMenu(browser,1366,768);
+  await rurMenu(browser,390,844);
   await run(browser,1366,768,false);
   await run(browser,390,844,true);
   await run(browser,844,390,true);

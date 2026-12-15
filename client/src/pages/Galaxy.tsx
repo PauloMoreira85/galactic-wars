@@ -2,18 +2,19 @@ import { useClassicMode } from "./DisplaySettings";
 import { systemFlights } from "../components/liveRoutes";
 import "./cargos.css";
 import { GalaxyGuide, type GuideActions } from "./MissionGuide";
-import { useEffect, useRef, useState } from "react";
-import { api, REFRESH_MS, type PlanetView } from "../api";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { api, IS_RUR, REFRESH_MS, type PlanetView } from "../api";
 import { CoordLink } from "../components/CoordLink";
 import { IntelReport } from "../components/IntelReport";
 import { MapGuard, setLightMaps } from "../components/MapGuard";
 
 import type { Planet3D } from "../components/GalaxyMap3D";
 
-import GalaxyMap3D from "../components/GalaxyMap3D";
-import UniverseMap3D from "../components/UniverseMap3D";
-import { SoftwareSector, SoftwareGalaxy } from "../components/SoftwareMaps";
 import "./galaxy.css";
+const GalaxyMap3D=lazy(()=>import("../components/GalaxyMap3D"));
+const UniverseMap3D=lazy(()=>import("../components/UniverseMap3D"));
+const SoftwareSector=lazy(()=>import("../components/SoftwareMaps").then(m=>({default:m.SoftwareSector})));
+const SoftwareGalaxy=lazy(()=>import("../components/SoftwareMaps").then(m=>({default:m.SoftwareGalaxy})));
 const views = [["universe", "Galáxia 3D"], ["3d", "Sistema 3D"], ["list", "Sistema"]] as const;
 type GalaxyView = typeof views[number][0];
 
@@ -88,14 +89,17 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide }: { view
   }
 
   const classic = useClassicMode();
+  // Decide antes da primeira renderização para não iniciar o mapa nem por um quadro.
+  const entry:GalaxyView=gotoCoords?.includes("#3d#") ? "3d" :
+    IS_RUR || classic || gotoCoords ? "list" : "universe";
   // gotoCoords = "setor:paralelo:slot#ts" (link do ranking/tráfego) → pula pra essa
   // galáxia. Vazio (aberto pelo menu) → volta pra galáxia do próprio jogador.
   // O #ts garante re-navegar mesmo clicando na mesma coord.
   useEffect(() => {
-    if (!gotoCoords) { setFocus(undefined); setGalaxyView(classic?"list":"universe"); setGalaxy(g || 1); setSystem(s || 1); return; }
+    setGalaxyView(entry);
+    if (!gotoCoords) { setFocus(undefined); setGalaxy(g || 1); setSystem(s || 1); return; }
     const [gg, ss] = gotoCoords.split("#")[0].split(":").map(Number);
     setFocus(gotoCoords.includes("#3d#") ? gotoCoords.split("#")[0] : undefined);
-    setGalaxyView(gotoCoords.includes("#3d#") ? "3d" : "list");
     // Aceita qualquer coord numérica (inclusive galáxias privadas/exílio com número
     // alto); o backend valida. O teto fixo 1..10/1..6 travava o pulo pra essas coords,
     // deixando na galáxia antiga ("não carrega a galáxia selecionada"). Só ignora NaN.
@@ -105,7 +109,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide }: { view
     if (ns !== system) setSystem(ns);
     if (lastJump.current !== gotoCoords && ng === galaxy && ns === system) void loadSystem();
     lastJump.current = gotoCoords;
-  }, [gotoCoords,classic]);
+  }, [gotoCoords,entry]);
 
   useEffect(() => {
     setData(null);
@@ -122,8 +126,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide }: { view
   }, []);
   useEffect(() => { api.markSeen("galaxy"); }, []); // missão tutorial
   const [focus, setFocus] = useState<string>();
-  const [gview, setGalaxyView] = useState<GalaxyView>(() =>
-    !gotoCoords && !classic ? "universe" : gotoCoords?.includes("#3d#") ? "3d" : "list");
+  const [gview, setGalaxyView] = useState<GalaxyView>(entry);
   const [mapError, setMapError] = useState(false);
   const [sectorAttempt, setSectorAttempt] = useState(0);
   const [mapAttempt, setMapAttempt] = useState(0);
@@ -328,6 +331,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide }: { view
           </div>
         </div>}
 
+        <Suspense fallback={<div role="status">Carregando mapa…</div>}>
         {gview === "universe" && <>
           {mapError && <div role="alert">{universe ? "Mapa desatualizado." : "Falha ao carregar a galáxia."}
             <button className="link" onClick={retryMap}>Tentar novamente</button>
@@ -361,6 +365,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide }: { view
             </MapGuard>
           </div>;
         })()}
+        </Suspense>
         {gview !== "universe" && !data && !error && <div role="status">Carregando sistema…</div>}
 
         {gview === "list" && data && (

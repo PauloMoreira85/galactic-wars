@@ -562,7 +562,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
     if (it.key === "whatsapp") { window.open(WHATSAPP_GROUP_URL, "_blank", "noopener"); return; }
     // Abrir a Galáxia pelo MENU sempre começa na galáxia do próprio jogador
     // (limpa a coord de um link anterior). Links de coordenada passam por fora daqui.
-    if (it.key === "galaxia") setGalaxyGoto("");
+    if (it.key === "galaxia") setGalaxyGoto(IS_RUR && view ? view.planet.coords+"#"+Date.now() : "");
     setSection(it.key);
     window.scrollTo({top:0,behavior:"instant"});
 
@@ -766,7 +766,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
   }
 
   return (
-    <CoordNavContext.Provider value={(c, focus3D) => { setGalaxyGoto(c + (focus3D ? "#3d#" : "#") + Date.now()); setSection("galaxia"); }}>
+    <CoordNavContext.Provider value={(c, focus3D) => { setGalaxyGoto(c + (focus3D && !IS_RUR ? "#3d#" : "#") + Date.now()); setSection("galaxia"); }}>
     <DisplayContext.Provider value={display}>
     <div className="layout gw-dash-orbital command-ui planet-overview" data-wide={wide}
       style={paletteStyle} data-mode={display.settings.mode} data-custom-nav={!!display.settings.colors.navigation} data-custom-accent={!!display.settings.colors.accent} data-size={display.settings.size} data-spacing={display.settings.spacing}>
