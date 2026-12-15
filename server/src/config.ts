@@ -56,7 +56,7 @@ export const config = {
   roundTzOffsetHours: Number(process.env.ROUND_TZ_OFFSET_HOURS ?? -3),
   // Pasta do client buildado a servir em produção (sobrescrevível por env).
   clientDist: process.env.CLIENT_DIST ?? "",
-  // Usuários admin (gerenciam anunciantes etc.) — nomes de líder, case-insensitive.
+  // Logins de administrador, independentes do nome público do comandante.
   // Padrão "JaH" (dono do jogo). Usa || (não ??) porque o docker-compose passa
   // ADMIN_USERS="" quando não há .env, e "" precisa cair no padrão também.
   adminUsers: (process.env.ADMIN_USERS || "JaH")

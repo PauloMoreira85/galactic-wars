@@ -15,7 +15,7 @@ const schema=join(dir,"schema.prisma");
 const database=join(dir,"test.db");
 Object.assign(process.env,{
   DATABASE_URL:"file:"+database.replaceAll("\\","/"), DOTENV_CONFIG_PATH:join(dir,"unused.env"),
-  NODE_ENV:"test", JWT_SECRET:"isolated-fixture-only", ADMIN_USERS:"Diretoria", DAILY_SCHEDULE:"false",
+  NODE_ENV:"test", JWT_SECRET:"isolated-fixture-only", ADMIN_USERS:"Diretoria,Equipe", DAILY_SCHEDULE:"false",
   TICK_INTERVAL_SECONDS:"3600", ROUND_TICKS:"2400", RUR_BOTS_PER_GALAXY:"0", RUR_PREFILL:"false",
   UNIT_TABLE:"2010", SHIP_COST_REBALANCE_F:"0.5", SLOTS_PER_SYSTEM:"7",
 });
@@ -218,14 +218,40 @@ try {
     await call("/auth/register",409,{...form,email:"outro@example.invalid",password:"senha-antiga"});
     const verified=await call("/auth/login",200,{login:account.email,password:"senha-antiga"});
     assert.equal(verified.enrollmentEmail,account.email);
-    const join=await call("/auth/register",200,{...form,password:"senha-antiga"});
+    assert.equal(verified.enrollmentLogin,account.username);
+    const commander=account===admin?"Orion":"Solaris";
+    const registration={...form,password:"senha-antiga",username:commander,loginName:"Equipe"};
+    await call("/auth/register",409,{...registration,password:"senha-incorreta"});
+    await call("/auth/register",400,{...registration,username:"AB"});
+    await call("/auth/register",409,{...registration,username:"eQuIpE"});
+    await call("/auth/register",409,{...registration,username:account===admin?"campANHA":"ORION"});
+    const join=await call("/auth/register",200,registration);
+    assert.equal(join.username,commander);
     await call("/auth/register",409,{...form,password:"senha-antiga"});
     const me=await call("/auth/me",200,null,join.token);
     assert.notEqual(me.id,account.id);
     assert.equal(me.fullName,"Ana D’Ávila-Souza");
     assert.equal(me.whatsapp,"+5511912345678");
-    if(account===admin) await call("/ads/admin/contacts",200,null,join.token);
-    else {
+    const game=await call("/game/me",200,null,join.token);
+    assert.equal(game.commanderTitle,commander+" de Vega");
+    assert.equal(game.admin,account===admin);
+    const [sector,parallel,slot]=game.planet.coords.split(":");
+    const system=await call("/game/galaxy/"+sector+"/"+parallel,200,null,join.token);
+    assert.equal(system.slots[slot-1].commander,commander);
+    assert(!JSON.stringify(system).includes(account.username));
+    const row=await db.user.findUniqueOrThrow({where:{id:me.id}});
+    assert.deepEqual([row.loginName,row.nameChanges],[account.username,0]);
+    for(const login of [account.username.toUpperCase(),account.email]){
+      const again=await call("/auth/login",200,{login,password:"senha-antiga"});
+      assert.equal(again.username,commander);
+      assert.equal(again.enrollmentEmail,undefined);
+    }
+    await call("/auth/login",401,{login:commander,password:"senha-antiga"});
+    await call("/auth/register",409,{...input,username:account.username.toLowerCase()});
+    await call("/ads/admin/contacts",account===admin?200:403,null,join.token);
+    if(account===admin) {
+      assert.equal((await call("/game/forum/topic/"+thread.id,200,null,join.token)).canDelete,true);
+    } else {
       assert.equal((await call("/campaign/load",200,null,join.token)).data,'{"nivel":8}');
       assert.equal((await db.forumTopic.findUniqueOrThrow({where:{id:thread.id}})).authorId,me.id);
     }
@@ -242,6 +268,21 @@ try {
   await call("/game/fleets/create",403,{name:"Teste"},enrolled.token);
   await call("/auth/me",401,null,token);
   assert.notEqual((await db.user.findUniqueOrThrow({where:{email:u.email}})).id,u.id);
+  const orion=await db.user.findUniqueOrThrow({where:{username:"Orion"}});
+  await db.user.update({where:{id:orion.id},data:{associado:true}});
+  await assert.rejects(changeName(orion.id,"CAMPANHA"),/em uso/);
+  assert.equal((await changeName(orion.id,"Atlas")).nameChanges,1);
+  const afterRename=await call("/auth/login",200,{login:"diretoria",password:"senha-antiga"});
+  assert.equal(afterRename.username,"Atlas");
+  await call("/ads/admin/contacts",200,null,afterRename.token);
+  // No recadastro seguinte o administrador pode manter o comandante atual.
+  await db.gameState.update({where:{id:1},data:{tickNumber:2400}});
+  assert.equal((await reset()).retained,2);
+  const next=await call("/auth/login",200,{login:"Diretoria",password:"senha-antiga"});
+  assert.deepEqual([next.enrollmentLogin,next.username],["Diretoria","Atlas"]);
+  const same=await call("/auth/register",200,{...input,email:admin.email,username:"Atlas",password:"senha-antiga"});
+  await call("/ads/admin/contacts",200,null,same.token);
+  console.log("OK · comandante escolhido no recadastro, login original, permissões, campanha e trocas preservados.");
   console.log("OK · cadastro, contato no banco, perfil, privacidade, reserva administrativa, recadastro e sessão antiga.");
 } finally {
   stopTickEngine();

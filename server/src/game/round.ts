@@ -6,6 +6,7 @@ import { recordPodium } from "./hall.js";
 import { prefillTechPenultimate } from "./tech.js";
 import { seedBots } from "./bots.js";
 import { config } from "../config.js";
+import { isAdminAccount } from "../identity.js";
 import { randomUUID } from "node:crypto";
 
 // Mesma configuração no reset, no cadastro e na escolha de raça.
@@ -68,8 +69,8 @@ export async function clearForRegistration(tx: Prisma.TransactionClient, lastTic
   }
   const state = await tx.gameState.findUniqueOrThrow({where:{id:1}});
   if (state.tickNumber !== lastTick || state.tickNumber < config.roundTicks) throw new Error("O round mudou. Nenhum cadastro foi zerado.");
-  const users = await tx.user.findMany({select:{id:true,username:true,campaignSave:{select:{userId:true}}}});
-  const special = users.filter(user=>user.campaignSave || config.adminUsers.includes(user.username.toLowerCase()));
+  const users = await tx.user.findMany({select:{id:true,username:true,loginName:true,campaignSave:{select:{userId:true}}}});
+  const special = users.filter(user=>user.campaignSave || isAdminAccount(user));
   const saves = await tx.campaignSave.count();
   await recordPodium(tx);
   await clearRoundData(tx);

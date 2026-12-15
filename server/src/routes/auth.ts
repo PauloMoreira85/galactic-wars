@@ -4,6 +4,7 @@ import { z } from "zod";
 import { randomBytes } from "node:crypto";
 import { prisma, withWrite } from "../db.js";
 import { signToken, requireAuth, type AuthedRequest } from "../auth.js";
+import { accountLogin, identifierInUse, reservedName } from "../identity.js";
 import { sendMail } from "../email.js";
 import { clientIp, recordIp } from "../game/ipguard.js";
 import { RUR_BOTS_PER_GALAXY, RUR_PREFILL, SLOTS_PER_SYSTEM, GALAXIES } from "../game/constants.js";
@@ -153,21 +154,19 @@ authRouter.post("/register", async (req, res) => {
     return res.status(400).json({ error: message, details: parsed.error.flatten() });
   }
   const { email, username, password, planetName, preposition, race, whatsapp, fullName } = parsed.data;
-  const taken = { error: "E-mail ou nome de usuário em uso. Se já tem conta da Campanha, entre com sua senha atual." };
+  const taken = { error: "E-mail ou nome de comandante em uso. Se já tem conta, entre com sua senha atual." };
   try {
     // Um dono da Campanha ou administrador retorna com as credenciais originais.
     // Não vincular saves usando apenas o nome ou o e-mail da ficha nova.
     const previous = await findUserByLogin(email);
-    const sameIdentity = previous && previous.email.trim().toLowerCase() === email &&
-      previous.username.toLowerCase() === username.toLowerCase();
-    const returning = previous && sameIdentity && race && !quickGame &&
+    const returning = previous && race && !quickGame && previous.email.trim().toLowerCase() === email &&
       await bcrypt.compare(password, previous.password) ? previous : null;
-    if (!quickGame && config.adminUsers.includes(username.toLowerCase()) && !returning) {
+    if (!quickGame && reservedName(username, returning)) {
       return res.status(409).json({error:"Nome de comandante reservado. Entre com sua conta original."});
     }
     if (previous && !returning) return res.status(409).json(taken);
-    if (!returning && (username.length < 3 || username.length > 20)) {
-      return res.status(400).json({error:"O nome do líder deve ter entre 3 e 20 caracteres."});
+    if (username !== returning?.username && (username.length < 3 || username.length > 20)) {
+      return res.status(400).json({error:"O nome do comandante deve ter entre 3 e 20 caracteres."});
     }
     const hash = returning ? returning.password : await bcrypt.hash(password, 10);
     const result = await withWrite(async () => {
@@ -180,16 +179,18 @@ authRouter.post("/register", async (req, res) => {
       }
       // Nova consulta dentro da fila protege inscrições simultâneas e mudanças
       // de senha ocorridas durante o bcrypt.
-      const byName = await findUserByLogin(username);
-      const byEmail = await findUserByLogin(email);
       if (returning) {
-        if (byName?.id !== returning.id || byEmail?.id !== returning.id ||
-            byEmail.password !== returning.password || byName.username !== returning.username ||
+        const byEmail = await findUserByLogin(email);
+        if (byEmail?.id !== returning.id || byEmail.password !== returning.password ||
+            byEmail.username !== returning.username || byEmail.loginName !== returning.loginName ||
             byEmail.email !== returning.email ||
             await prisma.planet.findUnique({where:{userId:returning.id}, select:{id:true}})) {
           return {status:409,...taken};
         }
-      } else if (byName || byEmail) return {status:409,...taken};
+      } else if (await identifierInUse(email)) return {status:409,...taken};
+      if (await identifierInUse(username, returning?.id)) {
+        return {status:409,error:"Nome de comandante indisponível. Escolha outro."};
+      }
 
       const identity = {email,username,password:hash,fullName,whatsapp};
       const select = {id:true,username:true};
@@ -206,8 +207,11 @@ authRouter.post("/register", async (req, res) => {
           ...coords,...startingPlanet(),createdTick:quickGame ? 0 : (gs?.tickNumber ?? 0),
         }},
       };
+      // O login vem da conta autenticada. O formulário só escolhe o nome público.
       const user = returning
-        ? await prisma.user.update({where:{id:returning.id},data:{fullName,whatsapp,...entry},select})
+        ? await prisma.user.update({where:{id:returning.id},data:{
+            loginName:accountLogin(returning), username, fullName, whatsapp, ...entry,
+          },select})
         : await prisma.user.create({data:{...identity,...entry},select});
       return {user};
     });
@@ -223,16 +227,16 @@ authRouter.post("/register", async (req, res) => {
 });
 
 const loginSchema = z.object({
-  login: z.string(), // email ou username
+  login: z.string(), // e-mail ou login da conta
   password: z.string(),
 });
 
-// Acha o usuário por e-mail OU username, ignorando maiúsculas/minúsculas.
+// O comandante pode mudar. Login e recuperação seguem a identidade da conta.
 // Usa SQL cru com LOWER() porque o SQLite no Prisma não suporta mode:"insensitive".
-async function findUserByLogin(login: string): Promise<{ id: string; username: string; email: string; password: string } | null> {
-  const rows = await prisma.$queryRaw<{ id: string; username: string; email: string; password: string }[]>`
-    SELECT id, username, email, password FROM User
-    WHERE LOWER(username) = LOWER(${login}) OR LOWER(email) = LOWER(${login})
+async function findUserByLogin(login: string) {
+  const rows = await prisma.$queryRaw<{ id: string; username: string; loginName: string | null; email: string; password: string }[]>`
+    SELECT id, username, loginName, email, password FROM User
+    WHERE LOWER(COALESCE(loginName, username)) = LOWER(${login}) OR LOWER(email) = LOWER(${login})
     LIMIT 1`;
   return rows[0] ?? null;
 }
@@ -254,7 +258,7 @@ authRouter.post("/login", async (req, res) => {
   await recordIp(user.id, clientIp(req));
   const needsPlanet = !quickGame && !(await prisma.planet.findUnique({where:{userId:user.id},select:{id:true}}));
   return res.json({token:signToken(user.id),username:user.username,
-    ...(needsPlanet ? {enrollmentEmail:user.email} : {})});
+    ...(needsPlanet ? {enrollmentEmail:user.email,enrollmentLogin:accountLogin(user)} : {})});
 });
 
 // Identidade do usuário logado (sem estado de jogo). Usado pela campanha e pelo

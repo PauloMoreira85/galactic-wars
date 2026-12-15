@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma, TX_OPTS, withWrite } from "../db.js";
 import { requireAuth, requireAdmin, type AuthedRequest } from "../auth.js";
+import { identifierInUse, isAdminAccount, isAdminUser } from "../identity.js";
 import { RESOURCES, nextRoidCost, nextFleetSlotCost, MARKET_FEE, NEWBIE_PROTECTION_TICKS, isProtected } from "../game/constants.js";
 import { production, tradeResources } from "../game/economy.js";
 import { buildRoid, totalRoids } from "../game/roids.js";
@@ -118,7 +119,7 @@ function sortUnitMap(u: Record<string, number>): Record<string, number> {
 async function planetView(userId: string) {
   const planet = await prisma.planet.findUnique({
     where: { userId },
-    include: { user: { select: { username: true, race: true, avatar: true, raceRound: true, onlineMs: true,
+    include: { user: { select: { username: true, loginName: true, race: true, avatar: true, raceRound: true, onlineMs: true,
       _count: { select: { memberRounds: true } } } } },
   });
   if (!planet) return null;
@@ -301,7 +302,7 @@ async function planetView(userId: string) {
     })(),
     onlineCount,
     newsUnread: await prisma.news.count({ where: { planetId: planet.id, ...personalNews, createdAt: { gt: planet.newsSeenAt ?? new Date(0) } } }),
-    admin: config.adminUsers.includes(planet.user.username.toLowerCase()),
+    admin: isAdminAccount(planet.user),
     galaxyFund: {
       metalium: gstate?.fundMetalium ?? 0, carbonum: gstate?.fundCarbonum ?? 0, plutonium: gstate?.fundPlutonium ?? 0,
       taxRate: gstate?.taxRate ?? 0, marketFee: gstate?.marketFee ?? MARKET_FEE * 100,
@@ -1409,8 +1410,7 @@ gameRouter.post("/chat/:room", async (req: AuthedRequest, res) => {
 });
 
 gameRouter.get("/forum/topic/:id", async (req: AuthedRequest, res) => {
-  const name = req.userId ? (await myName(req.userId)) ?? "" : "";
-  const isAdmin = config.adminUsers.includes(name.toLowerCase());
+  const isAdmin = !!req.userId && await isAdminUser(req.userId);
   const t = await getTopic(req.params.id, req.userId, isAdmin);
   if (!t) return res.status(404).json({ error: "Tópico não encontrado" });
   res.json(t);
@@ -1426,8 +1426,7 @@ gameRouter.post("/forum/topic/:id/reply", async (req: AuthedRequest, res) => {
 // Apagar o próprio tópico (só o autor; admin também pode).
 gameRouter.delete("/forum/topic/:id", async (req: AuthedRequest, res) => {
   try {
-    const name = (await myName(req.userId!)) ?? "";
-    const isAdmin = config.adminUsers.includes(name.toLowerCase());
+    const isAdmin = await isAdminUser(req.userId!);
     await deleteTopic(req.userId!, req.params.id, isAdmin);
     res.json({ ok: true });
   } catch (e: any) { res.status(400).json({ error: e.message ?? "Falha" }); }
@@ -1673,9 +1672,12 @@ gameRouter.post("/account/email", async (req: AuthedRequest, res) => {
   if (!user) return res.status(404).json({ error: "Usuario nao encontrado" });
   if (!(await bcrypt.compare(parsed.data.password, user.password))) return res.status(400).json({ error: "Senha incorreta" });
   const email = parsed.data.email.toLowerCase().trim();
-  const taken = await prisma.user.findFirst({ where: { email, id: { not: user.id } } });
-  if (taken) return res.status(409).json({ error: "Esse e-mail já está em uso" });
-  await prisma.user.update({ where: { id: user.id }, data: { email } });
+  const changed = await withWrite(async () => {
+    if (await identifierInUse(email, user.id)) return false;
+    await prisma.user.update({ where: { id: user.id }, data: { email } });
+    return true;
+  });
+  if (!changed) return res.status(409).json({ error: "Esse e-mail já está em uso" });
   res.json({ ok: true, email });
 });
 

@@ -18,7 +18,7 @@ try{
  await page.route('**/api/**',async route=>{
  const path=new URL(route.request().url()).pathname;
  if(path==='/api/auth/registration')return route.fulfill({json:{registration}});
- if(path==='/api/auth/login')return route.fulfill({json:{username:"Guardiao",enrollmentEmail:"antigo@example.invalid",token:"legado"}});
+ if(path==='/api/auth/login')return route.fulfill({json:{username:"JaH",enrollmentLogin:"JaH",enrollmentEmail:"antigo@example.invalid",token:"legado"}});
  if(path==='/api/auth/register'){body=route.request().postDataJSON();return route.fulfill({json:{token:'fixture'}});}
  if(path==='/api/auth/races')return route.fulfill({json:{races:[{key:'humanos',name:'Humanos',tagline:'Teste',lore:'Teste'}]}});
  return route.fulfill({json:{ads:[]}});
@@ -49,13 +49,13 @@ try{
  await page.locator('input[type=tel]').fill('(11) 91234-5678');
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  await go.click();
- await page.getByLabel('Nome do líder').fill('Luar');
+ await page.getByLabel('Nome do comandante').fill('Luar');
  await page.getByPlaceholder('Ex. Vega').fill('Vega');
  await page.getByRole('button',{name:'Fundar planeta'}).click();
  await page.locator('body[data-ready=true]').waitFor();
  assert.deepEqual([body.fullName,body.whatsapp,body.email],['Ana da Silva','(11) 91234-5678','teste@example.invalid']);
  await page.goto("http://localhost/?tab=entrar");
- await page.locator("input[autocomplete=username]").fill("Guardiao");
+ await page.locator("input[autocomplete=username]").fill("jah");
  await page.locator("input[type=password]").fill("senha-anterior");
  await page.locator("button.access-submit").click();
  await page.getByLabel("Nome completo").fill("João da Silva");
@@ -63,11 +63,25 @@ try{
  assert.equal(await page.locator("input[type=email]").isEditable(),false);
  await page.locator("input[type=tel]").fill("11987654321");
  await go.click();
- assert.equal(await page.getByLabel("Nome do líder").isEditable(),false);
+ const commander=page.getByLabel("Nome do comandante");
+ assert.equal(await commander.inputValue(),"JaH");
+ assert(await commander.isEditable());
+ await commander.fill("AB");
  await page.getByPlaceholder("Ex. Vega").fill("Terra");
  await page.locator("button.access-submit").click();
+ assert.match(await page.getByRole("alert").innerText(),/3 e 20/);
+ await commander.fill("Orion");
+ assert.equal(await page.getByRole("alert").count(),0);
+ assert.match(await page.locator("#commander-help").innerText(),/login continua sendo JaH/);
+ await page.getByText("Orion de Terra",{exact:true}).waitFor();
+ assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await page.getByRole("button",{name:/Voltar aos dados/}).click();
+ await go.click();
+ assert.equal(await commander.inputValue(),"Orion");
+ await page.locator("button.access-submit").click();
  await page.locator("body[data-ready=true]").waitFor();
- assert.deepEqual([body.username,body.password,body.email],["Guardiao","senha-anterior","antigo@example.invalid"]);
+ assert.deepEqual([body.username,body.planetName,body.password,body.email],["Orion","Terra","senha-anterior","antigo@example.invalid"]);
+ assert.equal(body.loginName,undefined);
  registration={phase:'closed',title:'Inscrições encerradas',detail:'O round começa em 22/12 às 22h de Brasília.'};
  await page.goto('http://localhost/?tab=cadastro');
  await page.getByText('Inscrições encerradas').waitFor();

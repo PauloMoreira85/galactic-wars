@@ -2,6 +2,7 @@ import jwt from "jsonwebtoken";
 import type { Request, Response, NextFunction } from "express";
 import { config } from "./config.js";
 import { prisma } from "./db.js";
+import { isAdminUser } from "./identity.js";
 
 export interface AuthedRequest extends Request {
   userId?: string;
@@ -35,8 +36,7 @@ export async function requireAuth(req: AuthedRequest, res: Response, next: NextF
 // Exige que o usuário autenticado seja admin (ADMIN_USERS no env). Use APÓS requireAuth.
 export async function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction) {
   if (!req.userId) return res.status(401).json({ error: "Nao autenticado" });
-  const user = await prisma.user.findUnique({ where: { id: req.userId }, select: { username: true } });
-  if (!user || !config.adminUsers.includes(user.username.toLowerCase())) {
+  if (!(await isAdminUser(req.userId))) {
     return res.status(403).json({ error: "Acesso restrito (admin)" });
   }
   next();

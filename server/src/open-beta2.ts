@@ -2,6 +2,7 @@
 // Sem argumentos, só confere a preparação. Nunca chamada pelo boot do serviço.
 import { prisma, TX_OPTS } from "./db.js";
 import { config } from "./config.js";
+import { accountLogin, isAdminAccount } from "./identity.js";
 import { RUR_BOTS_PER_GALAXY, RUR_PREFILL } from "./game/constants.js";
 import { BETA1_FINAL_TICK, BETA2_START, registrationError } from "./game/beta2.js";
 import { clearForRegistration } from "./game/round.js";
@@ -19,9 +20,9 @@ async function main() {
   if (state.tickNumber!==BETA1_FINAL_TICK || state.roundStartAt?.getTime()===BETA2_START) {
     throw new Error("O Beta 1 não está no estado esperado.");
   }
-  const users = await prisma.user.findMany({select:{username:true}});
-  const admins = users.filter(u=>config.adminUsers.includes(u.username.toLowerCase()));
-  if (!admins.length || new Set(admins.map(u=>u.username.toLowerCase())).size!==admins.length) {
+  const users = await prisma.user.findMany({select:{username:true,loginName:true}});
+  const admins = users.filter(isAdminAccount);
+  if (!admins.length || new Set(admins.map(u=>accountLogin(u).toLowerCase())).size!==admins.length) {
     throw new Error("Confira os administradores cadastrados antes de abrir as inscrições.");
   }
   const start = new Date(BETA2_START);

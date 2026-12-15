@@ -13,7 +13,8 @@ datasource db {
 model User {
   id        String   @id @default(cuid())
   email     String   @unique
-  username  String   @unique
+  username  String   @unique // Nome público do comandante no jogo.
+  loginName String?  @unique // Login privado. Quando nulo, vale o username original.
   password  String
   race      String   @default("humanos")
   // Início (08:00) do round para o qual a raça foi escolhida. Se != do round

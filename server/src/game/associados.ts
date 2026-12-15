@@ -5,6 +5,7 @@ import { onMap } from "./standings.js";
 import { PLANET_SKINS, isSkinKey, DEFAULT_SKIN } from "./skins.js";
 import { NEWBIE_PROTECTION_TICKS, RUR_BOTS_PER_GALAXY, RUR_PREFILL } from "./constants.js";
 import { config } from "../config.js";
+import { accountLogin, identifierInUse, reservedName } from "../identity.js";
 
 export const MAX_NAME_CHANGES = 3;
 export const SHIELD_TICKS = NEWBIE_PROTECTION_TICKS; // escudo manual dura 72 ticks (igual à proteção de novato)
@@ -75,18 +76,20 @@ export async function becomeAssociado(userId: string) {
 export async function changeName(userId: string, newName: string) {
   const name = newName.trim();
   if (name.length < 1 || name.length > 30) throw new Error("Nome deve ter de 1 a 30 caracteres");
-  const user = await prisma.user.findUnique({ where: { id: userId } });
-  if (!user) throw new Error("Usuario nao encontrado");
-  if (!user.associado) throw new Error("Apenas Associados podem trocar de nome");
-  if (user.nameChanges >= MAX_NAME_CHANGES) throw new Error(`Você já usou suas ${MAX_NAME_CHANGES} trocas de nome`);
-  if (name === user.username) throw new Error("Esse já é o seu nome");
-  if (!RUR_PREFILL && !RUR_BOTS_PER_GALAXY && config.adminUsers.includes(name.toLowerCase()) && name.toLowerCase() !== user.username.toLowerCase()) {
-    throw new Error("Nome de comandante reservado.");
-  }
-  const taken = await prisma.user.findFirst({ where: { username: name, NOT: { id: userId } } });
-  if (taken) throw new Error("Esse nome já está em uso");
-  await prisma.user.update({ where: { id: userId }, data: { username: name, nameChanges: { increment: 1 } } });
-  return { username: name, nameChanges: user.nameChanges + 1, remaining: MAX_NAME_CHANGES - (user.nameChanges + 1) };
+  return withWrite(async () => {
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new Error("Usuario nao encontrado");
+    if (!user.associado) throw new Error("Apenas Associados podem trocar de nome");
+    if (user.nameChanges >= MAX_NAME_CHANGES) throw new Error(`Você já usou suas ${MAX_NAME_CHANGES} trocas de nome`);
+    if (name === user.username) throw new Error("Esse já é o seu nome");
+    const main = !RUR_PREFILL && !RUR_BOTS_PER_GALAXY;
+    if (main && reservedName(name, user)) throw new Error("Nome de comandante reservado.");
+    if (await identifierInUse(name, userId)) throw new Error("Esse nome já está em uso");
+    const {nameChanges} = await prisma.user.update({ where: { id: userId }, data: {
+      loginName: main ? accountLogin(user) : undefined, username: name, nameChanges: { increment: 1 },
+    }});
+    return { username: name, nameChanges, remaining: MAX_NAME_CHANGES - nameChanges };
+  });
 }
 
 // Associado pode trocar o nome do PLANETA. Compartilha o MESMO pool de 3 trocas do
