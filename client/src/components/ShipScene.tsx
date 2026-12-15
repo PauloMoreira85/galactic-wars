@@ -1,4 +1,5 @@
 import { useUHD } from "./useUHD";
+import { useLightMaps } from "./MapGuard";
 import { lazy, useCallback, Component, Suspense, useMemo, useRef, useState, type ReactNode } from "react";
 import { GameCanvas as Canvas } from "./GameCanvas";
 import { useFrame, useThree } from "@react-three/fiber";
@@ -55,6 +56,7 @@ export default function ShipScene({ model, fallback, skin="terra", initialLaunch
   model:string; fallback:ReactNode; skin?:string; initialLaunch?:boolean;
 }) {
   const uhd = useUHD(model);
+  const lightMode = useLightMaps();
   const [moving, setMoving] = useState(() => initialLaunch || !matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [photo, setPhoto] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -70,7 +72,7 @@ export default function ShipScene({ model, fallback, skin="terra", initialLaunch
   return (
     <SceneBoundary fallback={fallback}>
       <div className="hangar-view" onClick={e => e.stopPropagation()}>
-        {photo ? fallback : launch || failed ? software : (
+        {photo ? fallback : launch || failed || lightMode ? software : (
           <SceneBoundary fallback={software} onFailure={()=>setFailed(true)}>
           <Canvas camera={{ position: [4.4, 2, 1.5], fov: 42 }} dpr={2}
             gl={{ antialias: true }}
@@ -92,7 +94,7 @@ export default function ShipScene({ model, fallback, skin="terra", initialLaunch
           </Canvas></SceneBoundary>
         )}
         <div className="hangar-controls">
-          {!photo && !launch && !failed && uhd.button}
+          {!photo && !launch && !failed && !lightMode && uhd.button}
           {!photo && <button onClick={()=>{setLaunch(!launch);setMoving(true);}}>{launch?"Explorar em 3D":"Ver decolagem"}</button>}
           {!photo && <button onClick={() => setMoving(!moving)}>{moving ? "Pausar" : launch ? "Continuar":"Girar"}</button>}
           <button onClick={() => {setPhoto(!photo);setLaunch(false);}}>{photo ? "Ver em 3D" : "Ver imagem"}</button>

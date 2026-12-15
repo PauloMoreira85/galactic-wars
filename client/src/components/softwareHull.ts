@@ -2,7 +2,7 @@ import {Box3,Matrix3,Matrix4,Mesh,MeshStandardMaterial,Vector2,Vector3} from "th
 import {GLTFLoader} from "three/examples/jsm/loaders/GLTFLoader.js";
 import {MeshoptDecoder} from "three/examples/jsm/libs/meshopt_decoder.module.js";
 
-// Os cinco GLBs do hangar possuem uma malha indexada e um atlas de cor.
+// Os GLBs do hangar possuem uma malha indexada e um atlas de cor.
 // A projeção ortográfica permite interpolar as coordenadas UV diretamente.
 export async function loadHull(model:string){
   const {scene}=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync("/art/ships3d/"+model+".glb");
@@ -72,14 +72,18 @@ export async function loadHull(model:string){
           const z=projected[a+2]*u+projected[b+2]*v+projected[c+2]*r;
           if(z<=depth[p])continue;
           depth[p]=z;
-          const tx=Math.floor(vertices[a+6]*u+vertices[b+6]*v+vertices[c+6]*r);
-          const ty=Math.floor(vertices[a+7]*u+vertices[b+7]*v+vertices[c+7]*r);
-          const k=4*(((ty%h+h)%h)*w+(tx%w+w)%w);
+          // Filtragem bilinear para evitar cintilação nos painéis durante o giro.
+          const tx=Math.min(w-1.001,Math.max(0,vertices[a+6]*u+vertices[b+6]*v+vertices[c+6]*r-.5));
+          const ty=Math.min(h-1.001,Math.max(0,vertices[a+7]*u+vertices[b+7]*v+vertices[c+7]*r-.5));
+          const x0=Math.floor(tx),y0=Math.floor(ty),fx=tx-x0,fy=ty-y0;
+          const k=4*(y0*w+x0),l=k+w*4;
           const light=projected[a+3]*u+projected[b+3]*v+projected[c+3]*r;
           const rim=projected[a+4]*u+projected[b+4]*v+projected[c+4]*r;
-          out[p*4]=pixels[k]*light+rim*.38;
-          out[p*4+1]=pixels[k+1]*light+rim*.75;
-          out[p*4+2]=pixels[k+2]*light+rim;
+          for(let q=0;q<3;q++){
+            const top=pixels[k+q]*(1-fx)+pixels[k+q+4]*fx;
+            const bottomColor=pixels[l+q]*(1-fx)+pixels[l+q+4]*fx;
+            out[p*4+q]=(top*(1-fy)+bottomColor*fy)*light+rim*(q===0?.38:q===1?.75:1);
+          }
           out[p*4+3]=255;
         }
       }
