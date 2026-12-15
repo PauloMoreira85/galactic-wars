@@ -1,4 +1,5 @@
 import { setLightMaps, useLightMaps } from "../components/MapGuard";
+import { IS_RUR } from "../api";
 import { setTheme, useTheme } from "../components/ThemeToggle";
 import { createContext, useContext, useState, type CSSProperties } from "react";
 
@@ -51,12 +52,13 @@ export function usePalette(colors:Palette){
 }
 type Settings = {
   mode:"modern"|"classic";
+  galaxyList:boolean;
   colors:Palette;
   size:keyof typeof sizes; quality:keyof typeof qualities; alerts:Alerts;
   spacing:keyof typeof spacing; reminders:Record<keyof typeof reminders,boolean>;
 };
 const defaults:Settings = {
-  mode:"modern", colors:palette, size:"normal", quality:"auto", spacing:"normal",
+  mode:"modern", galaxyList:false, colors:palette, size:"normal", quality:"auto", spacing:"normal",
   reminders:{messages:true,ready:true},
   alerts:{trafego:true,frotas:true,recursos:true,missoes:true,tecnologia:true,intel:true},
 };
@@ -70,6 +72,7 @@ function read():Settings {
     for (const key of alertKeys) if (raw.alerts?.[key]===false) alerts[key]=false;
     return {
       mode:raw.mode==="classic"?"classic":"modern",
+      galaxyList:raw.galaxyList===true,
       size:Object.keys(sizes).includes(raw.size) ? raw.size : defaults.size,
       quality:Object.keys(qualities).includes(raw.quality) ? raw.quality : defaults.quality,
       spacing:Object.keys(spacing).includes(raw.spacing) ? raw.spacing : defaults.spacing,
@@ -97,6 +100,14 @@ export function useClassicMode(){
   return useContext(DisplayContext).settings.mode==="classic";
 }
 
+export function opensGalaxyList(settings:Settings){
+  return IS_RUR || settings.mode==="classic" || settings.galaxyList;
+}
+
+export function useGalaxyList(){
+  return opensGalaxyList(useContext(DisplayContext).settings);
+}
+
 export function DisplayPanel({settings,update}:ReturnType<typeof useDisplaySettings>){
   const theme=useTheme();
   const lightMaps=useLightMaps();
@@ -106,7 +117,7 @@ export function DisplayPanel({settings,update}:ReturnType<typeof useDisplaySetti
       <div><strong>Modo de exibição</strong>
         <p role="status">{settings.mode==="classic"
           ? "Clássico ativo · Menu aberto, listas compactas e mapas 3D sob demanda."
-          : "Moderno ativo · Menu expansível, imagens e mapas 3D."}</p>
+          : "Moderno ativo · Menu expansível e galerias de imagens."}</p>
       </div>
       <div className="theme-options" role="group" aria-label="Modo de exibição">
         <button type="button" aria-pressed={settings.mode==="modern"} onClick={()=>update({mode:"modern"})}>Moderno</button>
@@ -138,7 +149,7 @@ export function DisplayPanel({settings,update}:ReturnType<typeof useDisplaySetti
   <section className="pref-display">
     <header><div><strong>Interface e gráficos</strong>
       <p>As mudanças ficam salvas neste navegador.</p></div>
-      <button onClick={()=>update({size:defaults.size,quality:defaults.quality,spacing:defaults.spacing})}>Restaurar padrão</button>
+      <button onClick={()=>update({size:defaults.size,quality:defaults.quality,spacing:defaults.spacing,galaxyList:defaults.galaxyList})}>Restaurar padrão</button>
     </header>
     <div className="pref-choice">
       <div><strong>Tamanho da interface</strong>
@@ -155,6 +166,16 @@ export function DisplayPanel({settings,update}:ReturnType<typeof useDisplaySetti
         {(Object.keys(spacing) as Settings["spacing"][]).map(value=>
           <button key={value} aria-pressed={settings.spacing===value} onClick={()=>update({spacing:value})}>{spacing[value]}</button>)}
       </div>
+    </div>
+    <div className="pref-choice">
+      <div><strong>Ao abrir Galáxia</strong>
+        <p>{IS_RUR || settings.mode==="classic"
+          ? (IS_RUR?"No RUR":"No modo clássico")+" a lista abre primeiro. Os mapas ficam disponíveis nas abas 3D."
+          : "Se o navegador travar, escolha a lista. Você poderá abrir o mapa quando quiser."}</p></div>
+      {!IS_RUR && settings.mode==="modern" && <div className="theme-options" role="group" aria-label="Ao abrir Galáxia">
+        <button type="button" aria-pressed={settings.galaxyList} onClick={()=>update({galaxyList:true})}>Lista do sistema</button>
+        <button type="button" aria-pressed={!settings.galaxyList} onClick={()=>update({galaxyList:false})}>Mapa da galáxia</button>
+      </div>}
     </div>
     <div className="pref-choice">
       <div><strong>Mapas e rotas</strong>

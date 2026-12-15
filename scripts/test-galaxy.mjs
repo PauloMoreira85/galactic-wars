@@ -170,6 +170,17 @@ async function run(browser,width,height,light){
   const selected=async name=>assert.equal(await page.getByRole('button',{name,exact:true}).getAttribute('aria-pressed'),'true');
   await selected('Moderno');
   await selected(light?'Modo leve':'WebGL');
+  await selected('Mapa da galáxia');
+  await click('Lista do sistema');
+  await page.reload();
+  await selected('Lista do sistema');
+  await selected('Moderno');
+  await page.goto('http://localhost/');
+  await page.locator('.stellar-world').first().waitFor();
+  assert.deepEqual(await page.evaluate(()=>[window.glAttempts,window.mapRequests]),[0,0]);
+  assert.equal(await page.locator("canvas").count(),0);
+  await page.goto('http://localhost/?appearance');
+  await selected(light?'Modo leve':'WebGL');
   await click('Modo leve');
   await click('Claro');
   await click('Coral');
@@ -190,6 +201,11 @@ async function run(browser,width,height,light){
   await page.reload();
   await selected('Moderno');
   await selected('Coral');
+  await selected('Lista do sistema');
+  await click('Mapa da galáxia');
+  await page.goto('http://localhost/');
+  await checkScene(page,true);
+  assert.equal(await page.evaluate(()=>window.glAttempts),0);
   assert.deepEqual(errors,[]);
   console.log(width,height,light?'sem WebGL':'WebGL','OK');
   await context.close();
@@ -205,6 +221,9 @@ async function rurMenu(browser,width,height){
     };
   });
   const click=name=>page.getByRole("button",{name,exact:true}).click();
+  await page.goto("http://rur.localhost/?appearance");
+  await page.getByText(/No RUR a lista abre primeiro/).waitFor();
+  assert.equal(await page.getByRole("button",{name:"Mapa da galáxia"}).count(),0);
   for(const suffix of ["","?goto=4:2:2","?goto=3:1:1%23123"]){
     await page.goto("http://rur.localhost/"+suffix);
     await page.locator(".stellar-world").first().waitFor();

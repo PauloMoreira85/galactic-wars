@@ -37,7 +37,7 @@ import { Mensagens } from "./Mensagens";
 import { Sabotagem } from "./Sabotagem";
 import { Inteligencia } from "./Inteligencia";
 import { Preferencias } from "./Preferencias";
-import { DisplayContext, useDisplaySettings, usePalette } from "./DisplaySettings";
+import { DisplayContext, opensGalaxyList, useDisplaySettings, usePalette } from "./DisplaySettings";
 import { RaceChoiceScreen, RoundBriefing } from "../components/RaceChoiceScreen";
 import { AdBanner } from "../components/AdBanner";
 import { ShipIcon } from "../components/ShipIcon";
@@ -562,7 +562,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
     if (it.key === "whatsapp") { window.open(WHATSAPP_GROUP_URL, "_blank", "noopener"); return; }
     // Abrir a Galáxia pelo MENU sempre começa na galáxia do próprio jogador
     // (limpa a coord de um link anterior). Links de coordenada passam por fora daqui.
-    if (it.key === "galaxia") setGalaxyGoto(IS_RUR && view ? view.planet.coords+"#"+Date.now() : "");
+    if (it.key === "galaxia") setGalaxyGoto(listFirst && view ? view.planet.coords+"#"+Date.now() : "");
     setSection(it.key);
     window.scrollTo({top:0,behavior:"instant"});
 
@@ -575,6 +575,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
     go({ key, label: key === "ferramentas" ? "Ferramentas" : TITLES[key] }, target === "tools");
   };
   const display = useDisplaySettings();
+  const listFirst = opensGalaxyList(display.settings);
   const classic = display.settings.mode==="classic";
   useEffect(()=>{
     setCompact(classic);
@@ -766,7 +767,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
   }
 
   return (
-    <CoordNavContext.Provider value={(c, focus3D) => { setGalaxyGoto(c + (focus3D && !IS_RUR ? "#3d#" : "#") + Date.now()); setSection("galaxia"); }}>
+    <CoordNavContext.Provider value={(c, focus3D) => { setGalaxyGoto(c + (focus3D && !listFirst ? "#3d#" : "#") + Date.now()); setSection("galaxia"); }}>
     <DisplayContext.Provider value={display}>
     <div className="layout gw-dash-orbital command-ui planet-overview" data-wide={wide}
       style={paletteStyle} data-mode={display.settings.mode} data-custom-nav={!!display.settings.colors.navigation} data-custom-accent={!!display.settings.colors.accent} data-size={display.settings.size} data-spacing={display.settings.spacing}>

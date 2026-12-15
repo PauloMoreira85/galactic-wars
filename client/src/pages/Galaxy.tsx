@@ -1,9 +1,9 @@
-import { useClassicMode } from "./DisplaySettings";
+import { useClassicMode, useGalaxyList } from "./DisplaySettings";
 import { systemFlights } from "../components/liveRoutes";
 import "./cargos.css";
 import { GalaxyGuide, type GuideActions } from "./MissionGuide";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { api, IS_RUR, REFRESH_MS, type PlanetView } from "../api";
+import { api, REFRESH_MS, type PlanetView } from "../api";
 import { CoordLink } from "../components/CoordLink";
 import { IntelReport } from "../components/IntelReport";
 import { MapGuard, setLightMaps } from "../components/MapGuard";
@@ -89,9 +89,10 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide }: { view
   }
 
   const classic = useClassicMode();
+  const listFirst = useGalaxyList();
   // Decide antes da primeira renderização para não iniciar o mapa nem por um quadro.
   const entry:GalaxyView=gotoCoords?.includes("#3d#") ? "3d" :
-    IS_RUR || classic || gotoCoords ? "list" : "universe";
+    listFirst || gotoCoords ? "list" : "universe";
   // gotoCoords = "setor:paralelo:slot#ts" (link do ranking/tráfego) → pula pra essa
   // galáxia. Vazio (aberto pelo menu) → volta pra galáxia do próprio jogador.
   // O #ts garante re-navegar mesmo clicando na mesma coord.
