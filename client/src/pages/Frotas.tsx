@@ -271,6 +271,7 @@ export function Frotas({ view, onChanged, guide }: { view: PlanetView; onChanged
   }
   const totalCols = 2 + fleets.length; // Naves + Base + 1 por frota (colSpan do cabeçalho de raça)
   const nextCost = view.planet.nextFleetSlotCost;
+  const nextScore = view.planet.nextFleetSlotScore;
 
   // === Prévia do envio (pedido do Felipe): quantos ticks a viagem leva (Sis/Set/Gal) e
   // em qual tick o combate "bate", já considerando o delay do agendamento. ===
@@ -709,10 +710,14 @@ export function Frotas({ view, onChanged, guide }: { view: PlanetView; onChanged
           : <div className="cost">Cada nova frota custa cinco vezes o valor da anterior. Limite de 5 frotas.</div>}
         <div className="roid-row">
           <div className="roid-label"><div>
-            <div><b>Criar frota #{view.planet.fleetSlots + 1}</b></div>
+            {nextCost && <div><b>Criar frota #{view.planet.fleetSlots + 1}</b></div>}
             {nextCost
               ? <div className="roid-count">{fmt(nextCost.metalium)} metalium · {fmt(nextCost.carbonum)} carbonum</div>
               : <div className="roid-count">Você já tem o máximo de frotas (5).</div>}
+            {nextCost && nextScore && <div className="roid-count">
+              Vaga +{fmt(nextScore.points)} pts · Estoque −{fmt(nextScore.points - nextScore.change)} pts
+              {" · "}<b>Saldo +{fmt(nextScore.change)} pts</b>
+            </div>}
           </div></div>
           {nextCost && (
             <button disabled={busy || view.planet.resources.metalium < nextCost.metalium || view.planet.resources.carbonum < nextCost.carbonum}

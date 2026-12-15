@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import "./ranking.css";
 import { api } from "../api";
 import { CoordLink } from "../components/CoordLink";
+import { ScoreDialog } from "../components/ScoreDialog";
 
 function fmt(n: number) { return n.toLocaleString("pt-BR"); }
 type Tab = "planetas" | "galaxias" | "setores" | "aliancas";
@@ -151,6 +152,7 @@ function RankPlanetas({data,failed,historyKey}:RankProps) {
   const [query,setQuery]=useState("");
   const [selected,select]=useState("");
   const myRowRef=useRef<HTMLTableRowElement>(null);
+  const scoreDialog=useRef<HTMLDialogElement>(null);
   const comparison=useRef<HTMLDivElement>(null);
 
   const coordParts = (c: string) => { const [s, p] = c.split(":"); return { setor: s ?? "", paralelo: p ?? "" }; };
@@ -194,14 +196,17 @@ function RankPlanetas({data,failed,historyKey}:RankProps) {
     if(coords!==selected) requestAnimationFrame(()=>comparison.current?.scrollIntoView({block:"nearest"}));
   }
   if(!data && !failed) return <p role="status">Carregando classificação…</p>;
+  const scoreButton = <button type="button" aria-haspopup="dialog" onClick={()=>scoreDialog.current?.showModal()}>Cálculo dos pontos</button>;
   return (
     <>
+      <ScoreDialog dialogRef={scoreDialog} breakdown={data?.myScoreBreakdown}/>
       {failed && <p role="alert">Falha ao atualizar o ranking. Nova tentativa automática em instantes.</p>}
+      {!me && scoreButton}
       {me && <div className="rank-summary">
-        <div><small>Classificação geral · {fmt(rows.length)} planetas</small><strong>#{myPos+1} · {me.planet}</strong></div>
+        <div><small>Classificação geral · {fmt(rows.length)} {rows.length===1?"planeta":"planetas"}</small><strong>#{myPos+1} · {me.planet}</strong></div>
         <div><small>Pontuação</small><strong>{fmt(me.score)}</strong></div>
         <div><small>Asteroides</small><strong>{fmt(me.roids)}</strong></div>
-        <button onClick={scrollToMe}>Minha posição</button>
+        <div className="rank-actions">{scoreButton}<button onClick={scrollToMe}>Minha posição</button></div>
         <div className="rank-trend">
           <span>Tick #{data?.tick}</span>
           {previous ? <>
@@ -237,26 +242,11 @@ function RankPlanetas({data,failed,historyKey}:RankProps) {
         {(query || setor!=="todos" || paralelo!=="todos") && <button onClick={reset}>Limpar filtros</button>}
       </div>
       <details className="rank-guide">
-        <summary>Desempate, pontuação e símbolos</summary>
+        <summary>Desempate e símbolos</summary>
         <p className="rank-note">Na classificação geral, a menor coordenada vence o empate em pontos. Bots entram no ranking ao vivo e ficam fora do pódio do Museu.</p>
         <label>Desempate nesta lista por <select value={empate} onChange={e=>setEmpate(e.target.value as Criterio)}>
           <option value="score">Classificação geral</option><option value="roids">Asteroides</option>
         </select></label>
-          <div style={{ padding: "10px 14px", fontSize: 13, lineHeight: 1.6 }}>
-            <div style={{ marginBottom: 8, color: "var(--muted, #9bb)" }}>
-              A pontuação é um retrato do que você tem <b>agora</b>. O que gera pontos:
-            </div>
-            <ul style={{ margin: "0 0 10px 0", paddingLeft: 18 }}>
-              <li>🚀 <b>Naves</b> — cerca de 10% do que você gastou pra construí-las (1 ponto a cada 10 de Metalium+Carbonum).</li>
-              <li>📦 <b>Recursos guardados</b> — 1 ponto a cada 100 (somando Metalium + Carbonum + Plutônio no estoque).</li>
-              <li>💎 <b>Asteroides (roids)</b> — 250 pontos cada.</li>
-              <li>🕵️ <b>Agentes de inteligência</b> — 50 pontos cada.</li>
-              <li>🔬 <b>Pesquisas e construções concluídas</b> — <b>(nº concluídas)² × 200</b>. É <b>quadrático</b>: 1 evolução = 200 pts, 5 = 5.000, 10 = 20.000, 20 = 80.000. Quanto mais você evolui, mais cada evolução vale — é o que mais sobe no ranking.</li>
-            </ul>
-            <div style={{ color: "var(--muted, #9bb)" }}>
-              Você <b>perde pontos</b> quando perde o que os gera: naves destruídas em combate, roids roubados num ataque, agentes gastos em espionagem/sabotagem e recursos consumidos.
-            </div>
-          </div>
       {/* Legenda dos símbolos (pedido do Kxsto). */}
       <div className="cost rank-legend" style={{ marginBottom: 10, display: "flex", gap: 14, flexWrap: "wrap", alignItems: "center" }}>
         <span><b>Relações:</b></span>

@@ -22,7 +22,7 @@ import { randomBytes } from "node:crypto";
 import { createPrivateGalaxy, recreatePrivateGalaxy, invitePrivate, joinPrivate, declinePrivate, privateView } from "../game/privategalaxy.js";
 import { effectiveTec, fuelByDistance, galaxyPenalty, travelTime } from "../game/travel.js";
 import { vote, banVote, banUnvote, appoint, setTax, setTaxPerResource, setMarketFee, setMarketLocked, donate, contributeToFund, govView, mgFleets, warInfo, economyInfo, setGalaxyName, setGalaxyFlag, proposeTreaty, acceptTreaty, cancelTreaty, hasActiveTreaty } from "../game/governance.js";
-import { planetScore } from "../game/score.js";
+import { nextFleetSlotScore, planetScore, scoreBreakdown } from "../game/score.js";
 import { clampMorale, moraleMult, history as moraleHistory } from "../game/morale.js";
 import { addNews, personalNews, readSpyIntel, recentNews } from "../game/news.js";
 import { createAlliance, renameAlliance, requestJoin, cancelJoinRequest, acceptRequest, rejectRequest, leaveAlliance, kickMember, setMemberRole, allianceView, allianceFleetsView, setOrders, attackBoardView, toggleAttackLock, addAttackTarget, removeAttackTarget, claimTarget, unclaimTarget, setTargetShared, shareIntel, allianceIntelView, unshareIntel, runAttackCommand, pushAlliance, allianceMateIds } from "../game/alliance.js";
@@ -139,7 +139,7 @@ async function planetView(userId: string) {
     const fu = parseUnits(f.units);
     for (const n of Object.keys(fu)) shipTotals[n] = (shipTotals[n] || 0) + fu[n];
   }
-  const score = planetScore(planet, shipTotals); // pontuação canônica
+  const breakdown = scoreBreakdown(planet, shipTotals);
 
   // Rank global por pontuação canônica (naves + estoque + roids + agentes + evoluções).
   const allP = await prisma.planet.findMany({ where: onMap, select: scoreFields });
@@ -260,9 +260,10 @@ async function planetView(userId: string) {
         plutonium: nextRoidCost("plutonium", planet.roidPlutonium).plutonium,
       },
       miningBonus: income.bonus, travelReduction: propLevel,
-      score, rank, cargo,
+      score: breakdown.total, scoreBreakdown: breakdown, rank, cargo,
       fleetSlots: planet.fleetSlots, fleetsActive: myFleets.length,
       nextFleetSlotCost: nextFleetSlotCost(planet.fleetSlots),
+      nextFleetSlotScore: nextFleetSlotScore(planet),
       autoExiles: planet.autoExiles,
       onVacation: planet.onVacation,
       morale: clampMorale(planet.morale), stealth: planet.stealth, readiness: readiness(planet),
@@ -1564,7 +1565,8 @@ gameRouter.get("/ranking", async (req: AuthedRequest, res) => {
         iAttack, attacksMe, attacksMyGalaxy, // estados de combate (só pro viewer)
       };
     });
-  res.json({ ranking: ranked, tick: nowTick });
+  // A composição pode revelar agentes, estoque e naves. Só o dono recebe a sua.
+  res.json({ ranking: ranked, tick: nowTick, myScoreBreakdown: mine?.breakdown });
 });
 
 // Distribuição de raças no universo (só contagem agregada — NUNCA liga raça a planeta/jogador).

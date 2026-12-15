@@ -29,6 +29,7 @@ import { Votacao, FundoGalaxia, CargoCG, CargoME, CargoMG, CargoMD, InfoEconomia
 import { Noticias } from "./Noticias";
 import { Aliancas } from "./Aliancas";
 import { Ranking, Relacoes } from "./Ranking";
+import { ScoreDialog, ScoreValue } from "../components/ScoreDialog";
 import { Museu } from "./Museu";
 import { RoundFinale } from "./RoundFinale";
 import { Forum } from "./Forum";
@@ -326,6 +327,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
     try { localStorage.setItem("gw_techCollapsed", JSON.stringify(next)); } catch {}
   };
   const statsPanel=useRef<HTMLDetailsElement>(null);
+  const scoreDialog=useRef<HTMLDialogElement>(null);
   useEffect(()=>{
     function dismiss(event:PointerEvent) {
       if(statsPanel.current?.open && !statsPanel.current.contains(event.target as Node)) statsPanel.current.open=false;
@@ -776,6 +778,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
     <div className="layout gw-dash-orbital command-ui planet-overview" data-wide={wide}
       style={paletteStyle} data-mode={display.settings.mode} data-custom-nav={!!display.settings.colors.navigation} data-custom-accent={!!display.settings.colors.accent} data-size={display.settings.size} data-spacing={display.settings.spacing}>
       {center.panel}
+      <ScoreDialog dialogRef={scoreDialog} breakdown={planet.scoreBreakdown}/>
       {!welcome && display.settings.alerts.missoes && missions.earned.length>0 &&
         <MissionReward feed={missions} onOpen={openMission} onList={showMissions}/>}
       {welcome && <Welcome commander={view.commander} planet={planet.name} coords={planet.coords}
@@ -912,7 +915,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
             <div className="sh-cell"><span>Coordenadas</span><b><CoordLink c={planet.coords} /></b></div>
             <div className="sh-cell"><span>Raça</span><b>{view.race.name}</b></div>
             <div className="sh-cell"><span>Roids</span><b>{fmt(planet.roids.total)}</b></div>
-            <div className="sh-cell"><span>Pontuação</span><b>{fmt(planet.score)}</b></div>
+            <div className="sh-cell"><span>Pontuação</span><b><ScoreValue score={planet.score} dialogRef={scoreDialog}/></b></div>
             <div className="sh-cell"><span>Ranking</span><b>{planet.rank ? "#"+planet.rank : "—"}</b></div>
             <div className="sh-cell"><span>Tick</span><b>#{game.tickNumber} / {game.roundTicks}{countdown ? ` · ${countdown}` : ""}</b></div>
             {roundStatus && <div className="sh-cell"><span>{roundStatus.label}</span><b>{roundStatus.time}</b></div>}
@@ -1031,7 +1034,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                   {view.race.name} <span> / </span> {view.commander}
                 </div>
                 <dl>
-                  <div><dt>Pontuação</dt><dd>{fmt(planet.score)}</dd></div>
+                  <div><dt>Pontuação</dt><dd><ScoreValue score={planet.score} dialogRef={scoreDialog}/></dd></div>
                   <div><dt>Ranking</dt><dd>{planet.rank ? "#"+planet.rank : "—"}</dd></div>
                   <div><dt>Roids</dt><dd>{fmt(planet.roids.total)}</dd></div>
                   <div><dt>Moral</dt><dd>{planet.morale}%</dd></div>

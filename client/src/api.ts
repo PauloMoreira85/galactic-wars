@@ -129,6 +129,13 @@ export interface HallRound {
   alliances?: HallGroup[]; galaxies?: HallGroup[];
 }
 
+export interface ScoreBreakdown {
+  total: number;
+  points: { ships: number; fleetSlots: number; stored: number; roids: number; agents: number; research: number };
+  counts: { stock: number; roids: number; agents: number; evolutions: number; fleetSlots: number };
+  fleetSlotsScored: boolean;
+}
+
 export interface PlanetView {
   commander: string;
   commanderAvatar: string | null;
@@ -151,11 +158,13 @@ export interface PlanetView {
     miningBonus: Record<Resource, number>;  // bônus FLAT de produção das minas
     travelReduction: number;                // ticks reduzidos no tempo de viagem
     score: number;
+    scoreBreakdown?: ScoreBreakdown;
     rank: number | null;
     cargo: string | null;
     fleetSlots: number;
     fleetsActive: number;
     nextFleetSlotCost: Record<Resource, number> | null;
+    nextFleetSlotScore?: { points: number; change: number } | null;
     autoExiles: number;
     onVacation: boolean;
     morale: number;
@@ -613,6 +622,7 @@ export const api = {
   ranking: () =>
     request<{
       tick: number;
+      myScoreBreakdown?: ScoreBreakdown;
       ranking: { username: string; planet: string; coords: string; roids: number; score: number; you?: boolean; inRange?: boolean; sameGalaxy?: boolean; ally?: boolean; iAttack?: boolean; attacksMe?: boolean; attacksMyGalaxy?: boolean }[];
     }>("/game/ranking"),
   allianceRanking: () =>

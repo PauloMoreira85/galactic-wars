@@ -18,7 +18,7 @@ try {
     {cwd:dir,stdio:'inherit'});
   db=(await import('../server/src/db.ts')).prisma;
   const {gameRouter}=await import('../server/src/routes/game.ts');
-  const {viewSystem}=await import('../server/src/game/galaxy.ts');
+  const {viewSystem,createFleet}=await import('../server/src/game/galaxy.ts');
   const {roundResults,snapshotHallOfFame}=await import('../server/src/game/hall.ts');
   const {MISSIONS}=await import('../server/src/game/missions.ts');
   async function get(path,userId='A'){
@@ -102,6 +102,45 @@ try {
     await player('extra'+i,galaxy,1,100,false,system);
   }
   assert.equal((await get('/tools/galaxy-ranking')).ranking.length,30);
+  // A compra troca pontos de estoque por vagas. Movimentar naves não compra outra vaga.
+  await db.planet.update({where:{id:'C'},data:{
+    metalium:3905000,carbonum:3905000,plutonium:199,roidMetalium:2,
+    units:'{"Artemis":2}',agents:'{"AE":2,"CE":1}',tech:'{"centroMineracao":1,"laboratorio":1}',
+  }});
+  const totals=[0,1000,6000,31000,156000,781000];
+  let before=(await get('/me','C')).planet;
+  assert.deepEqual(before.scoreBreakdown.points,{ships:260,stored:78101,agents:150,roids:500,research:800,fleetSlots:0});
+  for(let i=1;i<totals.length;i++){
+    const points=totals[i]-totals[i-1];
+    assert.deepEqual(before.nextFleetSlotScore,{points,change:points*0.9});
+    await createFleet('C');
+    const after=(await get('/me','C')).planet;
+    assert.equal(after.score-before.score,before.nextFleetSlotScore.change);
+    assert.equal(after.scoreBreakdown.points.fleetSlots,totals[i]);
+    assert.equal(after.scoreBreakdown.counts.fleetSlots,i);
+    assert.equal(after.score,Object.values(after.scoreBreakdown.points).reduce((a,b)=>a+b,0));
+    before=after;
+  }
+  assert.equal(before.nextFleetSlotScore,null);
+  await assert.rejects(createFleet('C'),/maximo de frotas/);
+  const expected=781000+260+1+500+150+800;
+  const mine=await get('/ranking','C');
+  assert.equal(mine.ranking[0].score,expected);
+  assert.deepEqual(mine.myScoreBreakdown,before.scoreBreakdown);
+  assert.equal(mine.myScoreBreakdown.total,expected);
+  const observer=await get('/ranking','A');
+  assert.equal(observer.myScoreBreakdown.points.ships,130);
+  assert.equal(observer.myScoreBreakdown.points.fleetSlots,0);
+  assert.deepEqual(Object.keys(observer.ranking[0]).sort(),[
+    'username','planet','coords','score','roids','you','inRange','sameGalaxy','ally','iAttack','attacksMe','attacksMyGalaxy',
+  ].sort());
+  assert.equal((await get('/ranking','waiting')).myScoreBreakdown,undefined);
+  assert.equal((await get('/tools/galaxy-ranking')).ranking[0].score,expected);
+  assert.equal((await get('/tools/planets')).planets.find(p=>p.name==='C').score,expected);
+  assert.equal((await get('/ranking/alliances')).ranking[0].score,expected);
+  assert.equal((await viewSystem(3,1)).slots[0].score,expected);
+  assert.equal((await roundResults(db,'C')).personal.score,expected);
+  assert.equal((await db.hallOfFame.findFirstOrThrow({where:{round:9,position:1}})).score,131);
   console.log('OK: pontuação, frotas, empates, virada de tick e pódio do Museu');
 } finally {
   await db?.$disconnect();

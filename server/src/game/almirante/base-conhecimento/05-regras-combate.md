@@ -14,7 +14,7 @@ Fonte: código do servidor do jogo original (combat.ts, constants.ts, associados
 - Cada nave roider rouba Qarm roids por tick de ataque.
 - O total por tick é limitado pelo roidcap (fórmula clássica): cap% = 15% × √(pontuação do alvo ÷ pontuação da sua frota de combate).
 - Atacar com frota de valor igual ou menor que o alvo pega o máximo (15%). Quanto mais você esmaga (frota muito maior que o alvo), menos rouba; cai suave até o piso de 5% (combat.ts: CAP_MIN = 0,05). Exemplos com teto 15%: frota igual ao alvo = 15%; 2× = 10,6%; 4× = 7,5%; 8× = 5,3%.
-- A pontuação do alvo é a dele inteira (roids, estoque, pesquisa, naves) + as defesas aliadas.
+- O cálculo considera a pontuação total do planeta alvo, incluindo as vagas de frota, mais o valor das naves aliadas que o defendem.
 - Frota só de roiders (sem naves de combate) pega sempre os 15%.
 
 ## Proteção de novato
@@ -35,12 +35,15 @@ Fonte: código do servidor do jogo original (combat.ts, constants.ts, associados
 
 # Pontuação (ranking)
 
-Fonte: painel "Como funciona a pontuação" do jogo original.
+Para ver a conta, clique na sua pontuação em Planeta ou Estatísticas. Em Comunidade → Rankings → Planetas, use “Cálculo dos pontos”. Cada comandante vê apenas a composição dos próprios pontos.
+
+Fonte histórica: [Manual de 2010](https://web.archive.org/web/20100310203952/http://www.galacticwars.com.br:80/manual.php#pontuacao). Nas vagas de frota, o GW atual conta os dois recursos cobrados, Metalium e Carbonum.
 
 - A pontuação é um retrato do que você tem agora. O que gera pontos:
-  - Naves: cerca de 10% do que você gastou pra construí-las (1 ponto a cada 10 de Metalium + Carbonum).
+  - Naves prontas na base ou em qualquer frota rendem 10% do custo em Metalium e Carbonum mais 7,5% do custo em Plutonium. O combustível de viagem fica de fora.
+  - Cada vaga de frota rende 10% do Metalium e Carbonum pagos, mesmo vazia. Os totais acumulados com 1 a 5 vagas são 1.000, 6.000, 31.000, 156.000 e 781.000 pontos. Ao criar a primeira, você ganha 1.000 pela vaga e perde 100 do estoque, para um saldo de 900 pontos.
   - Recursos guardados: 1 ponto a cada 100 (somando Metalium + Carbonum + Plutônio no estoque).
   - Asteroides (roids): 250 pontos cada.
   - Agentes de inteligência: 50 pontos cada.
-  - Pesquisas e construções concluídas: (nº concluídas)² × 200. É quadrático: 1 evolução = 200 pts, 5 = 5.000, 10 = 20.000, 20 = 80.000. É o que mais sobe no ranking.
+  - Pesquisas e construções concluídas valem (nº concluídas)² × 200. Com 10 evoluções você tem 20.000 pontos e com 20 tem 80.000.
 - Você perde pontos quando perde o que os gera: naves destruídas em combate, roids roubados num ataque, agentes gastos em espionagem/sabotagem e recursos consumidos.

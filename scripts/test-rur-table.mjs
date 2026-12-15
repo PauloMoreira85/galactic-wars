@@ -25,13 +25,15 @@ if(!mode){
   const {table2010}=await import('../server/src/game/unitTable2010.ts');
   const {unitByName,unitsOfRace,nativeRoiderName,isUnitUnlocked}=await import('../server/src/game/catalog.ts');
   const {startingPlanet}=await import('../server/src/game/round.ts');
-  const {scoreOfUnits}=await import('../server/src/game/score.ts');
+  const {scoreOfUnits,planetScore,nextFleetSlotScore}=await import('../server/src/game/score.ts');
   const {fleetTec,fuelByDistance}=await import('../server/src/game/travel.ts');
   const {orderRefund}=await import('../server/src/game/fleet.ts');
   const {SHIP_CLASS}=await import('../client/src/shipClass.ts');
   assert.equal(unitTableYear,mode==='2007'?2007:2010);
   assert.equal(scoreOfUnits({Hercules:1}),['beta1','2007'].includes(mode)?5400:140);
   const start=startingPlanet();
+  assert.equal(planetScore({...start,fleetSlots:5},{})-planetScore(start,{}),mode==='beta1'?0:781000);
+  assert.deepEqual(nextFleetSlotScore(start),mode==='beta1'?null:{points:1000,change:900});
   if(mode==='rur') assert.notEqual(start.tech,'{}');
   else {
     assert.equal(start.tech,'{}');

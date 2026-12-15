@@ -1,7 +1,7 @@
 import type { Fleet, Planet } from "@prisma/client";
 import { galaxyId, NUM_SETORES, NUM_PARALELOS } from "./geo.js";
 import { totalRoids } from "./roids.js";
-import { planetScore, type ScorablePlanet } from "./score.js";
+import { scoreBreakdown, type ScorablePlanet } from "./score.js";
 import { addUnits, parseUnits, type UnitMap } from "./unitmap.js";
 
 export const onMap = {
@@ -10,7 +10,7 @@ export const onMap = {
 };
 export const scoreFields = {
   id: true, galaxy: true, system: true, slot: true, isBot: true,
-  units: true, metalium: true, carbonum: true, plutonium: true,
+  units: true, fleetSlots: true, metalium: true, carbonum: true, plutonium: true,
   roidMetalium: true, roidCarbonum: true, roidPlutonium: true, agents: true, tech: true,
 } as const;
 export const fleetFields = { ownerPlanetId: true, units: true } as const;
@@ -22,10 +22,11 @@ export function scorePlanets<T extends Participant>(planets: T[], fleets: Pick<F
   for (const f of fleets) {
     byOwner.set(f.ownerPlanetId, addUnits(byOwner.get(f.ownerPlanetId) ?? {}, parseUnits(f.units)));
   }
-  return planets.map(p => ({
-    planet: p, roids: totalRoids(p), systemId: galaxyId(p.galaxy, p.system),
-    score: planetScore(p, addUnits(parseUnits(p.units), byOwner.get(p.id) ?? {})),
-  })).sort((a,b) => b.score - a.score || a.systemId - b.systemId || a.planet.slot - b.planet.slot);
+  return planets.map(p => {
+    const breakdown = scoreBreakdown(p, addUnits(parseUnits(p.units), byOwner.get(p.id) ?? {}));
+    return { planet: p, roids: totalRoids(p), systemId: galaxyId(p.galaxy, p.system),
+      score: breakdown.total, breakdown };
+  }).sort((a,b) => b.score - a.score || a.systemId - b.systemId || a.planet.slot - b.planet.slot);
 }
 
 type Scored = ReturnType<typeof scorePlanets>[number];

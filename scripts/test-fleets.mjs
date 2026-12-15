@@ -29,7 +29,8 @@ function Test(){
   const [units,setUnits]=React.useState(null);
   const refresh=()=>window.loadBase().then(setUnits);
   React.useEffect(()=>{refresh()},[]);
-  const view={units,planet:{coords:'3:1:1',fleetSlots:4,resources:{plutonium:5000}},
+  const view={units,planet:{coords:'3:1:1',fleetSlots:4,resources:{plutonium:5000,metalium:0,carbonum:0},
+    nextFleetSlotCost:{metalium:3125000,carbonum:3125000,plutonium:0},nextFleetSlotScore:{points:625000,change:562500}},
     game:{tickNumber:800},tech:[],queue:[],race:{table:'Humana'}};
   return units && <div className="layout command-ui gw-dash-orbital" style={{display:'block'}}>
     <main className="content sec-frotas" style={{margin:0,width:'100%'}}>
@@ -124,6 +125,7 @@ try {
     await page.goto('http://localhost/fleets');
     await click('Lado a lado');
     await waitTotal('1.420');
+    assert.match(await page.locator('#fg-criar').innerText(),/Vaga \+625\.000 pts · Estoque −62\.500 pts · Saldo \+562\.500 pts/);
     for(const [label,expected] of [['↩ recuar',/tick #802 .*Sem reembolso/],['✖ cancelar',/Retorno imediato.*Reembolso de [\d.]+ Plutonium/]]){
       let message='';
       page.once('dialog',async dialog=>{message=dialog.message();await dialog.dismiss();});

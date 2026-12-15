@@ -22,6 +22,7 @@
   color:#f0f6ff; overflow-wrap:anywhere;
 }
 .rank-summary small { display:block; font-size:12px; color:#bed0de; }
+.rank-actions { display:flex; flex-wrap:wrap; gap:6px; }
 .rank-summary strong { font-size:18px; }
 .rank-summary div:first-child strong { color:#ffda9b; }
 .rank-trend {
@@ -69,6 +70,11 @@
   min-height:30px; border:none; padding:0 2px; font-size:12px; background:transparent; color:inherit;
 }
 .command-ui .rank-groups th[aria-sort] button,.command-ui .rank-groups th button:hover { color:var(--deck-accent); }
+@container standings (max-width:800px) {
+  .rank-actions { grid-column:1/-1; }
+  .rank-actions button { flex:auto; }
+  .rank-summary { grid-template-columns:2fr 1fr 1fr; }
+}
 @container standings (max-width:670px) {
   .command-ui .rank-group-head input { width:100%; }
   .command-ui .rank-groups td:nth-child(2) { max-width:125px; white-space:normal; overflow-wrap:anywhere; }
@@ -77,7 +83,6 @@
   .rank-summary { padding:12px; }
   .rank-summary strong { font-size:15px; }
   .rank-summary div:first-child,.rank-tools input { grid-column:1/-1; }
-  .rank-summary button { grid-column:1/-1; }
   .rank-tabs button { flex:auto; }
   .command-ui .rank-board :is(button,select,input) { font-size:12px; padding:6px 4px; }
   .rank-compare { padding:8px; font-size:12px; }

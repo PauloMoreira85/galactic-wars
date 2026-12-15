@@ -1,0 +1,36 @@
+.command-ui button.score-value {
+  display:inline-flex; align-items:center; gap:6px; width:auto; min-height:0; padding:0; margin:0;
+  background:none; border:0; box-shadow:none; color:inherit; font:inherit; letter-spacing:inherit;
+  vertical-align:baseline; cursor:pointer;
+}
+.score-value i {
+  display:inline-grid; place-items:center; width:16px; height:16px; font:700 12px/1 system-ui;
+  border-radius:50%; border:1px solid; opacity:.8; text-transform:none;
+}
+.command-ui button.score-value:is(:hover,:focus-visible) { text-decoration:underline; text-underline-offset:3px; }
+.command-ui dialog.score-dialog {
+  box-sizing:border-box; width:min(510px,94vw); max-width:none; max-height:90vh; max-height:90dvh;
+  overflow:auto; overscroll-behavior:contain; padding:0; margin:auto; border-radius:12px;
+  background:var(--deck-panel); border:1px solid var(--deck-line); color:var(--deck-ink);
+  font:14px/1.4 system-ui; font-variant-numeric:tabular-nums; text-align:left;
+  --score-space:clamp(14px,4vw,22px);
+}
+.score-dialog::backdrop { background:#03080fba; }
+.score-heading {
+  display:flex; align-items:center; justify-content:space-between; gap:10px; position:sticky; top:0;
+  padding:14px var(--score-space); background:var(--deck-panel); border-bottom:1px solid var(--deck-line);
+}
+.score-heading strong { display:block; font-size:clamp(18px,5vw,22px); color:var(--deck-accent); }
+.command-ui .score-dialog .score-heading button {
+  padding:8px 12px; font:600 13px system-ui; border:1px solid var(--deck-line);
+  background:var(--deck-bg); color:var(--deck-ink); border-radius:6px; min-height:38px;
+}
+.score-dialog dl { display:block; margin:0; padding:0 var(--score-space); }
+.score-dialog dl > div {
+  display:grid; grid-template-columns:1fr auto; gap:3px 12px; padding:11px 0;
+  border-bottom:1px solid var(--deck-line);
+}
+.score-dialog dt,.score-points { font-weight:650; }
+.score-dialog dd { margin:0; }
+.score-dialog .score-rule,.score-dialog p { grid-column:1/-1; color:var(--deck-muted); font-size:13px; }
+.command-ui dialog.score-dialog > p { margin:0; padding:14px var(--score-space); }
