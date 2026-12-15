@@ -43,6 +43,7 @@ async function main() {
   // Anti multi-conta: contas foram apagadas → limpa IPs e liberações.
   await prisma.accountIp.deleteMany();
   await prisma.allowedPair.deleteMany();
+  await prisma.pairReview.deleteMany();
 
   // Reinicia o relógio do round.
   await prisma.gameState.upsert({

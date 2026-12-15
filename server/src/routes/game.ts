@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma, TX_OPTS, withWrite } from "../db.js";
 import { requireAuth, requireAdmin, type AuthedRequest } from "../auth.js";
-import { identifierInUse, isAdminAccount, isAdminUser } from "../identity.js";
+import { contactConflict, contactInUse, identifierInUse, isAdminAccount, isAdminUser } from "../identity.js";
 import { RESOURCES, nextRoidCost, nextFleetSlotCost, MARKET_FEE, NEWBIE_PROTECTION_TICKS, isProtected } from "../game/constants.js";
 import { production, tradeResources } from "../game/economy.js";
 import { buildRoid, totalRoids } from "../game/roids.js";
@@ -47,7 +47,7 @@ import { nextScheduledStart } from "../game/tick.js";
 import { pendingBeta2Start } from "../game/beta2.js";
 import { roundResults } from "../game/hall.js";
 import { allianceTotals, fleetFields, onMap, scoreFields, scorePlanets, systemTotals, teamFields } from "../game/standings.js";
-import { clientIp, trackIp, isLinked, linkedUserIds, MULTI_BLOCK_MSG } from "../game/ipguard.js";
+import { clientIp, trackIp, isLinked, InteractionBlocked, MULTI_ACCOUNT_ALLOWED, MULTI_BLOCK_MSG } from "../game/ipguard.js";
 import bcrypt from "bcryptjs";
 
 export const gameRouter = Router();
@@ -64,6 +64,7 @@ function awaitingStart(state:{roundStartAt:Date|null; tickNumber:number}) {
 // antes do início), quando o tick volta a 0 e este congelamento deixa de valer.
 gameRouter.use(async (req: AuthedRequest, res, next) => {
   if (req.method === "GET") return next();
+  if (!MULTI_ACCOUNT_ALLOWED) await trackIp(req.userId!, clientIp(req));
   const owner = await prisma.planet.findUnique({ where: { userId: req.userId! }, select: { pendingDeleteTick: true } });
   if (owner?.pendingDeleteTick) return res.status(403).json({ error: "Exclusão em andamento." });
   try {
@@ -350,7 +351,7 @@ gameRouter.get("/me", async (req: AuthedRequest, res) => {
     const add = deltaMs > 0 && deltaMs < 2 * 60 * 1000 ? deltaMs : 0;
     await prisma.user.update({ where: { id: req.userId! }, data: { lastSeen: now, onlineMs: { increment: BigInt(add) } } });
   }).catch(() => {});
-  trackIp(req.userId!, clientIp(req)); // anti multi-conta (1 escrita por IP/processo)
+  await trackIp(req.userId!, clientIp(req));
   // Verifica/concede missões de novato cumpridas (recompensa automática).
   await withWrite(async () => {
     const myP = await prisma.planet.findUnique({ where: { userId: req.userId! },
@@ -561,31 +562,8 @@ gameRouter.post("/fleets/:id/dispatch", async (req: AuthedRequest, res) => {
   const { galaxy, system, slot, mission, ticks, fake, launchDelay } = parsed.data;
   const planet = await prisma.planet.findUnique({ where: { userId: req.userId! } });
   if (!planet) return res.status(404).json({ error: "Planeta nao encontrado" });
-  // Anti multi-conta: não pode atacar/defender um planeta de conta do mesmo IP.
-  const target = await prisma.planet.findUnique({ where: { galaxy_system_slot: { galaxy, system, slot } }, select: { userId: true } });
-  if (target && target.userId !== req.userId && (await isLinked(req.userId!, target.userId))) {
-    return res.status(403).json({ error: MULTI_BLOCK_MSG });
-  }
-  // Anti multi-conta: não pode ATACAR nem DEFENDER o mesmo planeta que uma conta
-  // do mesmo IP já está mirando (evita coordenar ataque/defesa em grupo com clones).
-  const linked = await linkedUserIds(req.userId!);
-  if (linked.length) {
-    const linkedPlanets = await prisma.planet.findMany({ where: { userId: { in: linked } }, select: { id: true } });
-    const linkedIds = linkedPlanets.map((p) => p.id);
-    if (linkedIds.length) {
-      const clash = await prisma.fleet.findFirst({
-        where: {
-          ownerPlanetId: { in: linkedIds },
-          status: { in: ["scheduled", "outbound", "engaged", "garrison"] },
-          targetGalaxy: galaxy, targetSystem: system, targetSlot: slot,
-        },
-        select: { id: true },
-      });
-      if (clash) return res.status(403).json({ error: "Interação bloqueada: uma conta do mesmo IP já está atacando/defendendo este planeta (proteção anti multi-conta)." });
-    }
-  }
   try { await dispatchFleet(planet.id, req.params.id, { galaxy, system, slot }, mission, ticks ?? 3, !!fake, launchDelay ?? 0); }
-  catch (e: any) { return res.status(400).json({ error: e.message ?? "Falha ao enviar frota" }); }
+  catch (e: any) { return res.status(e instanceof InteractionBlocked ? 403 : 400).json({ error: e.message ?? "Falha ao enviar frota" }); }
   res.json({ ok: true });
 });
 
@@ -673,11 +651,14 @@ gameRouter.post("/spy", async (req: AuthedRequest, res) => {
   if (isProtected(target, tkProt)) return res.status(400).json({ error: "Alvo sob proteção — não pode ser espionado enquanto estiver protegido." });
   const raceKey = isRaceKey(target.user.race) ? target.user.race : "humanos";
 
-  // Consome 1 agente do tipo, sempre.
-  myAgents[agent] = have - 1;
-  const consumed = await prisma.planet.updateMany({
-    where: { id: me.id, agents: me.agents }, data: { agents: stringifyAgents(myAgents) },
+  const consumed = await withWrite(async () => {
+    if (await isLinked(me.userId, target.userId)) return null;
+    myAgents[agent] = have - 1;
+    return prisma.planet.updateMany({
+      where: { id: me.id, agents: me.agents }, data: { agents: stringifyAgents(myAgents) },
+    });
   });
+  if (!consumed) return res.status(403).json({error:MULTI_BLOCK_MSG});
   if (!consumed.count) return res.status(409).json({ error: "A quantidade de agentes mudou. Atualize e tente novamente." });
 
   const ownRoids = me.roidMetalium + me.roidCarbonum + me.roidPlutonium;
@@ -870,7 +851,7 @@ gameRouter.post("/galaxy/vote", async (req: AuthedRequest, res) => {
   if (!parsed.success) return res.status(400).json({ error: "Pedido invalido" });
   const planet = await myPlanet(req.userId!);
   if (!planet) return res.status(404).json({ error: "Planeta nao encontrado" });
-  try { await vote(planet.id, parsed.data.candidatePlanetId); }
+  try { await withWrite(() => vote(planet.id, parsed.data.candidatePlanetId)); }
   catch (e: any) { return res.status(400).json({ error: e.message ?? "Falha ao votar" }); }
   res.json(await govView(planet.id));
 });
@@ -899,7 +880,7 @@ gameRouter.post("/galaxy/appoint", async (req: AuthedRequest, res) => {
   if (!parsed.success) return res.status(400).json({ error: "Pedido invalido" });
   const planet = await myPlanet(req.userId!);
   if (!planet) return res.status(404).json({ error: "Planeta nao encontrado" });
-  try { await appoint(planet.id, parsed.data.role, parsed.data.planetId); }
+  try { await withWrite(() => appoint(planet.id, parsed.data.role, parsed.data.planetId)); }
   catch (e: any) { return res.status(400).json({ error: e.message ?? "Falha ao nomear" }); }
   res.json(await govView(planet.id));
 });
@@ -953,7 +934,7 @@ gameRouter.post("/galaxy/donate", async (req: AuthedRequest, res) => {
   if (!parsed.success) return res.status(400).json({ error: "Pedido invalido" });
   const planet = await myPlanet(req.userId!);
   if (!planet) return res.status(404).json({ error: "Planeta nao encontrado" });
-  try { await donate(planet.id, parsed.data.toPlanetId, parsed.data); }
+  try { await withWrite(() => donate(planet.id, parsed.data.toPlanetId, parsed.data)); }
   catch (e: any) { return res.status(400).json({ error: e.message ?? "Falha ao doar" }); }
   res.json(await govView(planet.id));
 });
@@ -1667,8 +1648,13 @@ gameRouter.post("/account/profile", async (req: AuthedRequest, res) => {
     if (v && !/^data:image\/(png|jpeg|jpg|gif|webp);base64,/.test(v)) return res.status(400).json({ error: "Imagem inválida" });
     data.avatar = v || null;
   }
-  await prisma.user.update({ where: { id: req.userId! }, data });
-  const u = await prisma.user.findUnique({ where: { id: req.userId! }, select: { email: true, username: true, whatsapp: true, pixKey: true, avatar: true } });
+  const u = await withWrite(async () => {
+    if (data.whatsapp && !RUR_PREFILL && !RUR_BOTS_PER_GALAXY &&
+        await contactInUse(data.whatsapp, undefined, req.userId!)) return null;
+    return prisma.user.update({ where: { id: req.userId! }, data,
+      select: { email: true, username: true, whatsapp: true, pixKey: true, avatar: true } });
+  });
+  if (!u) return res.status(409).json({error:contactConflict});
   res.json(u);
 });
 

@@ -258,6 +258,14 @@ export const ROLE_LABEL: Record<string, string> = {
 };
 export const ALLIANCE_ROLES = ["lider", "alto_comando", "dc", "ac", "scanner", "porta_voz", "recruta"];
 
+export type PairFilter = "all" | "blocked" | "review" | "allowed";
+type PairAccount = {id:string; commander:string; coords:string|null; lastSeen:string};
+type NetworkAccess = {firstSeen:string;lastSeen:string;hits:number};
+export type AccountPair = {
+  pair:[PairAccount,PairAccount]; signals:string[]; networkCount:number; networks:{a:NetworkAccess;b:NetworkAccess}[];
+  status:Exclude<PairFilter,"all">; exception:string|null;
+  history:{at:string;reviewer:string;allowed:boolean;reason:string}[];
+};
 export type AdminContact = {
   username:string; fullName:string|null; email:string; whatsapp:string|null; createdAt:string; lastSeen:string;
   race:string; raceName:string|null; planet:string|null; coords:string|null; registered:boolean;
@@ -726,6 +734,11 @@ export const api = {
   // Admin
   adminAds: () => request<{ ads: AdminAd[] }>("/ads/admin/all"),
   adminRound: () => request<AdminRoundData>("/ads/admin/round",{cache:"no-store"}),
+  adminPairs: (filter:PairFilter,search:string,page:number) =>
+    request<{rows:AccountPair[];counts:Record<PairFilter,number>;page:number;pages:number}>(
+      "/ads/admin/pairs?"+new URLSearchParams({filter,search,page:String(page)}),{cache:"no-store"}),
+  reviewPair: (body:{aId:string;bId:string;exception:string|null;allow:boolean;reason:string}) =>
+    request<{ok:true}>("/ads/admin/pairs",{method:"POST",body:JSON.stringify(body)}),
   adminContacts: () => request<AdminRoundData & {contacts:AdminContact[]}>("/ads/admin/contacts",{cache:"no-store"}),
   // Enquetes
   polls: () => request<{ polls: { id: string; question: string; options: string[]; counts: number[]; total: number; myVote: number | null }[] }>("/game/polls"),

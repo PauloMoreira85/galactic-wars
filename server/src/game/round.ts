@@ -78,6 +78,7 @@ export async function clearForRegistration(tx: Prisma.TransactionClient, lastTic
   await tx.pushSubscription.deleteMany();
   await tx.accountIp.deleteMany();
   await tx.allowedPair.deleteMany();
+  await tx.pairReview.deleteMany();
   await tx.pollVote.deleteMany();
   await tx.poll.deleteMany();
   await tx.almirantePlayer.deleteMany();

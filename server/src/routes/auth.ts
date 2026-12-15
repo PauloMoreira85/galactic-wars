@@ -4,7 +4,7 @@ import { z } from "zod";
 import { randomBytes } from "node:crypto";
 import { prisma, withWrite } from "../db.js";
 import { signToken, requireAuth, type AuthedRequest } from "../auth.js";
-import { accountLogin, identifierInUse, reservedName } from "../identity.js";
+import { accountLogin, contactConflict, contactInUse, identifierInUse, reservedName } from "../identity.js";
 import { sendMail } from "../email.js";
 import { clientIp, recordIp } from "../game/ipguard.js";
 import { RUR_BOTS_PER_GALAXY, RUR_PREFILL, SLOTS_PER_SYSTEM, GALAXIES } from "../game/constants.js";
@@ -190,6 +190,9 @@ authRouter.post("/register", async (req, res) => {
       } else if (await identifierInUse(email)) return {status:409,...taken};
       if (await identifierInUse(username, returning?.id)) {
         return {status:409,error:"Nome de comandante indisponível. Escolha outro."};
+      }
+      if (!quickGame && await contactInUse(whatsapp, fullName, returning?.id)) {
+        return {status:409,error:contactConflict};
       }
 
       const identity = {email,username,password:hash,fullName,whatsapp};

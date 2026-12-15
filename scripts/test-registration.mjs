@@ -60,7 +60,8 @@ async function lastSlot() {
   const offset=BETA2_OPEN+3600000-originalNow();
   Date.now=()=>originalNow()+offset;
   try {
-    const form=i=>({...input,username:"Teste"+i,email:"teste"+i+"@example.invalid"});
+    const form=i=>({...input,username:"Teste"+i,email:"teste"+i+"@example.invalid",
+      fullName:"Teste "+String.fromCharCode(65+i),whatsapp:String(11912345600+i)});
     await db.galaxyState.create({data:{galaxy:30,isPrivate:true}});
     const ids=Array.from({length:202},(_,i)=>"fixture-"+i);
     await db.user.createMany({data:ids.map(id=>({id,username:id,email:id+"@example.invalid",password:"unused",raceRound:new Date(BETA2_START)}))});
@@ -150,6 +151,18 @@ try {
   assert.equal(u.fullName,"Ana D’Ávila-Souza");
   assert.equal(u.whatsapp,"+5511912345678");
   assert(u.planet);
+  const other={...input,username:"Outro",email:"outro@example.invalid",whatsapp:"11912345679",fullName:"Outra Pessoa"};
+  for(const fields of [{fullName:"  ANA   D'avila-SOUZA "},{whatsapp:"+55 (11) 91234-5678"},{email:"LUAR@EXAMPLE.INVALID"}]) {
+    await call("/auth/register",409,{...other,...fields});
+  }
+  assert.equal(await db.user.count(),1);
+  const concurrent=await Promise.all([request("/auth/register",other),request("/auth/register",{
+    ...other,fullName:"Terceira Pessoa",username:"Terceira",email:"terceira@example.invalid",whatsapp:"+5511912345679",
+  })]);
+  assert.deepEqual(concurrent.map(r=>r.status).sort(),[200,409]);
+  await call("/game/account/profile",409,{whatsapp:"11 91234-5679"},token);
+  assert.equal((await call("/game/account",200,null,token)).whatsapp,u.whatsapp);
+  await db.user.deleteMany({where:{whatsapp:"+5511912345679"}});
   const catalog=await call("/game/tools/units",200,null,token);
   assert.equal(catalog.year,2010);
   assert.equal(catalog.units.length,60);
@@ -213,7 +226,9 @@ try {
   await call("/ads/admin/contacts",401,null,signToken(admin.id));
   await call("/campaign/load",401,null,signToken(saved.id));
   for(const account of [admin,saved]){
-    const form={...input,username:account.username,email:account.email};
+    const form={...input,username:account.username,email:account.email,
+      fullName:account===admin?"Maria da Silva":"Carlos de Souza",
+      whatsapp:account===admin?"+5511912345670":"+5511912345671"};
     await call("/auth/register",409,form);
     await call("/auth/register",409,{...form,email:"outro@example.invalid",password:"senha-antiga"});
     const verified=await call("/auth/login",200,{login:account.email,password:"senha-antiga"});
@@ -230,8 +245,8 @@ try {
     await call("/auth/register",409,{...form,password:"senha-antiga"});
     const me=await call("/auth/me",200,null,join.token);
     assert.notEqual(me.id,account.id);
-    assert.equal(me.fullName,"Ana D’Ávila-Souza");
-    assert.equal(me.whatsapp,"+5511912345678");
+    assert.equal(me.fullName,form.fullName);
+    assert.equal(me.whatsapp,form.whatsapp);
     const game=await call("/game/me",200,null,join.token);
     assert.equal(game.commanderTitle,commander+" de Vega");
     assert.equal(game.admin,account===admin);

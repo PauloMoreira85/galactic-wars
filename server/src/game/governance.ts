@@ -9,6 +9,7 @@ import { radarVisibleCount } from "./catalog.js";
 import { RACES, type RaceKey } from "./races.js";
 import { exileToRandomPublic } from "./relocation.js";
 import { config } from "../config.js";
+import { checkPlanetPair } from "./ipguard.js";
 
 // Converte um instante (ISO/Date) para o número de tick correspondente, ancorado
 // no início do round. Usado pela diplomacia pra o MD escolher data/hora de início
@@ -72,6 +73,7 @@ export async function vote(voterPlanetId: string, candidatePlanetId: string) {
   const gc = await planetGalaxy(candidatePlanetId);
   if (g == null) throw new Error("Planeta nao encontrado");
   if (gc !== g) throw new Error("So pode votar em planetas da sua galaxia");
+  await checkPlanetPair(voterPlanetId, candidatePlanetId);
   await ensureGalaxy(g);
   await prisma.galaxyVote.upsert({
     where: { voterPlanetId },
@@ -93,6 +95,7 @@ export async function banVote(voterPlanetId: string, targetPlanetId: string) {
   if (g == null) throw new Error("Planeta nao encontrado");
   if (gt !== g) throw new Error("So pode votar para banir planetas da sua galaxia");
   if (voterPlanetId === targetPlanetId) throw new Error("Você não pode votar para banir a si mesmo");
+  await checkPlanetPair(voterPlanetId, targetPlanetId);
   await ensureGalaxy(g);
   await prisma.galaxyBanVote.upsert({
     where: { voterPlanetId },
@@ -145,6 +148,7 @@ export async function appoint(cgPlanetId: string, role: "me" | "mg" | "md", targ
   if (st.cgPlanetId !== cgPlanetId) throw new Error("Apenas o Comandante da Galaxia pode nomear ministros");
   if (targetPlanetId === cgPlanetId) throw new Error("O Comandante não pode acumular um cargo de ministro (1 cargo por planeta)");
   if ((await planetGalaxy(targetPlanetId)) !== g) throw new Error("O ministro deve ser da sua galaxia");
+  await checkPlanetPair(cgPlanetId, targetPlanetId);
   // 1 cargo por planeta: tira o alvo de qualquer outro ministério antes de nomear.
   const data: any = {};
   if (st.mePlanetId === targetPlanetId) data.mePlanetId = null;
@@ -339,6 +343,7 @@ export async function donate(mePlanetId: string, toPlanetId: string, amounts: { 
   const st = await ensureGalaxy(g);
   if (st.mePlanetId !== mePlanetId) throw new Error("Apenas o Ministro da Economia pode doar");
   if ((await planetGalaxy(toPlanetId)) !== g) throw new Error("So pode doar para planetas da sua galaxia");
+  await checkPlanetPair(mePlanetId, toPlanetId);
 
   const m = Math.max(0, Math.floor(amounts.metalium));
   const c = Math.max(0, Math.floor(amounts.carbonum));

@@ -1,9 +1,15 @@
 import type { Request } from "express";
+import type { Prisma } from "@prisma/client";
+import type { Coords } from "./geo.js";
 import { prisma, withWrite } from "../db.js";
 
 // Mensagem padrão quando uma interação é barrada por multi-conta (mesmo IP).
 export const MULTI_BLOCK_MSG =
-  "Interação bloqueada: estas contas acessam do mesmo IP (proteção anti multi-conta). Se for engano, fale com a administração.";
+  "Interação bloqueada pela regra de uma conta por jogador. Se for engano, fale com a administração.";
+
+export class InteractionBlocked extends Error {
+  constructor() { super(MULTI_BLOCK_MSG); }
+}
 
 // Permite interação entre contas do mesmo IP (desliga a trava anti multi-conta).
 // Usado no RUR (round rápido/descartável, sem premiação) via env ALLOW_MULTI_ACCOUNT=true.
@@ -26,42 +32,47 @@ export async function recordIp(userId: string, ip: string): Promise<void> {
       update: { lastSeen: new Date(), hits: { increment: 1 } },
       create: { userId, ip },
     }));
-  } catch (e) {
-    console.error("[ipguard] falha ao registrar IP:", e);
+  } catch {
+    recentlyTracked.delete(`${userId}|${ip}`);
+    console.error("[ipguard] falha ao registrar IP");
   }
 }
 
-// Registro "barato" durante o jogo (/me é chamado o tempo todo): grava no máximo
-// uma vez por userId+ip por processo, evitando uma escrita por requisição.
-const recentlyTracked = new Set<string>();
-export function trackIp(userId: string, ip: string): void {
+// Atualiza a recência em sessões longas sem gravar a cada consulta da tela.
+const recentlyTracked = new Map<string, number>();
+const sampleInterval = 15 * 60_000;
+export function trackIp(userId: string, ip: string): Promise<void> | undefined {
   if (!ip) return;
   const k = `${userId}|${ip}`;
-  if (recentlyTracked.has(k)) return;
-  recentlyTracked.add(k);
-  void recordIp(userId, ip);
+  const now = Date.now();
+  if ((recentlyTracked.get(k) ?? 0) > now) return;
+  if (recentlyTracked.size >= 1024) {
+    for (const [key, until] of recentlyTracked) if (until <= now) recentlyTracked.delete(key);
+  }
+  recentlyTracked.set(k, now + sampleInterval);
+  return recordIp(userId, ip);
 }
 
 // Par ordenado (menor id primeiro) para casar com AllowedPair nos dois sentidos.
-function pairKey(a: string, b: string) {
+export function pairKey(a: string, b: string) {
   return a < b ? { aId: a, bId: b } : { aId: b, bId: a };
 }
 
 // Contas que compartilham ao menos um IP com `userId` (exceto ela mesma),
 // já descontando os pares liberados manualmente pelo admin.
-export async function linkedUserIds(userId: string): Promise<string[]> {
+export async function linkedUserIds(userId: string, db: Prisma.TransactionClient = prisma): Promise<string[]> {
   if (MULTI_ACCOUNT_ALLOWED) return []; // RUR: trava desligada — ninguém é "linkado"
-  const mine = await prisma.accountIp.findMany({ where: { userId }, select: { ip: true } });
+  const mine = await db.accountIp.findMany({ where: { userId }, select: { ip: true } });
   const ips = mine.map((r) => r.ip);
   if (!ips.length) return [];
-  const others = await prisma.accountIp.findMany({
+  const others = await db.accountIp.findMany({
     where: { ip: { in: ips }, userId: { not: userId } },
     select: { userId: true },
   });
   const ids = [...new Set(others.map((r) => r.userId))];
   if (!ids.length) return [];
-  const allowed = await prisma.allowedPair.findMany({
-    where: { OR: ids.map((id) => pairKey(userId, id)) },
+  const allowed = await db.allowedPair.findMany({
+    where: { OR: [{aId:userId}, {bId:userId}] },
   });
   const cleared = new Set(allowed.map((p) => (p.aId === userId ? p.bId : p.aId)));
   return ids.filter((id) => !cleared.has(id));
@@ -76,5 +87,28 @@ export async function isLinked(userIdA: string, userIdB: string): Promise<boolea
 
 // Lança erro se a interação entre as duas contas está bloqueada (multi-conta).
 export async function assertCanInteract(userIdA: string, userIdB: string): Promise<void> {
-  if (await isLinked(userIdA, userIdB)) throw new Error(MULTI_BLOCK_MSG);
+  if (await isLinked(userIdA, userIdB)) throw new InteractionBlocked();
+}
+
+export async function checkPlanetPair(a: string, b: string) {
+  if (MULTI_ACCOUNT_ALLOWED || a === b) return;
+  const owners = await prisma.planet.findMany({where:{id:{in:[a,b]}},select:{userId:true}});
+  if (owners.length !== 2) throw new Error("Planeta não encontrado.");
+  await assertCanInteract(owners[0].userId,owners[1].userId);
+}
+
+// No agendamento, reserva o alvo. Na virada prevalece a primeira partida
+// efetiva, inclusive se duas contas ficaram vinculadas depois da reserva.
+export async function fleetConflict(db: Prisma.TransactionClient, userId: string,
+  target: Coords, targetUserId: string | undefined, launching = false) {
+  const linked = await linkedUserIds(userId, db);
+  if (!linked.length) return false;
+  if (targetUserId && linked.includes(targetUserId)) return true;
+  const statuses = ["outbound", "engaged", "garrison"];
+  if (!launching) statuses.push("scheduled");
+  return !!await db.fleet.findFirst({
+    where: {owner:{userId:{in:linked}}, status:{in:statuses},
+      targetGalaxy:target.galaxy, targetSystem:target.system, targetSlot:target.slot},
+    select:{id:true},
+  });
 }

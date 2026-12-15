@@ -12,6 +12,7 @@ import { parseAgents } from "./agents.js";
 import { addMorale, clampMorale } from "./morale.js";
 import { galaxyId } from "./geo.js";
 import { hasActiveTreaty } from "./governance.js";
+import { assertCanInteract } from "./ipguard.js";
 
 export const SUBORNO_TICKS = 8; // duração do Suborno: CE cortada pela metade por 8 ticks
 
@@ -131,6 +132,7 @@ async function launchSabotage(saboteurPlanetId: string, target: { galaxy: number
   if (!tgt) throw new Error("Nenhum planeta nessas coordenadas");
   if (tgt.id === me.id) throw new Error("Você não pode sabotar a si mesmo");
   if (tgt.galaxy === me.galaxy && tgt.system === me.system) throw new Error("Não dá pra sabotar planetas da sua galáxia (aliados)");
+  await assertCanInteract(me.userId, tgt.userId);
   // Modo férias: planeta congelado não sabota e não pode ser sabotado.
   if (me.onVacation) throw new Error("Seu planeta está em modo férias — saia das férias pra sabotar.");
   if (tgt.onVacation) throw new Error("Esse planeta está em modo férias — não pode ser sabotado.");

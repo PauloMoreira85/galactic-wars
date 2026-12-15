@@ -7,6 +7,7 @@ import { parseUnits, stringifyUnits, totalUnits, type UnitMap } from "./unitmap.
 import { type Coords, galaxyId, galaxyWhere } from "./geo.js";
 import { baseFuel, fuelByDistance, galaxyPenalty, travelTime } from "./travel.js";
 import { refundDeparture } from "./fleetRefund.js";
+import { fleetConflict, InteractionBlocked } from "./ipguard.js";
 import { travelReductionTicks } from "./tech.js";
 import { radarVisibleCount } from "./catalog.js";
 import { attackRange } from "./attackRange.js";
@@ -150,6 +151,7 @@ export async function dispatchFleet(planetId: string, fleetId: string, target: C
     const tick = (await tx.gameState.findUnique({ where: { id: 1 }, select: { tickNumber: true } }))?.tickNumber ?? 0;
     const origin: Coords = { galaxy: planet.galaxy, system: planet.system, slot: planet.slot };
     const tgt = await tx.planet.findUnique({ where: { galaxy_system_slot: { galaxy: target.galaxy, system: target.system, slot: target.slot } } });
+    if (await fleetConflict(tx, planet.userId, target, tgt?.userId)) throw new InteractionBlocked();
     const targetLabel = (tgt?.name ? tgt.name + " " : "") + "(" + [target.galaxy,target.system,target.slot].join(":") + ")";
     if (mission === "attack") {
       if (!tgt) throw new Error("Não há planeta nesse slot para atacar.");
@@ -251,14 +253,21 @@ export async function dispatchFleet(planetId: string, fleetId: string, target: C
 // "outbound") e só então o alvo é avisado — a estratégia não vaza antes da partida.
 // Chamado no início de cada tick, ANTES do processFleets.
 export async function launchScheduledFleets(tick: number) {
-  const due = await prisma.fleet.findMany({ where: { status: "scheduled", launchTick: { lte: tick } } });
+  const due = await prisma.fleet.findMany({ where: { status: "scheduled", launchTick: { lte: tick } },
+    orderBy:[{launchTick:"asc"},{id:"asc"}] });
   for (const fleet of due) {
-    const planet = await prisma.planet.findUnique({ where: { id: fleet.ownerPlanetId }, select: { id: true, name: true, galaxy: true, system: true, slot: true } });
+    const planet = await prisma.planet.findUnique({ where: { id: fleet.ownerPlanetId }, select: { id: true, userId:true, name: true, galaxy: true, system: true, slot: true } });
     if (!planet) continue;
     const fleetUnits = parseUnits(fleet.units);
     const target = { galaxy: fleet.targetGalaxy, system: fleet.targetSystem, slot: fleet.targetSlot };
     // Nome + coord do alvo pras notícias (toda coord mostra o nome do planeta).
-    const tgtNamed = await prisma.planet.findUnique({ where: { galaxy_system_slot: { galaxy: target.galaxy, system: target.system, slot: target.slot } }, select: { name: true } });
+    const tgtNamed = await prisma.planet.findUnique({ where: { galaxy_system_slot: { galaxy: target.galaxy, system: target.system, slot: target.slot } }, select: { name: true, userId:true } });
+    if (await fleetConflict(prisma, planet.userId, target, tgtNamed?.userId, true)) {
+      if (await refundDeparture(fleet) !== null) {
+        await addNews(planet.id, tick, `${fleet.name} não partiu pela regra de uma conta por jogador. Combustível devolvido.`);
+      }
+      continue;
+    }
     const targetLabel = `${tgtNamed?.name ? `${tgtNamed.name} ` : ""}(${target.galaxy}:${target.system}:${target.slot})`;
     // Isolamento militar que caiu DEPOIS do agendamento cancela a partida (devolve o
     // combustível e volta pra base — não dá pra burlar o lock agendando antes).

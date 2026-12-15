@@ -2,6 +2,12 @@
 export const nameHint = "Informe seu nome e sobrenome.";
 export const mobileHint = "Informe um celular com DDD, por exemplo (11) 91234-5678. Para outro país, use + e o código internacional.";
 
+// Apenas para comparação. O cadastro conserva a grafia original.
+export function fullNameKey(name: string | null) {
+  return name?.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
+    .trim().replace(/\s+/gu, " ").replace(/’/g, "'") || null;
+}
+
 export function fullNameOf(value: string): string | null {
   const name = value.normalize("NFC").trim().replace(/\s+/gu, " ");
   const parts = name.split(" ");

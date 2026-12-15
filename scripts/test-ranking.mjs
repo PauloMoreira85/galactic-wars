@@ -132,7 +132,7 @@ try {
   assert.equal(observer.myScoreBreakdown.points.ships,130);
   assert.equal(observer.myScoreBreakdown.points.fleetSlots,0);
   assert.deepEqual(Object.keys(observer.ranking[0]).sort(),[
-    'username','planet','coords','score','roids','you','inRange','attackBlock','sameGalaxy','ally','iAttack','attacksMe','attacksMyGalaxy',
+    'username','memberRounds','planet','coords','score','roids','you','inRange','attackBlock','sameGalaxy','ally','iAttack','attacksMe','attacksMyGalaxy',
   ].sort());
   assert.equal((await get('/ranking','waiting')).myScoreBreakdown,undefined);
   assert.equal((await get('/tools/galaxy-ranking')).ranking[0].score,expected);

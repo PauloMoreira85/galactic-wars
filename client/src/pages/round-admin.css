@@ -65,6 +65,27 @@
 .round-admin .ra-list :is(td,th) { padding: 10px; text-align: left; font-family: inherit; white-space: nowrap; border-bottom: 1px solid var(--ra-line); }
 .round-admin .ra-list th { position: sticky; top: 0; background: var(--bg); color: var(--ra-sub); }
 .round-admin .ra-list small { display: block; }
+.round-admin .ra-pairs { overflow-wrap: anywhere; }
+.round-admin .ra-pairs .ra-actions { margin: 14px 0; }
+.round-admin .ra-pairs input { flex: 1 1 260px; }
+.round-admin .ra-pair { border-top: 1px solid var(--ra-line); }
+.round-admin .ra-pair summary { display: grid; grid-template-columns: auto minmax(0,1fr) 1fr auto; align-items: center; gap: 10px; padding: 14px 0; cursor: pointer; }
+.round-admin .ra-pair summary::before { content: "▸"; color: var(--ra-accent); }
+.round-admin .ra-pair[open] > summary::before { content: "▾"; }
+.round-admin .ra-pair summary span,.round-admin .ra-pair b { font-size: 12px; color: var(--ra-sub); }
+.round-admin .ra-pair b[data-state=blocked] { color: var(--danger); }
+.round-admin .ra-pair b[data-state=allowed] { color: var(--ra-accent); }
+.round-admin .ra-pair-people { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,230px),1fr)); gap: 10px; }
+.round-admin .ra-pair-people small { display: block; margin-top: 3px; }
+.round-admin .ra-pair p { margin: 10px 0; }
+.round-admin .ra-networks summary { display: block; font-size: 13px; color: var(--ra-accent); }
+.round-admin .ra-networks summary::before { content: "▸ "; }
+.round-admin .ra-networks[open] summary::before { content: "▾ "; }
+.round-admin .ra-decisions { padding: 12px; background: var(--inset); border-radius: 6px; }
+@media(max-width: 650px) {
+  .round-admin .ra-pair summary { grid-template-columns: auto minmax(0,1fr); gap: 4px 10px; }
+  .round-admin .ra-pair summary :is(span,b) { grid-column: 2; }
+}
 @media(max-width: 1100px) {
   .round-admin .ra-filters { grid-template-columns: repeat(3,minmax(0,1fr)); }
   .round-admin .ra-map button { flex-direction: column; }

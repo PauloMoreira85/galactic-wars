@@ -1,7 +1,9 @@
 import { Router, type RequestHandler } from "express";
 import { z } from "zod";
 import { prisma } from "../db.js";
-import { requireAuth, requireAdmin } from "../auth.js";
+import { requireAuth, requireAdmin, type AuthedRequest } from "../auth.js";
+import { accountReview, decidePair } from "../game/accountReview.js";
+import { MULTI_ACCOUNT_ALLOWED } from "../game/ipguard.js";
 import { adminRound } from "../game/adminRound.js";
 
 export const adsRouter = Router();
@@ -40,6 +42,33 @@ const roundView = (includeContacts: boolean): RequestHandler => async (_req, res
 };
 adsRouter.get("/admin/round", requireAuth, requireAdmin, roundView(false));
 adsRouter.get("/admin/contacts", requireAuth, requireAdmin, roundView(true));
+
+const reviewFilters = z.object({
+  filter:z.enum(["all","blocked","allowed","review"]).default("all"),
+  search:z.string().trim().max(60).default(""), page:z.coerce.number().int().positive().default(1),
+});
+adsRouter.get("/admin/pairs",requireAuth,requireAdmin,async (req,res,next)=>{
+  res.set("Cache-Control","private, no-store");
+  if(MULTI_ACCOUNT_ALLOWED) return res.status(409).json({error:"Proteção desativada neste modo."});
+  const parsed=reviewFilters.safeParse(req.query);
+  if(!parsed.success) return res.status(400).json({error:"Filtro inválido."});
+  const {filter,search,page}=parsed.data;
+  try { res.json(await accountReview(filter,search,page)); } catch(e) { next(e); }
+});
+const decision=z.object({
+  aId:z.string().min(1).max(100), bId:z.string().min(1).max(100),
+  exception:z.string().min(1).max(100).nullable(),allow:z.boolean(),reason:z.string().trim().min(5).max(200),
+}).refine(p=>p.aId!==p.bId);
+adsRouter.post("/admin/pairs",requireAuth,requireAdmin,async (req:AuthedRequest,res,next)=>{
+  res.set("Cache-Control","private, no-store");
+  if(MULTI_ACCOUNT_ALLOWED) return res.status(409).json({error:"Proteção desativada neste modo."});
+  const parsed=decision.safeParse(req.body);
+  if(!parsed.success) return res.status(400).json({error:"Confira as contas e informe uma justificativa de 5 a 200 caracteres."});
+  try {
+    if(!await decidePair(req.userId!,parsed.data)) return res.status(409).json({error:"O vínculo mudou. Atualize a lista antes de decidir."});
+    res.json({ok:true});
+  } catch(e) { next(e); }
+});
 
 adsRouter.post("/admin", requireAuth, requireAdmin, async (req, res) => {
   const p = adSchema.safeParse(req.body);

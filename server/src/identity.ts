@@ -1,6 +1,7 @@
 import type { User } from "@prisma/client";
 import { config } from "./config.js";
 import { prisma } from "./db.js";
+import { fullNameKey, mobileOf } from "./contact.js";
 
 type Identity = Pick<User, "username" | "loginName">;
 
@@ -32,4 +33,18 @@ export async function identifierInUse(value: string, exceptUserId = "") {
       OR LOWER(email) = LOWER(${value})
     ) LIMIT 1`;
   return rows.length > 0;
+}
+
+export const contactConflict = "Já existe um cadastro com esses dados. Entre com sua conta ou fale com a administração se for um engano.";
+
+// Na mesma fila de escrita da inscrição ou edição. Inclui contas antigas, que
+// podem ter o celular sem código do país e o nome com outra acentuação.
+export async function contactInUse(whatsapp: string, fullName?: string, exceptUserId?: string) {
+  const key = fullNameKey(fullName ?? null);
+  const users = await prisma.user.findMany({
+    where: exceptUserId ? {id:{not:exceptUserId}} : {},
+    select: {whatsapp:true, fullName:!!key},
+  });
+  return users.some(user => (user.whatsapp && mobileOf(user.whatsapp) === whatsapp)
+    || (key && fullNameKey(user.fullName) === key));
 }

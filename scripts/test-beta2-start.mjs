@@ -73,7 +73,7 @@ try {
   for (const [i,race] of races.entries()) {
     now=BETA2_OPEN+Math.floor((BETA2_CLOSE-BETA2_OPEN-1)*i/(races.length-1));
     const form={race,username:"Piloto"+i,email:"sim"+i+"@example.invalid",password:"teste-local",
-      fullName:"Teste Simulado",whatsapp:"1191234567"+i,planetName:"Orbe"+i};
+      fullName:"Teste Simulado "+race,whatsapp:"1191234567"+i,planetName:"Orbe"+i};
     const result=await call("/auth/register",null,form);
     players.push({race,token:result.token});
     assert.deepEqual(await call("/game/ranking/races",players[0]),{total:0,dist:[]});

@@ -33,6 +33,18 @@ const fixture=await launchFixture(`
   window.reads=0;
   api.adminRound=async()=>info;
   api.adminContacts=async()=>{window.reads++;return {...info,contacts}};
+  let exception=null;
+  const history=[];
+  const pair=[{id:"a",commander:"Aurora",lastSeen:now,coords:"1:1:1"},{id:"b",commander:"Boreal",lastSeen:now,coords:"1:1:2"}];
+  const access={firstSeen:now-3600000,lastSeen:now,hits:3};
+  api.adminPairs=async()=>({rows:[{pair,signals:["IP","Celular"],networkCount:1,networks:[{a:access,b:access}],
+    status:exception?"allowed":"blocked",exception,history}],counts:{all:1,blocked:exception?0:1,review:0,allowed:exception?1:0},page:1,pages:1});
+  api.reviewPair=async body=>{
+    if(body.aId!=="a" || body.bId!=="b" || body.exception!==exception) throw Error("Par incorreto");
+    exception=body.allow?"one":null;
+    history.unshift({allowed:body.allow,reason:body.reason,at:now,reviewer:"Equipe"});
+    return {ok:true};
+  };
   api.adminAds=async()=>({ads:[]});
   createRoot(document.getElementById("root")).render(<Admin/>);
 `);
@@ -102,6 +114,24 @@ try {
     await page.getByRole("button",{name:/Ativos · 24 h/}).click();
     await rows.first().waitFor();
     assert.equal(await rows.count(),5);
+    await button("Multicontas").click();
+    const pair=page.locator(".ra-pair > summary");
+    await pair.click();
+    assert.match(await pair.innerText(),/Interações restritas/);
+    await page.locator(".ra-networks summary").click();
+    await page.getByText(/Aurora · 3 registro/).waitFor();
+    assert.equal(await overflow(),0);
+    assert(await button("Liberar interações").isDisabled());
+    await page.getByLabel("Justificativa").fill("Duas pessoas da mesma residência");
+    await button("Liberar interações").click();
+    await page.getByText("Exceção registrada para o par.").waitFor();
+    await pair.filter({hasText:"Exceções"}).click();
+    await page.locator(".ra-decisions").getByText(/Liberou.*Duas pessoas/).waitFor();
+    assert.equal(await overflow(),0);
+    if(process.env.GW_ADMIN_PREVIEW) await page.screenshot({path:".gw-pairs-"+width+".png",fullPage:true});
+    await page.getByLabel("Justificativa").fill("Revogação por revisão");
+    await button("Revogar exceção").click();
+    await page.getByText("Exceção revogada.").waitFor();
     await button("Anúncios").click();
     await page.getByRole("heading",{name:"Novo anúncio"}).waitFor();
     assert.deepEqual(errors,[]);

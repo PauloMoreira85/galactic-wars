@@ -143,7 +143,7 @@ export function Auth({ onAuthed }: { onAuthed: (registered: boolean) => void }) 
           value={email} onChange={e=>setEmail(e.target.value)}/></label>
         <label>{IS_RUR ? "Telefone ou WhatsApp com DDD" : "Celular com DDD"}<input required type="tel" autoComplete="tel" maxLength={30} placeholder="(11) 91234-5678"
           value={whatsapp} onChange={e=>setWhatsapp(e.target.value)}/></label>
-        <small>Nome, e-mail e celular são obrigatórios para o cadastro e o contato da administração. Esses dados ficam fora do perfil público.</small>
+        <small>{IS_RUR ? "Nome, e-mail e celular são obrigatórios." : "Uma conta por jogador. Nome completo, e-mail e celular devem ser únicos."} Esses dados ficam fora do perfil público.</small>
       </>}
       {(screen==="login" || (screen==="account" && !returning)) &&
         <PasswordField value={password} onChange={setPassword} create={registering}/>}
