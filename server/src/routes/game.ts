@@ -39,6 +39,8 @@ import {
   travelReductionTicks,
 } from "../game/tech.js";
 import { config } from "../config.js";
+import { mobileOf, mobileHint } from "../contact.js";
+import { RUR_PREFILL, RUR_BOTS_PER_GALAXY } from "../game/constants.js";
 import { nextScheduledStart } from "../game/tick.js";
 import { roundResults } from "../game/hall.js";
 import { allianceTotals, fleetFields, onMap, scoreFields, scorePlanets, systemTotals, teamFields } from "../game/standings.js";
@@ -60,7 +62,11 @@ gameRouter.use(async (req: AuthedRequest, res, next) => {
     if (st && st.tickNumber >= config.roundTicks) {
       return res.status(403).json({ error: "Round encerrado — aguarde o próximo round." });
     }
-  } catch { /* em dúvida, deixa passar */ }
+    if (!config.dailySchedule && st?.roundStartAt && st.roundStartAt.getTime() > Date.now() &&
+        !req.path.startsWith("/account/") && !req.path.startsWith("/admin/")) {
+      return res.status(403).json({ error: "Inscrição confirmada. As ações serão liberadas no início do round." });
+    }
+  } catch (error) { return next(error); }
   next();
 });
 
@@ -340,7 +346,7 @@ gameRouter.get("/me", async (req: AuthedRequest, res) => {
     if (!myP || myP.galaxy > NUM_SETORES) return;
     const state = await prisma.gameState.findUnique({ where: { id: 1 } });
     if (state?.roundStartAt && myP.user.raceRound?.getTime() !== state.roundStartAt.getTime()) return;
-    if (state && state.tickNumber >= config.roundTicks) return;
+    if (state && (state.tickNumber >= config.roundTicks || (!config.dailySchedule && state.roundStartAt && state.roundStartAt.getTime() > Date.now()))) return;
     await checkMissions(myP.id);
   }).catch(() => {});
   const view = await planetView(req.userId!);
@@ -1616,7 +1622,7 @@ gameRouter.get("/account", async (req: AuthedRequest, res) => {
 });
 
 // Atualiza contato/premiação/avatar. Campos ausentes não são alterados;
-// string vazia limpa o campo.
+// No universo principal, o celular precisa continuar preenchido.
 const profileSchema = z.object({
   whatsapp: z.string().max(30).optional(),
   pixKey: z.string().max(80).optional(),
@@ -1627,7 +1633,14 @@ gameRouter.post("/account/profile", async (req: AuthedRequest, res) => {
   if (!parsed.success) return res.status(400).json({ error: "Dados inválidos (avatar muito grande?)" });
   const { whatsapp, pixKey, avatar } = parsed.data;
   const data: any = {};
-  if (whatsapp !== undefined) data.whatsapp = whatsapp.trim() || null;
+  if (whatsapp !== undefined) {
+    if (RUR_PREFILL || RUR_BOTS_PER_GALAXY > 0) data.whatsapp = whatsapp.trim() || null;
+    else {
+      const mobile = mobileOf(whatsapp);
+      if (!mobile) return res.status(400).json({ error: mobileHint });
+      data.whatsapp = mobile;
+    }
+  }
   if (pixKey !== undefined) data.pixKey = pixKey.trim() || null;
   if (avatar !== undefined) {
     const v = avatar.trim();
@@ -1641,7 +1654,7 @@ gameRouter.post("/account/profile", async (req: AuthedRequest, res) => {
 
 // Trocar o e-mail (confirma a senha + checa unicidade).
 gameRouter.post("/account/email", async (req: AuthedRequest, res) => {
-  const parsed = z.object({ password: z.string(), email: z.string().email() }).safeParse(req.body);
+  const parsed = z.object({ password: z.string(), email: z.string().trim().max(254).email() }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "E-mail inválido" });
   const user = await prisma.user.findUnique({ where: { id: req.userId! } });
   if (!user) return res.status(404).json({ error: "Usuario nao encontrado" });

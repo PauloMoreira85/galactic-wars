@@ -275,7 +275,7 @@ export const api = {
   }),
 
   login: (body: { login: string; password: string }) =>
-    request<{ token: string; username: string }>("/auth/login", {
+    request<{ token: string; username: string; enrollmentEmail?: string }>("/auth/login", {
       method: "POST",
       body: JSON.stringify(body),
     }),

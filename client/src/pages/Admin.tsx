@@ -82,12 +82,12 @@ export function Admin() {
     a.click();
     URL.revokeObjectURL(a.href);
   }
-  // Link "chamar no WhatsApp": só dígitos, assume BR (55) se não começar com 55.
+  // Novos celulares incluem o código do país. Números locais antigos podem ter DDD 55.
   function waLink(phone: string | null, name: string | null) {
     if (!phone) return null;
     let d = phone.replace(/\D/g, "");
     if (d.length < 8) return null;
-    if (!d.startsWith("55")) d = "55" + d;
+    if (!phone.trim().startsWith("+") && (d.length===11 || !d.startsWith("55"))) d = "55" + d;
     const msg = encodeURIComponent(`Olá${name ? " " + name.split(" ")[0] : ""}! O Galactic War está com round novo — bora voltar a jogar? 🚀 https://galacticwar.com.br`);
     return `https://wa.me/${d}?text=${msg}`;
   }

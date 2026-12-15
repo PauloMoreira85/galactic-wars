@@ -599,6 +599,10 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
     return <div className="app">Carregando o universo...</div>;
   }
 
+  const opening = !IS_RUR && view.game.roundStartAt && Date.parse(view.game.roundStartAt)>Date.now()
+    ? new Date(view.game.roundStartAt).toLocaleString("pt-BR", {
+        timeZone:"America/Sao_Paulo",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"
+      }) : null;
   // Início de round: tela obrigatória de escolha de raça (bloqueia o jogo).
   if (view.mustChooseRace) return <RaceChoiceScreen key={view.game.roundStartAt} view={view}
     status={roundStatus} onLogout={onLogout} onChosen={next=>{
@@ -776,7 +780,10 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
         <MissionReward feed={missions} queue={view.queue} onOpen={openMission} onList={showMissions}/>}
       {welcome && <Welcome commander={view.commander} planet={planet.name} coords={planet.coords}
         groupUrl={WHATSAPP_GROUP_URL} onDismiss={onDismissWelcome} protectionTicks={protectionTicks}>
-        {!game.roundEnded && <NextMission welcome key={planet.id} feed={missions} queue={view.queue}
+        {opening && <section><h3>Inscrição confirmada</h3>
+          <p>Início do round em {opening} (Brasília). A produção, as missões e a proteção inicial começam juntos.</p>
+        </section>}
+        {!opening && !game.roundEnded && <NextMission welcome key={planet.id} feed={missions} queue={view.queue}
           onOpen={(key,target)=>{ onDismissWelcome(); openMission(key,target); }}
           onList={()=>{ onDismissWelcome(); showMissions(); }}/>}
       </Welcome>}
@@ -862,6 +869,9 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
 
       {/* ===== Conteúdo ===== */}
       <main className={`content sec-${section}`}>
+        {opening && <div className="finale-bar" role="status"><strong>Inscrição confirmada</strong>
+          <span>Início em {opening} (Brasília). Até lá, o jogo fica em modo de consulta.</span>
+        </div>}
         {game.roundEnded && <RoundFinale game={game} planetId={planet.id} key={game.roundStartAt ?? planet.id}
           next={roundStatus?.at ? {at:roundStatus.at,time:roundStatus.time} : undefined}
           onMuseum={()=>go({key:"museu",label:TITLES.museu})}/>}
@@ -1050,7 +1060,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                 <SymbolIcon name="traffic"/>{alerts.underAttack?"Ataque ao planeta":alerts.galaxyUnderAttack?"Ataque no sistema":alerts.incomingDefense?"Reforços a caminho":"Ver tráfego"}
               </button>
             </div>
-            {showIntro && !welcome && !game.roundEnded && <NextMission key={planet.id} feed={missions} queue={view.queue}
+            {showIntro && !welcome && !opening && !game.roundEnded && <NextMission key={planet.id} feed={missions} queue={view.queue}
               onOpen={openMission} onList={showMissions}/>}
             <div className="command-queues">
               <button onClick={()=>setSection("frotas")}>

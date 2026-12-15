@@ -1,7 +1,8 @@
 import "./preferencias.css";
 import { useContext, useEffect, useState } from "react";
 import { BellPanel, DisplayContext, DisplayPanel } from "./DisplaySettings";
-import { api, type PlanetView, type RaceInfo } from "../api";
+import { api, IS_RUR, type PlanetView, type RaceInfo } from "../api";
+import { mobileOf, mobileHint } from "../../../server/src/contact";
 import { enablePush, disablePush, pushSupported, pushPermission, pushUnsupportedReason } from "../push";
 
 // Redimensiona uma imagem (File) para um data URL pequeno (máx ~160px, JPEG).
@@ -174,6 +175,7 @@ export function Preferencias({ view, onChanged }: { view: PlanetView; onChanged:
 
   async function saveProfile() {
     setProfMsg(""); setProfErr("");
+    if (!IS_RUR && !mobileOf(whatsapp)) return setProfErr(mobileHint);
     try {
       const r = await api.updateProfile({ whatsapp, pixKey, avatar: avatar ?? "" });
       setWhatsapp(r.whatsapp ?? ""); setPixKey(r.pixKey ?? ""); setAvatar(r.avatar ?? null);
@@ -283,10 +285,10 @@ export function Preferencias({ view, onChanged }: { view: PlanetView; onChanged:
           {avatar && <button disabled={pending} onClick={() => { setAvatar(null); setProfMsg(""); }}>Remover</button>}
         </div>
       </header>
-      <strong>Contato para premiação</strong>
-      <p>Estes dados são privados e usados apenas se você terminar o round entre os três primeiros.</p>
+      <strong>Contato e premiação</strong>
+      <p>O celular é privado e serve para contato da administração. A chave Pix é opcional e serve para premiações.</p>
       <form onSubmit={e => { e.preventDefault(); void run(saveProfile); }}>
-        <label>WhatsApp<input type="tel" autoComplete="tel" disabled={pending} value={whatsapp} onChange={e => {setWhatsapp(e.target.value); setProfMsg("");}}/></label>
+        <label>{IS_RUR ? "WhatsApp" : "Celular com DDD"}<input required={!IS_RUR} type="tel" autoComplete="tel" maxLength={30} disabled={pending} value={whatsapp} onChange={e => {setWhatsapp(e.target.value); setProfMsg("");}}/></label>
         <label>Chave Pix<input disabled={pending} value={pixKey} onChange={e => {setPixKey(e.target.value); setProfMsg("");}}/></label>
         <button className="pref-primary" disabled={pending}>Salvar perfil</button>
       </form>

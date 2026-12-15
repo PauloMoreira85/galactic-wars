@@ -11,6 +11,9 @@ import { allocateRurSlot, startingPlanet } from "../game/round.js";
 import { galaxyId, galaxyDecompose, NUM_SETORES, NUM_PARALELOS } from "../game/geo.js";
 import { RACE_KEYS, publicRaces, type RaceKey } from "../game/races.js";
 import { unitsOfRace, CLASS_LABEL } from "../game/catalog.js";
+import { fullNameOf, mobileOf, mobileHint, nameHint } from "../contact.js";
+import { config } from "../config.js";
+import { registrationError } from "../game/beta2.js";
 
 export const authRouter = Router();
 
@@ -43,20 +46,22 @@ authRouter.get("/hall", async (_req, res) => {
   res.json({ rounds: [...byRound.values()] });
 });
 
+const quickGame = RUR_PREFILL || RUR_BOTS_PER_GALAXY > 0;
 const registerSchema = z.object({
-  email: z.string().email(),
-  username: z.string().min(3).max(20),
+  email: z.string().trim().max(254).email("Informe um e-mail válido.").toLowerCase(),
+  // Um associado pode ter renomeado o líder para até 30 caracteres.
+  // O limite de 3–20 continua valendo para líderes novos.
+  username: z.string().trim().min(1).max(30),
   password: z.string().min(6).max(100),
   planetName: z.string().min(1).max(30).optional(),
   preposition: z.enum(["de", "da", "do"]).optional(),
   // Opcional: quando vier, cria o planeta e entra no round (fluxo do round normal).
   // Quando NÃO vier (ex.: cadastro pela campanha), cria só a conta/identidade.
   race: z.enum(RACE_KEYS as [string, ...string[]]).optional(),
-  // Nome real e telefone OBRIGATÓRIOS: precisamos pra contato/reativação (chamar o
-  // pessoal de volta pro jogo). Telefone com pelo menos 8 dígitos.
-  fullName: z.string().trim().min(2, "Informe seu nome completo").max(60),
-  whatsapp: z.string().trim().min(8, "Informe um telefone válido").max(30)
-    .refine((v) => (v.match(/\d/g)?.length ?? 0) >= 8, "Telefone precisa ter pelo menos 8 dígitos"),
+  fullName: quickGame ? z.string().trim().min(2).max(60)
+    : z.string({required_error:nameHint}).transform(fullNameOf).pipe(z.string({invalid_type_error:nameHint})),
+  whatsapp: quickGame ? z.string().trim().max(30).refine(v => v.replace(/\D/g,"").length >= 8, "Informe um telefone válido.")
+    : z.string({required_error:mobileHint}).transform(mobileOf).pipe(z.string({invalid_type_error:mobileHint})),
 });
 
 // Acha um slot livre no mapa. ESTRATÉGIA EQUILIBRADA: abre só o número de galáxias
@@ -128,71 +133,77 @@ export async function allocateSlot() {
 authRouter.post("/register", async (req, res) => {
   const parsed = registerSchema.safeParse(req.body);
   if (!parsed.success) {
-    return res.status(400).json({ error: "Dados invalidos", details: parsed.error.flatten() });
+    const field = parsed.error.issues[0].path[0];
+    const message = field==="email" ? "Informe um e-mail válido." : field==="fullName" ? nameHint
+      : field==="whatsapp" ? (quickGame ? "Informe um telefone válido." : mobileHint) : "Confira os dados do cadastro.";
+    return res.status(400).json({ error: message, details: parsed.error.flatten() });
   }
   const { email, username, password, planetName, preposition, race, whatsapp, fullName } = parsed.data;
-
-  // Checa duplicata ignorando maiúsculas/minúsculas (não pode existir "jah" e
-  // "JAH" — senão o login case-insensitive ficaria ambíguo).
-  const exists = (await findUserByLogin(email)) ?? (await findUserByLogin(username));
-  if (exists) {
-    return res.status(409).json({ error: "Email ou nome de usuario ja em uso" });
-  }
-
+  const taken = { error: "E-mail ou nome de usuário em uso. Se já tem conta da Campanha, entre com sua senha atual." };
   try {
-    const hash = await bcrypt.hash(password, 10);
-
-    // Sem raça: cadastro de IDENTIDADE pura (ex.: campanha). Cria só a conta,
-    // sem planeta nem alocação de slot no mapa. O usuário entra no round depois
-    // (escolhe raça e ganha planeta) por outro caminho.
-    if (!race) {
-      const user = await prisma.user.create({
-        data: {
-          email,
-          username,
-          password: hash,
-          fullName: fullName.trim(),
-          whatsapp: whatsapp.trim(),
-        },
-      });
-      await recordIp(user.id, clientIp(req));
-      return res.json({ token: signToken(user.id), username: user.username });
+    // Um dono da Campanha ou administrador retorna com as credenciais originais.
+    // Não vincular saves usando apenas o nome ou o e-mail da ficha nova.
+    const previous = await findUserByLogin(email);
+    const sameIdentity = previous && previous.email.trim().toLowerCase() === email &&
+      previous.username.toLowerCase() === username.toLowerCase();
+    const returning = previous && sameIdentity && race && !quickGame &&
+      await bcrypt.compare(password, previous.password) ? previous : null;
+    if (!quickGame && config.adminUsers.includes(username.toLowerCase()) && !returning) {
+      return res.status(409).json({error:"Nome de comandante reservado. Entre com sua conta original."});
     }
+    if (previous && !returning) return res.status(409).json(taken);
+    if (!returning && (username.length < 3 || username.length > 20)) {
+      return res.status(400).json({error:"O nome do líder deve ter entre 3 e 20 caracteres."});
+    }
+    const hash = returning ? returning.password : await bcrypt.hash(password, 10);
+    const result = await withWrite(async () => {
+      const gs = await prisma.gameState.findUnique({where:{id:1}});
+      if (race && !quickGame && !config.dailySchedule && gs) {
+        const error = gs.tickNumber >= config.roundTicks
+          ? "Round encerrado. Aguarde a abertura das inscrições."
+          : registrationError(gs.roundStartAt);
+        if (error) return {status:403, error};
+      }
+      // Nova consulta dentro da fila protege inscrições simultâneas e mudanças
+      // de senha ocorridas durante o bcrypt.
+      const byName = await findUserByLogin(username);
+      const byEmail = await findUserByLogin(email);
+      if (returning) {
+        if (byName?.id !== returning.id || byEmail?.id !== returning.id ||
+            byEmail.password !== returning.password || byName.username !== returning.username ||
+            byEmail.email !== returning.email ||
+            await prisma.planet.findUnique({where:{userId:returning.id}, select:{id:true}})) {
+          return {status:409,...taken};
+        }
+      } else if (byName || byEmail) return {status:409,...taken};
 
-    // Com raça: fluxo do round normal — cria o planeta e entra no round.
-    const user = await withWrite(async () => {
+      const identity = {email,username,password:hash,fullName,whatsapp};
+      const select = {id:true,username:true};
+      if (!race) {
+        const user = await prisma.user.create({data:identity,select});
+        return {user};
+      }
       const coords = RUR_BOTS_PER_GALAXY > 0 ? await allocateRurSlot() : await allocateSlot();
-      if (!coords) return null;
-      const gs = await prisma.gameState.findUnique({ where: { id: 1 } });
-      const tick = gs?.tickNumber ?? 0;
-
-      return prisma.user.create({
-        data: {
-          email,
-          username,
-          password: hash,
-          race,
-          // Já escolheu a raça do round atual no registro — não cai na tela obrigatória.
-          raceRound: gs?.roundStartAt ?? null,
-          fullName: fullName.trim(),
-          whatsapp: whatsapp.trim(),
-          planet: {
-            create: {
-              name: planetName?.trim() || `Planeta de ${username}`,
-              preposition: preposition ?? "de",
-              ...coords,
-              ...startingPlanet(),
-              createdTick: RUR_PREFILL || RUR_BOTS_PER_GALAXY > 0 ? 0 : tick,
-            },
-          },
-        },
-      });
+      if (!coords) return {status:409,error:"Universo cheio. Tente novamente quando houver uma vaga."};
+      const entry = {
+        race, raceRound:gs?.roundStartAt ?? null,
+        planet:{create:{
+          name:planetName?.trim() || `Planeta de ${username}`,preposition:preposition ?? "de",
+          ...coords,...startingPlanet(),createdTick:quickGame ? 0 : (gs?.tickNumber ?? 0),
+        }},
+      };
+      const user = returning
+        ? await prisma.user.update({where:{id:returning.id},data:{fullName,whatsapp,...entry},select})
+        : await prisma.user.create({data:{...identity,...entry},select});
+      return {user};
     });
-    if (!user) return res.status(409).json({ error: "Universo cheio. Tente novamente quando houver uma vaga." });
-    await recordIp(user.id, clientIp(req));
-    return res.json({ token: signToken(user.id), username: user.username });
+    if (!result.user) return res.status(result.status).json({error:result.error});
+    await recordIp(result.user.id,clientIp(req));
+    return res.json({token:signToken(result.user.id),username:result.user.username});
   } catch (e: any) {
-    console.error("[register] falha:", e?.message ?? e);
+    if (e?.code === "P2002") return res.status(409).json({error:"E-mail ou nome de usuário já em uso."});
+    // Uma mensagem de erro do Prisma pode conter o formulário inteiro.
+    console.error("[register] falha", e?.code ?? "sem código");
     return res.status(500).json({ error: "Falha ao criar conta. Tente novamente." });
   }
 });
@@ -227,7 +238,9 @@ authRouter.post("/login", async (req, res) => {
   }
 
   await recordIp(user.id, clientIp(req));
-  return res.json({ token: signToken(user.id), username: user.username });
+  const needsPlanet = !quickGame && !(await prisma.planet.findUnique({where:{userId:user.id},select:{id:true}}));
+  return res.json({token:signToken(user.id),username:user.username,
+    ...(needsPlanet ? {enrollmentEmail:user.email} : {})});
 });
 
 // Identidade do usuário logado (sem estado de jogo). Usado pela campanha e pelo

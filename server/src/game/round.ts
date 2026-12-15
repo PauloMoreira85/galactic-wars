@@ -5,6 +5,8 @@ import { galaxyDecompose, galaxyId, NUM_SETORES } from "./geo.js";
 import { recordPodium } from "./hall.js";
 import { prefillTechPenultimate } from "./tech.js";
 import { seedBots } from "./bots.js";
+import { config } from "../config.js";
+import { randomUUID } from "node:crypto";
 
 // Mesma configuração no reset, no cadastro e na escolha de raça.
 export function startingPlanet() {
@@ -29,7 +31,7 @@ export async function softResetRound(roundStartAt?: Date) {
   }, TX_OPTS);
 }
 
-async function resetPlanets(tx: Prisma.TransactionClient, start: Date) {
+async function clearRoundData(tx: Prisma.TransactionClient) {
   // Apaga tabelas de round (mas NÃO users/planets/forum/HallOfFame/AccountIp).
   await tx.news.deleteMany();
   await tx.spyReport.deleteMany();
@@ -56,6 +58,55 @@ async function resetPlanets(tx: Prisma.TransactionClient, start: Date) {
   await tx.alliance.deleteMany();
   await tx.fleet.deleteMany();
   await tx.buildOrder.deleteMany();
+}
+
+// Recadastro manual no universo principal. Nunca chamado no boot ou no RUR.
+export async function clearForRegistration(tx: Prisma.TransactionClient, lastTick: number, start: Date) {
+  if (config.dailySchedule || RUR_PREFILL || RUR_BOTS_PER_GALAXY > 0) throw new Error("Operação indisponível no RUR.");
+  if (!Number.isSafeInteger(lastTick) || lastTick <= 0 || !(start.getTime() > Date.now())) {
+    throw new Error("Revise o tick de encerramento e o início do próximo round.");
+  }
+  const state = await tx.gameState.findUniqueOrThrow({where:{id:1}});
+  if (state.tickNumber !== lastTick || state.tickNumber < config.roundTicks) throw new Error("O round mudou. Nenhum cadastro foi zerado.");
+  const users = await tx.user.findMany({select:{id:true,username:true,campaignSave:{select:{userId:true}}}});
+  const special = users.filter(user=>user.campaignSave || config.adminUsers.includes(user.username.toLowerCase()));
+  const saves = await tx.campaignSave.count();
+  await recordPodium(tx);
+  await clearRoundData(tx);
+  await tx.activityLog.deleteMany();
+  await tx.pushSubscription.deleteMany();
+  await tx.accountIp.deleteMany();
+  await tx.allowedPair.deleteMany();
+  await tx.pollVote.deleteMany();
+  await tx.poll.deleteMany();
+  await tx.almirantePlayer.deleteMany();
+  await tx.almiranteLog.deleteMany();
+  await tx.planet.deleteMany();
+  const removed = await tx.user.deleteMany({where:{id:{notIn:special.map(user=>user.id)}}});
+  // As identidades preservadas não ficam inscritas. Um ID novo invalida os
+  // tokens antigos. O vínculo CampaignSave.userId acompanha via ON UPDATE CASCADE.
+  for (const old of special) {
+    const id = randomUUID();
+    await tx.user.update({where:{id:old.id},data:{
+      id, raceRound:null, race:"humanos", associado:false, nameChanges:0, onlineMs:0n,
+      resetToken:null, resetExpires:null, pixKey:null, avatar:null, notifOff:null,
+      fullName:null, whatsapp:null,
+    }});
+    if (old.campaignSave && !await tx.campaignSave.findUnique({where:{userId:id},select:{userId:true}})) {
+      throw new Error("Falha ao preservar a Campanha.");
+    }
+    await tx.forumTopic.updateMany({where:{authorId:old.id},data:{authorId:id}});
+    await tx.forumPost.updateMany({where:{authorId:old.id},data:{authorId:id}});
+  }
+  if (await tx.campaignSave.count() !== saves || await tx.user.count() !== special.length) {
+    throw new Error("Falha na conferência das contas preservadas.");
+  }
+  await tx.gameState.update({where:{id:1},data:{tickNumber:0,roundStartAt:start,lastTickAt:start}});
+  return {removed:removed.count, retained:special.length, saves};
+}
+
+async function resetPlanets(tx: Prisma.TransactionClient, start: Date) {
+  await clearRoundData(tx);
 
   // Bots do round anterior (RUR): apaga antes de re-semear (cascade apaga o Planet).
   await tx.user.deleteMany({ where: { planet: { isBot: true } } });

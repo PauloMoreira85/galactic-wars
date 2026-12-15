@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { api, setToken, type RaceInfo } from "../api";
+import { api, IS_RUR, setToken, type RaceInfo } from "../api";
+import { fullNameOf, mobileOf, mobileHint, nameHint } from "../../../server/src/contact";
 import { AuthShell, AccessButton, PasswordField } from "./AuthShell";
 
 type Screen = "login" | "account" | "planet" | "forgot";
@@ -22,12 +23,17 @@ export function Auth({ onAuthed }: { onAuthed: (registered: boolean) => void }) 
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  const [returning, setReturning] = useState(false);
   const registering = screen==="account" || screen==="planet";
   const selected = races.find(r=>r.key===race);
 
   function show(next: Screen) {
     if (busy) return;
     if (!registering || next==="login") setPassword("");
+    if (next==="login") {
+      setReturning(false);
+      setEmail(""); setUsername(""); setFullName(""); setWhatsapp("");
+    }
     setScreen(next);
     setError("");
     setSent(false);
@@ -53,8 +59,9 @@ export function Auth({ onAuthed }: { onAuthed: (registered: boolean) => void }) 
     if (busy || sent) return;
     setError("");
     if (screen==="account") {
-      if (fullName.trim().length<2) return setError("Informe seu nome completo.");
-      if ((whatsapp.match(/\d/g)?.length ?? 0)<8) return setError("Informe um telefone válido com DDD.");
+      if (IS_RUR ? fullName.trim().length<2 : !fullNameOf(fullName)) return setError(nameHint);
+      if (IS_RUR ? whatsapp.replace(/\D/g,"").length<8 : !mobileOf(whatsapp)) return setError(IS_RUR ? "Informe um telefone válido com DDD." : mobileHint);
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError("Informe um e-mail válido.");
       show("planet");
       return;
     }
@@ -69,6 +76,13 @@ export function Auth({ onAuthed }: { onAuthed: (registered: boolean) => void }) 
       }
       const res = screen==="login" ? await api.login({ login:login.trim(), password })
         : await api.register({ email, username, password, planetName, preposition, race, whatsapp, fullName });
+      if ("enrollmentEmail" in res && typeof res.enrollmentEmail==="string") {
+        setEmail(res.enrollmentEmail);
+        setUsername(res.username);
+        setReturning(true);
+        setScreen("account");
+        return;
+      }
       if (screen==="planet") {
         try { (window as any).fbq?.("track", "CompleteRegistration"); } catch { /* pixel opcional */ }
       }
@@ -85,6 +99,7 @@ export function Auth({ onAuthed }: { onAuthed: (registered: boolean) => void }) 
       <span aria-current={screen==="planet"?"step":undefined}>2 · Planeta</span>
     </div>}
     <form key={screen} onSubmit={submit}>
+      {returning && <p role="status">Olá, {username}. Complete a inscrição para criar seu novo planeta. O progresso salvo da Campanha será mantido.</p>}
       {screen==="forgot" && <p role="status">{sent
         ? "Se a conta existir, você receberá um link no e-mail cadastrado."
         : "Informe seu e-mail ou usuário para receber o link de recuperação."}</p>}
@@ -93,20 +108,20 @@ export function Auth({ onAuthed }: { onAuthed: (registered: boolean) => void }) 
           value={login} onChange={e=>setLogin(e.target.value)}/>
       </label>}
       {screen==="account" && <>
-        <label>Nome completo<input required autoComplete="name" minLength={2} maxLength={60}
+        <label>Nome completo<input required autoComplete="name" minLength={2} maxLength={60} placeholder="Nome e sobrenome"
           value={fullName} onChange={e=>setFullName(e.target.value)}/></label>
-        <label>E-mail<input required type="email" autoComplete="email"
+        <label>E-mail<input required type="email" autoComplete="email" maxLength={254} readOnly={returning}
           value={email} onChange={e=>setEmail(e.target.value)}/></label>
-        <label>Telefone ou WhatsApp com DDD<input required type="tel" autoComplete="tel" maxLength={30}
+        <label>{IS_RUR ? "Telefone ou WhatsApp com DDD" : "Celular com DDD"}<input required type="tel" autoComplete="tel" maxLength={30} placeholder="(11) 91234-5678"
           value={whatsapp} onChange={e=>setWhatsapp(e.target.value)}/></label>
-        <small>Seus dados de contato são usados para avisos e premiações do jogo.</small>
+        <small>Nome, e-mail e celular são obrigatórios para o cadastro e o contato da administração. Esses dados ficam fora do perfil público.</small>
       </>}
-      {(screen==="login" || screen==="account") &&
+      {(screen==="login" || (screen==="account" && !returning)) &&
         <PasswordField value={password} onChange={setPassword} create={registering}/>}
       {screen==="login" && <button className="access-forgot" type="button" onClick={()=>show("forgot")}>Esqueci a senha</button>}
       {screen==="planet" && <>
         <div className="access-names">
-          <label>Nome do líder<input required minLength={3} maxLength={20} placeholder="Ex. Orion"
+          <label>Nome do líder<input required readOnly={returning} minLength={returning?1:3} maxLength={returning?30:20} placeholder="Ex. Orion"
             value={username} onChange={e=>setUsername(e.target.value)}/></label>
           <select aria-label="Preposição" value={preposition} onChange={e=>setPreposition(e.target.value)}>
             <option>de</option><option>da</option><option>do</option>
@@ -140,7 +155,7 @@ export function Auth({ onAuthed }: { onAuthed: (registered: boolean) => void }) 
       </AccessButton>}
     </form>
     <div className="access-switch">
-      {screen==="login" ? <>Primeira vez aqui? <button onClick={()=>show("account")}>Criar conta</button></>
+      {screen==="login" ? <>{IS_RUR ? "Primeira vez aqui?" : "Precisa se inscrever?"} <button onClick={()=>show("account")}>Criar conta</button></>
         : screen==="planet" ? <button onClick={()=>show("account")}>← Voltar aos dados da conta</button>
         : <>{registering && "Já tem conta? "}<button onClick={()=>show("login")}>{registering?"Entrar":"Voltar ao login"}</button></>}
     </div>

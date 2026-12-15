@@ -1,0 +1,151 @@
+// node --import tsx scripts/test-registration.mjs
+// Exercita a API HTTP de ponta a ponta, com SQLite descartável e dados fictícios.
+import assert from "node:assert/strict";
+import {execFileSync} from "node:child_process";
+import {copyFileSync, mkdtempSync, writeFileSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {fileURLToPath} from "node:url";
+import {once} from "node:events";
+import express from "express";
+import bcrypt from "bcryptjs";
+
+const root = path=>fileURLToPath(new URL("../"+path,import.meta.url));
+const dir=mkdtempSync(join(tmpdir(),"gw-registration-"));
+const schema=join(dir,"schema.prisma");
+const database=join(dir,"test.db");
+Object.assign(process.env,{
+  DATABASE_URL:"file:"+database.replaceAll("\\","/"), DOTENV_CONFIG_PATH:join(dir,"unused.env"),
+  NODE_ENV:"test", JWT_SECRET:"isolated-fixture-only", ADMIN_USERS:"Diretoria", DAILY_SCHEDULE:"false",
+  TICK_INTERVAL_SECONDS:"3600", ROUND_TICKS:"2400", RUR_BOTS_PER_GALAXY:"0", RUR_PREFILL:"false",
+});
+copyFileSync(root("server/prisma/schema.prisma"),schema);
+writeFileSync(database,"");
+execFileSync(process.execPath,[root("node_modules/prisma/build/index.js"),"db","push","--schema",schema,"--skip-generate"],{cwd:dir});
+const {prisma:db}=await import("../server/src/db.ts");
+const {authRouter}=await import("../server/src/routes/auth.ts");
+const {gameRouter}=await import("../server/src/routes/game.ts");
+const {adsRouter}=await import("../server/src/routes/ads.ts");
+const {campaignRouter}=await import("../server/src/routes/campaign.ts");
+const {backupBeforeEnrollment}=await import("../server/src/game/enrollmentBackup.ts");
+const {registrationError,BETA2_START,BETA2_OPEN,BETA2_CLOSE}=await import("../server/src/game/beta2.ts");
+const {changeName}=await import("../server/src/game/associados.ts");
+const {signToken}=await import("../server/src/auth.ts");
+const {clearForRegistration}=await import("../server/src/game/round.ts");
+const {startTickEngine,stopTickEngine}=await import("../server/src/game/tick.ts");
+const app=express().use(express.json()).use("/auth",authRouter).use("/game",gameRouter).use("/ads",adsRouter).use("/campaign",campaignRouter);
+const server=app.listen(0,"127.0.0.1");
+await once(server,"listening");
+async function call(path,expected,body,token){
+  const res=await fetch("http://127.0.0.1:"+server.address().port+path,{
+    method:body?"POST":"GET",body:body?JSON.stringify(body):undefined,
+    headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},
+    signal:AbortSignal.timeout(8000),
+  });
+  const data=await res.json();
+  assert.equal(res.status,expected,path+" "+(data.error??""));
+  return data;
+}
+const input={username:"Luar",planetName:"Vega",race:"humanos",email:" LUAR@Example.invalid ",
+  fullName:" Ana   D’Ávila-Souza ",whatsapp:"(11) 91234-5678",password:"teste-local"};
+try {
+  const actualStart=new Date(BETA2_START);
+  assert(registrationError(actualStart,BETA2_OPEN-1));
+  assert.equal(registrationError(actualStart,BETA2_OPEN),null);
+  assert.equal(registrationError(actualStart,BETA2_CLOSE-1),null);
+  assert(registrationError(actualStart,BETA2_CLOSE));
+  assert.equal(registrationError(new Date(BETA2_START+86400000),BETA2_CLOSE),null);
+  await db.gameState.create({data:{id:1,tickNumber:0}});
+  for(const fields of [{email:undefined},{email:"email"},{fullName:undefined},{fullName:"A"},
+    {fullName:"SóNome"},{fullName:"1 2"},{whatsapp:undefined},{whatsapp:"12345678"},{whatsapp:"11 3456-7890"},
+    {whatsapp:"ABC11912345678"},{whatsapp:"99999999999"},{race:undefined,fullName:""}]){
+    await call("/auth/register",400,{...input,...fields});
+  }
+  await call("/auth/register",409,{...input,username:" dIREtoria "});
+  assert.equal(await db.user.count(),0);
+  const {token}=await call("/auth/register",200,input);
+  const u=await db.user.findUniqueOrThrow({where:{username:"Luar"},include:{planet:true}});
+  assert.equal(u.email,"luar@example.invalid");
+  assert.equal(u.fullName,"Ana D’Ávila-Souza");
+  assert.equal(u.whatsapp,"+5511912345678");
+  assert(u.planet);
+  await call("/auth/register",409,{...input,username:"Outro",email:"luar@example.invalid"});
+  await call("/auth/login",200,{login:"luar@example.invalid",password:input.password});
+  await call("/game/account/profile",400,{whatsapp:""},token);
+  await call("/game/account/profile",400,{whatsapp:"(11) 1234 1234"},token);
+  await call("/game/account/profile",200,{whatsapp:"+55 55 91234-5678"},token);
+  assert.equal((await call("/game/account",200,null,token)).whatsapp,"+5555912345678");
+  await call("/game/account/email",400,{email:"",password:input.password},token);
+  await db.user.update({where:{id:u.id},data:{associado:true}});
+  await assert.rejects(changeName(u.id,"DIRETORIA"),/reservado/);
+  await call("/ads/admin/contacts",403,null,token);
+  const hash=await bcrypt.hash("senha-antiga",4);
+  const admin=await db.user.create({data:{email:"diretoria@example.invalid",username:"Diretoria",password:hash}});
+  const list=await call("/ads/admin/contacts",200,null,signToken(admin.id));
+  const contact=list.contacts.find(c=>c.username==="Luar");
+  assert.deepEqual([contact.fullName,contact.email,contact.whatsapp],[u.fullName,u.email,"+5555912345678"]);
+  const saved=await db.user.create({data:{email:"save@example.invalid",username:"Campanha",password:hash,
+    campaignSave:{create:{data:'{"nivel":8}'}}}});
+  const thread=await db.forumTopic.create({data:{authorId:saved.id,authorName:saved.username,forum:"geral",title:"Tópico mantido"}});
+  await db.forumPost.create({data:{topicId:thread.id,authorId:u.id,authorName:u.username,body:"Post mantido"}});
+  await db.gameState.update({where:{id:1},data:{tickNumber:2400}});
+  const backup=await backupBeforeEnrollment(db,dir);
+  assert(backup.startsWith(dir));
+  await call("/auth/register",403,{...input,username:"Late",email:"late@example.invalid"});
+  const start=new Date(Math.ceil(Date.now()/3600000)*3600000+7*86400000);
+  const reset=()=>db.$transaction(tx=>clearForRegistration(tx,2400,start));
+  await db.$executeRawUnsafe("CREATE TRIGGER fail_user_reset BEFORE DELETE ON User BEGIN SELECT RAISE(ABORT, 'test rollback'); END");
+  await assert.rejects(reset(),/test rollback|Foreign key|constraint/i);
+  assert.equal(await db.planet.count(),1);
+  assert.equal(await db.user.count(),3);
+  assert.equal(await db.hallOfFame.count(),0);
+  await db.$executeRawUnsafe("DROP TRIGGER fail_user_reset");
+  const report=await reset();
+  assert.equal(report.removed,1);
+  assert.equal(report.retained,2);
+  assert.equal(report.saves,1);
+  assert.equal(await db.campaignSave.count(),1);
+  assert.equal(await db.planet.count(),0);
+  assert.equal(await db.hallOfFame.count(),1);
+  assert.equal(await db.hallPodium.count(),1);
+  assert.equal((await db.gameState.findUniqueOrThrow({where:{id:1}})).tickNumber,0);
+  await assert.rejects(reset(),/round mudou/);
+  assert.equal(await db.forumPost.count(),1);
+  assert.equal(await db.forumTopic.count(),1);
+  await call("/ads/admin/contacts",401,null,signToken(admin.id));
+  await call("/campaign/load",401,null,signToken(saved.id));
+  for(const account of [admin,saved]){
+    const form={...input,username:account.username,email:account.email};
+    await call("/auth/register",409,form);
+    await call("/auth/register",409,{...form,email:"outro@example.invalid",password:"senha-antiga"});
+    const verified=await call("/auth/login",200,{login:account.email,password:"senha-antiga"});
+    assert.equal(verified.enrollmentEmail,account.email);
+    const join=await call("/auth/register",200,{...form,password:"senha-antiga"});
+    await call("/auth/register",409,{...form,password:"senha-antiga"});
+    const me=await call("/auth/me",200,null,join.token);
+    assert.notEqual(me.id,account.id);
+    assert.equal(me.fullName,"Ana D’Ávila-Souza");
+    assert.equal(me.whatsapp,"+5511912345678");
+    if(account===admin) await call("/ads/admin/contacts",200,null,join.token);
+    else {
+      assert.equal((await call("/campaign/load",200,null,join.token)).data,'{"nivel":8}');
+      assert.equal((await db.forumTopic.findUniqueOrThrow({where:{id:thread.id}})).authorId,me.id);
+    }
+  }
+  await call("/game/round-results",401,null,token);
+  await call("/auth/login",401,{login:"luar@example.invalid",password:input.password});
+  const enrolled=await call("/auth/register",200,input);
+  await startTickEngine();
+  stopTickEngine();
+  const view=await call("/game/me",200,null,enrolled.token);
+  assert.equal(view.game.tickNumber,0);
+  assert.equal(view.game.roundStartAt,start.toISOString());
+  await call("/game/fleets/create",403,{name:"Teste"},enrolled.token);
+  await call("/auth/me",401,null,token);
+  assert.notEqual((await db.user.findUniqueOrThrow({where:{email:u.email}})).id,u.id);
+  console.log("OK · cadastro, contato no banco, perfil, privacidade, reserva administrativa, recadastro e sessão antiga.");
+} finally {
+  stopTickEngine();
+  server.close();
+  await db.$disconnect();
+}

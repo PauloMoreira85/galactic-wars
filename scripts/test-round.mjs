@@ -95,7 +95,7 @@ try {
   await setTick(80);
   assert.equal((await choose('A')).code,400);
   const signup=await request(authRouter,'/register',null,{email:'nova@example.invalid',username:'nova',password:'fixture-only',
-    race:'humanos',fullName:'Teste Local',whatsapp:'00000000'});
+    race:'humanos',fullName:'Teste Local',whatsapp:'11912345678'});
   assert.equal(signup.code,200);
   const newcomer=await db.planet.findFirstOrThrow({where:{user:{username:'nova'}}});
   checkStock(newcomer);
