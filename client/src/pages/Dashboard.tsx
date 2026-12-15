@@ -836,7 +836,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                     {IS_RUR?"Universo principal":"Partida rápida (RUR)"} ↗
                   </a>
                   <a className="menu-link" href={CAMPANHA_URL} target="_blank" rel="noopener noreferrer">Campanha solo ↗</a>
-                  {view.admin && <a className="menu-link" href="/admin" target="_blank" rel="noopener noreferrer">Admin (anúncios) ↗</a>}
+                  {view.admin && <a className="menu-link" href="/admin" target="_blank" rel="noopener noreferrer">Administração ↗</a>}
                 </>}
               </div>
             </div>;

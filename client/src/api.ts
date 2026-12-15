@@ -257,6 +257,19 @@ export const ROLE_LABEL: Record<string, string> = {
 };
 export const ALLIANCE_ROLES = ["lider", "alto_comando", "dc", "ac", "scanner", "porta_voz", "recruta"];
 
+export type AdminContact = {
+  username:string; fullName:string|null; email:string; whatsapp:string|null; createdAt:string; lastSeen:string;
+  race:string; raceName:string|null; planet:string|null; coords:string|null; registered:boolean;
+  registeredAt:string|null; activity:"online"|"today"|"away";
+};
+export type AdminRoundData = {
+  title:string; now:number; startsAt:number|null; tick:number; ended:boolean;
+  beta:{phase:"scheduled"|"preparing"|"open"|"closed"|"live"; opensAt:number; closesAt:number; startsAt:number; title:string; detail:string}|null;
+  enrolled:number; online:number; active:number; slots:number; available:number|null;
+  races:{key:string;name:string;players:number}[];
+  systems:{coord:string;private:boolean;players:number;occupied:number}[];
+};
+
 export const api = {
   meta: () => request<{ tickIntervalSeconds: number; roundTicks: number; roundDurationMinutes: number; startTimes: string[]; dailySchedule?: boolean }>("/meta"),
 
@@ -710,7 +723,8 @@ export const api = {
   adClick: (id: string) => request<{ ok: boolean }>(`/ads/${id}/click`, { method: "POST" }).catch(() => {}),
   // Admin
   adminAds: () => request<{ ads: AdminAd[] }>("/ads/admin/all"),
-  adminContacts: () => request<{ contacts: { username: string; fullName: string | null; email: string; whatsapp: string | null; lastSeen: string; createdAt: string; race: string }[] }>("/ads/admin/contacts"),
+  adminRound: () => request<AdminRoundData>("/ads/admin/round",{cache:"no-store"}),
+  adminContacts: () => request<AdminRoundData & {contacts:AdminContact[]}>("/ads/admin/contacts",{cache:"no-store"}),
   // Enquetes
   polls: () => request<{ polls: { id: string; question: string; options: string[]; counts: number[]; total: number; myVote: number | null }[] }>("/game/polls"),
   votePoll: (id: string, option: number) => request<{ ok: boolean }>(`/game/polls/${id}/vote`, { method: "POST", body: JSON.stringify({ option }) }),

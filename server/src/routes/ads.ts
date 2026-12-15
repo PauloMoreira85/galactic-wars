@@ -1,7 +1,8 @@
-import { Router } from "express";
+import { Router, type RequestHandler } from "express";
 import { z } from "zod";
 import { prisma } from "../db.js";
 import { requireAuth, requireAdmin } from "../auth.js";
+import { adminRound } from "../game/adminRound.js";
 
 export const adsRouter = Router();
 
@@ -29,15 +30,16 @@ adsRouter.get("/admin/all", requireAuth, requireAdmin, async (_req, res) => {
   res.json({ ads });
 });
 
-// Lista de CONTATOS dos jogadores (só admin): pra chamar o pessoal de volta pro jogo.
-// Nome, e-mail, telefone, último acesso, raça — ordenado por quem sumiu há mais tempo.
-adsRouter.get("/admin/contacts", requireAuth, requireAdmin, async (_req, res) => {
-  const users = await prisma.user.findMany({
-    select: { username: true, fullName: true, email: true, whatsapp: true, lastSeen: true, createdAt: true, race: true },
-    orderBy: { lastSeen: "asc" }, // quem sumiu há mais tempo primeiro
-  });
-  res.json({ contacts: users });
-});
+const roundView = (includeContacts: boolean): RequestHandler => async (_req, res) => {
+  res.set("Cache-Control","private, no-store");
+  try {
+    res.json(await adminRound(includeContacts));
+  } catch {
+    res.status(503).json({error:"Não foi possível consultar o painel do round."});
+  }
+};
+adsRouter.get("/admin/round", requireAuth, requireAdmin, roundView(false));
+adsRouter.get("/admin/contacts", requireAuth, requireAdmin, roundView(true));
 
 adsRouter.post("/admin", requireAuth, requireAdmin, async (req, res) => {
   const p = adSchema.safeParse(req.body);
