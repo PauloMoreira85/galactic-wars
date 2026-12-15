@@ -6,6 +6,11 @@ export const BETA2_OPEN = Date.parse("2026-12-15T14:00:00-03:00");
 export const BETA2_CLOSE = Date.parse("2026-12-22T14:00:00-03:00");
 export const BETA2_START = Date.parse("2026-12-22T22:00:00-03:00");
 
+// O cadastro já grava lastTickAt igual à abertura, mas o tick 1 ainda não foi processado.
+export function pendingBeta2Start(state:{roundStartAt:Date|null; tickNumber:number}) {
+  return state.tickNumber===0 && state.roundStartAt?.getTime()===BETA2_START;
+}
+
 export function registrationError(start: Date | null, now = Date.now()) {
   if (start?.getTime() !== BETA2_START) return null;
   if (now < BETA2_OPEN) return "Inscrições a partir de 15/12 às 14h de Brasília.";

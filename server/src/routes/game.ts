@@ -43,6 +43,7 @@ import { config } from "../config.js";
 import { mobileOf, mobileHint } from "../contact.js";
 import { RUR_PREFILL, RUR_BOTS_PER_GALAXY } from "../game/constants.js";
 import { nextScheduledStart } from "../game/tick.js";
+import { pendingBeta2Start } from "../game/beta2.js";
 import { roundResults } from "../game/hall.js";
 import { allianceTotals, fleetFields, onMap, scoreFields, scorePlanets, systemTotals, teamFields } from "../game/standings.js";
 import { clientIp, trackIp, isLinked, linkedUserIds, MULTI_BLOCK_MSG } from "../game/ipguard.js";
@@ -50,6 +51,12 @@ import bcrypt from "bcryptjs";
 
 export const gameRouter = Router();
 gameRouter.use(requireAuth);
+
+// Também cobre os segundos entre a hora de abertura e o fim do primeiro tick.
+function awaitingStart(state:{roundStartAt:Date|null; tickNumber:number}) {
+  return !config.dailySchedule && !!state.roundStartAt &&
+    (state.roundStartAt.getTime() > Date.now() || pendingBeta2Start(state));
+}
 
 // Round encerrado: congela AÇÕES (mutações). Leituras (GET) seguem liberadas.
 // A janela de entrada do próximo round abre no soft-reset (roundResetLeadMinutes
@@ -63,7 +70,7 @@ gameRouter.use(async (req: AuthedRequest, res, next) => {
     if (st && st.tickNumber >= config.roundTicks) {
       return res.status(403).json({ error: "Round encerrado — aguarde o próximo round." });
     }
-    if (!config.dailySchedule && st?.roundStartAt && st.roundStartAt.getTime() > Date.now() &&
+    if (st && awaitingStart(st) &&
         !req.path.startsWith("/account/") && !req.path.startsWith("/admin/")) {
       return res.status(403).json({ error: "Inscrição confirmada. As ações serão liberadas no início do round." });
     }
@@ -348,7 +355,7 @@ gameRouter.get("/me", async (req: AuthedRequest, res) => {
     if (!myP || myP.galaxy > NUM_SETORES) return;
     const state = await prisma.gameState.findUnique({ where: { id: 1 } });
     if (state?.roundStartAt && myP.user.raceRound?.getTime() !== state.roundStartAt.getTime()) return;
-    if (state && (state.tickNumber >= config.roundTicks || (!config.dailySchedule && state.roundStartAt && state.roundStartAt.getTime() > Date.now()))) return;
+    if (state && (state.tickNumber >= config.roundTicks || awaitingStart(state))) return;
     await checkMissions(myP.id);
   }).catch(() => {});
   const view = await planetView(req.userId!);
@@ -1515,7 +1522,7 @@ gameRouter.get("/ranking", async (req: AuthedRequest, res) => {
   const state = await prisma.gameState.findUnique({ where: { id: 1 }, select: { tickNumber: true, roundStartAt: true } });
   const nowTick = state?.tickNumber ?? 0;
   const roundBlock = nowTick >= config.roundTicks ? "Round encerrado" :
-    !config.dailySchedule && state?.roundStartAt && state.roundStartAt.getTime() > Date.now() ? "Aguardando início do round" : null;
+    state && awaitingStart(state) ? "Aguardando início do round" : null;
   const scored = scorePlanets(planets, await prisma.fleet.findMany({ select: fleetFields }));
   const mine = scored.find(r => r.planet.userId === req.userId);
   const myP = mine?.planet;

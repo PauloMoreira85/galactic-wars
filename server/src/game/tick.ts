@@ -1,5 +1,6 @@
 import { prisma, withWrite } from "../db.js";
 import { config } from "../config.js";
+import { BETA2_START, pendingBeta2Start } from "./beta2.js";
 import { processBuildOrders } from "./fleet.js";
 import { processFleets, launchScheduledFleets } from "./galaxy.js";
 import { processProduction } from "./economy.js";
@@ -173,7 +174,12 @@ async function advanceFree() {
   const intervalMs = config.tickIntervalSeconds * 1000;
   const now = Date.now();
   const nowBoundary = Math.floor(now / intervalMs) * intervalMs;
-  const lastBoundary = Math.floor(new Date(state.lastTickAt).getTime() / intervalMs) * intervalMs;
+  // No Beta 2 o tick 1 vence às 22h, no instante da abertura. Depois dele,
+  // lastTickAt já é a última virada paga, inclusive após um reinício.
+  const opening = pendingBeta2Start(state);
+  if (opening && now < BETA2_START) return;
+  const lastBoundary = opening ? BETA2_START - intervalMs
+    : Math.floor(state.lastTickAt.getTime() / intervalMs) * intervalMs;
   let due = Math.floor((nowBoundary - lastBoundary) / intervalMs);
   if (due <= 0) {
     if (new Date(state.lastTickAt).getTime() !== lastBoundary) {
@@ -187,13 +193,17 @@ async function advanceFree() {
     return;
   }
   if (due > remaining) due = remaining;
-  const newTickNumber = state.tickNumber + due;
-  await applyTicks(state.tickNumber, newTickNumber);
-  await prisma.gameState.update({
-    where: { id: 1 },
-    data: { tickNumber: newTickNumber, lastTickAt: new Date(lastBoundary + due * intervalMs) },
-  });
-  console.log(`[tick] +${due} tick(s) -> tick #${newTickNumber}`);
+  // No universo principal, cada hora usa a produção, a moral e as tecnologias
+  // deixadas pela anterior. Guarde o avanço de cada tick concluído na retomada.
+  for (let step = 1; step <= due; step++) {
+    const tickNumber = state.tickNumber + step;
+    await applyTicks(tickNumber - 1, tickNumber);
+    await prisma.gameState.update({
+      where: { id: 1 },
+      data: { tickNumber, lastTickAt: new Date(lastBoundary + step * intervalMs) },
+    });
+  }
+  console.log(`[tick] +${due} tick(s) -> tick #${state.tickNumber + due}`);
 }
 
 // Avanca o relogio conforme o modo configurado.

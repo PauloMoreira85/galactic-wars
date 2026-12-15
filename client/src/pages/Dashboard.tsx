@@ -147,8 +147,12 @@ function useRoundStatus(view: PlanetView | null) {
   }
   if (!view.game.roundStartAt) return null;
   const start = new Date(view.game.roundStartAt).getTime();
-  const end = start + view.game.roundTicks * view.game.tickIntervalSeconds * 1000;
   if (now < start) return { label: "Começa em", time: fmtDur(Math.ceil((start - now) / 1000)) };
+  // O primeiro tick do Beta 2 já é pago na abertura. Conte as viradas restantes.
+  const last = Date.parse(view.game.lastTickAt ?? "");
+  const end = Number.isFinite(last) && view.game.tickNumber > 0
+    ? last + (view.game.roundTicks - view.game.tickNumber) * view.game.tickIntervalSeconds * 1000
+    : start + view.game.roundTicks * view.game.tickIntervalSeconds * 1000;
   if (now < end) return { label: "Termina em", time: fmtDur(Math.floor((end - now) / 1000)) };
   return null;
 }
