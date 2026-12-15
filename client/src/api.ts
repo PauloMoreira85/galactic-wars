@@ -264,7 +264,7 @@ export type AdminContact = {
 };
 export type AdminRoundData = {
   title:string; now:number; startsAt:number|null; tick:number; ended:boolean;
-  beta:{phase:"scheduled"|"preparing"|"open"|"closed"|"live"; opensAt:number; closesAt:number; startsAt:number; title:string; detail:string}|null;
+  beta:{phase:"scheduled"|"preparing"|"open"|"full"|"closed"|"live"; opensAt:number; closesAt:number; startsAt:number; title:string; detail:string}|null;
   enrolled:number; online:number; active:number; slots:number; available:number|null;
   races:{key:string;name:string;players:number}[];
   systems:{coord:string;private:boolean;players:number;occupied:number}[];

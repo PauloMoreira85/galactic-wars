@@ -2,7 +2,7 @@
 // Exercita a API HTTP de ponta a ponta, com SQLite descartável e dados fictícios.
 import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
-import {copyFileSync, mkdtempSync, writeFileSync} from "node:fs";
+import {copyFileSync, mkdtempSync, rmSync, writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {fileURLToPath} from "node:url";
@@ -18,11 +18,11 @@ Object.assign(process.env,{
   DATABASE_URL:"file:"+database.replaceAll("\\","/"), DOTENV_CONFIG_PATH:join(dir,"unused.env"),
   NODE_ENV:"test", JWT_SECRET:"isolated-fixture-only", ADMIN_USERS:"Diretoria", DAILY_SCHEDULE:"false",
   TICK_INTERVAL_SECONDS:"3600", ROUND_TICKS:"2400", RUR_BOTS_PER_GALAXY:"0", RUR_PREFILL:"false",
-  UNIT_TABLE:"2010", SHIP_COST_REBALANCE_F:"0.5",
+  UNIT_TABLE:"2010", SHIP_COST_REBALANCE_F:"0.5", SLOTS_PER_SYSTEM:"7",
 });
 copyFileSync(root("server/prisma/schema.prisma"),schema);
 writeFileSync(database,"");
-execFileSync(process.execPath,[root("node_modules/prisma/build/index.js"),"db","push","--schema",schema,"--skip-generate"],{cwd:dir});
+execFileSync(process.execPath,[fileURLToPath(import.meta.resolve("prisma/build/index.js")),"db","push","--schema",schema,"--skip-generate"],{cwd:dir});
 const {prisma:db}=await import("../server/src/db.ts");
 const {authRouter}=await import("../server/src/routes/auth.ts");
 const {gameRouter}=await import("../server/src/routes/game.ts");
@@ -30,6 +30,7 @@ const {adsRouter}=await import("../server/src/routes/ads.ts");
 const {campaignRouter}=await import("../server/src/routes/campaign.ts");
 const {backupBeforeEnrollment}=await import("../server/src/game/enrollmentBackup.ts");
 const {registrationError,beta2Registration,BETA1_FINAL_TICK,BETA2_START,BETA2_OPEN,BETA2_CLOSE}=await import("../server/src/game/beta2.ts");
+const {adminRound}=await import("../server/src/game/adminRound.ts");
 const {changeName}=await import("../server/src/game/associados.ts");
 const {signToken}=await import("../server/src/auth.ts");
 const {clearForRegistration}=await import("../server/src/game/round.ts");
@@ -37,18 +38,74 @@ const {startTickEngine,stopTickEngine}=await import("../server/src/game/tick.ts"
 const app=express().use(express.json()).use("/auth",authRouter).use("/game",gameRouter).use("/ads",adsRouter).use("/campaign",campaignRouter);
 const server=app.listen(0,"127.0.0.1");
 await once(server,"listening");
-async function call(path,expected,body,token){
+async function request(path,body,token){
   const res=await fetch("http://127.0.0.1:"+server.address().port+path,{
     method:body?"POST":"GET",body:body?JSON.stringify(body):undefined,
     headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},
     signal:AbortSignal.timeout(8000),
   });
-  const data=await res.json();
-  assert.equal(res.status,expected,path+" "+(data.error??""));
+  return {status:res.status,data:await res.json()};
+}
+async function call(path,expected,body,token){
+  const {status,data}=await request(path,body,token);
+  assert.equal(status,expected,path+" "+(data.error??""));
   return data;
 }
 const input={username:"Luar",planetName:"Vega",race:"humanos",email:" LUAR@Example.invalid ",
   fullName:" Ana   D’Ávila-Souza ",whatsapp:"(11) 91234-5678",password:"teste-local"};
+async function lastSlot() {
+  // Simula a semana de inscrições apenas dentro deste processo e do banco de teste.
+  const originalNow=Date.now;
+  const offset=BETA2_OPEN+3600000-originalNow();
+  Date.now=()=>originalNow()+offset;
+  try {
+    const form=i=>({...input,username:"Teste"+i,email:"teste"+i+"@example.invalid"});
+    await db.galaxyState.create({data:{galaxy:30,isPrivate:true}});
+    const ids=Array.from({length:202},(_,i)=>"fixture-"+i);
+    await db.user.createMany({data:ids.map(id=>({id,username:id,email:id+"@example.invalid",password:"unused",raceRound:new Date(BETA2_START)}))});
+    await db.planet.createMany({data:ids.map((userId,i)=>({
+      userId,name:userId,galaxy:Math.floor(i/42)+1,system:Math.floor(i/7)%6+1,slot:i%7+1,
+    }))});
+    const status=async()=>(await call("/auth/registration",200)).registration;
+    assert.equal((await status()).phase,"open");
+    assert.equal((await adminRound(false)).available,1);
+    const results=await Promise.all(Array.from({length:12},(_,i)=>request("/auth/register",form(i))));
+    const winners=results.filter(r=>r.status===200);
+    const declined=results.filter(r=>r.status!==200);
+    console.log("Disputa pela última vaga pública ·",results.map(r=>r.status).sort().join(" "));
+    assert.equal(winners.length,1);
+    assert.equal(await db.user.count(),203);
+    assert.equal(await db.planet.count(),203);
+    const last=await db.planet.findFirstOrThrow({where:{user:{username:winners[0].data.username}}});
+    assert.deepEqual([last.galaxy,last.system,last.slot],[5,5,7]);
+    for (const r of declined) {
+      assert.equal(r.status,409);
+      assert.match(r.data.error,/cheio|sem vagas/i);
+    }
+    const full=await status();
+    assert.equal(full.phase,"full");
+    assert.match(full.title,/Sem vagas/);
+    assert.deepEqual(Object.keys(full).sort(),["closesAt","detail","opensAt","phase","startsAt","title"]);
+    const admin=await adminRound(false);
+    assert.equal(admin.available,0);
+    assert.deepEqual(admin.beta,full);
+    await call("/game/me",200,null,winners[0].data.token);
+    Date.now=()=>BETA2_CLOSE;
+    assert.equal((await status()).phase,"closed");
+    await call("/auth/register",403,form(19));
+    Date.now=()=>originalNow()+offset;
+    await db.galaxyState.delete({where:{galaxy:30}});
+    assert.equal((await status()).phase,"open");
+    assert.equal((await adminRound(false)).available,7);
+    const pair=await Promise.all([request("/auth/register",form(20)),request("/auth/register",form(20))]);
+    assert.deepEqual(pair.map(r=>r.status).sort(),[200,409]);
+    assert.equal(await db.planet.count(),204);
+    await db.user.deleteMany({where:{OR:[{id:{in:ids}},{username:{in:[winners[0].data.username,form(20).username]}}]}});
+    assert.equal(await db.planet.count(),0);
+  } finally {
+    Date.now=originalNow;
+  }
+}
 try {
   const actualStart=new Date(BETA2_START);
   const frozen={tickNumber:BETA1_FINAL_TICK,roundStartAt:null};
@@ -75,6 +132,7 @@ try {
   const status=await call("/auth/registration",200);
   assert.deepEqual(Object.keys(status.registration).sort(),["closesAt","detail","opensAt","phase","startsAt","title"]);
   assert.equal(status.registration.startsAt,BETA2_START);
+  await lastSlot();
   await db.gameState.update({where:{id:1},data:{roundStartAt:null}});
   assert.deepEqual(await call("/auth/registration",200),{registration:null});
   for(const fields of [{email:undefined},{email:"email"},{fullName:undefined},{fullName:"A"},
@@ -187,4 +245,5 @@ try {
   stopTickEngine();
   server.close();
   await db.$disconnect();
+  rmSync(dir,{recursive:true,force:true,maxRetries:3});
 }

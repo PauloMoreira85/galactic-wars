@@ -8,12 +8,12 @@ import { sendMail } from "../email.js";
 import { clientIp, recordIp } from "../game/ipguard.js";
 import { RUR_BOTS_PER_GALAXY, RUR_PREFILL, SLOTS_PER_SYSTEM, GALAXIES } from "../game/constants.js";
 import { allocateRurSlot, startingPlanet } from "../game/round.js";
-import { galaxyId, galaxyDecompose, NUM_SETORES, NUM_PARALELOS } from "../game/geo.js";
+import { galaxyId, NUM_SETORES, NUM_PARALELOS } from "../game/geo.js";
 import { RACE_KEYS, publicRaces, type RaceKey } from "../game/races.js";
 import { unitsOfRace, CLASS_LABEL } from "../game/catalog.js";
 import { fullNameOf, mobileOf, mobileHint, nameHint } from "../contact.js";
 import { config } from "../config.js";
-import { beta2Registration, registrationError } from "../game/beta2.js";
+import { beta2Registration, registrationError, withPublicSlots } from "../game/beta2.js";
 
 export const authRouter = Router();
 
@@ -56,7 +56,9 @@ authRouter.get("/registration", async (_req, res) => {
     const state=await prisma.gameState.findUnique({
       where:{id:1},select:{tickNumber:true,roundStartAt:true},
     });
-    res.json({registration:beta2Registration(state,config.roundTicks)});
+    const info = beta2Registration(state,config.roundTicks);
+    const hasSlot = info?.phase === "open" && (await allocateSlot()) !== null;
+    res.json({registration:withPublicSlots(info,hasSlot)});
   } catch {
     res.status(503).json({error:"Não foi possível consultar as inscrições."});
   }
@@ -79,10 +81,7 @@ const registerSchema = z.object({
     : z.string({required_error:mobileHint}).transform(mobileOf).pipe(z.string({invalid_type_error:mobileHint})),
 });
 
-// Acha um slot livre no mapa. ESTRATÉGIA EQUILIBRADA: abre só o número de galáxias
-// necessário (~total/SLOTS, mínimo 2 pra sempre haver inimigo) e coloca o novato
-// na galáxia mais VAZIA entre as abertas. Assim as galáxias enchem juntas (evita
-// dezenas de galáxias com 1-2 planetas) sem deixar todo mundo aliado no começo.
+// Consulta sem reserva. Na inscrição, a fila de escrita repete a escolha antes de criar o planeta.
 export async function allocateSlot() {
   const planets = await prisma.planet.findMany({
     where: { galaxy: { lte: NUM_SETORES } },
@@ -120,7 +119,7 @@ export async function allocateSlot() {
   }
   const comGente = todas.filter((g) => g.count > 0);
   const comVaga = todas.filter((g) => g.count < SLOTS_PER_SYSTEM);
-  if (comVaga.length === 0) throw new Error("Universo cheio (todas as galáxias lotadas)");
+  if (comVaga.length === 0) return null;
 
   // Começadas (têm gente) que ainda têm vaga — preferir a MAIS cheia pra fechá-la.
   const comecadasComVaga = comVaga.filter((g) => g.count > 0).sort((a, b) => b.count - a.count || a.id - b.id);
@@ -137,12 +136,12 @@ export async function allocateSlot() {
     // Todas as começadas estão cheias: abre a próxima galáxia vazia.
     alvo = vazias[0];
   }
-  if (!alvo) throw new Error("Universo cheio (todas as galáxias lotadas)");
+  if (!alvo) return null;
 
   for (let slot = 1; slot <= SLOTS_PER_SYSTEM; slot++) {
     if (!taken.has(`${alvo.setor}:${alvo.paralelo}:${slot}`)) return { galaxy: alvo.setor, system: alvo.paralelo, slot };
   }
-  throw new Error("Universo cheio (todas as galáxias lotadas)");
+  return null;
 }
 
 authRouter.post("/register", async (req, res) => {

@@ -29,6 +29,11 @@ try{
  await page.getByRole('button',{name:'Entrar com minha conta'}).click();
  await page.getByLabel('E-mail ou usuário').waitFor();
  await page.getByRole('button',{name:'Ver inscrições'}).click();
+ registration={phase:'full',title:'Sem vagas no momento',detail:'Todas as vagas públicas foram preenchidas.'};
+ await page.getByRole('button',{name:'Atualizar'}).click();
+ await page.getByText('Sem vagas no momento').waitFor();
+ assert.equal(await page.getByLabel('Nome completo').count(),0);
+ assert(await page.getByRole('button',{name:'Entrar com minha conta'}).isVisible());
  registration={phase:'open',title:'Inscrições até 22/12 às 14h',detail:'O round começa em 22/12 às 22h de Brasília.'};
  await page.getByRole('button',{name:'Atualizar'}).click();
  await page.getByText(/Jogou o Beta 1/).waitFor();

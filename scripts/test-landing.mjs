@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import {fileURLToPath} from "node:url";
 import {launchFixture} from "./browser-fixture.mjs";
-import {beta2Registration,BETA2_OPEN,BETA2_START,BETA2_CLOSE,BETA1_FINAL_TICK} from "../server/src/game/beta2.ts";
+import {beta2Registration,withPublicSlots,BETA2_OPEN,BETA2_START,BETA2_CLOSE,BETA1_FINAL_TICK} from "../server/src/game/beta2.ts";
 import {CLASS_LABEL,slug,unitsOfRace} from "../server/src/game/catalog.ts";
 import {RACE_KEYS} from "../server/src/game/races.ts";
 
@@ -44,6 +44,11 @@ try {
     assert.match(await note.innerText(),/22\/12 às 14h/);
     assert.equal(await note.getAttribute("href"),"/jogar?tab=cadastro");
     assert.match(await page.locator("#classic").innerText(),/22\/12 às 22h/);
+    registration=withPublicSlots(registration,false);
+    await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+    await page.locator("#classic").getByText("Ver inscrições →").waitFor();
+    assert.match(await note.innerText(),/Sem vagas no momento/);
+    assert.equal(await page.locator("#classic").getAttribute("href"),"/jogar?tab=cadastro");
     await page.getByRole("button",{name:"Fechar",exact:true}).click();
     await page.getByRole("button",{name:"Frotas"}).click();
     const race=page.locator("#race"), item=page.locator("#item");

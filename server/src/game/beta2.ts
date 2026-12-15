@@ -41,3 +41,12 @@ export function beta2Registration(state:{tickNumber:number; roundStartAt:Date|nu
   if (ready && now>=BETA2_START) return {...dates,phase:"live",title:"Round em andamento",detail:"Inscrições encerradas. Quem se inscreveu já pode jogar."};
   return {...dates,phase:"closed",title:"Inscrições encerradas",detail:ready ? start : "Aguarde o próximo comunicado da equipe."};
 }
+
+// A lotação é temporária. Se uma vaga voltar a ficar livre, vale o calendário normal.
+export function withPublicSlots(info: ReturnType<typeof beta2Registration>, hasSlot: boolean) {
+  if (info?.phase !== "open" || hasSlot) return info;
+  return {
+    ...info, phase:"full", title:"Sem vagas no momento",
+    detail:`Todas as vagas públicas foram preenchidas. Se surgir uma vaga, você poderá se inscrever até ${when(info.closesAt)} de Brasília.`,
+  };
+}
