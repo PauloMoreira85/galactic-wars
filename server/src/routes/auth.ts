@@ -103,13 +103,8 @@ export async function allocateSlot() {
     if (id >= 1 && id <= GALAXIES) count[id]++;
   }
 
-  // JUNTAR em vez de espalhar: enche as galáxias que JÁ têm gente antes de abrir
-  // novas — evita dezenas de galáxias com 1 planeta só. O novato cai na galáxia
-  // mais CHEIA que ainda tem vaga (preenche de baixo pra cima). Só abre uma galáxia
-  // nova (vazia) quando não há nenhuma começada com vaga, e ainda assim mantém um
-  // mínimo de MIN_OPEN galáxias "abertas" pra nunca deixar todo mundo na mesma
-  // (senão no comecinho todos virariam aliados).
-  const MIN_OPEN = 2; // nº mínimo de galáxias com gente, pra sempre haver "outra" galáxia
+  // Começa com dois sistemas públicos para que os primeiros jogadores tenham adversários.
+  const MIN_OPEN = 2;
   const todas: { id: number; setor: number; paralelo: number; count: number }[] = [];
   for (let setor = 1; setor <= NUM_SETORES; setor++) {
     for (let paralelo = 1; paralelo <= NUM_PARALELOS; paralelo++) {
@@ -122,21 +117,12 @@ export async function allocateSlot() {
   const comVaga = todas.filter((g) => g.count < SLOTS_PER_SYSTEM);
   if (comVaga.length === 0) return null;
 
-  // Começadas (têm gente) que ainda têm vaga — preferir a MAIS cheia pra fechá-la.
-  const comecadasComVaga = comVaga.filter((g) => g.count > 0).sort((a, b) => b.count - a.count || a.id - b.id);
-  const vazias = comVaga.filter((g) => g.count === 0).sort((a, b) => a.id - b.id);
-
-  let alvo: { setor: number; paralelo: number } | null = null;
-  if (comGente.length < MIN_OPEN && vazias.length > 0) {
-    // Ainda não há galáxias começadas suficientes: abre uma nova pra garantir o mínimo.
-    alvo = vazias[0];
-  } else if (comecadasComVaga.length > 0) {
-    // Caso normal: enche a galáxia começada mais cheia que ainda tem espaço.
-    alvo = comecadasComVaga[0];
-  } else if (vazias.length > 0) {
-    // Todas as começadas estão cheias: abre a próxima galáxia vazia.
-    alvo = vazias[0];
-  }
+  // Equilibra as novas inscrições nos sistemas já abertos. Em empate, a menor
+  // coordenada tem prioridade. Só abre outro quando os anteriores estiverem cheios.
+  const menosOcupado = comVaga.filter(g => g.count > 0)
+    .sort((a,b) => a.count - b.count || a.id - b.id)[0];
+  const vazio = comVaga.find(g => g.count === 0);
+  const alvo = comGente.length < MIN_OPEN ? vazio ?? menosOcupado : menosOcupado ?? vazio;
   if (!alvo) return null;
 
   for (let slot = 1; slot <= SLOTS_PER_SYSTEM; slot++) {

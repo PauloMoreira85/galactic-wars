@@ -25,7 +25,7 @@ writeFileSync(database,"");
 // O deploy usa as migrações versionadas. db push mascarava tabelas ausentes.
 execFileSync(process.execPath,[fileURLToPath(import.meta.resolve("prisma/build/index.js")),"migrate","deploy","--schema",schema],{cwd:dir});
 const {prisma:db}=await import("../server/src/db.ts");
-const {authRouter}=await import("../server/src/routes/auth.ts");
+const {authRouter,allocateSlot}=await import("../server/src/routes/auth.ts");
 const {gameRouter}=await import("../server/src/routes/game.ts");
 const {adsRouter}=await import("../server/src/routes/ads.ts");
 const {campaignRouter}=await import("../server/src/routes/campaign.ts");
@@ -54,6 +54,45 @@ async function call(path,expected,body,token){
 }
 const input={username:"Luar",planetName:"Vega",race:"humanos",email:" LUAR@Example.invalid ",
   fullName:" Ana   D’Ávila-Souza ",whatsapp:"(11) 91234-5678",password:"teste-local"};
+async function balanceSystems(){
+  const originalNow=Date.now;
+  Date.now=()=>BETA2_OPEN+3600000;
+  const coords=(system,slot)=>({galaxy:1,system,slot});
+  const positions=[coords(1,1),coords(1,2),coords(1,4),coords(1,7),coords(2,1)];
+  const current=()=>db.planet.findMany({select:{galaxy:true,system:true,slot:true},orderBy:[{system:"asc"},{slot:"asc"}]});
+  const signup=i=>call("/auth/register",200,{...input,username:"Piloto"+i,email:"piloto"+i+"@example.invalid",
+    fullName:"Jogador "+String.fromCharCode(65+i),whatsapp:String(11922345600+i)});
+  try {
+    assert.deepEqual(await allocateSlot(),coords(1,1));
+    for(const [i,position] of positions.entries()){
+      await db.user.create({data:{id:"original"+i,username:"Original"+i,email:"original"+i+"@example.invalid",
+        password:"unused",planet:{create:{...position,name:"Base"+i}}}});
+      if(i===0) assert.deepEqual(await allocateSlot(),coords(2,1));
+    }
+    assert.deepEqual(await allocateSlot(),coords(2,2));
+    await Promise.all([signup(0),signup(1),signup(2)]);
+    assert.deepEqual(await current(),[...positions,coords(2,2),coords(2,3),coords(2,4)]);
+    // Os jogadores anteriores conservam exatamente os mesmos slots, inclusive os não consecutivos.
+    for(const [i,position] of positions.entries()){
+      assert.deepEqual(await db.planet.findUnique({where:{userId:"original"+i},
+        select:{galaxy:true,system:true,slot:true}}),position);
+    }
+    assert.deepEqual(await allocateSlot(),coords(1,3));
+    await signup(3);
+    assert.deepEqual(await allocateSlot(),coords(2,5));
+    await Promise.all([4,5,6,7,8].map(signup));
+    assert.deepEqual(await current(),[1,2].flatMap(system=>Array.from({length:7},(_,i)=>coords(system,i+1))));
+    assert.deepEqual(await allocateSlot(),coords(3,1));
+    await db.galaxyState.create({data:{galaxy:3,isPrivate:true}});
+    assert.deepEqual(await allocateSlot(),coords(4,1));
+    await db.galaxyState.delete({where:{galaxy:3}});
+    console.log("OK · 4×1 → 4×4 → 7×7, sem realocar jogadores ou ocupar sistemas privados.");
+  } finally {
+    Date.now=originalNow;
+    await db.accountIp.deleteMany();
+    await db.user.deleteMany();
+  }
+}
 async function lastSlot() {
   // Simula a semana de inscrições apenas dentro deste processo e do banco de teste.
   const originalNow=Date.now;
@@ -135,6 +174,7 @@ try {
   const status=await call("/auth/registration",200);
   assert.deepEqual(Object.keys(status.registration).sort(),["closesAt","detail","opensAt","phase","startsAt","title"]);
   assert.equal(status.registration.startsAt,BETA2_START);
+  await balanceSystems();
   await lastSlot();
   await db.gameState.update({where:{id:1},data:{roundStartAt:null}});
   assert.deepEqual(await call("/auth/registration",200),{registration:null});
