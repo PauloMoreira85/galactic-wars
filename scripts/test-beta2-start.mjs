@@ -47,6 +47,7 @@ async function call(path,player,body,expected=200) {
   });
   const value=await res.json();
   assert.equal(res.status,expected,path+" "+(value.error??""));
+  if(path==="/game/ranking/races") assert.match(res.headers.get("cache-control")??"",/no-store/);
   return value;
 }
 async function advance(time,tick) {
@@ -75,9 +76,13 @@ try {
       fullName:"Teste Simulado",whatsapp:"1191234567"+i,planetName:"Orbe"+i};
     const result=await call("/auth/register",null,form);
     players.push({race,token:result.token});
+    assert.deepEqual(await call("/game/ranking/races",players[0]),{total:0,dist:[]});
   }
+  assert.equal((await call("/game/ranking",players[0])).ranking.length,5);
+  assert((await adminRound(false)).races.every(r=>r.players===1));
   await advance(BETA2_CLOSE,0);
   assert.equal((await call("/auth/registration")).registration.phase,"closed");
+  assert.deepEqual(await call("/game/ranking/races",players[0]),{total:0,dist:[]});
   await advance(start-1,0);
   for(const p of players){
     for(const [path,body] of [["/upgrade",{key:techs[0]}],["/roids/build",{resource:"metalium"}],
@@ -109,8 +114,15 @@ try {
   // Entre a abertura do relógio e o primeiro processamento, não se dá uma hora
   // de vantagem a quem clicou antes da primeira produção.
   await call("/game/upgrade",players[0],{key:techs[0]},403);
+  assert.deepEqual(await call("/game/ranking/races",players[0]),{total:0,dist:[]});
   await advance(start,1);
   await advance(start,1);
+  await db.user.create({data:{username:"SemPlaneta",email:"solo@example.invalid",password:"unused"}});
+  const distribution=await call("/game/ranking/races",players[0]);
+  assert.equal(distribution.total,5);
+  assert.deepEqual(distribution.dist.map(r=>r.key).sort(),[...races].sort());
+  assert(distribution.dist.every(r=>r.count===1 && r.pct===20));
+  console.log("OK · raças ocultas até o processamento do tick 1 e disponíveis depois.");
   const panel=await adminRound(false);
   assert.equal(panel.tick,1);
   assert.equal(panel.enrolled,5);

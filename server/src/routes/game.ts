@@ -1579,13 +1579,21 @@ gameRouter.get("/ranking", async (req: AuthedRequest, res) => {
     attackLimit: range ? { minimum: range.minimum, percent: range.percent } : null });
 });
 
-// Distribuição de raças no universo (só contagem agregada — NUNCA liga raça a planeta/jogador).
+// Antes do tick 1, comparar os totais entre inscrições revelaria a raça de quem entrou.
 gameRouter.get("/ranking/races", async (_req, res) => {
-  const users = await prisma.user.findMany({ select: { race: true } });
+  res.set("Cache-Control", "private, no-store");
+  const users = await prisma.$transaction(async db => {
+    if (RUR_PREFILL || RUR_BOTS_PER_GALAXY > 0) return db.user.findMany({select:{race:true}});
+    const state = await db.gameState.findUnique({where:{id:1}, select:{tickNumber:true,roundStartAt:true}});
+    if (!state || state.tickNumber < 1 || awaitingStart(state)) return [];
+    // Mesma população do ranking, sem contas da Campanha que não têm planeta.
+    return db.user.findMany({where:{planet:{is:onMap}}, select:{race:true}});
+  });
+  if (!users.length) return res.json({total:0, dist:[]});
   const counts: Record<string, number> = {};
   for (const k of RACE_KEYS) counts[k] = 0;
   for (const u of users) { const k = isRaceKey(u.race) ? u.race : "humanos"; counts[k] = (counts[k] || 0) + 1; }
-  const total = users.length || 1;
+  const total = users.length;
   const dist = RACE_KEYS.map((k) => ({
     key: k, name: RACES[k].name, count: counts[k],
     pct: Math.round((counts[k] / total) * 1000) / 10,

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MemberCrest } from "../components/MemberCrest";
 import "./ranking.css";
-import { api } from "../api";
+import { api, IS_RUR } from "../api";
 import { CoordLink } from "../components/CoordLink";
 import { ScoreDialog } from "../components/ScoreDialog";
 import { AttackLimit, RangeLabel } from "../components/AttackRange";
@@ -79,7 +79,8 @@ export function Ranking(props:RankProps) {
       </div>
       {tab === "planetas" ? <RankPlanetas {...props}/> : tab === "setores" ?
         <RankSetores {...props}/> : <RemoteRanking key={tab} tab={tab} {...props}/>}
-      <RaceDistribution />
+      {(IS_RUR || (!props.failed && (props.data?.tick ?? 0) >= 1)) &&
+        <RaceDistribution key={props.historyKey} />}
     </div>
   );
 }

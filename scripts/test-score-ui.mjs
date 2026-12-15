@@ -20,19 +20,25 @@ import './src/light-theme.css';
 import './src/theme-tokens.css';
 import './src/theme-orbital.css';
 import './src/theme-orbital-dashboard.css';
-api.raceDistribution=async()=>({total:0});
+window.raceRequests=0;
+api.raceDistribution=async()=>{
+  window.raceRequests++;
+  return {total:1,dist:[{key:'humanos',name:'Humanos',count:1,pct:100}]};
+};
 document.body.className='gw-orbital-ui';
 const data=${JSON.stringify(score)};
 const row={planet:'Vega',username:'Luna',coords:'3:1:2',score:data.total,roids:20,you:true};
 function Test(){
   const dialogRef=React.useRef(null);
+  const [tick,setTick]=React.useState(0);
+  window.updateTick=setTick;
   return <div className="layout gw-dash-orbital command-ui planet-overview" style={{display:'block'}}>
     <ScoreDialog dialogRef={dialogRef} breakdown={data}/>
     <main className="content sec-ranking" style={{margin:0,width:'100%'}}>
       <section className="command-world"><dl><div><dt>Pontuação</dt><dd>
         <ScoreValue score={data.total} dialogRef={dialogRef}/>
       </dd></div></dl></section>
-      <Ranking historyKey="test" failed={false} data={{tick:500,ranking:[row,
+      <Ranking historyKey="test" failed={false} data={{tick,ranking:[row,
         {...row,coords:'4:2:1',planet:'Nova',you:false,inRange:false,attackBlock:'Mesma aliança'},
         {...row,coords:'4:2:2',planet:'Marte',you:false,inRange:true,attackBlock:null}],
         attackLimit:{minimum:Math.ceil(data.total/2),percent:50},myScoreBreakdown:data}}/>
@@ -51,6 +57,14 @@ try {
     },[mode,theme]);
     const dialog=page.getByRole('dialog',{name:'Cálculo dos pontos'});
     assert.match(await page.locator('.rank-board .attack-limit').innerText(),/459\.590 pts/);
+    assert.equal(await page.locator('.race-dist').count(),0);
+    assert.equal(await page.evaluate(()=>window.raceRequests),0);
+    await page.evaluate(()=>window.updateTick(1));
+    await page.locator('.race-dist').waitFor();
+    assert.match(await page.locator('.race-dist-legend').innerText(),/Humanos\s+100%/);
+    await page.evaluate(()=>window.updateTick(0));
+    await page.locator('.race-dist').waitFor({state:'detached'});
+    assert.equal(await page.evaluate(()=>window.raceRequests),1);
     assert.deepEqual(await page.locator('.rank-scroll .attack-label').allTextContents(),['Mesma aliança','No alcance']);
     for(const name of [/Ver cálculo da pontuação/,'Cálculo dos pontos']) {
       const trigger=page.getByRole('button',{name});
