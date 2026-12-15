@@ -5,7 +5,7 @@ import { config } from "./config.js";
 import { RUR_BOTS_PER_GALAXY, RUR_PREFILL } from "./game/constants.js";
 import { BETA1_FINAL_TICK, BETA2_START, registrationError } from "./game/beta2.js";
 import { clearForRegistration } from "./game/round.js";
-import { backupBeforeEnrollment } from "./game/enrollmentBackup.js";
+import { backupBeforeEnrollment, checkEnrollmentSchema } from "./game/enrollmentBackup.js";
 
 async function main() {
   const args = process.argv.slice(2);
@@ -14,6 +14,7 @@ async function main() {
       RUR_BOTS_PER_GALAXY || config.tickIntervalSeconds!==3600 || config.roundTicks!==BETA1_FINAL_TICK) {
     throw new Error("Esperado o universo principal encerrado no tick 1525.");
   }
+  await checkEnrollmentSchema(prisma);
   const state = await prisma.gameState.findUniqueOrThrow({where:{id:1}});
   if (state.tickNumber!==BETA1_FINAL_TICK || state.roundStartAt?.getTime()===BETA2_START) {
     throw new Error("O Beta 1 não está no estado esperado.");

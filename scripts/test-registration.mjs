@@ -2,8 +2,7 @@
 // Exercita a API HTTP de ponta a ponta, com SQLite descartável e dados fictícios.
 import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
-import {copyFileSync, mkdtempSync, rmSync, writeFileSync} from "node:fs";
-import {tmpdir} from "node:os";
+import {copyFileSync, cpSync, mkdtempSync, rmSync, writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {fileURLToPath} from "node:url";
 import {once} from "node:events";
@@ -11,7 +10,7 @@ import express from "express";
 import bcrypt from "bcryptjs";
 
 const root = path=>fileURLToPath(new URL("../"+path,import.meta.url));
-const dir=mkdtempSync(join(tmpdir(),"gw-registration-"));
+const dir=mkdtempSync(root(".gw-registration-"));
 const schema=join(dir,"schema.prisma");
 const database=join(dir,"test.db");
 Object.assign(process.env,{
@@ -21,14 +20,16 @@ Object.assign(process.env,{
   UNIT_TABLE:"2010", SHIP_COST_REBALANCE_F:"0.5", SLOTS_PER_SYSTEM:"7",
 });
 copyFileSync(root("server/prisma/schema.prisma"),schema);
+cpSync(root("server/prisma/migrations"),join(dir,"migrations"),{recursive:true});
 writeFileSync(database,"");
-execFileSync(process.execPath,[fileURLToPath(import.meta.resolve("prisma/build/index.js")),"db","push","--schema",schema,"--skip-generate"],{cwd:dir});
+// O deploy usa as migrações versionadas. db push mascarava tabelas ausentes.
+execFileSync(process.execPath,[fileURLToPath(import.meta.resolve("prisma/build/index.js")),"migrate","deploy","--schema",schema],{cwd:dir});
 const {prisma:db}=await import("../server/src/db.ts");
 const {authRouter}=await import("../server/src/routes/auth.ts");
 const {gameRouter}=await import("../server/src/routes/game.ts");
 const {adsRouter}=await import("../server/src/routes/ads.ts");
 const {campaignRouter}=await import("../server/src/routes/campaign.ts");
-const {backupBeforeEnrollment}=await import("../server/src/game/enrollmentBackup.ts");
+const {backupBeforeEnrollment,checkEnrollmentSchema}=await import("../server/src/game/enrollmentBackup.ts");
 const {registrationError,beta2Registration,BETA1_FINAL_TICK,BETA2_START,BETA2_OPEN,BETA2_CLOSE}=await import("../server/src/game/beta2.ts");
 const {adminRound}=await import("../server/src/game/adminRound.ts");
 const {changeName}=await import("../server/src/game/associados.ts");
@@ -107,6 +108,7 @@ async function lastSlot() {
   }
 }
 try {
+  await checkEnrollmentSchema(db);
   const actualStart=new Date(BETA2_START);
   const frozen={tickNumber:BETA1_FINAL_TICK,roundStartAt:null};
   const ready={tickNumber:0,roundStartAt:actualStart};

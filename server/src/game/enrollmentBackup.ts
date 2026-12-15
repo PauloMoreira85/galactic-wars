@@ -1,6 +1,34 @@
-import { PrismaClient } from "@prisma/client";
+import { Prisma, PrismaClient } from "@prisma/client";
 import { chmodSync, mkdtempSync } from "node:fs";
 import { join } from "node:path";
+
+// A prévia roda com o app ainda no ar. Confira a estrutura do SQLite usado pelo
+// processo, inclusive se o histórico de migrações não refletir o banco real.
+export async function checkEnrollmentSchema(db: PrismaClient) {
+  const columns = await db.$queryRaw<{tableName:string; columnName:string}[]>`
+    SELECT m.name AS tableName, c.name AS columnName
+    FROM sqlite_master AS m JOIN pragma_table_info(m.name) AS c
+    WHERE m.type = 'table'`;
+  const tables = new Set(columns.map(c => c.tableName));
+  const fields = new Set(columns.map(c => c.tableName + "." + c.columnName));
+  const missing: string[] = [];
+  for (const model of Prisma.dmmf.datamodel.models) {
+    const name = model.dbName ?? model.name;
+    if (!tables.has(name)) {
+      missing.push(name);
+      continue;
+    }
+    for (const field of model.fields) {
+      if (field.kind === "object") continue;
+      const column = name + "." + (field.dbName ?? field.name);
+      if (!fields.has(column)) missing.push(column);
+    }
+  }
+  if (missing.length) {
+    throw new Error("Faltam tabelas ou colunas no banco (" + missing.join(", ") +
+      "). Confira as migrações do app antes de abrir o Beta 2.");
+  }
+}
 
 // Uma cópia SQLite consistente inclui as escritas que ainda estão no WAL.
 // Cada tentativa usa uma pasta privada e inédita no mesmo volume do banco.
