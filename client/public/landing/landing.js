@@ -8,6 +8,45 @@ const race = byId("race");
 const item = byId("item");
 let category, position, timer;
 
+const classic = byId("classic");
+const note = byId("round-note");
+const quick = location.hostname.startsWith("rur.");
+const defaultDescription = classic.querySelector("span").textContent;
+let refreshing = false;
+async function refreshRegistration() {
+  if (quick || refreshing || document.hidden) return;
+  refreshing = true;
+  let info;
+  try {
+    const response = await fetch("/api/auth/registration", {cache:"no-store"});
+    if (response.ok) info = (await response.json()).registration;
+  } catch { /* Se o servidor estiver reiniciando, manter o acesso normal aos modos. */ }
+  finally { refreshing = false; }
+  note.hidden = !info;
+  byId("browser-note").hidden = !!info;
+  if (!info) {
+    classic.querySelector("b").textContent = "Clássico";
+    classic.querySelector("span").textContent = defaultDescription;
+    classic.querySelector("small").hidden = true;
+    classic.href = "/jogar?tab=cadastro";
+    return;
+  }
+  const login = info.phase==="live" || info.phase==="closed";
+  classic.href = note.href = login ? "/jogar?tab=entrar" : "/jogar?tab=cadastro";
+  note.querySelector("span").textContent = info.title;
+  classic.querySelector("b").textContent = "Clássico · Round Beta 2";
+  classic.querySelector("span").textContent = info.title + ". " + info.detail;
+  const action = classic.querySelector("small");
+  action.hidden = false;
+  action.textContent = login ? "Entrar no jogo →" : info.phase==="open" ? "Inscrever-se →" : "Ver inscrições →";
+}
+if (quick) classic.href = "https://galacticwar.com.br/jogar?tab=cadastro";
+else {
+  refreshRegistration();
+  document.addEventListener("visibilitychange",refreshRegistration);
+  setInterval(refreshRegistration,60000);
+}
+
 function toggleMenu(open) {
   menu.setAttribute("aria-expanded", String(open));
   byId("links").classList.toggle("open", open);
@@ -57,6 +96,7 @@ function show(key) {
   }
   if (key==="comecar") {
     updateTime();
+    refreshRegistration();
     timer = setInterval(updateTime,15000);
   }
   if (!dialog.open) dialog.showModal();
@@ -94,7 +134,7 @@ function display(index) {
     world ? "planet-"+planet[0]+".webp" : "ship-"+ship.id+".webp");
   byId("name").textContent = isRace ? group.name : world ? planet[1] : ship.name;
   byId("description").textContent = isRace ? group.description :
-    (world ? "Aparência do planeta" : ship.type) + " · " + (position+1) + " de " + select.length;
+    (world ? "Aparência do planeta" : ship.type + (ship.roider ? " · Roider" : "")) + " · " + (position+1) + " de " + select.length;
   byId("story").hidden = !isRace;
 }
 race.onchange = loadGroup;

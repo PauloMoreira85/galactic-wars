@@ -252,6 +252,9 @@ export const api = {
   meta: () => request<{ tickIntervalSeconds: number; roundTicks: number; roundDurationMinutes: number; startTimes: string[]; dailySchedule?: boolean }>("/meta"),
 
   races: () => request<{ races: RaceInfo[] }>("/auth/races"),
+  registration: () => request<{
+    registration: ReturnType<typeof import("../../server/src/game/beta2").beta2Registration>;
+  }>("/auth/registration", {cache:"no-store"}),
 
   hall: () => request<{ rounds: HallRound[] }>("/auth/hall"),
   roundResults: () => request<{

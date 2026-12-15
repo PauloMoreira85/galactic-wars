@@ -29,7 +29,7 @@ const {gameRouter}=await import("../server/src/routes/game.ts");
 const {adsRouter}=await import("../server/src/routes/ads.ts");
 const {campaignRouter}=await import("../server/src/routes/campaign.ts");
 const {backupBeforeEnrollment}=await import("../server/src/game/enrollmentBackup.ts");
-const {registrationError,BETA2_START,BETA2_OPEN,BETA2_CLOSE}=await import("../server/src/game/beta2.ts");
+const {registrationError,beta2Registration,BETA1_FINAL_TICK,BETA2_START,BETA2_OPEN,BETA2_CLOSE}=await import("../server/src/game/beta2.ts");
 const {changeName}=await import("../server/src/game/associados.ts");
 const {signToken}=await import("../server/src/auth.ts");
 const {clearForRegistration}=await import("../server/src/game/round.ts");
@@ -51,12 +51,32 @@ const input={username:"Luar",planetName:"Vega",race:"humanos",email:" LUAR@Examp
   fullName:" Ana   D’Ávila-Souza ",whatsapp:"(11) 91234-5678",password:"teste-local"};
 try {
   const actualStart=new Date(BETA2_START);
+  const frozen={tickNumber:BETA1_FINAL_TICK,roundStartAt:null};
+  const ready={tickNumber:0,roundStartAt:actualStart};
+  assert.equal(beta2Registration(frozen,2400,BETA2_OPEN),null);
+  assert.equal(beta2Registration(frozen,BETA1_FINAL_TICK,BETA2_OPEN-1).phase,"scheduled");
+  assert.equal(beta2Registration(frozen,BETA1_FINAL_TICK,BETA2_OPEN).phase,"preparing");
+  assert.equal(beta2Registration(ready,BETA1_FINAL_TICK,BETA2_OPEN).phase,"preparing");
+  for (const [time,phase] of [[BETA2_OPEN-1,"scheduled"],[BETA2_OPEN,"open"],[BETA2_CLOSE-1,"open"],
+    [BETA2_CLOSE,"closed"],[BETA2_START-1,"closed"],[BETA2_START,"live"]]){
+    const result=beta2Registration(ready,2400,time);
+    assert.equal(result.phase,phase);
+    assert.equal(result.phase==="open",registrationError(actualStart,time)===null);
+  }
+  assert.match(beta2Registration(ready,2400,BETA2_OPEN).title,/22\/12 às 14h/);
+  assert.match(beta2Registration(ready,2400,BETA2_OPEN).detail,/22\/12 às 22h de Brasília/);
+  assert.equal(beta2Registration({...ready,tickNumber:2400},2400,BETA2_START),null);
   assert(registrationError(actualStart,BETA2_OPEN-1));
   assert.equal(registrationError(actualStart,BETA2_OPEN),null);
   assert.equal(registrationError(actualStart,BETA2_CLOSE-1),null);
   assert(registrationError(actualStart,BETA2_CLOSE));
   assert.equal(registrationError(new Date(BETA2_START+86400000),BETA2_CLOSE),null);
-  await db.gameState.create({data:{id:1,tickNumber:0}});
+  await db.gameState.create({data:{id:1,...ready}});
+  const status=await call("/auth/registration",200);
+  assert.deepEqual(Object.keys(status.registration).sort(),["closesAt","detail","opensAt","phase","startsAt","title"]);
+  assert.equal(status.registration.startsAt,BETA2_START);
+  await db.gameState.update({where:{id:1},data:{roundStartAt:null}});
+  assert.deepEqual(await call("/auth/registration",200),{registration:null});
   for(const fields of [{email:undefined},{email:"email"},{fullName:undefined},{fullName:"A"},
     {fullName:"SóNome"},{fullName:"1 2"},{whatsapp:undefined},{whatsapp:"12345678"},{whatsapp:"11 3456-7890"},
     {whatsapp:"ABC11912345678"},{whatsapp:"99999999999"},{race:undefined,fullName:""}]){

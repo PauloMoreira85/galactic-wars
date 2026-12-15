@@ -26,6 +26,10 @@ h1{margin:clamp(20px,3vh,38px) 0 0}
 h1 svg{display:block;width:100%;filter:drop-shadow(0 4px 12px #001126)}
 .intro p{color:#dae6f6;font-size:clamp(18px,1.45vw,25px);max-width:26em;line-height:1.55;margin:1.4em 0 1.7em;text-shadow:0 1px 5px #000;text-wrap:balance}
 .action{gap:22px;color:#c4d1e0;font-size:15px}
+#round-note{display:grid;gap:2px;font-size:14px;line-height:1.4;text-shadow:0 1px 5px #000}
+#round-note b,#classic small{color:var(--gold)}
+#round-note:hover span{text-decoration:underline;text-underline-offset:4px}
+#classic small{font-weight:600}
 .primary{display:inline-flex;padding:16px 32px;background:linear-gradient(108deg,#ffe0a1,#ffb050);border-radius:4px;color:#151b23;font-size:18px;gap:32px;box-shadow:0 5px 34px #ef952723,inset 0 1px #ffedc6}
 .primary:hover{color:#111;background:#ffde9b}
 .explore{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(12px,1.6vw,32px)}
@@ -107,7 +111,8 @@ dialog p{margin:6px 0 18px}
  .intro{padding:24px 0;width:min(48vw,360px);margin:0}
  .intro p{font-size:15px;margin:14px 0}
  h1{margin:12px 0}
- .action span{display:none}
+ .action #browser-note{display:none}
+ #round-note{font-size:12px}
  .primary{padding:10px 22px;font-size:16px}
  .scene{height:100svh;object-position:55% center;mask-image:linear-gradient(black 75%,transparent)}
  main:after{background:linear-gradient(90deg,#010610bf,transparent 80%)}

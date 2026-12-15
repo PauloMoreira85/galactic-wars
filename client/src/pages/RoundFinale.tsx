@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, type PlanetView } from "../api";
+import { useRegistration } from "../useRegistration";
 import "./round-finale.css";
 
 type Results = Awaited<ReturnType<typeof api.roundResults>>;
@@ -39,6 +40,8 @@ export function RoundFinale({game,planetId,next,onMuseum}:{
   game:PlanetView["game"]; planetId:string; next?:{at:string;time:string}; onMuseum:()=>void;
 }) {
   const key="gw-finale-"+planetId;
+  const {info,failed:registrationFailed}=useRegistration();
+  const upcoming = !next && info && !registrationFailed ? `Beta 2 · ${info.title}. ${info.detail}` : null;
   const round=game.roundStartAt ?? "manual";
   const dialog=useRef<HTMLDialogElement>(null);
   const [open,setOpen]=useState(()=>{
@@ -67,7 +70,7 @@ export function RoundFinale({game,planetId,next,onMuseum}:{
   return <>
     <div className="finale-bar">
       <strong>Round encerrado</strong>
-      <span>{next ? "Próximo round em "+next.time : "Aguardando novo horário"}</span>
+      <span>{next ? "Próximo round em "+next.time : upcoming ?? "Aguardando novo horário"}</span>
       <button onClick={()=>setOpen(true)}>Ver resultados</button>
     </div>
     <dialog className="round-finale" aria-labelledby="finale-title" ref={dialog} onCancel={close}>
@@ -76,7 +79,7 @@ export function RoundFinale({game,planetId,next,onMuseum}:{
         <small>Galactic War · Tick #{game.tickNumber}</small>
         <h2 id="finale-title">Round encerrado</h2>
         {next ? <p>Próximo round às {next.at} de Brasília · <b>{next.time}</b></p>
-          : <p>O horário do próximo round ainda não está disponível.</p>}
+          : <p>{upcoming ?? "O horário do próximo round ainda não está disponível."}</p>}
       </header>
       <div className="finale-body">
         {results ? <FinalScores results={results}/> : failed ?

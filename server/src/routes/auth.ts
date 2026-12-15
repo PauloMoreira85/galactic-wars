@@ -13,7 +13,7 @@ import { RACE_KEYS, publicRaces, type RaceKey } from "../game/races.js";
 import { unitsOfRace, CLASS_LABEL } from "../game/catalog.js";
 import { fullNameOf, mobileOf, mobileHint, nameHint } from "../contact.js";
 import { config } from "../config.js";
-import { registrationError } from "../game/beta2.js";
+import { beta2Registration, registrationError } from "../game/beta2.js";
 
 export const authRouter = Router();
 
@@ -47,6 +47,21 @@ authRouter.get("/hall", async (_req, res) => {
 });
 
 const quickGame = RUR_PREFILL || RUR_BOTS_PER_GALAXY > 0;
+
+// Consulta pública sem dados de jogadores. A decisão final continua no POST.
+authRouter.get("/registration", async (_req, res) => {
+  res.set("Cache-Control","no-store");
+  if (quickGame || config.dailySchedule) return res.json({registration:null});
+  try {
+    const state=await prisma.gameState.findUnique({
+      where:{id:1},select:{tickNumber:true,roundStartAt:true},
+    });
+    res.json({registration:beta2Registration(state,config.roundTicks)});
+  } catch {
+    res.status(503).json({error:"Não foi possível consultar as inscrições."});
+  }
+});
+
 const registerSchema = z.object({
   email: z.string().trim().max(254).email("Informe um e-mail válido.").toLowerCase(),
   // Um associado pode ter renomeado o líder para até 30 caracteres.

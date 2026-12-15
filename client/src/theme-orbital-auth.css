@@ -63,6 +63,17 @@
 .access-form .access-submit:disabled { opacity:.72; }
 .access-switch { text-align:center; margin-top:22px; }
 .access-switch a { color:var(--gold); }
+.access-round { border-left:2px solid var(--gold); padding-left:14px; margin:0 0 22px; font-size:14px; }
+.access-round p + p { margin-top:6px; }
+.access-wait { display:flex; flex-wrap:wrap; gap:12px 24px; }
+.access-wait a { font-size:14px; color:var(--hint); }
+@media(min-width:801px) and (max-height:900px) {
+  .gw-auth-orbital .access-form:has(.access-round + .access-progress) { padding-block:20px; }
+  .access-form:has(.access-round + .access-progress) h1 { font-size:32px; margin:6px 0 14px; }
+  .access-form:has(.access-round) .access-progress, .access-form .access-round:has(+ .access-progress) { margin-bottom:14px; }
+  .access-round ~ form { gap:12px; }
+  .access-round ~ form input { height:42px; }
+}
 .access-progress { display:flex; margin-bottom:22px; gap:8px; }
 .access-progress span { flex:1; padding-bottom:8px; border-bottom:2px solid var(--edge); }
 .access-progress [aria-current] { border-color:currentColor; color:var(--gold); }

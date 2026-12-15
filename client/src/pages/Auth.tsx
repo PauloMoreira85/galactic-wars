@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, IS_RUR, setToken, type RaceInfo } from "../api";
 import { fullNameOf, mobileOf, mobileHint, nameHint } from "../../../server/src/contact";
 import { AuthShell, AccessButton, PasswordField } from "./AuthShell";
+import { useRegistration } from "../useRegistration";
 
 type Screen = "login" | "account" | "planet" | "forgot";
 const titles = { login:"Entrar", account:"Criar conta", planet:"Seu planeta", forgot:"Recuperar senha" };
@@ -25,6 +26,8 @@ export function Auth({ onAuthed }: { onAuthed: (registered: boolean) => void }) 
   const [sent, setSent] = useState(false);
   const [returning, setReturning] = useState(false);
   const registering = screen==="account" || screen==="planet";
+  const {info,loading,failed,retry}=useRegistration();
+  const blocked = !!info && info.phase!=="open";
   const selected = races.find(r=>r.key===race);
 
   function show(next: Screen) {
@@ -52,11 +55,12 @@ export function Auth({ onAuthed }: { onAuthed: (registered: boolean) => void }) 
       setRace(result.races[0].key);
     } catch { setRaceFailure(true); }
   }
-  useEffect(()=>{ if (registering && !races.length) void loadRaces(); },[registering]);
+  const canRegister = !loading && !blocked && !failed;
+  useEffect(()=>{ if (registering && canRegister && !races.length) void loadRaces(); },[registering,canRegister]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (busy || sent) return;
+    if (busy || sent || (registering && !canRegister)) return;
     setError("");
     if (screen==="account") {
       if (IS_RUR ? fullName.trim().length<2 : !fullNameOf(fullName)) return setError(nameHint);
@@ -93,7 +97,24 @@ export function Auth({ onAuthed }: { onAuthed: (registered: boolean) => void }) 
     } finally { setBusy(false); }
   }
 
+  if (registering && !canRegister) return <AuthShell title={info ? "Round Beta 2" : "Inscrições"}>
+    <div className="access-round" role="status">
+      {loading ? "Consultando inscrições…" : failed ? "Não foi possível conferir as inscrições."
+        : info && <><b>{info.title}</b><p>{info.detail}</p></>}
+    </div>
+    <div className="access-wait">
+      {!loading && <button type="button" onClick={retry}>Atualizar</button>}
+      <button type="button" onClick={()=>show("login")}>Entrar com minha conta</button>
+      {info && <a href="/landing/index.html#comunidade">Comunidade e WhatsApp ↗</a>}
+    </div>
+  </AuthShell>;
+
   return <AuthShell title={titles[screen]} wide={screen==="planet"}>
+    {info && !failed && (screen==="login" || screen==="account") && <div className="access-round">
+      <b>Round Beta 2 · {info.title}</b>
+      <p>{info.detail}</p>
+      {screen==="account" && !returning && <p>Jogou o Beta 1? Faça um novo cadastro. Se tem uma Campanha salva, <button type="button" onClick={()=>show("login")}>entre com a conta anterior</button>.</p>}
+    </div>}
     {registering && <div className="access-progress">
       <span aria-current={screen==="account"?"step":undefined}>1 · Conta</span>
       <span aria-current={screen==="planet"?"step":undefined}>2 · Planeta</span>
@@ -155,7 +176,8 @@ export function Auth({ onAuthed }: { onAuthed: (registered: boolean) => void }) 
       </AccessButton>}
     </form>
     <div className="access-switch">
-      {screen==="login" ? <>{IS_RUR ? "Primeira vez aqui?" : "Precisa se inscrever?"} <button onClick={()=>show("account")}>Criar conta</button></>
+      {screen==="login" ? blocked ? <button onClick={()=>show("account")}>Ver inscrições</button>
+        : <>{IS_RUR ? "Primeira vez aqui?" : info?.phase==="open" ? "Ainda não se inscreveu no Beta 2?" : "Precisa se inscrever?"} <button onClick={()=>show("account")}>Criar conta</button></>
         : screen==="planet" ? <button onClick={()=>show("account")}>← Voltar aos dados da conta</button>
         : <>{registering && "Já tem conta? "}<button onClick={()=>show("login")}>{registering?"Entrar":"Voltar ao login"}</button></>}
     </div>

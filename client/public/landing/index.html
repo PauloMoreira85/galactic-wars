@@ -62,7 +62,8 @@
       <p>Desenvolva seu planeta, comande frotas e forme alianças para conquistar a galáxia.</p>
       <div class="action">
         <a class="primary" data-panel="comecar" href="/jogar?tab=cadastro">Jogar grátis <svg class="icon"><use href="#arrow"/></svg></a>
-        <span>Direto no navegador</span>
+        <span id="browser-note">Direto no navegador</span>
+        <a id="round-note" hidden href="/jogar?tab=cadastro"><b>Round Beta 2</b><span></span></a>
       </div>
     </section>
     <section class="explore" aria-label="Conheça o universo">
@@ -84,7 +85,7 @@
     <section id="comecar" hidden data-title="Escolha seu modo de jogo">
       <a class="choice" href="https://campanha.galacticwar.com.br"><b>Campanha solo</b>Aprenda no seu ritmo, jogando contra o computador.</a>
       <a class="choice" href="https://rur.galacticwar.com.br/jogar?tab=cadastro"><b>Partida rápida · RUR</b>Jogue com outras pessoas em cerca de 100 minutos. Partidas às 12h, 18h e 22h de Brasília.<small id="when"></small></a>
-      <a class="choice" href="/jogar?tab=cadastro"><b>Clássico</b>Construa seu império ao longo de vários dias. O jogo avança a cada hora.</a>
+      <a class="choice" id="classic" href="/jogar?tab=cadastro"><b>Clássico</b><span>Construa seu império ao longo de vários dias. O jogo avança a cada hora.</span><small hidden></small></a>
       <small>Durante o beta, as partidas de teste podem ser reiniciadas.</small>
     </section>
     <section id="jogar" hidden data-title="Como jogar">
