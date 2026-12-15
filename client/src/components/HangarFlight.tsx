@@ -1,10 +1,12 @@
 import {useEffect,useRef,useState} from "react";
 import {globe} from "./softwareGlobe";
 import {loadHull} from "./softwareHull";
+import {sceneLoop} from "./sceneLoop";
 
 type Props={model:string; skin:string; launch:boolean; moving:boolean; failed:()=>void};
 export default function HangarFlight({model,skin,launch,moving,failed}:Props){
   const canvas=useRef<HTMLCanvasElement>(null);
+  const loop=useRef<ReturnType<typeof sceneLoop>|null>(null);
   const [loading,setLoading]=useState(true);
   const view=useRef({yaw:.72,pitch:.45,moving,launch,time:0,drag:false,x:0,y:0});
   useEffect(()=>{
@@ -12,11 +14,12 @@ export default function HangarFlight({model,skin,launch,moving,failed}:Props){
     if(v.launch!==launch)v.time=0;
     v.moving=moving;
     v.launch=launch;
+    loop.current?.wake();
   },[moving,launch]);
   useEffect(()=>{
     const el=canvas.current!,c=el.getContext("2d")!;
     const v=view.current;
-    let raf=0,last=0,dirty=true,disposed=false;
+    let dirty=true,disposed=false;
     let planet:HTMLCanvasElement|undefined;
     const photo=new Image();
     photo.onload=()=>{
@@ -26,17 +29,14 @@ export default function HangarFlight({model,skin,launch,moving,failed}:Props){
       ctx.drawImage(photo,0,0,1024,512);
       planet=globe({width:1024,height:512,pixels:ctx.getImageData(0,0,1024,512).data},.2,-.72,960);
       dirty=true;
+      loop.current?.wake();
     };
     photo.src="/art/planets3d/uhd/"+skin+".webp";
     loadHull(model).then(render=>{
       if(disposed)return;
       setLoading(false);
       let prev="";
-      function draw(now:number){
-        raf=requestAnimationFrame(draw);
-        if(document.hidden || now-last<40)return;
-        const dt=Math.min(.1,(now-last)/1000);
-        last=now;
+      function draw(dt:number){
         if(v.moving&&!v.drag){
           if(v.launch)v.time=(v.time+dt)%12;
           else v.yaw+=dt*.32;
@@ -73,18 +73,18 @@ export default function HangarFlight({model,skin,launch,moving,failed}:Props){
         c.drawImage(ship,-span/2,-span/2,span,span);
         c.restore();
       }
-      raf=requestAnimationFrame(draw);
+      loop.current=sceneLoop(el,40,draw,()=>v.moving&&!v.drag);
     }).catch(()=>{if(!disposed)failed();});
-    return ()=>{disposed=true;photo.onload=null;cancelAnimationFrame(raf);};
+    return ()=>{disposed=true;photo.onload=null;loop.current?.stop();loop.current=null;};
   },[model,skin,failed]);
   return <>
     <canvas ref={canvas} aria-label={launch?"Decolagem 3D":"Modelo 3D interativo"}
       style={{width:"100%",height:"100%",touchAction:launch?"auto":"none"}}
       onPointerDown={e=>{if(!launch){Object.assign(view.current,{drag:true,x:e.clientX,y:e.clientY});e.currentTarget.setPointerCapture(e.pointerId);}}}
-      onLostPointerCapture={()=>view.current.drag=false}
+      onLostPointerCapture={()=>{view.current.drag=false;loop.current?.wake();}}
       onPointerMove={e=>{
         const v=view.current;
-        if(v.drag&&!launch){v.yaw+=(e.clientX-v.x)*.012;v.pitch=Math.max(-1.55,Math.min(1.55,v.pitch+(e.clientY-v.y)*.012));v.x=e.clientX;v.y=e.clientY;}
+        if(v.drag&&!launch){v.yaw+=(e.clientX-v.x)*.012;v.pitch=Math.max(-1.55,Math.min(1.55,v.pitch+(e.clientY-v.y)*.012));v.x=e.clientX;v.y=e.clientY;loop.current?.wake();}
       }}/>
     {loading && <span style={{position:"absolute",color:"white"}}>Carregando modelo 3D…</span>}
   </>;

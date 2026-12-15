@@ -182,7 +182,7 @@ export default function BattleReplay({log,coord,attacker,defender}:Pick<Report,"
     {lite?<div className="route-space"><SoftwareBattle {...{event,pair,index,playing,time,skin}} change={jump}/></div>:
     <MapGuard fallback={null} onFailure={()=>setFailed(true)}>
     <div className="route-space">
-      <Canvas dpr={[1,2]} camera={{fov:40,position:[0,2,6]}} onCreated={root=>{uhd.renderer.current=root;}}>
+      <Canvas frameloop={playing?"always":"demand"} dpr={[1,2]} camera={{fov:40,position:[0,2,6]}} onCreated={root=>{uhd.renderer.current=root;}}>
         <Timeline time={time} index={index} change={jump} playing={playing}/>
         <hemisphereLight args={["#b6dbff","#514562",1.35]}/>
         <directionalLight position={[-4,5,2]} intensity={3}/>

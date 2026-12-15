@@ -67,6 +67,7 @@ function PlanetNode({ p, selected, focused, onClick }: {
 }) {
   const skin = p.skin ?? (p.race ? RACE_SKIN[p.race] : "terra");
   const ringTex = useMemo(makeHaloTexture, []);
+  useEffect(()=>()=>ringTex.dispose(),[ringTex]);
   const grp = useRef<THREE.Group>(null);
   const [hover, setHover] = useState(false);
   const o = useMemo(() => orbitFor(p.slot), [p.slot]);
@@ -335,6 +336,7 @@ function Nebula() {
     g.fillStyle = grd; g.fillRect(0, 0, 256, 256);
     return new THREE.CanvasTexture(c);
   }, []);
+  useEffect(()=>()=>nebTex.dispose(),[nebTex]);
   const planes = [
     { pos: [-30, 6, -45] as [number, number, number], s: 60, col: "#3a5bff", op: 0.16 },
     { pos: [38, -8, -32] as [number, number, number], s: 52, col: "#8a3aff", op: 0.13 },

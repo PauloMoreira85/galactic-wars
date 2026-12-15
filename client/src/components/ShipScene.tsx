@@ -1,10 +1,10 @@
 import { useUHD } from "./useUHD";
 import { useLightMaps } from "./MapGuard";
-import { lazy, useCallback, Component, Suspense, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, useCallback, Component, Suspense, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { GameCanvas as Canvas } from "./GameCanvas";
 import { useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls, Stars, useGLTF } from "@react-three/drei";
-import { Box3, Vector3, Group, Mesh, MeshStandardMaterial } from "three";
+import { Box3, Vector3, Group, Mesh, MeshStandardMaterial, Texture } from "three";
 
 import { World } from "./OrbitalWorld";
 
@@ -14,8 +14,44 @@ function OrbitalBackdrop({ moving }: { moving: boolean }) {
   </group>;
 }
 
+// Clones de uma nave compartilham geometria e materiais, inclusive entre cenas.
+const users=new Map<string,number>();
+const idle=new Map<string,{scene:Group;timer:number}>();
+function releaseHull(url:string){
+  const entry=idle.get(url);
+  if(!entry || users.has(url))return;
+  clearTimeout(entry.timer);
+  idle.delete(url);
+  useGLTF.clear(url);
+  const assets=new Set<{dispose:()=>void}>();
+  entry.scene.traverse(node=>{
+    if(!(node instanceof Mesh))return;
+    assets.add(node.geometry);
+    for(const mat of Array.isArray(node.material)?node.material:[node.material]){
+      assets.add(mat);
+      for(const value of Object.values(mat))if(value instanceof Texture)assets.add(value);
+    }
+  });
+  assets.forEach(item=>item.dispose());
+}
+
+function retainHull(url:string,scene:Group){
+  const cached=idle.get(url);
+  if(cached){clearTimeout(cached.timer);idle.delete(url);}
+  users.set(url,(users.get(url)??0)+1);
+  return ()=>{
+    const count=users.get(url)!-1;
+    if(count){users.set(url,count);return;}
+    users.delete(url);
+    idle.set(url,{scene,timer:window.setTimeout(()=>releaseHull(url),15000)});
+    if(idle.size>3)releaseHull(idle.keys().next().value!);
+  };
+}
+
 export function Vessel({ model, moving }: { model: string; moving: boolean }) {
-  const { scene } = useGLTF("/art/ships3d/" + model + ".glb");
+  const url="/art/ships3d/" + model + ".glb";
+  const { scene } = useGLTF(url);
+  useLayoutEffect(()=>retainHull(url,scene as unknown as Group),[url,scene]);
   const rig = useRef<Group>(null);
   const gl = useThree(state => state.gl);
   const hull = useMemo(() => {

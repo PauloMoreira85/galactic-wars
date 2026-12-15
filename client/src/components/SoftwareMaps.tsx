@@ -1,4 +1,5 @@
 import {globe,type Atlas} from "./softwareGlobe";
+import {sceneLoop} from "./sceneLoop";
 import {shipMarker} from "./shipMarker";
 import {flightFormation,wingPose} from "./flightFormation";
 import { FlightLabels } from "./FlightLabels";
@@ -214,12 +215,9 @@ export function SoftwareSector({planets,fleets,name,initialCoord,retry}:{
     let size=surface(el);
     const resize=new ResizeObserver(()=>{size=surface(el);});resize.observe(el);
     const reduce=matchMedia("(prefers-reduced-motion: reduce)");
-    let time=0,last=performance.now(),raf=0;
-    function frame(now:number){
-      raf=requestAnimationFrame(frame);
-      if(document.hidden||now-last<40)return;
-      if(!reduce.matches)time+=Math.min(.1,(now-last)/1000);
-      last=now;
+    let time=0;
+    function frame(dt:number){
+      if(!reduce.matches)time+=dt;
       const {c,w,h}=size;
       if(!w||!h)return;
       const {planets,fleets,selected}=scene.current;
@@ -336,8 +334,8 @@ export function SoftwareSector({planets,fleets,name,initialCoord,retry}:{
         hits.current.push({x,y,coord:p.coord});
       }
     }
-    raf=requestAnimationFrame(frame);
-    return ()=>{stopped=true;cancelAnimationFrame(raf);resize.disconnect();};
+    const loop=sceneLoop(el,40,frame,()=>true);
+    return ()=>{stopped=true;loop.stop();resize.disconnect();};
   },[skins]);
   return <div className="g3d-wrap software-map">
     <canvas ref={canvas} aria-label="Órbitas do sistema" style={{touchAction:"none",cursor:"grab"}}

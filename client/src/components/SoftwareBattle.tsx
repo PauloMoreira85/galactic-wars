@@ -1,4 +1,5 @@
 import {useEffect,useRef} from "react";
+import {sceneLoop} from "./sceneLoop";
 import {shipModels} from "../shipModels";
 import {shipMarker} from "./shipMarker";
 import {battleFrame,duration,type BattleEvent,type Pair} from "./battleScene";
@@ -13,6 +14,8 @@ export function SoftwareBattle(props:Props){
   const state=useRef(props);
   state.current=props;
   const pictures=useRef(new Map<string,HTMLCanvasElement>());
+  const loop=useRef<ReturnType<typeof sceneLoop>|null>(null);
+  useEffect(()=>{loop.current?.wake();});
   const {pair,skin}=props;
   useEffect(()=>{
     let active=true;
@@ -26,6 +29,11 @@ export function SoftwareBattle(props:Props){
           const render=await loadHull(slug);
           if(!active)return;
           pictures.current.set(side.name,render(Math.PI/2,1,272));
+          if(pictures.current.size>6){
+            const old=[...pictures.current.keys()].find(name=>name!==pair.left.name && name!==pair.right.name);
+            if(old)pictures.current.delete(old);
+          }
+          loop.current?.wake();
         }catch{ /* Mantém a planta do modelo. */ }
       }
     }
@@ -35,21 +43,16 @@ export function SoftwareBattle(props:Props){
   useEffect(()=>{
     const el=canvas.current!,c=el.getContext("2d")!;
     const planet=new Image();
-    if(skin)planet.src="/art/planets3d/thumbs/"+skin+".webp";
-    let last=performance.now(),id=0;
-    function frame(now:number){
-      id=requestAnimationFrame(frame);
-      if(document.hidden || now-last<33)return;
+    function frame(dt:number){
       const {playing,time,change,index,event,pair}=state.current;
       if(playing){
-        time.current+=Math.min(.1,(now-last)/1000);
+        time.current+=dt;
         if(time.current>=(index+1)*duration){
           time.current=(index+1)*duration-.0001;
           change(index+1);
-          last=now;return;
+          return;
         }
       }
-      last=now;
       const w=el.clientWidth,h=el.clientHeight,d=Math.min(devicePixelRatio,2);
       if(!w||!h)return;
       if(el.width!==Math.round(w*d)||el.height!==Math.round(h*d)){
@@ -111,8 +114,10 @@ export function SoftwareBattle(props:Props){
       }
       c.restore();
     }
-    id=requestAnimationFrame(frame);
-    return ()=>cancelAnimationFrame(id);
+    const current=loop.current=sceneLoop(el,33,frame,()=>state.current.playing);
+    planet.onload=current.wake;
+    if(skin)planet.src="/art/planets3d/thumbs/"+skin+".webp";
+    return ()=>{planet.onload=null;current.stop();};
   },[skin]);
   return <canvas ref={canvas} aria-label="Combate em modo leve" style={{display:"block",width:"100%",height:"100%"}}/>;
 }

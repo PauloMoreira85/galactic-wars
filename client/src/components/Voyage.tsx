@@ -134,12 +134,15 @@ export default function Voyage(route: RouteProps) {
   const [live,setLive]=useState(route.liveProgress!=null);
   const [playing, setPlaying] = useState(route.liveProgress==null);
   const time = useRef(0);
+  const wake=useRef<(()=>void)|null>(null);
   const slider = useRef<HTMLInputElement>(null);
   const plan = useMemo(()=>flightPlan(route.from,route.to),[route.from,route.to]);
   const {span,duration,phases}=plan;
   const [phase,select] = useState(0);
   function seek(fraction:number, play:boolean) {
     time.current=fraction*duration;
+    if(lite)wake.current?.();
+    else uhd.renderer.current?.invalidate();
     if(slider.current) slider.current.value=String(Math.round(fraction*1000));
     setPlaying(play);
   }
@@ -181,10 +184,10 @@ export default function Voyage(route: RouteProps) {
         : <button onClick={()=>setLive(true)}>Voltar à posição atual</button>)}
     </div>
     {lite ? <div className="route-space"><SoftwareVoyage route={route} skins={skins} playing={playing} follow={follow}
-      time={time} slider={slider} select={select} finish={()=>setPlaying(false)}/></div> :
+      wake={wake} time={time} slider={slider} select={select} finish={()=>setPlaying(false)}/></div> :
     <MapGuard fallback={null} onFailure={()=>setFailed(true)}>
     <div className="route-space">
-      <Canvas onCreated={root => { uhd.renderer.current = root; }} camera={{ position: [0, 2.6, 11], fov: 40 }} dpr={[1.5, 2]}>
+      <Canvas frameloop={playing?"always":"demand"} onCreated={root => { uhd.renderer.current = root; }} camera={{ position: [0, 2.6, 11], fov: 40 }} dpr={[1.5, 2]}>
         <hemisphereLight args={["#b7dfff", "#627399", 1.2]} />
         <directionalLight position={[-1, 4, 3]} intensity={3} />
         <directionalLight position={[3, 1, -3]} color="#6bbaff" intensity={3} />

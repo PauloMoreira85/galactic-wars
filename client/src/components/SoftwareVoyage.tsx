@@ -1,4 +1,5 @@
 import {shipMarker} from "./shipMarker";
+import {sceneLoop} from "./sceneLoop";
 import {useEffect,useRef} from "react";
 import {Vector3} from "three";
 import {arrival,departure,flightPoint,flightPlan,transitPower} from "./flightPath";
@@ -11,6 +12,7 @@ type Props={
   route:RouteProps; skins:(string|undefined)[]; playing:boolean; follow:boolean;
   time:{current:number}; slider:{current:HTMLInputElement|null};
   select:(i:number)=>void; finish:()=>void;
+  wake:{current:(()=>void)|null};
 };
 
 // Visão orbital por software. Projeta o mesmo plano de voo usado pela câmera WebGL.
@@ -18,6 +20,7 @@ export function SoftwareVoyage(props:Props){
   const canvas=useRef<HTMLCanvasElement>(null);
   const state=useRef(props);
   state.current=props;
+  useEffect(()=>{props.wake.current?.();});
   const {route,skins}=props;
   useEffect(()=>{
     const el=canvas.current!;
@@ -36,7 +39,7 @@ export function SoftwareVoyage(props:Props){
         if(!name || !model)continue;
         try{
           const draw=await loadHull(model);
-          if(active)hulls.set(name,draw(Math.PI/2,1.08,320));
+          if(active){hulls.set(name,draw(Math.PI/2,1.08,320));loop.wake();}
         }catch{ /* A planta continua disponível se o GLB falhar. */ }
       }
     }
@@ -50,21 +53,19 @@ export function SoftwareVoyage(props:Props){
         const ctx=tmp.getContext("2d")!;
         ctx.drawImage(img,0,0,1024,512);
         planets[i]=globe({pixels:ctx.getImageData(0,0,1024,512).data,width:1024,height:512},.2,i?3.7:-.55,384);
+        loop.wake();
       };
       if(skin)img.src="/art/planets3d/uhd/"+skin+".webp";
       return img;
     });
-    let raf=0,last=performance.now(),previous=-1;
+    let previous=-1;
     const v=new Vector3();
-    function frame(now:number){
-      raf=requestAnimationFrame(frame);
-      if(document.hidden || now-last<32)return;
+    function frame(dt:number){
       const {playing,time,slider,select,finish}=state.current;
       if(playing){
-        time.current=Math.min(duration,time.current+Math.min(.1,(now-last)/1000));
+        time.current=Math.min(duration,time.current+dt);
         if(time.current>=duration)finish();
       }
-      last=now;
       const p=time.current/duration;
       if(slider.current)slider.current.value=String(Math.round(p*1000));
       let phase=0;
@@ -147,8 +148,9 @@ export function SoftwareVoyage(props:Props){
       });
       c.restore();
     }
-    raf=requestAnimationFrame(frame);
-    return ()=>{active=false;cancelAnimationFrame(raf);images.forEach(img=>img.onload=null);};
+    const loop=sceneLoop(el,32,frame,()=>state.current.playing);
+    props.wake.current=loop.wake;
+    return ()=>{active=false;props.wake.current=null;loop.stop();images.forEach(img=>img.onload=null);};
   },[route.from,route.to,route.units,route.count,route.models,route.attack,route.returning,skins]);
   return <canvas aria-label="Rota orbital simplificada" ref={canvas} style={{width:"100%",height:"100%",display:"block"}}/>;
 }
