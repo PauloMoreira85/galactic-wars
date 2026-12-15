@@ -9,6 +9,7 @@ import { IntelReport } from "../components/IntelReport";
 import { MapGuard, setLightMaps } from "../components/MapGuard";
 
 import type { Planet3D } from "../components/GalaxyMap3D";
+import type { ChartMemory } from "../components/ChartCamera";
 
 import "./galaxy.css";
 const GalaxyMap3D=lazy(()=>import("../components/GalaxyMap3D"));
@@ -131,6 +132,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide }: { view
   const [mapError, setMapError] = useState(false);
   const [sectorAttempt, setSectorAttempt] = useState(0);
   const [mapAttempt, setMapAttempt] = useState(0);
+  const chart=useRef<ChartMemory>({});
   const [universe, setUniverse] = useState<Awaited<ReturnType<typeof api.universe>> | null>(null);
   useEffect(() => {
     if (gview !== "universe") return;
@@ -150,7 +152,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide }: { view
     setGalaxyView("3d");
   }
   const lightMap = universe && <>
-    <SoftwareGalaxy galaxies={universe.galaxies} myCoord={view.planet.coords} fleets={fleets} onNavigate={navigate}/>
+    <SoftwareGalaxy memory={chart.current} galaxies={universe.galaxies} myCoord={view.planet.coords} fleets={fleets} onNavigate={navigate}/>
     <small role="status">Mapa leve ativo. </small>
     <button className="link" onClick={()=>{setLightMaps(false); setMapAttempt(n=>n+1);}}>Tentar WebGL</button>
   </>;
@@ -332,14 +334,14 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide }: { view
           </div>
         </div>}
 
-        <Suspense fallback={<div role="status">Carregando mapa…</div>}>
+        <Suspense fallback={<div className="g3d-wrap stellar-loading" role="status">Carregando mapa…</div>}>
         {gview === "universe" && <>
           {mapError && <div role="alert">{universe ? "Mapa desatualizado." : "Falha ao carregar a galáxia."}
             <button className="link" onClick={retryMap}>Tentar novamente</button>
           </div>}
-          {!universe && !mapError && <div role="status">Carregando a galáxia…</div>}
+          {!universe && !mapError && <div className="g3d-wrap stellar-loading" role="status">Carregando a galáxia…</div>}
           {universe && <MapGuard key={mapAttempt} fallback={lightMap}>
-            <UniverseMap3D galaxies={universe.galaxies} myCoord={myCoords} fleets={fleets}
+            <UniverseMap3D memory={chart.current} galaxies={universe.galaxies} myCoord={myCoords} fleets={fleets}
               tick={view.game?.tickNumber} onNavigate={navigate}/>
             <button className="link" onClick={()=>setLightMaps(true)}>Usar renderização alternativa</button>
           </MapGuard>}
@@ -358,8 +360,8 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide }: { view
             initialCoord: planets.find(p => p.coord === focus)?.coord,
             name: title + (stale ? " · radar desatualizado" : ""), planets, fleets:routes
           };
-          return <div className="g3d-wrap">
-            <button className="u3d-back" onClick={() => setGalaxyView("universe")}>‹ Voltar à galáxia</button>
+          return <div className="g3d-wrap stellar-entry" key={galaxy+":"+system}>
+            <button className="u3d-back" onClick={() => setGalaxyView("universe")}>‹ Voltar {chart.current.sector?"ao setor "+chart.current.sector:"à galáxia"}</button>
             <MapGuard key={title + (focus ?? "") + gotoCoords + sectorAttempt}
               fallback={<SoftwareSector {...scene} retry={()=>{setLightMaps(false); setSectorAttempt(n=>n+1);}}/>}>
               <GalaxyMap3D {...scene}/>
@@ -367,7 +369,9 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide }: { view
           </div>;
         })()}
         </Suspense>
-        {gview !== "universe" && !data && !error && <div role="status">Carregando sistema…</div>}
+        {gview !== "universe" && !data && !error && <div role="status" className={gview==="3d"?"g3d-wrap stellar-loading":undefined}>
+          Carregando sistema {galaxy}:{system}…
+        </div>}
 
         {gview === "list" && data && (
           <div className="stellar-roster">

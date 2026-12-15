@@ -6,8 +6,10 @@ import { FlightLabels, PlanetCard } from "./FlightLabels";
 import { progress,flightColor } from "./liveRoutes";
 import { useEffect, useRef, useState } from "react";
 import type { Gal } from "./UniverseMap3D";
+import type { ChartMemory } from "./ChartCamera";
 import type { Fleet3D, Planet3D } from "./GalaxyMap3D";
 import { armPos, corridor } from "./universeGeometry";
+import { dustHeight,dustWidth,galacticDust } from "./galacticDust";
 import { orbitFor, orbitPoint } from "./sectorGeometry";
 import { MissionPanel, systemOf, type Mission } from "./MissionPaths";
 import "./software-maps.css";
@@ -27,21 +29,31 @@ function surface(el:HTMLCanvasElement) {
   return {w,h,c};
 }
 type Nav=(s:number,p:number,coord?:string)=>void;
-export function SoftwareGalaxy({galaxies,myCoord,fleets,onNavigate}:{
+export function SoftwareGalaxy({galaxies,myCoord,fleets,onNavigate,memory}:{
+  memory?:ChartMemory;
   galaxies:Gal[];myCoord:string;fleets:Mission[];onNavigate:Nav;
 }) {
   const canvas=useRef<HTMLCanvasElement>(null);
-  const [pin,setPin]=useState("");
-  const [chosen,choose]=useState("");
+  const [pin,setPin]=useState(memory?.pin??"");
+  const [chosen,choose]=useState(memory?.mission??"");
   const [motion,setMotion]=useState("");
-  const [sector,setSector]=useState(0);
+  const [sector,setSector]=useState(memory?.sector??0);
+  function navigate(s:number,p:number,coord?:string){
+    if(memory){
+      memory.pin=pin;
+      memory.mission=chosen;
+      memory.sector=sector||undefined;
+      memory.pose=undefined;
+    }
+    onNavigate(s,p,coord);
+  }
   const [ms,mp]=myCoord.split(":").map(Number);
   const sectors=Math.max(5,...galaxies.map(g=>g.setor));
   const parallels=Math.max(6,...galaxies.map(g=>g.paralelo));
   const target=galaxies.find(g=>g.coord===pin);
   const missions=fleets.filter(f=>f.totalShips>0 && f.status!=="idle" && f.origin && f.target);
   const selected=missions.find(f=>f.id===chosen)??missions[0];
-  const go=(coord:string)=>{const [s,p]=coord.split(":").map(Number);onNavigate(s,p,coord);};
+  const go=(coord:string)=>{const [s,p]=coord.split(":").map(Number);navigate(s,p,coord);};
   const hits=useRef<{x:number;y:number;g:Gal}[]>([]);
   useEffect(()=>{
     const el=canvas.current!;
@@ -56,6 +68,7 @@ export function SoftwareGalaxy({galaxies,myCoord,fleets,onNavigate}:{
       };
       let seed=173;
       const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+      c.drawImage(galacticDust(sectors,parallels,small),ox-dustWidth*k/2,oy-dustHeight*k/2,dustWidth*k,dustHeight*k);
       c.globalCompositeOperation="lighter";
       for(let p=1;p<=parallels;p++){
         const r=k*(3.1+8.55*(p-1)/(parallels-1));
@@ -70,15 +83,15 @@ export function SoftwareGalaxy({galaxies,myCoord,fleets,onNavigate}:{
         c.strokeStyle=s===ms || s===sector?"#8cfbea9f":"#78cbcc55";c.stroke();
       }
       for(let i=0;i<(small?5200:23000);i++){
-        const a=pos(i%sectors+1,1+rand()*(parallels-1));
-        const r=k*(.23+rand()**3*3.3);
+        const a=pos(i%sectors+1,1+(rand()*1.23-.23)*(parallels-1));
+        const r=k*(.34+rand()**2*3.6);
         c.fillStyle=i%6?"#c0dcff":"#fff1cb"; c.globalAlpha=rand()*.55;
         const size=.35+rand()*.95;
         c.fillRect(a.x+(rand()-rand())*r,a.y+(rand()-rand())*r,size,size);
       }
       c.globalAlpha=1;
       c.save(); c.translate(ox,oy);c.scale(1.5,1);
-      glow(c,0,0,4*k,"#314586");glow(c,0,0,1.9*k,"#7f78df");glow(c,0,0,.72*k,"#ffc49c");
+      glow(c,0,0,3*k,"#412843");glow(c,0,0,1.55*k,"#ea9160");glow(c,0,0,.72*k,"#ffe3af");
       c.fillStyle="white";c.beginPath();c.arc(0,0,k*.25,0,Math.PI*2);c.fill();c.restore();
       function path(from:string,to:string,color:string,active=false){
         if(from===to||![from,to].every(coord=>galaxies.some(g=>g.coord===coord)))return;
@@ -126,6 +139,10 @@ export function SoftwareGalaxy({galaxies,myCoord,fleets,onNavigate}:{
         const color=g.isMine?"#ffdc72":g.hasAlly?"#54ffbe":"#afccff";
         const r=(small?2.3:4)*(g.isMine?1.4:g.planets?1:.75);
         glow(c,x,y,r*3.7,color);
+        if(g.isMine||g.hasAlly){
+          c.beginPath();c.arc(x,y,r*1.65,0,Math.PI*2);
+          c.strokeStyle=color;c.lineWidth=1.2;c.stroke();
+        }
         c.fillStyle=g.planets?"#fff5d7":color;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();
         if(pin===g.coord||sector===g.setor){c.strokeStyle=color;c.beginPath();c.arc(x,y,r+4,0,Math.PI*2);c.stroke();}
         c.lineWidth=3;c.strokeStyle="#040a14";c.strokeText(g.coord,x,y+r+(small?9:14));
@@ -146,7 +163,7 @@ export function SoftwareGalaxy({galaxies,myCoord,fleets,onNavigate}:{
       const {offsetX:x,offsetY:y}=e.nativeEvent;
       const dist=(p:{x:number;y:number})=>Math.hypot(x-p.x,y-p.y);
       const hit=hits.current.slice().sort((a,b)=>dist(a)-dist(b))[0];
-      if(hit && dist(hit)<23)onNavigate(hit.g.setor,hit.g.paralelo);
+      if(hit && dist(hit)<23)navigate(hit.g.setor,hit.g.paralelo);
     }}/>
     {motion && <svg aria-hidden="true" width="100%" height="100%" style={{position:"absolute",inset:0,pointerEvents:"none"}}>
       <g style={{filter:"drop-shadow(0 0 4px #78deff)",offsetPath:`path("${motion}")`,offsetDistance:`${selected?progress(selected)*100:0}%`,offsetAnchor:"0 0"}}>
@@ -172,8 +189,8 @@ export function SoftwareGalaxy({galaxies,myCoord,fleets,onNavigate}:{
     </div>
     {target || sector ? <div className="u3d-sys-card">
       <button aria-label="Fechar seleção" onClick={()=>{setPin("");setSector(0);}}>×</button>
-      {target ? <button onClick={()=>onNavigate(target.setor,target.paralelo)}>Entrar no sistema {target.coord} ›</button> :
-        galaxies.filter(g=>g.setor===sector).map(g=><button key={g.coord} onClick={()=>onNavigate(g.setor,g.paralelo)}>{g.coord} · {g.planets} planetas</button>)}
+      {target ? <button onClick={()=>navigate(target.setor,target.paralelo)}>Entrar no sistema {target.coord} ›</button> :
+        galaxies.filter(g=>g.setor===sector).map(g=><button key={g.coord} onClick={()=>navigate(g.setor,g.paralelo)}>{g.coord} · {g.planets} planetas</button>)}
     </div>:<div className="g3d-title" style={{left:"auto",right:16}}>selecione um setor ou sistema</div>}
     <MissionPanel missions={missions} selected={selected?.id??""} choose={choose} go={go}/>
   </div>;

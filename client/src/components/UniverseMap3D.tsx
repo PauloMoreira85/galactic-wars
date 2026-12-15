@@ -3,7 +3,9 @@ import { useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
 import { GameCanvas as Canvas } from "./GameCanvas";
 import { useFrame, useThree } from "@react-three/fiber";
 import { armPos, corridor } from "./universeGeometry";
-import { OrbitControls, Html, Line } from "@react-three/drei";
+import { dustHeight, dustWidth, galacticDust } from "./galacticDust";
+import { Html, Line } from "@react-three/drei";
+import { ChartCamera, type CameraLink, type ChartMemory } from "./ChartCamera";
 import * as THREE from "three";
 import { MissionPanel, MissionPaths, type Mission } from "./MissionPaths";
 import type { Planet3D, Fleet3D } from "./GalaxyMap3D";
@@ -16,6 +18,7 @@ export interface Gal {
   planets: number; hasAlly: boolean; isMine: boolean; distanceTicks: number;
 }
 interface Props {
+  memory?:ChartMemory;
   initialCoord?: string;
   galaxies: Gal[];
   myCoord: string;                 // "setor:paralelo:slot"
@@ -51,6 +54,12 @@ function Spiral({ sectors, parallels, home, target,pickSector }: {
 }) {
   const glow=useMemo(glowTexture,[]);
   const narrow = useThree(s => s.size.width < 600);
+  const dust=useMemo(()=>{
+    const tex=new THREE.CanvasTexture(galacticDust(sectors,parallels,narrow));
+    tex.colorSpace=THREE.SRGBColorSpace;
+    return tex;
+  },[sectors,parallels,narrow]);
+  useEffect(()=>()=>dust.dispose(),[dust]);
   const guides=useMemo(()=>{
     const arms=Array.from({length:sectors},(_,i)=>Array.from({length:65},(_,j)=>
       armPos(i+1,1+(parallels-1)*j/64,sectors,parallels)));
@@ -61,29 +70,39 @@ function Spiral({ sectors, parallels, home, target,pickSector }: {
   const stars=useMemo(()=>{
     let seed=173;
     const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-    const points=[];
+    const points=[],colors=[];
     for(let i=0;i<(narrow ? 2800 : 19000);i++) {
-      const t=rand();
+      const t=rand()*1.23-.23;
       const v=armPos(1+i%sectors,1+t*(parallels-1),sectors,parallels);
-      const spread=.25+rand()**3*3.2;
-      points.push(v.x+(rand()-rand())*spread,v.y+(rand()-rand())*spread,-.8-rand()*1.5);
+      const spread=.34+rand()**2*3.6;
+      points.push(v.x+(rand()-rand())*spread,v.y+(rand()-rand())*spread,v.z-.34+(rand()-rand())*spread*.64);
+      const b=.25+.75*rand();
+      if(t<.08 || rand()<.17)colors.push(b,b*.73,b*.46);
+      else colors.push(.49*b,.76*b,b);
     }
-    return new Float32Array(points);
+    return {points:new Float32Array(points),colors:new Float32Array(colors)};
   },[sectors,parallels,narrow]);
   const path=useMemo(()=>target && home && target.coord!==home.coord ?
     corridor(home.coord,target.coord,sectors,parallels):null,[home,target,sectors,parallels]);
   return <>
-    {[10,4,1.65,.74].map((size,i)=><sprite key={size} position={[0,0,-.6]} scale={[size*1.45,size,1]}>
-      <spriteMaterial map={glow} color={["#2e518c","#7668c6","#f2ac85","#fff6ce"][i]}
+    <mesh position-z={-.58} renderOrder={-3}>
+      <planeGeometry args={[dustWidth,dustHeight]}/>
+      <meshBasicMaterial map={dust} transparent depthWrite={false} toneMapped={false}/>
+    </mesh>
+    {[7,3.1,1.52,.65].map((size,i)=><sprite key={size} position={[0,0,-.1]} scale={[size*1.45,size,1]}>
+      <spriteMaterial map={glow} color={["#412843","#ea9160","#ffe3af","#fffcf2"][i]}
         transparent opacity={.55+i*.14} depthWrite={false} blending={THREE.AdditiveBlending}/>
     </sprite>)}
     <points>
-      <bufferGeometry><bufferAttribute attach="attributes-position" args={[stars,3]} /></bufferGeometry>
-      <pointsMaterial color="#d8eaff" size={.04} transparent opacity={.42} depthWrite={false} blending={THREE.AdditiveBlending}/>
+      <bufferGeometry>
+        <bufferAttribute attach="attributes-position" args={[stars.points,3]} />
+        <bufferAttribute attach="attributes-color" args={[stars.colors,3]} />
+      </bufferGeometry>
+      <pointsMaterial vertexColors size={.047} transparent opacity={.56} depthWrite={false} blending={THREE.AdditiveBlending}/>
     </points>
     <points>
-      <bufferGeometry><bufferAttribute attach="attributes-position" args={[stars,3]} /></bufferGeometry>
-      <pointsMaterial map={glow} color="#85bfff" size={.17} transparent opacity={.21} depthWrite={false} blending={THREE.AdditiveBlending}/>
+      <bufferGeometry><bufferAttribute attach="attributes-position" args={[stars.points,3]} /></bufferGeometry>
+      <pointsMaterial map={glow} color="#85bfff" size={.17} transparent opacity={.12} depthWrite={false} blending={THREE.AdditiveBlending}/>
     </points>
     {guides.arms.map((points,i)=><Line key={"s"+i} points={points} color="#5af1cf"
       lineWidth={1.35} transparent opacity={home?.setor===i+1 ? .84:.43} depthWrite={false}/>)}
@@ -113,7 +132,7 @@ function SystemDot({ gal, pos, kind, selected, onOpen, onHover, big }: {
   useFrame((st) => { if (spin.current) spin.current.rotation.z = st.clock.elapsedTime * 0.08 + gal.setor; });
   const active = hover || selected;
   return (
-    <group position={pos}>
+    <group position={pos} name={"system-"+gal.coord}>
       <sprite scale={r*3.6}>
         <spriteMaterial map={glow} color={col} transparent opacity={.65}
           blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
@@ -141,7 +160,7 @@ function SystemDot({ gal, pos, kind, selected, onOpen, onHover, big }: {
         </group>
       </group>}
       {!big && <mesh>
-        <ringGeometry args={[r*.94,r,40]} />
+        <ringGeometry args={kind==="neutral"?[r*.94,r,40]:[r*1.24,r*1.43,48]} />
         <meshBasicMaterial color={col} transparent opacity={.88} side={THREE.DoubleSide} depthWrite={false} />
       </mesh>}
       {/* hit-area pra clique/hover */}
@@ -212,7 +231,8 @@ function Connections({ list, positions, selected }: { list: Gal[]; positions: TH
   </lineSegments>)}</>;
 }
 
-function OmegaScene({ missions, selected, galaxies, mySetor, myParalelo, sel, setSel, openGalaxy, pickSector }: {
+function OmegaScene({ link, missions, selected, galaxies, mySetor, myParalelo, sel, setSel, openGalaxy, pickSector }: {
+  link:CameraLink;
   missions: Mission[]; selected: string; galaxies: Gal[]; mySetor: number; myParalelo: number;
   sel: string | null; setSel: (c: string | null) => void;
   openGalaxy: (s: number, p: number) => void; pickSector: (s: number) => void;
@@ -220,12 +240,6 @@ function OmegaScene({ missions, selected, galaxies, mySetor, myParalelo, sel, se
   const setores = useMemo(() => Math.max(5, ...galaxies.map((x) => x.setor)), [galaxies]);
   const paralelos = useMemo(() => Math.max(6, ...galaxies.map((x) => x.paralelo)), [galaxies]);
   const positions = useMemo(() => galaxies.map(g => armPos(g.setor,g.paralelo,setores,paralelos)), [galaxies,setores,paralelos]);
-  const camera = useThree(s => s.camera);
-  const aspect = useThree(s => s.size.width / s.size.height);
-  useEffect(() => {
-    camera.position.set(0,0,Math.max(34, 46/aspect));
-    camera.lookAt(0,0,0);
-  }, [camera, aspect]);
   return (
     <>
       <ambientLight intensity={0.6} />
@@ -241,13 +255,14 @@ function OmegaScene({ missions, selected, galaxies, mySetor, myParalelo, sel, se
             onOpen={() => openGalaxy(gal.setor, gal.paralelo)} />
         ))}
       </Suspense>
-      <OrbitControls enablePan enableRotate={false} minDistance={12} maxDistance={Math.max(50,55/aspect)} />
+      <ChartCamera link={link}/>
     </>
   );
 }
 
 // ===== NÍVEL 2: Aglomerado do SETOR (sistemas daquele setor) =====
-function SectorScene({ missions, selected, galaxies, setor, mySetor, myParalelo, sel, setSel, openGalaxy }: {
+function SectorScene({ link, missions, selected, galaxies, setor, mySetor, myParalelo, sel, setSel, openGalaxy }: {
+  link:CameraLink;
   missions: Mission[]; selected: string; galaxies: Gal[]; setor: number; mySetor: number; myParalelo: number;
   sel: string | null; setSel: (c: string | null) => void;
   openGalaxy: (s: number, p: number) => void;
@@ -268,7 +283,6 @@ function SectorScene({ missions, selected, galaxies, setor, mySetor, myParalelo,
   }), [list]);
   return (
     <>
-      <SectorCameraInit />
       <ambientLight intensity={1.2} />
       <directionalLight position={[4,6,8]} intensity={2.4} />
       <Starfield />
@@ -282,24 +296,9 @@ function SectorScene({ missions, selected, galaxies, setor, mySetor, myParalelo,
             onOpen={() => openGalaxy(gal.setor, gal.paralelo)} />
         ))}
       </Suspense>
-      {/* 3D de verdade: orbita pra ver profundidade (paralaxe) entre os sistemas */}
-      <OrbitControls enablePan={false} enableRotate makeDefault
-        minDistance={16} maxDistance={140}
-        minPolarAngle={Math.PI * 0.2} maxPolarAngle={Math.PI * 0.8} />
+      <ChartCamera link={link} sector={setor}/>
     </>
   );
-}
-
-// Coloca a câmera num ângulo elevado ao ENTRAR no setor (1x), pra começar já com
-// perspectiva 3D. Depois o OrbitControls assume o giro/zoom.
-function SectorCameraInit() {
-  const { camera } = useThree();
-  const aspect = useThree(s=>s.size.width/s.size.height);
-  useEffect(()=>{
-    camera.position.set(0,0,Math.max(31,33/aspect));
-    camera.lookAt(0,0,0);
-  },[camera,aspect]);
-  return null;
 }
 
 // Campo de estrelas de fundo (3D, esparso).
@@ -319,12 +318,13 @@ function Starfield() {
   return <points geometry={geom}><pointsMaterial size={0.45} color="#9fb6e0" transparent opacity={0.55} sizeAttenuation /></points>;
 }
 
-export default function UniverseMap3D({ galaxies, myCoord, initialCoord, tick, fleets=[], onOpenGalaxy, onNavigate }: Props) {
+export default function UniverseMap3D({ galaxies, myCoord, initialCoord, tick, fleets=[], onOpenGalaxy, onNavigate, memory }: Props) {
+  const [link]=useState<CameraLink>(()=>({memory:memory??{},travel:{current:null}}));
   const [compactGPU] = useState(() => window.matchMedia("(max-width: 760px), (pointer: coarse)").matches);
   const [lost, setLost] = useState(false);
   const [sel, setSel] = useState<string | null>(null);
-  const [pinned,pin]=useState("");
-  const [sector, setSector] = useState<number | null>(null); // nível 2: setor aberto
+  const [pinned,pin]=useState(link.memory.pin??"");
+  const [sector, setSector] = useState<number | null>(()=>galaxies.some(g=>g.setor===link.memory.sector)?link.memory.sector??null:null);
   const [open, setOpen] = useState<{ setor: number; paralelo: number; name: string; planets: Planet3D[]; fleets: Fleet3D[] } | null>(null);
   const [loading, setLoading] = useState(false);
   const [mySetor, myParalelo] = myCoord.split(":").map(Number);
@@ -336,7 +336,7 @@ export default function UniverseMap3D({ galaxies, myCoord, initialCoord, tick, f
     planetas: galaxies.reduce((s, g) => s + g.planets, 0),
   }), [galaxies]);
 
-  const [chosen, choose] = useState("");
+  const [chosen, choose] = useState(link.memory.mission??"");
   const missions = fleets.filter(f=>f.totalShips>0 && f.status!=="idle" &&
     [f.origin,f.target].every(c=>/^\d+:\d+:\d+$/.test(c)));
   const selected = missions.find(f=>f.id===chosen)?.id ?? missions[0]?.id ?? "";
@@ -358,7 +358,15 @@ export default function UniverseMap3D({ galaxies, myCoord, initialCoord, tick, f
   }, [tick, open]);
 
   async function openGalaxy(setor: number, paralelo: number, coord?:string) {
-    if (onNavigate) return onNavigate(setor, paralelo, coord);
+    if (onNavigate) {
+      link.memory.pin=pinned;
+      link.memory.mission=chosen;
+      link.memory.sector=sector??undefined;
+      const done=()=>onNavigate(setor,paralelo,coord);
+      if(link.travel.current)link.travel.current(setor+":"+paralelo,done);
+      else done();
+      return;
+    }
     if (!onOpenGalaxy) return;
     const id = ++request.current;
     setFailed(false);
@@ -425,14 +433,14 @@ export default function UniverseMap3D({ galaxies, myCoord, initialCoord, tick, f
             <small>% do combustível da frota</small>
           </div>}
         </div>
-        <button className="system-home" onClick={()=>{setSector(null);void openGalaxy(mySetor,myParalelo,myCoord);}}>Meu planeta · {myCoord}</button>
+        <button className="system-home" onClick={()=>void openGalaxy(mySetor,myParalelo,myCoord)}>Meu planeta · {myCoord}</button>
         {!sector && <select aria-label="Traçar rota" value={pinned} onChange={e=>{pin(e.target.value);setSel(null);}}>
           <option value="">Traçar rota de {mySetor}:{myParalelo}</option>
           {galaxies.map(g=><option key={g.coord} value={g.coord}>{g.coord} · +{g.distanceTicks} ticks</option>)}
         </select>}
       </div>
 
-      {sector && <button className="u3d-back" onClick={() => { setSector(null); setSel(null); }}>‹ voltar à galáxia</button>}
+      {sector && <button className="u3d-back" onClick={() => { link.memory.pose=undefined;setSector(null); setSel(null); }}>‹ voltar à galáxia</button>}
 
       {!selGal && <div className="g3d-title" style={{ left: "auto", right: 16 }}>
         {sector ? "selecione um sistema para ver os planetas" : "selecione um setor ou sistema"}
@@ -460,10 +468,10 @@ export default function UniverseMap3D({ galaxies, myCoord, initialCoord, tick, f
 
       <Canvas frameloop={sector || missions.length ? "always" : "demand"} camera={{ position: [0, 0, 34], fov: 50 }} dpr={[1,compactGPU ? 1 : 1.5]} gl={{ antialias: !compactGPU, powerPreference: "high-performance" }} onCreated={onCreated}>
         {sector ? (
-          <SectorScene missions={missions} selected={selected} galaxies={galaxies} setor={sector} mySetor={mySetor} myParalelo={myParalelo}
+          <SectorScene link={link} missions={missions} selected={selected} galaxies={galaxies} setor={sector} mySetor={mySetor} myParalelo={myParalelo}
             sel={sel} setSel={setSel} openGalaxy={openGalaxy} />
         ) : (
-          <OmegaScene missions={missions} selected={selected} galaxies={galaxies} mySetor={mySetor} myParalelo={myParalelo}
+          <OmegaScene link={link} missions={missions} selected={selected} galaxies={galaxies} mySetor={mySetor} myParalelo={myParalelo}
             sel={sel || pinned || null} setSel={setSel} openGalaxy={openGalaxy} pickSector={n=>{setSector(n);setSel(null);}} />
         )}
       </Canvas>
