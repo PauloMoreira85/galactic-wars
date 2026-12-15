@@ -1,6 +1,6 @@
 import {globe,type Atlas} from "./softwareGlobe";
 import {shipMarker} from "./shipMarker";
-import {flightFormation} from "./flightFormation";
+import {flightFormation,wingPose} from "./flightFormation";
 import { FlightLabels } from "./FlightLabels";
 import { progress } from "./liveRoutes";
 import { useEffect, useRef, useState } from "react";
@@ -184,9 +184,9 @@ export function SoftwareSector({planets,fleets,name,initialCoord,retry}:{
   const canvas=useRef<HTMLCanvasElement>(null);
   const [focus,setFocus]=useState(initialCoord);
   const selected=planets.find(p=>p.coord===focus);
-  const leaders=fleets.map(f=>f.ownUnits ? flightFormation({units:f.ownUnits,count:1,from:"",to:"",attack:f.mission==="attack",label:""})[0]?.name : undefined);
-  const scene=useRef({planets,fleets,selected,leaders});
-  scene.current={planets,fleets,selected,leaders};
+  const formations=fleets.map(f=>f.ownUnits ? flightFormation({units:f.ownUnits,count:Math.min(3,f.ships??1),from:"",to:"",attack:f.mission==="attack",label:""}) : []);
+  const scene=useRef({planets,fleets,selected,formations});
+  scene.current={planets,fleets,selected,formations};
   const hits=useRef<{x:number;y:number;coord:string}[]>([]);
   const camera=useRef({yaw:0,pitch:.77,zoom:1});
   const drag=useRef<{x:number;y:number;moved:boolean}|null>(null);
@@ -295,7 +295,14 @@ export function SoftwareSector({planets,fleets,name,initialCoord,retry}:{
           const t=trim+(1-2*trim)*(f.progress??.5),u=1-t;
           const x=u*u*start.x+2*u*t*mx+t*t*end.x,y=u*u*start.y+2*u*t*my+t*t*end.y;
           c.save();c.translate(x,y);c.rotate(Math.atan2(u*(my-start.y)+t*(end.y-my),u*(mx-start.x)+t*(end.x-mx)));
-          shipMarker(c,scene.current.leaders[i],f.ownUnits?13:8,color);c.restore();
+          const ships=scene.current.formations[i];
+          if(!ships.length)shipMarker(c,undefined,8,color);
+          ships.forEach(({name,scale},j)=>{
+            const pose=wingPose(j,f.progress??.5);
+            c.save();c.translate(-14*pose.trail,15*pose.lateral);
+            shipMarker(c,name,12*scale,color);c.restore();
+          });
+          c.restore();
         }
       }
       hits.current=[];

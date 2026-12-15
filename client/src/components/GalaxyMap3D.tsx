@@ -7,7 +7,7 @@ import { OrbitControls, Stars, Html, Line, Instances, Instance } from "@react-th
 import { SolarStar } from "./SolarStar";
 import { OrbitalDock } from "./OrbitalDock";
 import { Flagship } from "./FlightHull";
-import { flightFormation } from "./flightFormation";
+import { flightFormation, wingPose } from "./flightFormation";
 import { PlanetUltra } from "./PlanetUltra";
 import { World, WorldBoundary, RockyWorld, Ship } from "./OrbitalWorld";
 import * as THREE from "three";
@@ -206,6 +206,11 @@ function Fleet({ fleet, index, focused, tracking }: { tracking?:THREE.Vector3; f
     path.needsUpdate = true;
     const u=flight.current=THREE.MathUtils.damp(flight.current,fleet.progress??.5,2,delta);
     drive.current=.22+.78*Math.sin(Math.PI*u);
+    if(formation.length)g.children.forEach((ship,i)=>{
+      const pose=wingPose(i,u);
+      ship.position.set(pose.lateral,pose.lift,-pose.trail);
+      ship.rotation.z=pose.roll;
+    });
     const fraction=fleet.side ? .12+.76*u : u;
     curve.getPoint(fraction, g.position);
     tracking?.copy(g.position);

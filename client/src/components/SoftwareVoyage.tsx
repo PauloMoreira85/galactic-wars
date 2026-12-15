@@ -3,11 +3,12 @@ import {useEffect,useRef} from "react";
 import {Vector3} from "three";
 import {flightPoint,flightPlan} from "./flightPath";
 import {globe} from "./softwareGlobe";
-import {flightFormation} from "./flightFormation";
+import {flightFormation,wingPose} from "./flightFormation";
+import {shipModels} from "../shipModels";
 import type {RouteProps} from "./Route3D";
 
 type Props={
-  route:RouteProps; skins:(string|undefined)[]; playing:boolean;
+  route:RouteProps; skins:(string|undefined)[]; playing:boolean; follow:boolean;
   time:{current:number}; slider:{current:HTMLInputElement|null};
   select:(i:number)=>void; finish:()=>void;
 };
@@ -23,6 +24,23 @@ export function SoftwareVoyage(props:Props){
     const c=el.getContext("2d")!;
     const {span,duration,phases}=flightPlan(route.from,route.to);
     const formation=flightFormation(route);
+    const hulls=new Map<string,HTMLCanvasElement>();
+    let active=true;
+    // Uma projeção por modelo, em série, sem manter as malhas na memória do celular.
+    async function prepare(){
+      if(!route.units || !formation.length)return;
+      const {loadHull}=await import("./softwareHull");
+      for(const name of new Set(formation.map(s=>s.name))){
+        if(!active)return;
+        const model=name && shipModels.get(name);
+        if(!name || !model)continue;
+        try{
+          const draw=await loadHull(model);
+          if(active)hulls.set(name,draw(Math.PI/2,1.08,320));
+        }catch{ /* A planta continua disponível se o GLB falhar. */ }
+      }
+    }
+    void prepare().catch(()=>{});
     const planets:HTMLCanvasElement[]=[];
     const images=skins.map((skin,i)=>{
       const img=new Image();
@@ -59,6 +77,20 @@ export function SoftwareVoyage(props:Props){
         el.width=Math.round(w*d);el.height=Math.round(h*d);
       }
       c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,w,h);
+      const follow=state.current.follow && !!route.units;
+      function point(t:number){
+        flightPoint(t,span,v);
+        const axis=Math.max(-span,Math.min(v.x,span));
+        return [w*(.5+.31*axis/span+.042*(v.x-axis)),h*(.5-.12*axis/span+.07*v.z-.12*v.y)];
+      }
+      const [x,y]=point(p),[nx,ny]=point(p+.001);
+      const angle=Math.atan2(ny-y,nx-x);
+      const zoom=follow?3.25:1;
+      if(follow){
+        c.translate(w*.52,h*.55);
+        c.scale(zoom,zoom);
+        c.translate(-x,-y);
+      }
       const radius=w*.086;
       for(let i=0;i<2;i++){
         const x=w*(i?.81:.19),y=h*(i?.38:.62);
@@ -70,34 +102,37 @@ export function SoftwareVoyage(props:Props){
           c.fillStyle=g;c.beginPath();c.arc(x,y,radius,0,Math.PI*2);c.fill();
         }
         c.restore();
+        if(follow)continue;
         c.fillStyle="#deefff";c.textAlign="center";c.font="bold 13px monospace";
         c.fillText(i?route.to:route.from,x,y-radius-10);
-      }
-      function point(t:number){
-        flightPoint(t,span,v);
-        const axis=(Math.max(-span,Math.min(v.x,span)));
-        return [w*(.5+.31*axis/span+.042*(v.x-axis)),h*(.5-.12*axis/span+.07*v.z-.12*v.y)];
       }
       const color=route.returning?"#80dfff":route.attack?"#ff896b":"#55efba";
       c.strokeStyle=color;c.lineWidth=1.4;c.beginPath();
       for(let i=0;i<=150;i++){
         const [x,y]=point(i/150);c.lineTo(x,y);
       }
-      c.stroke();
-      const [x,y]=point(p),[nx,ny]=point(p+.001);
-      c.save();c.translate(x,y);c.rotate(Math.atan2(ny-y,nx-x));
-      const size=Math.max(8,w*.021);
+      if(!follow)c.stroke();
+      c.save();c.translate(x,y);c.rotate(angle);
+      const size=follow?Math.min(w*.101,h*.14)/zoom:Math.max(6,w*.019);
       c.scale(size,size);
       formation.forEach(({scale,name},i)=>{
-        const row=Math.ceil(i/2);
-        c.save();c.translate(-row*1.65,row*(i%2?1.15:-1.15));
-        shipMarker(c,name,scale,color);
+        const pose=wingPose(i,p);
+        c.save();c.translate(-pose.trail*1.46,pose.lateral*1.62);
+        const hull=name && hulls.get(name);
+        if(hull){
+          c.scale(scale,scale*Math.cos(pose.roll));
+          const tail=-1.04-.76*pose.thrust;
+          const glow=c.createLinearGradient(tail,0,-.5,0);
+          glow.addColorStop(0,"#38afff00");glow.addColorStop(.72,"#54dfffaa");glow.addColorStop(1,"white");
+          c.fillStyle=glow;c.beginPath();c.moveTo(tail,0);c.lineTo(-.5,.085);c.lineTo(-.5,-.085);c.fill();
+          c.drawImage(hull,-1,-1,2,2);
+        }else shipMarker(c,name,scale,color);
         c.restore();
       });
       c.restore();
     }
     raf=requestAnimationFrame(frame);
-    return ()=>{cancelAnimationFrame(raf);images.forEach(img=>img.onload=null);};
+    return ()=>{active=false;cancelAnimationFrame(raf);images.forEach(img=>img.onload=null);};
   },[route.from,route.to,route.units,route.count,route.models,route.attack,route.returning,skins]);
   return <canvas aria-label="Rota orbital simplificada" ref={canvas} style={{width:"100%",height:"100%",display:"block"}}/>;
 }

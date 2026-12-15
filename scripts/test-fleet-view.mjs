@@ -29,6 +29,11 @@ createRoot(document.querySelector('#root')).render(<Test/>);
 try{
  for(const lite of [false,true]){
   const {page,context,errors}=await fixture.open(1280,820);
+  const models=new Set();
+  page.on('response',res=>{
+    const match=res.url().match(/ships3d\/([^/]+)\.glb$/);
+    if(match && res.ok())models.add(match[1]);
+  });
   if(lite)await page.addInitScript(()=>{
     const get=HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext=function(type,...args){return type.includes("webgl")?null:get.call(this,type,...args)};
@@ -37,6 +42,15 @@ try{
   await page.getByText("Rota 3D").click();
   await page.locator(lite?'canvas[aria-label="Rota orbital simplificada"]':'dialog canvas').first().waitFor();
   await page.getByText("Posição estimada pelo tick").waitFor();
+  await page.getByRole("button",{name:/Decolagem/}).waitFor();
+  for(let i=0;i<100 && models.size<2;i++)await page.waitForTimeout(100);
+  assert.deepEqual([...models].sort(),["geb","osiris"]);
+  if(process.env.GW_CAPTURE){
+    await page.waitForTimeout(lite?1200:4800);
+    await page.screenshot({path:'launch-'+lite+'.jpg'});
+  }
+  await page.getByRole('button',{name:'Visão geral',exact:true}).click();
+  await page.getByRole('button',{name:'Seguir frota',exact:true}).click();
   await page.getByText("Simular viagem").click();
   await page.getByText("Pausar",{exact:true}).click();
   await page.getByText("Salto",{exact:false}).first().click();

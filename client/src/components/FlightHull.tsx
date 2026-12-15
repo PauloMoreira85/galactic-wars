@@ -92,7 +92,7 @@ export function Flagship({ name, color, drive }: { name?: string; color: string;
   if (!name) return marker;
   const model = shipModels.get(name);
   const slug = name.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
-  if (drive) return <SceneBoundary fallback={marker}><Suspense fallback={null}>
+  if (drive) return <SceneBoundary fallback={marker}><Suspense fallback={<group name="loading-hull">{marker}</group>}>
     <FlightHull model={model} slug={slug} drive={drive}/>
   </Suspense></SceneBoundary>;
   return <SceneBoundary fallback={marker}><Suspense fallback={marker}>

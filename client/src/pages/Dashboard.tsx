@@ -14,6 +14,7 @@ import { OrbitSummary, type Radar } from "../components/OrbitSummary";
 import { useAlertCenter } from "./AlertCenter";
 import { CommandBrief } from "./CommandBrief";
 import { useEffect, useRef, useState, Fragment, lazy, Suspense } from "react";
+import { PageBoundary, pendingSection } from "../components/PageBoundary";
 import { api, clearToken, IS_RUR, MAIN_URL, RUR_URL, CAMPANHA_URL, REFRESH_MS, type PlanetView, type Resource, type TechItem, type UnitItem } from "../api";
 import { CoordNavContext, CoordLink } from "../components/CoordLink";
 import { InfoHint } from "../components/InfoHint";
@@ -254,7 +255,11 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
   const [techFilter,setTechFilter]=useState("all");
   const [qty, setQty] = useState<Record<string, number>>({});
   const [shipBusy, setShipBusy] = useState<string | null>(null);
-  const [section, setSection] = useState<Section>("planeta");
+  const [section, setSection] = useState<Section>(()=>{
+    const saved=pendingSection();
+    return saved && Object.prototype.hasOwnProperty.call(TITLES,saved)?saved as Section:"planeta";
+  });
+  useEffect(()=>{try{sessionStorage.removeItem("gw-recover-section");}catch{}},[]);
   const [briefing,setBriefing] = useState<string|null>(null);
   const raceRevision = useRef(0);
   const [guide, setGuide] = useState<{section:MenuItem["key"]; target:string}>();
@@ -977,6 +982,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
           </select>
         </header>}
 
+        <PageBoundary key={section} section={section} title={TITLES[section]} renderPage={()=><>
         {section === "planeta" && (
           <>
             {!welcome && !game.roundEnded && briefing && briefing===game.roundStartAt &&
@@ -1570,6 +1576,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
 
         {section === "intel" && <Inteligencia guide={activeGuide} onChanged={refresh} />}
 
+        </>}/>
         <AdBanner variant="partners" placement="game" />
         <VersionBadge />
       </main>

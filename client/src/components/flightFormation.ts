@@ -15,14 +15,15 @@ export function flightFormation({units, models, count}: RouteProps) {
       Number(shipModels.has(b.name))-Number(shipModels.has(a.name)));
 
   const formation: {name?:string; scale:number}[] = [];
-  if (!candidates.length) return [{name:undefined, scale:1}];
+  if (!candidates.length) return units && !Object.values(units).some(n=>n>0) ? [] : [{name:undefined, scale:1}];
   // A maior classe lidera. Distribui os outros lugares proporcionalmente ao efetivo.
   while (formation.length < limit) {
     let chosen = candidates[0];
     if (formation.length) {
       const available = candidates.filter(c => c.shown < c.total);
       if (!available.length) break;
-      chosen = available.reduce((a,b) => {
+      // Mostra cada modelo presente antes de repetir as escoltas.
+      chosen = available.find(c=>!c.shown) ?? available.reduce((a,b) => {
         const delta = b.total/(b.shown+1) - a.total/(a.shown+1);
         return delta > 0 || (delta === 0 && b.shown < a.shown) ? b : a;
       });
@@ -34,4 +35,21 @@ export function flightFormation({units, models, count}: RouteProps) {
   const largestEscort = Math.max(0, ...formation.slice(1).map(ship => ship.scale));
   const zoom = Math.min(1.85, 1/formation[0].scale, largestEscort ? .62/largestEscort : Infinity);
   return formation.map(ship => ({...ship, scale:ship.scale*zoom}));
+}
+
+// Coordenadas locais da esquadrilha. A líder aponta para +Z.
+// O relógio é o da cena, para que pausa e busca reproduzam a mesma pose.
+export function wingPose(index:number, progress:number) {
+  const row=Math.ceil(index/2), side=index%2 ? -1 : 1;
+  const t=Math.min(1,Math.max(0,(progress-.021*index)/.16));
+  const open=t*t*(3-2*t);
+  const approach=Math.min(1,Math.max(0,Math.max(.42-progress,progress-.55)/.12));
+  const orbit=approach*approach*(3-2*approach);
+  return {
+    lateral:side*row*(.32+(.39-.29*orbit)*open),
+    lift:row*(.16+.06*side+.13*orbit)+.15*Math.sin(Math.PI*t),
+    trail:row*(1.08-.42*open+.21*orbit*open)+.14*(index%2)*(1-open),
+    roll:row ? side*.48*Math.sin(Math.PI*t) : 0,
+    thrust:open
+  };
 }

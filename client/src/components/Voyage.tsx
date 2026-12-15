@@ -5,7 +5,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { Line, OrbitControls, Stars } from "@react-three/drei";
 import { AdditiveBlending, Group, MathUtils, Vector3, PointLight, BufferAttribute, LineBasicMaterial } from "three";
 import { api } from "../api";
-import { flightFormation } from "./flightFormation";
+import { flightFormation, wingPose } from "./flightFormation";
 import { PlanetUltra } from "./PlanetUltra";
 import { WorldBoundary, RockyWorld } from "./OrbitalWorld";
 import { MapGuard, setLightMaps, useLightMaps } from "./MapGuard";
@@ -52,18 +52,18 @@ function Formation({ route, playing, follow, playback }: {
   route: RouteProps; playing: boolean; follow: boolean; playback: Playback;
 }) {
   const group=useRef<Group>(null);
-  const drive=useRef(0);
   const reflection=useRef<PointLight>(null);
   const {span,duration,phases,local}=playback.plan;
   const color=route.returning ? "#83ceff" : route.attack ? "#ff6a49" : "#38ffcd";
   const ships=useMemo(()=>flightFormation(route),[route.units,route.models,route.count]);
+  const drives=useMemo(()=>ships.map(()=>({current:0})),[ships]);
   const points=useMemo(()=>Array.from({length:201},(_,i)=>flightPoint(i/200,span,new Vector3())),[span]);
   const [next,center,aim]=useMemo(()=>[new Vector3(),new Vector3(),new Vector3()],[]);
   const last=useRef(-1);
   useFrame(({camera,size},dt)=>{
     const g=group.current;
     if (!g) return;
-    if (playing) {
+    if (playing && !g.children.some(ship=>ship.children[0]?.name==="loading-hull")) {
       playback.time.current=Math.min(duration,playback.time.current+Math.min(dt,.1));
       if(playback.time.current===duration) playback.finish();
     }
@@ -73,17 +73,15 @@ function Formation({ route, playing, follow, playback }: {
     if(step!==last.current){last.current=step;playback.select(step);}
     if(playback.slider.current && playing) playback.slider.current.value=String(Math.round(p*1000));
     const boost=MathUtils.smoothstep(p,.1,.38)*(1-MathUtils.smoothstep(p,.59,.84));
-    drive.current=.14+.86*boost;
-    const spread=1+.32*boost;
     flightPoint(p,span,center);
+    g.position.copy(center);
+    g.lookAt(flightPoint(p+.0001,span,next));
+    g.rotateZ(-.18*(1-boost)+.09*Math.sin(2*Math.PI*p));
     g.children.forEach((ship,i)=>{
-      const row=Math.ceil(i/2), side=i%2 ? -1 : 1;
-      const lane=row*side*.49*spread;
-      const height=row*(side>0 ? .27-.49*boost : .08+.12*boost);
-      flightPoint(p,span,ship.position,lane,height);
-      ship.lookAt(flightPoint(p+.0001,span,next,lane,height));
-      ship.translateZ(-row*(.62+.12*boost));
-      ship.rotateZ(-.27*(1-boost)+.09*Math.sin(2*Math.PI*p));
+      const pose=wingPose(i,p);
+      ship.position.set(pose.lateral,pose.lift,-pose.trail);
+      ship.rotation.z=pose.roll;
+      drives[i].current=.12+.28*pose.thrust*(1-MathUtils.smoothstep(p,.62,.86))+.6*boost;
     });
     if(reflection.current) {
       reflection.current.position.copy(center);
@@ -95,10 +93,10 @@ function Formation({ route, playing, follow, playback }: {
     const entering=MathUtils.smoothstep(p,.58,.88);
     const leaving=1-MathUtils.smoothstep(p,.06,.36);
     const yaw=1.95-1.67*turn+1.09*entering;
-    const dist=(3.05+.75*(leaving+entering)+(ships.length>3?1.96:.68)*boost)*Math.max(1,1.64*size.height/size.width);
+    const dist=(3.05+.75*(leaving+entering)+(ships.length>3?1.1+.86*boost:.68*boost))*Math.max(1,1.64*size.height/size.width);
     camera.position.set(-Math.cos(yaw)*dist,dist*(.31+.19*turn-.21*boost),Math.sin(yaw)*dist).add(center);
     aim.copy(center);
-    aim.x-=.33+.25*boost;
+    aim.addScaledVector(next.sub(center).normalize(),ships.length>3?-.76:-.33);
     aim.lerp(next.set(p<.5?-span:span,0,0),.26*(leaving+entering));
     camera.lookAt(aim);
   });
@@ -108,7 +106,7 @@ function Formation({ route, playing, follow, playback }: {
     <pointLight ref={reflection} color="#56cfff" distance={1.45}/>
     <group ref={group}>
       {ships.map(({name,scale},i)=><group key={i} scale={scale}>
-        <Flagship name={name} color={color} drive={drive}/>
+        <Flagship name={name} color={color} drive={drives[i]}/>
       </group>)}
     </group>
   </>;
@@ -179,7 +177,7 @@ export default function Voyage(route: RouteProps) {
         ? <button onClick={()=>replay(0,true)}>Simular viagem</button>
         : <button onClick={()=>setLive(true)}>Voltar à posição atual</button>)}
     </div>
-    {lite ? <div className="route-space"><SoftwareVoyage route={route} skins={skins} playing={playing}
+    {lite ? <div className="route-space"><SoftwareVoyage route={route} skins={skins} playing={playing} follow={follow}
       time={time} slider={slider} select={select} finish={()=>setPlaying(false)}/></div> :
     <MapGuard fallback={null} onFailure={()=>setFailed(true)}>
     <div className="route-space">
@@ -208,8 +206,8 @@ export default function Voyage(route: RouteProps) {
     </div>
     {skins.includes(undefined) && <small>Planeta sem dados exibido em cinza.</small>}
     <div className="world-actions">
-      {lite ? <button onClick={()=>{setLightMaps(false);setFailed(false);}}>Tentar WebGL</button> : <><button onClick={() => setFollow(!follow)}>{follow ? "Visão geral" : "Seguir frota"}</button>
-      {uhd.button}</>}
+      <button onClick={() => setFollow(!follow)}>{follow ? "Visão geral" : "Seguir frota"}</button>
+      {lite ? <button onClick={()=>{setLightMaps(false);setFailed(false);}}>Tentar WebGL</button> : uhd.button}
       {!live && <><button onClick={() => time.current>=duration ? seek(0,true) : setPlaying(!playing)}>{playing ? "Pausar" : "Continuar"}</button>
       <button onClick={() => { seek(0,true); }}>Repetir viagem</button></>}
     </div>

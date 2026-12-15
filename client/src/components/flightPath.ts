@@ -12,7 +12,7 @@ export function flightPlan(from:string, to:string) {
   const span = local ? 5.4 : sector===end ? 10 : 17;
   const duration = local ? 16 : sector===end ? 21 : 26;
   const phases = [
-    {at:0,label:"Partida",detail:from},
+    {at:0,label:"Decolagem",detail:from},
     {at:departure,label:"Aceleração",detail:"Sistema "+sector+":"+parallel},
     {at:.4,label:local?"Voo local":sector===end?"Travessia":"Salto",detail:local?"Entre planetas":sector===end?"Paralelo "+parallel+" → "+ring:"Setor "+sector+" → "+end},
     {at:.68,label:"Aproximação",detail:"Sistema "+end+":"+ring},
@@ -24,7 +24,9 @@ export function flightPlan(from:string, to:string) {
 // Tangente e velocidade contínuas na transição entre a órbita e o voo livre.
 // Cada escolta percorre sua própria pista, mantendo distância do planeta na curva.
 export function flightPoint(t:number, span:number, out:Vector3, lane=0, rise=0) {
-  const radius=orbitRadius+lane;
+  // Sobe da órbita baixa até a tangente de saída, sem salto na aceleração.
+  const climb=Math.min(.65,Math.max(0,orbitRadius+lane-2));
+  const radius=orbitRadius+lane-climb*(1-MathUtils.smoothstep(t,0,departure));
   const height=.45+rise;
   if(t<departure || t>=arrival) {
     const start=t<departure;
