@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "../db.js";
 import { parseUnits, totalUnits } from "./unitmap.js";
 import { radarVisibleCount } from "./catalog.js";
@@ -521,10 +522,10 @@ export async function sameAlliance(planetA: string, planetB: string): Promise<bo
 }
 
 // IDs dos OUTROS membros da aliança de um planeta (pra avisar sobre ataque a aliado).
-export async function allianceMateIds(planetId: string): Promise<string[]> {
-  const me = await prisma.allianceMember.findUnique({ where: { planetId } });
+export async function allianceMateIds(planetId: string, db: Prisma.TransactionClient = prisma): Promise<string[]> {
+  const me = await db.allianceMember.findUnique({ where: { planetId } });
   if (!me) return [];
-  const mates = await prisma.allianceMember.findMany({ where: { allianceId: me.allianceId, NOT: { planetId } }, select: { planetId: true } });
+  const mates = await db.allianceMember.findMany({ where: { allianceId: me.allianceId, NOT: { planetId } }, select: { planetId: true } });
   return mates.map((m) => m.planetId);
 }
 

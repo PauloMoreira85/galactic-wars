@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma, TX_OPTS, withWrite } from "../db.js";
 import { requireAuth, requireAdmin, type AuthedRequest } from "../auth.js";
-import { RESOURCES, nextRoidCost, nextFleetSlotCost, MARKET_FEE, NEWBIE_PROTECTION_TICKS, ATTACK_RANGE_MIN_PCT, isProtected } from "../game/constants.js";
+import { RESOURCES, nextRoidCost, nextFleetSlotCost, MARKET_FEE, NEWBIE_PROTECTION_TICKS, isProtected } from "../game/constants.js";
 import { production, tradeResources } from "../game/economy.js";
 import { buildRoid, totalRoids } from "../game/roids.js";
 import { RACES, isRaceKey, RACE_KEYS } from "../game/races.js";
@@ -22,10 +22,11 @@ import { randomBytes } from "node:crypto";
 import { createPrivateGalaxy, recreatePrivateGalaxy, invitePrivate, joinPrivate, declinePrivate, privateView } from "../game/privategalaxy.js";
 import { effectiveTec, fuelByDistance, galaxyPenalty, travelTime } from "../game/travel.js";
 import { vote, banVote, banUnvote, appoint, setTax, setTaxPerResource, setMarketFee, setMarketLocked, donate, contributeToFund, govView, mgFleets, warInfo, economyInfo, setGalaxyName, setGalaxyFlag, proposeTreaty, acceptTreaty, cancelTreaty, hasActiveTreaty } from "../game/governance.js";
+import { attackRange } from "../game/attackRange.js";
 import { nextFleetSlotScore, planetScore, scoreBreakdown } from "../game/score.js";
 import { clampMorale, moraleMult, history as moraleHistory } from "../game/morale.js";
 import { addNews, personalNews, readSpyIntel, recentNews } from "../game/news.js";
-import { createAlliance, renameAlliance, requestJoin, cancelJoinRequest, acceptRequest, rejectRequest, leaveAlliance, kickMember, setMemberRole, allianceView, allianceFleetsView, setOrders, attackBoardView, toggleAttackLock, addAttackTarget, removeAttackTarget, claimTarget, unclaimTarget, setTargetShared, shareIntel, allianceIntelView, unshareIntel, runAttackCommand, pushAlliance, allianceMateIds } from "../game/alliance.js";
+import { createAlliance, renameAlliance, requestJoin, cancelJoinRequest, acceptRequest, rejectRequest, leaveAlliance, kickMember, setMemberRole, allianceView, allianceFleetsView, setOrders, attackBoardView, toggleAttackLock, addAttackTarget, removeAttackTarget, claimTarget, unclaimTarget, setTargetShared, shareIntel, allianceIntelView, unshareIntel, runAttackCommand, pushAlliance } from "../game/alliance.js";
 import { forumIndex, listTopics, createTopic, getTopic, reply as forumReply, deleteTopic, isForum } from "../game/forum.js";
 import { sendChat, recentChat, olderChat, resolveRoom } from "../game/chat.js";
 import { almiranteOnPlayerMessage } from "../game/almirante/index.js";
@@ -1508,17 +1509,18 @@ gameRouter.get("/combats/:id", async (req: AuthedRequest, res) => {
 gameRouter.get("/ranking", async (req: AuthedRequest, res) => {
   const planets = await prisma.planet.findMany({
     where: onMap, select: { ...scoreFields, userId: true, name: true, createdTick: true, shieldUntilTick: true,
+      onVacation: true, pendingDeleteTick: true,
       user: { select: { username: true } } },
   });
-  const nowTick = (await prisma.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;
+  const state = await prisma.gameState.findUnique({ where: { id: 1 }, select: { tickNumber: true, roundStartAt: true } });
+  const nowTick = state?.tickNumber ?? 0;
+  const roundBlock = nowTick >= config.roundTicks ? "Round encerrado" :
+    !config.dailySchedule && state?.roundStartAt && state.roundStartAt.getTime() > Date.now() ? "Aguardando início do round" : null;
   const scored = scorePlanets(planets, await prisma.fleet.findMany({ select: fleetFields }));
   const mine = scored.find(r => r.planet.userId === req.userId);
   const myP = mine?.planet;
   const myPlanetId = myP?.id;
-  const myScore = mine?.score ?? 0;
-  // Aliados (outros membros da minha aliança) — pra marcar a relação 🟢 no ranking.
-  const allyIds = myPlanetId ? new Set(await allianceMateIds(myPlanetId)) : new Set<string>();
-
+  const range = mine ? await attackRange(prisma, mine.planet, mine.score, nowTick) : null;
   // Alertas coletivos da aliança ficam apenas em allianceFleetsView.
   // Ataques ativos (frota mission=attack, ainda a caminho ou engajada).
   const atkFleets = myP ? await prisma.fleet.findMany({
@@ -1543,12 +1545,9 @@ gameRouter.get("/ranking", async (req: AuthedRequest, res) => {
       const you = p.id === myPlanetId;
       // Relação com o jogador (estática): mesma galáxia / aliado.
       const sameGalaxy = !!myP && p.galaxy === myP.galaxy && p.system === myP.system;
-      const ally = allyIds.has(p.id);
-      // Está no meu alcance de ataque? (mesma regra que o jogo valida ao atacar)
-      // Fora: eu mesmo, aliado da minha galáxia, sob proteção de novato, ou score < 50% do meu.
-      const underProtection = nowTick < p.createdTick + NEWBIE_PROTECTION_TICKS || nowTick < (p.shieldUntilTick ?? 0);
-      const inRange = !you && !!myP && !sameGalaxy && !underProtection &&
-        (myScore <= 0 || score >= (myScore * ATTACK_RANGE_MIN_PCT) / 100);
+      const ally = range?.allies.has(p.id) ?? false;
+      const attackBlock = roundBlock ?? (range ? range.block(p, score) : "Aguardando vaga");
+      const inRange = attackBlock === null;
       // Estados de combate (só pro viewer): o que ESTE planeta p está fazendo em relação a mim.
       const pAttacks = attacksByOwner.get(p.id) ?? new Set<string>();
       const pCoord = coordStr(p.galaxy, p.system, p.slot);
@@ -1560,13 +1559,14 @@ gameRouter.get("/ranking", async (req: AuthedRequest, res) => {
         planet: p.name, coords: pCoord,
         score, roids: totalRoids(p),
         you, // marca a própria linha
-        inRange, // dá pra atacar a partir do meu planeta?
+        inRange, attackBlock,
         sameGalaxy, ally, // relações estáticas (🔵 mesma galáxia, 🟢 aliado)
         iAttack, attacksMe, attacksMyGalaxy, // estados de combate (só pro viewer)
       };
     });
   // A composição pode revelar agentes, estoque e naves. Só o dono recebe a sua.
-  res.json({ ranking: ranked, tick: nowTick, myScoreBreakdown: mine?.breakdown });
+  res.json({ ranking: ranked, tick: nowTick, myScoreBreakdown: mine?.breakdown,
+    attackLimit: range ? { minimum: range.minimum, percent: range.percent } : null });
 });
 
 // Distribuição de raças no universo (só contagem agregada — NUNCA liga raça a planeta/jogador).

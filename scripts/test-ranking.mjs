@@ -18,7 +18,7 @@ try {
     {cwd:dir,stdio:'inherit'});
   db=(await import('../server/src/db.ts')).prisma;
   const {gameRouter}=await import('../server/src/routes/game.ts');
-  const {viewSystem,createFleet}=await import('../server/src/game/galaxy.ts');
+  const {viewSystem,createFleet,dispatchFleet}=await import('../server/src/game/galaxy.ts');
   const {roundResults,snapshotHallOfFame}=await import('../server/src/game/hall.ts');
   const {MISSIONS}=await import('../server/src/game/missions.ts');
   async function get(path,userId='A'){
@@ -132,7 +132,7 @@ try {
   assert.equal(observer.myScoreBreakdown.points.ships,130);
   assert.equal(observer.myScoreBreakdown.points.fleetSlots,0);
   assert.deepEqual(Object.keys(observer.ranking[0]).sort(),[
-    'username','planet','coords','score','roids','you','inRange','sameGalaxy','ally','iAttack','attacksMe','attacksMyGalaxy',
+    'username','planet','coords','score','roids','you','inRange','attackBlock','sameGalaxy','ally','iAttack','attacksMe','attacksMyGalaxy',
   ].sort());
   assert.equal((await get('/ranking','waiting')).myScoreBreakdown,undefined);
   assert.equal((await get('/tools/galaxy-ranking')).ranking[0].score,expected);
@@ -141,7 +141,70 @@ try {
   assert.equal((await viewSystem(3,1)).slots[0].score,expected);
   assert.equal((await roundResults(db,'C')).personal.score,expected);
   assert.equal((await db.hallOfFame.findFirstOrThrow({where:{round:9,position:1}})).score,131);
-  console.log('OK: pontuação, frotas, empates, virada de tick e pódio do Museu');
+  // Teste a mesma ordem no ranking e na transação. Ataques bloqueados não debitam combustível.
+  const target={galaxy:2,system:1,slot:1};
+  const ship=await db.fleet.findFirstOrThrow({where:{ownerPlanetId:'A'}});
+  await db.fleet.update({where:{id:ship.id},data:{status:'idle'}});
+  const change=(id,data)=>db.planet.update({where:{id},data});
+  await change('A',{plutonium:7100});
+  await change('B',{metalium:10000});
+  const check=async reason=>{
+    const board=await get('/ranking','A');
+    const row=board.ranking.find(r=>r.planet==='B');
+    assert.deepEqual(board.attackLimit,{minimum:101,percent:50});
+    assert.equal(row.attackBlock,reason);
+    assert.equal(row.inRange,reason===null);
+    if(reason){
+      await assert.rejects(dispatchFleet('A',ship.id,target,'attack',3,true,2),e=>e.message.includes(reason));
+      const me=await db.planet.findUniqueOrThrow({where:{id:'A'}});
+      assert.equal(me.plutonium,7100);
+    }
+  };
+  await db.gameState.update({where:{id:1},data:{tickNumber:71}});
+  await check('Proteção inicial até o tick 72');
+  await db.gameState.update({where:{id:1},data:{tickNumber:501}});
+  await check('Abaixo de 50%');
+  await change('B',{metalium:10100});
+  await check(null);
+  await db.allianceMember.update({where:{planetId:'B'},data:{allianceId:'A'}});
+  await check('Mesma aliança');
+  await db.allianceMember.update({where:{planetId:'B'},data:{allianceId:'B'}});
+  const {galaxyId}=await import('../server/src/game/geo.ts');
+  await db.galaxyTreaty.create({data:{galaxyA:galaxyId(1,1),galaxyB:galaxyId(2,1),status:'active',startTick:502,endTick:503,proposedBy:1}});
+  await check(null);
+  const tick=tickNumber=>db.gameState.update({where:{id:1},data:{tickNumber}});
+  await tick(502);
+  await check('Pacto de não agressão');
+  await tick(503);
+  await check(null);
+  await change('B',{onVacation:true});
+  await check('Em férias');
+  await change('B',{onVacation:false,pendingDeleteTick:500});
+  await check('Aguardando exclusão');
+  await change('B',{pendingDeleteTick:0,shieldUntilTick:504});
+  await check('Alvo protegido');
+  await tick(504);
+  await change('A',{shieldUntilTick:505});
+  await check('Sua proteção está ativa');
+  await tick(505);
+  await db.planetEffect.create({data:{planetId:'A',kind:'fleetlock',expiresTick:506}});
+  await check('Isolamento militar por mais 1t');
+  await tick(506);
+  const escort=await db.fleet.create({data:{ownerPlanetId:'A',status:'scheduled',mission:'transport',
+    originGalaxy:1,originSystem:1,originSlot:1,targetGalaxy:2,targetSystem:1,targetSlot:1,departTick:507,arriveTick:510}});
+  await check('Você já defende este planeta');
+  await db.fleet.update({where:{id:escort.id},data:{status:'returning'}});
+  await change('A',{plutonium:7200});
+  await check(null); // 202 vs. 101, exatamente 50%.
+  const local=(await get('/ranking')).ranking.find(r=>r.planet==='slot2');
+  assert.equal(local.attackBlock,'Mesmo sistema');
+  await assert.rejects(dispatchFleet('A',ship.id,{galaxy:1,system:1,slot:2},'attack'),/Mesmo sistema/);
+  await dispatchFleet('A',ship.id,target,'attack',3,false,1);
+  assert.equal((await db.fleet.findUniqueOrThrow({where:{id:ship.id}})).status,'scheduled');
+  const {config}=await import('../server/src/config.ts');
+  await tick(config.roundTicks);
+  assert.ok((await get('/ranking')).ranking.every(p=>!p.inRange && p.attackBlock==='Round encerrado'));
+  console.log('OK: alcance, pontuação, frotas, empates, virada de tick e pódio do Museu');
 } finally {
   await db?.$disconnect();
   rmSync(dir,{recursive:true,force:true});

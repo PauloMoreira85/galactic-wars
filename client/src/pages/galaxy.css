@@ -59,6 +59,7 @@
 }
 .stellar-coords input::-webkit-inner-spin-button { appearance:none; }
 .stellar-roster { background:#091523; border:1px solid var(--edge); border-radius:9px; overflow:hidden; }
+.stellar-roster .attack-limit { padding:2px 14px 0; color:var(--mist); }
 .stellar-line {
   display:grid; align-items:center; padding:10px 14px; gap:10px;
   grid-template-columns:40px minmax(180px,1fr) 8% 6% 11% 6% 10% 138px 102px;
@@ -71,7 +72,7 @@
 .stellar-slot, .stellar-vacant, .stellar-presence { color:var(--mist); }
 .stellar-presence { font-size:12px; }
 .stellar-presence span { display:block; color:var(--mist); }
-.stellar-presence[data-on=true], .stellar-range[data-ok=true] { color:#71eac4; }
+.stellar-presence[data-on=true] { color:#71eac4; }
 .stellar-page .stellar-line .stellar-world {
   background:none; border:none; padding:0; text-align:left; justify-content:start;
   gap:10px; color:var(--mist); font:12px system-ui; overflow-wrap:anywhere;
@@ -79,9 +80,7 @@
 .stellar-world img { width:44px; height:44px; object-fit:contain; }
 .stellar-world b { color:#eef6ff; font-size:15px; }
 .stellar-world span > span:not(.prot-badge) { display:block; }
-.stellar-range { font-size:12px; color:var(--aqua); }
-.stellar-range[data-ok=false] { color:#ffa5a5; }
-.stellar-range[data-ok]::before { content:""; background:currentColor; display:inline-block; width:6px; height:6px; margin-right:6px; border-radius:50%; }
+.stellar-range { min-width:0; max-width:13ch; font-size:12px; color:var(--aqua); }
 .stellar-agents { gap:4px; }
 .stellar-page .stellar-agents button { width:30px; min-height:32px; padding:0; color:var(--aqua); }
 .stellar-page .stellar-actions button { padding:0 8px; }

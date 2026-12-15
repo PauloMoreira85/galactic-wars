@@ -1544,9 +1544,9 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
         {section === "missoes" && <Missoes feed={missions} groupUrl={WHATSAPP_GROUP_URL} onOpen={openMission}/>}
         {section === "enquetes" && <Enquetes />}
 
-        {section === "galaxia" && <Galaxy view={view} guide={guideTarget === "galaxy" ? guideActions : undefined} gotoCoords={galaxyGoto} onChanged={refresh} onMessage={openMessage} />}
+        {section === "galaxia" && <Galaxy view={view} standings={rankFailed ? undefined : standings} guide={guideTarget === "galaxy" ? guideActions : undefined} gotoCoords={galaxyGoto} onChanged={refresh} onMessage={openMessage} />}
 
-        {section === "frotas" && <Frotas view={view} guide={activeGuide} onChanged={refresh} />}
+        {section === "frotas" && <Frotas view={view} standings={rankFailed ? undefined : standings} guide={activeGuide} onChanged={refresh} />}
 
         {section === "trafego" && <Trafego systemCoord={planet.coords.split(":").slice(0,2).join(":")} onGoto={(c) => { setGalaxyGoto(c + "#" + Date.now()); setSection("galaxia"); }} />}
 

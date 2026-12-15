@@ -32,7 +32,10 @@ function Test(){
       <section className="command-world"><dl><div><dt>Pontuação</dt><dd>
         <ScoreValue score={data.total} dialogRef={dialogRef}/>
       </dd></div></dl></section>
-      <Ranking historyKey="test" failed={false} data={{tick:50,ranking:[row],myScoreBreakdown:data}}/>
+      <Ranking historyKey="test" failed={false} data={{tick:500,ranking:[row,
+        {...row,coords:'4:2:1',planet:'Nova',you:false,inRange:false,attackBlock:'Mesma aliança'},
+        {...row,coords:'4:2:2',planet:'Marte',you:false,inRange:true,attackBlock:null}],
+        attackLimit:{minimum:Math.ceil(data.total/2),percent:50},myScoreBreakdown:data}}/>
     </main>
   </div>;
 }
@@ -47,6 +50,8 @@ try {
       document.documentElement.dataset.theme=theme;
     },[mode,theme]);
     const dialog=page.getByRole('dialog',{name:'Cálculo dos pontos'});
+    assert.match(await page.locator('.rank-board .attack-limit').innerText(),/459\.590 pts/);
+    assert.deepEqual(await page.locator('.rank-scroll .attack-label').allTextContents(),['Mesma aliança','No alcance']);
     for(const name of [/Ver cálculo da pontuação/,'Cálculo dos pontos']) {
       const trigger=page.getByRole('button',{name});
       await trigger.click();

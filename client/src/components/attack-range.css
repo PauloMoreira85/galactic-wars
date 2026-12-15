@@ -1,0 +1,12 @@
+.attack-limit {
+  display:flex; flex-wrap:wrap; gap:4px 14px; align-items:center; margin:8px 0 12px;
+  color:var(--deck-muted); font:13px/1.45 system-ui; font-variant-numeric:tabular-nums;
+}
+.attack-limit b { color:var(--deck-ink); }
+.attack-label { font-weight:600; white-space:normal; overflow-wrap:anywhere; }
+.attack-label[data-ok=true] { color:var(--good,#71eac4); }
+.attack-label[data-ok=false] { color:var(--danger,#ff998b); }
+.stellar-line .attack-label { font-size:12px; }
+.command-ui .rank-scroll .attack-label { display:block; min-width:96px; max-width:150px; }
+:root[data-theme=light] .attack-label[data-ok=true] { color:#166847; }
+:root[data-theme=light] .attack-label[data-ok=false] { color:#a23227; }

@@ -227,6 +227,10 @@ export async function listTreaties(galaxy: number) {
   }));
 }
 
+export function treatyInForce(t: { status: string; startTick: number | null; endTick: number | null }, tick: number) {
+  return t.status === "active" && (t.startTick == null || tick >= t.startTick) && (t.endTick == null || tick < t.endTick);
+}
+
 // Existe tratado ATIVO E VIGENTE (dentro da janela) entre as galáxias? (bloqueia ataque)
 export async function hasActiveTreaty(gA: number, gB: number): Promise<boolean> {
   if (gA === gB) return false;
@@ -234,9 +238,7 @@ export async function hasActiveTreaty(gA: number, gB: number): Promise<boolean> 
   const t = await prisma.galaxyTreaty.findUnique({ where: { galaxyA_galaxyB: { galaxyA: a, galaxyB: b } } });
   if (!t || t.status !== "active") return false;
   const tick = (await prisma.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;
-  if (t.startTick != null && tick < t.startTick) return false; // ainda não começou
-  if (t.endTick != null && tick >= t.endTick) return false;    // já terminou
-  return true;
+  return treatyInForce(t, tick);
 }
 
 // CG define o nome da galáxia.

@@ -3,18 +3,17 @@ import type { Fleet } from "@prisma/client";
 import { prisma, TX_OPTS, withWrite } from "../db.js";
 import { pushToUser } from "./push.js";
 import { startEngagement, resolveSiege, recallFleet } from "./combat.js";
-import { parseUnits, stringifyUnits, totalUnits, addUnits, type UnitMap } from "./unitmap.js";
+import { parseUnits, stringifyUnits, totalUnits, type UnitMap } from "./unitmap.js";
 import { type Coords, galaxyId, galaxyWhere } from "./geo.js";
 import { baseFuel, fuelByDistance, galaxyPenalty, travelTime } from "./travel.js";
 import { refundDeparture } from "./fleetRefund.js";
 import { travelReductionTicks } from "./tech.js";
 import { radarVisibleCount } from "./catalog.js";
-import { planetScore } from "./score.js";
+import { attackRange } from "./attackRange.js";
 import { fleetFields, onMap, scorePlanets, systemTotals } from "./standings.js";
-import { allianceTagsForViewer, sameAlliance, allianceMateIds } from "./alliance.js";
-import { hasActiveTreaty } from "./governance.js";
+import { allianceTagsForViewer, allianceMateIds } from "./alliance.js";
 import { addNews } from "./news.js";
-import { nextFleetSlotCost, NEWBIE_PROTECTION_TICKS, ATTACK_RANGE_MIN_PCT, SLOTS_PER_SYSTEM, isProtected } from "./constants.js";
+import { nextFleetSlotCost, SLOTS_PER_SYSTEM, isProtected } from "./constants.js";
 
 export type { Coords } from "./geo.js";
 export type ShipCounts = UnitMap;
@@ -148,76 +147,32 @@ export async function dispatchFleet(planetId: string, fleetId: string, target: C
     const fleetUnits = parseUnits(fleet.units);
     if (totalUnits(fleetUnits) === 0) throw new Error("Carregue naves na frota antes de enviar");
 
-    // Isolamento Militar (sabotagem): planeta cercado não pode enviar frotas.
-    const nowT = await currentTick();
-    const lock = await tx.planetEffect.findFirst({ where: { planetId, kind: "fleetlock", expiresTick: { gt: nowT } } });
-    if (lock) throw new Error(`Seu planeta está isolado militarmente (sabotagem) — não pode enviar frotas por mais ${lock.expiresTick - nowT} tick(s)`);
-
+    const tick = (await tx.gameState.findUnique({ where: { id: 1 }, select: { tickNumber: true } }))?.tickNumber ?? 0;
     const origin: Coords = { galaxy: planet.galaxy, system: planet.system, slot: planet.slot };
-    // Nome + coord do alvo pras notícias (toda coord mostra o nome do planeta).
-    const tgtNamed = await tx.planet.findUnique({ where: { galaxy_system_slot: { galaxy: target.galaxy, system: target.system, slot: target.slot } }, select: { name: true, onVacation: true, pendingDeleteTick: true } });
-    // Modo férias: planeta congelado não pode ser atacado nem defendido.
-    if (tgtNamed?.pendingDeleteTick) throw new Error("O planeta está aguardando exclusão.");
-    if (tgtNamed?.onVacation) {
-      throw new Error(mission === "attack" ? "Esse planeta está em modo férias — não pode ser atacado." : "Esse planeta está em modo férias — não pode ser defendido.");
-    }
-    const targetLabel = `${tgtNamed?.name ? `${tgtNamed.name} ` : ""}(${target.galaxy}:${target.system}:${target.slot})`;
-    if (target.galaxy === origin.galaxy && target.system === origin.system && target.slot === origin.slot) {
-      throw new Error("Voce nao pode enviar frota para o proprio planeta");
-    }
-    // Não dá pra ATACAR e DEFENDER o mesmo planeta ao mesmo tempo.
-    const opposite = mission === "attack" ? "transport" : "attack";
-    const conflict = await tx.fleet.count({ where: { ownerPlanetId: planetId, mission: opposite, status: { in: ["scheduled", "outbound", "engaged", "garrison"] }, targetGalaxy: target.galaxy, targetSystem: target.system, targetSlot: target.slot } });
-    if (conflict > 0) throw new Error(mission === "attack" ? "Você já tem uma frota DEFENDENDO esse planeta — não dá pra atacar e defender o mesmo ao mesmo tempo" : "Você já tem uma frota ATACANDO esse planeta — não dá pra defender e atacar o mesmo ao mesmo tempo");
-    if (mission === "attack" && target.galaxy === origin.galaxy && target.system === origin.system) {
-      throw new Error("Nao e possivel atacar planetas da mesma galaxia (sao aliados)");
-    }
-    if (mission === "attack" && await hasActiveTreaty(galaxyId(origin.galaxy, origin.system), galaxyId(target.galaxy, target.system))) {
-      throw new Error("Há um tratado de não-agressão com essa galáxia");
-    }
+    const tgt = await tx.planet.findUnique({ where: { galaxy_system_slot: { galaxy: target.galaxy, system: target.system, slot: target.slot } } });
+    const targetLabel = (tgt?.name ? tgt.name + " " : "") + "(" + [target.galaxy,target.system,target.slot].join(":") + ")";
     if (mission === "attack") {
-      const nowTick = await currentTick();
-      if (nowTick < NEWBIE_PROTECTION_TICKS) {
-        throw new Error(`Ataques liberam no tick ${NEWBIE_PROTECTION_TICKS} (proteção inicial do jogo) — faltam ${NEWBIE_PROTECTION_TICKS - nowTick}`);
-      }
-      // Quem está sob proteção não pode atacar (abrir mão dela é desativando o escudo).
-      if (isProtected(planet, nowTick)) {
-        throw new Error("Você está sob proteção — não pode atacar enquanto estiver protegido (desative o escudo primeiro).");
-      }
-      const tgt = await tx.planet.findUnique({
-        where: { galaxy_system_slot: { galaxy: target.galaxy, system: target.system, slot: target.slot } },
-      });
-      // Slot vazio: não há planeta pra atacar.
-      if (!tgt) throw new Error(`Coordenada ${target.galaxy}:${target.system}:${target.slot} está vazia — não há planeta nesse slot para atacar.`);
-      // Proteção de aliança: membros da mesma aliança não podem se atacar.
-      if (await sameAlliance(planetId, tgt.id)) {
-        throw new Error("Esse planeta é da sua aliança — aliados não se atacam.");
-      }
-      // Alvo sob proteção (novato ou escudo manual) não pode ser atacado.
-      if (isProtected(tgt, nowTick)) {
-        throw new Error("Alvo sob proteção — não pode ser atacado enquanto estiver protegido.");
-      }
-      const myFleets = await tx.fleet.findMany({ where: { ownerPlanetId: planetId }, select: { units: true } });
-      const tgtFleets = await tx.fleet.findMany({ where: { ownerPlanetId: tgt.id }, select: { units: true } });
-      const myTotal = myFleets.reduce((acc, f) => addUnits(acc, parseUnits(f.units)), parseUnits(planet.units));
-      const tgtTotal = tgtFleets.reduce((acc, f) => addUnits(acc, parseUnits(f.units)), parseUnits(tgt.units));
-      const myScore = planetScore(planet, myTotal);
-      const tgtScore = planetScore(tgt, tgtTotal);
-      if (myScore > 0 && tgtScore < (myScore * ATTACK_RANGE_MIN_PCT) / 100) {
-        throw new Error(`Alvo fora do seu alcance: a pontuação dele é menor que ${ATTACK_RANGE_MIN_PCT}% da sua`);
-      }
-    }
-
-    // DEFESA (transport): quem está protegido não defende, e não se defende quem está protegido.
-    if (mission === "transport") {
-      const nowTick = await currentTick();
+      if (!tgt) throw new Error("Não há planeta nesse slot para atacar.");
+      if (tgt.id === planet.id) throw new Error("Você não pode enviar frota para o próprio planeta.");
+      const fleets = await tx.fleet.findMany({ where: { ownerPlanetId: { in: [planet.id, tgt.id] } }, select: fleetFields });
+      const scores = scorePlanets([planet, tgt], fleets);
+      const mine = scores.find(row => row.planet.id === planet.id)!;
+      const other = scores.find(row => row.planet.id === tgt.id)!;
+      const range = await attackRange(tx, planet, mine.score, tick);
+      const reason = range.block(tgt, other.score);
+      if (reason) throw new Error("Ataque bloqueado. " + reason + ".");
+    } else {
+      const nowTick = tick;
+      const lock = await tx.planetEffect.findFirst({ where: { planetId, kind: "fleetlock", expiresTick: { gt: nowTick } } });
+      if (lock) throw new Error(`Seu planeta está isolado militarmente (sabotagem) — não pode enviar frotas por mais ${lock.expiresTick - nowTick} tick(s)`);
+      if (tgt?.pendingDeleteTick) throw new Error("O planeta está aguardando exclusão.");
+      if (tgt?.onVacation) throw new Error("Esse planeta está em modo férias — não pode ser defendido.");
+      if (tgt?.id === planet.id) throw new Error("Você não pode enviar frota para o próprio planeta.");
+      const conflict = await tx.fleet.count({ where: { ownerPlanetId: planetId, mission: "attack", status: { in: ["scheduled", "outbound", "engaged", "garrison"] }, targetGalaxy: target.galaxy, targetSystem: target.system, targetSlot: target.slot } });
+      if (conflict > 0) throw new Error("Você já tem uma frota ATACANDO esse planeta — não dá pra defender e atacar o mesmo ao mesmo tempo");
       if (isProtected(planet, nowTick)) {
         throw new Error("Você está sob proteção — não pode defender aliados enquanto estiver protegido (desative o escudo primeiro).");
       }
-      const tgt = await tx.planet.findUnique({
-        where: { galaxy_system_slot: { galaxy: target.galaxy, system: target.system, slot: target.slot } },
-        select: { id: true, createdTick: true, shieldUntilTick: true },
-      });
       if (tgt && isProtected(tgt, nowTick)) {
         throw new Error("Alvo sob proteção — ele não precisa (nem pode receber) defesa enquanto estiver protegido.");
       }
@@ -236,7 +191,6 @@ export async function dispatchFleet(planetId: string, fleetId: string, target: C
     if (planet.plutonium < fuel) throw new Error(`Plutonium (combustível) insuficiente: precisa de ${fuel}`);
     await tx.planet.update({ where: { id: planetId }, data: { plutonium: { decrement: fuel } } });
 
-    const tick = await currentTick();
     const launchTick = tick + delay; // tick da PARTIDA real (= tick se delay 0)
     const tt = travelTime(from, to, fleetUnits, propLevelOf(planet.tech));
     await tx.fleet.update({
@@ -678,7 +632,7 @@ export async function viewSystem(galaxy: number, system: number, viewer: { id: s
       ...byId.get(p.id)!,
       online: sameGalaxy ? idleMs < ONLINE_MS : null,
       idleMs: sameGalaxy ? idleMs : null,
-      protected: nowTick < p.createdTick + NEWBIE_PROTECTION_TICKS || nowTick < (p.shieldUntilTick ?? 0),
+      protected: isProtected(p, nowTick),
     });
   }
   return {

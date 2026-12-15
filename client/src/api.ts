@@ -623,7 +623,8 @@ export const api = {
     request<{
       tick: number;
       myScoreBreakdown?: ScoreBreakdown;
-      ranking: { username: string; planet: string; coords: string; roids: number; score: number; you?: boolean; inRange?: boolean; sameGalaxy?: boolean; ally?: boolean; iAttack?: boolean; attacksMe?: boolean; attacksMyGalaxy?: boolean }[];
+      attackLimit?: { minimum: number; percent: number } | null;
+      ranking: { username: string; planet: string; coords: string; roids: number; score: number; you?: boolean; inRange?: boolean; attackBlock?: string | null; sameGalaxy?: boolean; ally?: boolean; iAttack?: boolean; attacksMe?: boolean; attacksMyGalaxy?: boolean }[];
     }>("/game/ranking"),
   allianceRanking: () =>
     request<{ ranking: { id: string; name: string; tag: string; score: number; members: number; avg: number }[] }>("/game/ranking/alliances"),

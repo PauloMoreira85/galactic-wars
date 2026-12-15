@@ -30,8 +30,9 @@ Fonte: código do servidor do jogo original (combat.ts, constants.ts, associados
 - Existe o modo férias: o planeta fica de férias (congelado). Enquanto está de férias, o planeta não evolui, não constrói, não treina agentes, não espiona e não pode ser espionado. TODO: duração/limites do modo férias.
 
 ## Alcance de ataque
-- O alvo precisa ter pelo menos 50% da SUA pontuação (impede farmar planetas muito menores). Não há teto: pode atacar maiores.
-- Sabotagem e espionagem não têm restrição de alcance: podem ser mandadas em qualquer planeta.
+- Rankings → Planetas, Galáxia → Sistema e Frotas → Enviar frota mostram o mínimo e o motivo do bloqueio. O alvo precisa ter pelo menos 50% dos seus pontos. Com 201 pontos, por exemplo, o mínimo é 101. Não há teto para atacar planetas maiores.
+- Mesmo sistema, mesma aliança, pacto de não agressão vigente, proteção ativa, férias e exclusão pendente impedem o ataque. Você também não pode atacar durante o isolamento militar ou enquanto já defende aquele planeta.
+- O servidor confere as condições ao receber a ordem, inclusive para fintas e agendamentos. Combustível e disponibilidade da frota são verificados à parte. A defesa, a espionagem e a sabotagem têm regras próprias.
 
 # Pontuação (ranking)
 

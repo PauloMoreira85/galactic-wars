@@ -27,6 +27,12 @@ const galaxies = [[3,1],[4,2]].map(([setor,paralelo])=>({
   distanceTicks:setor===3?0:4
 }));
 window.sent = [];
+const standings={attackLimit:{minimum:2500,percent:50},ranking:[
+  {coords:'3:1:1',you:true,inRange:false,attackBlock:'Seu planeta'},
+  {coords:'3:1:2',inRange:false,attackBlock:'Mesmo sistema'},
+  {coords:'4:2:1',inRange:false,attackBlock:'Pacto de não agressão'},
+  {coords:'4:2:2',inRange:true,attackBlock:null},
+]};
 window.mapRequests=0;
 let first = true;
 Object.assign(api,{
@@ -59,7 +65,7 @@ function Fixture(){
     <div className="command-ui"><main className="content"><div className="pref-center"><DisplayPanel {...display}/></div></main></div> :
   <div className="layout command-ui gw-dash-orbital" style={{display:'block'}}>
     <main className="content sec-galaxia" style={{margin:0,width:'100%'}}>
-      {location.pathname==='/fleets' ? <Frotas view={view} onChanged={()=>{}}/> : <Galaxy view={view} gotoCoords={new URLSearchParams(location.search).get("goto") || undefined} onChanged={()=>{}}/>}
+      {location.pathname==='/fleets' ? <Frotas view={view} standings={standings} onChanged={()=>{}}/> : <Galaxy view={view} standings={standings} gotoCoords={new URLSearchParams(location.search).get("goto") || undefined} onChanged={()=>{}}/>}
     </main>
   </div>}
   </DisplayContext.Provider>
@@ -127,6 +133,8 @@ async function run(browser,width,height,light){
   assert.equal(await page.getByLabel('Paralelo',{exact:true}).inputValue(),'2');
   await click('Sistema');
   const targets=page.locator('.stellar-actions').getByRole('button',{name:'Frota',exact:true});
+  assert.match(await page.locator('.stellar-roster .attack-limit').innerText(),/2\.500 pts/);
+  assert.deepEqual(await page.locator('.stellar-range').allTextContents(),['Pacto de não agressão','No alcance']);
   await targets.nth(0).click();
   await page.waitForFunction(()=>!!window.releaseTravel);
   await page.getByText(/TEC pendente/).waitFor();
@@ -144,6 +152,14 @@ async function run(browser,width,height,light){
   const sent=await page.evaluate(()=>window.sent);
   assert.equal(sent.length,1);
   assert.deepEqual([sent[0].id,sent[0].galaxy,sent[0].system,sent[0].slot],['f1',4,2,2]);
+  await page.evaluate(()=>window.releaseTravel=null);
+  await targets.first().click();
+  await page.waitForFunction(()=>!!window.releaseTravel);
+  await page.evaluate(()=>window.releaseTravel());
+  await page.getByText(/chega em 5t/).waitFor();
+  assert.ok(await page.locator('.roid-row button').isDisabled());
+  await page.locator('select[title^="Falso"]').selectOption('transport');
+  assert.ok(await page.locator('.roid-row button').isEnabled());
   // Separate entry point used by the alliance board. The preset must be consumed once.
   await page.evaluate(()=>localStorage.setItem('gw_fleet_target',JSON.stringify({coord:'4:2:2',at:Date.now()})));
   await page.goto('http://localhost/fleets');
@@ -154,6 +170,20 @@ async function run(browser,width,height,light){
   }
   assert.equal(await page.evaluate(()=>localStorage.getItem('gw_fleet_target')),null);
   await page.locator('#fg-enviar select').filter({has:page.locator('option[value="f1"]')}).selectOption('f1');
+  const send=page.locator('#fg-enviar').getByRole('button',{name:/enviar$/i});
+  assert.ok(await send.isEnabled());
+  await slot.fill('1');
+  assert.match(await page.locator('#fg-enviar .attack-limit').innerText(),/Pacto de não agressão/);
+  assert.ok(await send.isDisabled());
+  const mission=page.locator('#fg-enviar select[title^="Falso"]');
+  await mission.selectOption('attack_fake');
+  assert.ok(await send.isDisabled());
+  await mission.selectOption('transport');
+  assert.ok(await send.isEnabled());
+  await mission.selectOption('attack');
+  await slot.fill('3');
+  assert.match(await page.locator('#fg-enviar .attack-limit').innerText(),/Sem planeta/);
+  assert.ok(await send.isDisabled());
   const preview=page.locator('#fg-enviar .cost').filter({hasText:'plutonium'});
   for(const [sector,parallel,tec,fuel] of [[4,2,7,20],[4,1,5,15],[3,2,5,15],[3,1,3,10]]){
     await page.locator('#fg-enviar input[title="Setor"]').fill(String(sector));

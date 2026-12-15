@@ -11,6 +11,7 @@ import { MapGuard, setLightMaps } from "../components/MapGuard";
 import type { Planet3D } from "../components/GalaxyMap3D";
 import type { ChartMemory } from "../components/ChartCamera";
 
+import { AttackLimit, RangeLabel, targetStatus, type Standings } from "../components/AttackRange";
 import "./galaxy.css";
 const GalaxyMap3D=lazy(()=>import("../components/GalaxyMap3D"));
 const UniverseMap3D=lazy(()=>import("../components/UniverseMap3D"));
@@ -20,13 +21,13 @@ const views = [["universe", "Galáxia 3D"], ["3d", "Sistema 3D"], ["list", "Sist
 type GalaxyView = typeof views[number][0];
 
 // Converte os slots de um sistema (api.galaxy) nos planetas/frotas do mapa 3D.
-function slotsToPlanets3D(d: Awaited<ReturnType<typeof api.galaxy>>, myCoords: string, sameGalaxy: boolean, myAllianceTag: string | null, canAttack: (sl: any) => boolean): Planet3D[] {
+function slotsToPlanets3D(d: Awaited<ReturnType<typeof api.galaxy>>, myCoords: string, sameGalaxy: boolean, standings?: Standings): Planet3D[] {
   return d.slots.filter((sl) => sl.occupied).map((sl) => {
     const coord = `${d.galaxy}:${d.system}:${sl.slot}`;
     let status: Planet3D["status"] = "neutral";
     if (coord === myCoords) status = "self";
-    else if (sameGalaxy || (myAllianceTag && sl.allianceTag === myAllianceTag)) status = "ally";
-    else if (canAttack(sl)) status = "enemy";
+    else if (sameGalaxy || sl.allianceTag) status = "ally";
+    else if (targetStatus(standings, coord)?.inRange) status = "enemy";
     return {
       slot: sl.slot, name: sl.name ?? "", commander: sl.commander ?? "",
       roids: sl.roids ?? 0, score: sl.score ?? 0,
@@ -42,7 +43,7 @@ function fmt(n: number) {
 const ROLE_TAG: Record<string, string> = { cg: "(CG)", mg: "(MG)", me: "(ME)", md: "(MD)" };
 const ROLE_LABEL: Record<string, string> = { cg: "Comandante Geral", mg: "Ministro da Guerra", me: "Ministro da Economia", md: "Ministro da Diplomacia" };
 
-export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide }: { view: PlanetView; onChanged: () => void; onMessage?: (coords: string) => void; gotoCoords?: string; guide?: GuideActions }) {
+export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide, standings }: { view: PlanetView; standings?: Standings; onChanged: () => void; onMessage?: (coords: string) => void; gotoCoords?: string; guide?: GuideActions }) {
   // Coordenadas do proprio planeta como ponto de partida da navegacao.
   const [g, s] = view.planet.coords.split(":").map(Number);
   const [initialSector,initialParallel] = (gotoCoords ?? "").split("#")[0].split(":").map(Number);
@@ -199,6 +200,9 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide }: { view
   const mySystem = s || 1;
   const sameGalaxy = galaxy === myGalaxy && system === mySystem;
 
+  const selectedRange = target ? targetStatus(standings, [galaxy,system,target.slot].join(":")) : undefined;
+  const attackBlocked = mission === "attack" && selectedRange?.inRange === false;
+
   function pickTarget(slot: number, name: string) {
     setTarget({ slot, name });
     setError("");
@@ -219,7 +223,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide }: { view
   }
 
   async function dispatch(fleetId: string) {
-    if (!target) return;
+    if (!target || attackBlocked) return;
     setBusy(true);
     setError("");
     try {
@@ -255,21 +259,6 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide }: { view
     return h < 24 ? `${h}h` : `${Math.floor(h / 24)}d`;
   }
   const agentsIHave = data?.agents ?? { P: false, M: false, T: false, D: false };
-
-  // Minha tag de aliança (pra marcar aliados de aliança em outras galáxias).
-  const myAllianceTag = data?.slots?.find((x: any) => `${galaxy}:${system}:${x.slot}` === myCoords)?.allianceTag ?? null;
-
-  // Alcance de ataque: 🟢 pode atacar / 🔴 não pode (mesma galáxia, aliança, proteção ou fora de range).
-  const myScore = view.planet.score;
-  function attackRange(sl: any): { ok: boolean; why: string } | null {
-    if (`${galaxy}:${system}:${sl.slot}` === myCoords) return null; // é você
-    if (sameGalaxy) return { ok: false, why: "Mesmo sistema (aliado) — só defesa" };
-    if (myAllianceTag && sl.allianceTag === myAllianceTag) return { ok: false, why: `Mesma aliança [${myAllianceTag}] — aliados não se atacam` };
-    if (sl.protected) return { ok: false, why: "Sob proteção de novato" };
-    if ((view.game?.tickNumber ?? 0) < 72) return { ok: false, why: "Proteção inicial do jogo (tick < 72)" };
-    if (myScore > 0 && (sl.score ?? 0) < (myScore * 50) / 100) return { ok: false, why: "Fora de alcance (alvo < 50% da sua pontuação)" };
-    return { ok: true, why: "No alcance — você pode atacar" };
-  }
 
   return (
     <div className="gw-galaxy-orbital">
@@ -348,7 +337,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide }: { view
         </>}
 
         {gview === "3d" && data && (() => {
-          const planets = slotsToPlanets3D(data, myCoords, sameGalaxy, myAllianceTag, sl => !!attackRange(sl)?.ok);
+          const planets = slotsToPlanets3D(data, myCoords, sameGalaxy, standings);
           const home = planets.find(p => p.status === "self");
           if (home) {
             home.shipyard = view.tech.some(t => t.key === "estaleirosOrbitais" && t.level > 0);
@@ -375,6 +364,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide }: { view
 
         {gview === "list" && data && (
           <div className="stellar-roster">
+            <AttackLimit data={standings}/>
             <div className="stellar-line stellar-labels" aria-hidden="true">
               {["Slot","Planeta e líder","Atividade","Roids","Pontuação","Rank","Alcance","Agentes","Ações"].map(label=><small key={label}>{label}</small>)}
             </div>
@@ -382,13 +372,13 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide }: { view
               if (!sl.occupied) return <div className="stellar-line stellar-vacant" key={sl.slot}><span>{sl.slot}</span>Slot livre</div>;
               const coord = [galaxy,system,sl.slot].join(":");
               const self = coord === myCoords;
-              const range = attackRange(sl);
+              const range = targetStatus(standings, coord);
               return <article key={sl.slot} className={"stellar-line"+(self?" stellar-self":"")}>
                 <span className="stellar-slot">{sl.slot}</span>
                 <button className="stellar-world" title={"Abrir "+coord+" em 3D"} onClick={()=>navigate(galaxy,system,coord)}>
                   {!classic && <img src={"/art/planets3d/thumbs/"+(sl.skin || "terra")+".webp"} alt=""/>}
                   <span>
-                    <b data-office={sl.role ?? undefined}>{sl.name}</b> [{sl.raceTag ?? "?"}] {sl.allianceTag && "{"+sl.allianceTag+"}"} {sl.protected && <span className="prot-badge" title="Proteção de novato">P</span>}
+                    <b data-office={sl.role ?? undefined}>{sl.name}</b> [{sl.raceTag ?? "?"}] {sl.allianceTag && "{"+sl.allianceTag+"}"} {sl.protected && <span className="prot-badge" title="Proteção ativa">P</span>}
                     <span data-office={sl.role ?? undefined} title={sl.role ? ROLE_LABEL[sl.role] : undefined}>{sl.commander} {sl.role && ROLE_TAG[sl.role]}</span>
                   </span>
                 </button>
@@ -399,8 +389,8 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide }: { view
                 <span className="stellar-rocks"><small>Roids</small>{fmt(sl.roids ?? 0)}</span>
                 <b className="stellar-points"><small>Pontuação</small>{fmt(sl.score ?? 0)}</b>
                 <span className="stellar-rank"><small>Rank</small>{sl.rank ? sl.rank+"º" : "—"}</span>
-                <span className="stellar-range" title={range?.why} data-ok={range?.ok}>
-                  {self ? "Você" : range?.ok ? "No alcance" : "Bloqueado"}
+                <span className="stellar-range">
+                  {self ? "Você" : <RangeLabel target={range}/>}
                 </span>
                 <div className="stellar-agents">
                   {!self && (["P","M","T","D"] as const).map(a=>
@@ -449,6 +439,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide }: { view
       {target && (
         <div className="panel">
           <h2>Enviar frota → {galaxy}:{system}:{target.slot} ({target.name})</h2>
+          {mission === "attack" && <AttackLimit data={standings} target={selectedRange}/>}
           <div className="cost" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             {travelFailed ? <span role="alert">Distância indisponível. <button onClick={()=>loadTravel(target.slot)}>Tentar novamente</button></span>
               : <span>Distância: <b>+{penalty ?? "?"}</b> tick(s)</span>}
@@ -502,7 +493,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide }: { view
                   <div><b>{f.name}</b> <span className="roid-count">{fmt(f.totalShips)} naves</span></div>
                   <div className="roid-count">{eta === null ? (travelFailed ? "TEC indisponível" : "TEC pendente") : "chega em "+eta+"t"} · ⛽ {fuel === null ? "—" : fmt(fuel)+" plutonium"}{noFuel ? " (insuficiente)" : ""}</div>
                 </div></div>
-                <button disabled={busy || fuel === null || noFuel} onClick={() => dispatch(f.id)}>{busy ? "..." : "🚀 enviar"}</button>
+                <button disabled={busy || attackBlocked || fuel === null || noFuel} onClick={() => dispatch(f.id)}>{busy ? "..." : "🚀 enviar"}</button>
               </div>
             );
           })}

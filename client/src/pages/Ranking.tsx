@@ -3,6 +3,7 @@ import "./ranking.css";
 import { api } from "../api";
 import { CoordLink } from "../components/CoordLink";
 import { ScoreDialog } from "../components/ScoreDialog";
+import { AttackLimit, RangeLabel } from "../components/AttackRange";
 
 function fmt(n: number) { return n.toLocaleString("pt-BR"); }
 type Tab = "planetas" | "galaxias" | "setores" | "aliancas";
@@ -216,6 +217,7 @@ function RankPlanetas({data,failed,historyKey}:RankProps) {
           </> : <span>Volte em outro tick para comparar sua evolução neste navegador.</span>}
         </div>
       </div>}
+      <AttackLimit data={failed ? undefined : data}/>
       {me && rows.length>1 && <div className="rank-neighbors" role="group" aria-label="Vizinhos na classificação geral">
         {[myPos-1,myPos+1].map(i=>{
           const rival=rows[i];
@@ -257,8 +259,7 @@ function RankPlanetas({data,failed,historyKey}:RankProps) {
         <span>🟠 ataca seu sistema</span>
         <span style={{ opacity: 0.6 }}>–  nenhuma</span>
         <span style={{ marginLeft: 8 }}><b>Alvo:</b></span>
-        <span>🎯 no seu alcance</span>
-        <span>🔒 fora do alcance</span>
+        <span>A coluna Alvo mostra se o planeta está no alcance de ataque ou o motivo do bloqueio.</span>
       </div>
       </details>
       {me && other && <div ref={comparison} className="rank-compare" role="region" aria-label="Comparação de planetas">
@@ -293,10 +294,7 @@ function RankPlanetas({data,failed,historyKey}:RankProps) {
                 <td className="rank-num roid-count">{geral}º</td>
                 <td>{r.you ? <span className="roid-count">–</span> : <Relacoes sameGalaxy={r.sameGalaxy} ally={r.ally} iAttack={r.iAttack} attacksMe={r.attacksMe} attacksMyGalaxy={r.attacksMyGalaxy} />}</td>
                 <td>
-                  {r.you ? <span className="roid-count">—</span>
-                    : r.inRange
-                      ? <span style={{ color: "var(--good, #4bd47a)" }} title="No seu alcance — você pode atacar">🎯 no alcance</span>
-                      : <span className="roid-count" title="Fora do alcance (aliado, sob proteção de novato, ou pontuação baixa demais)">🔒 fora</span>}
+                  {r.you ? <span className="roid-count">—</span> : <RangeLabel target={failed ? undefined : r}/>}
                 </td>
               </tr>
               );

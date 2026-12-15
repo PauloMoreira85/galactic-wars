@@ -1,3 +1,4 @@
+import { AttackLimit, targetStatus, type Standings } from "../components/AttackRange";
 import { progress } from "../components/liveRoutes";
 import { useEffect, useState, Fragment, lazy, Suspense } from "react";
 import { api, REFRESH_MS, type PlanetView } from "../api";
@@ -36,7 +37,7 @@ function missionInfo(f: Awaited<ReturnType<typeof api.fleets>>["fleets"][number]
 
 // Gerenciamento de frotas (estilo "Frotas sob o seu comando"): Base + frotas
 // persistentes nomeadas. Move naves entre a Base e cada frota idle.
-export function Frotas({ view, onChanged, guide }: { view: PlanetView; onChanged: () => void; guide?: GuideActions & {target:string} }) {
+export function Frotas({ view, onChanged, guide, standings }: { view: PlanetView; standings?: Standings; onChanged: () => void; guide?: GuideActions & {target:string} }) {
   const [fleets, setFleets] = useState<Awaited<ReturnType<typeof api.fleets>>["fleets"]>([]);
   const [busy, setBusy] = useState(false);
   const [tracking, track] = useState("");
@@ -80,10 +81,16 @@ export function Frotas({ view, onChanged, guide }: { view: PlanetView; onChanged
   const availAt = (where: string, name: string) =>
     where === "base" ? baseOf(name) : (fleets.find((f) => f.id === where)?.units[name] ?? 0);
 
+  const destination = [dGalaxy,dSystem,dSlot].map(Number);
+  const fullCoords = destination.every(n => n > 0);
+  const attackTarget = fullCoords ? targetStatus(standings, destination.join(":")) : undefined;
+  const attackBlocked = dMission === "attack" && attackTarget?.inRange === false;
+
   async function dispatch() {
+    if (attackBlocked) return;
     if (!dFleet) { setError("Escolha uma frota carregada."); return; }
-    const g = parseInt(dGalaxy, 10), s = parseInt(dSystem, 10), sl = parseInt(dSlot, 10);
-    if (!(g >= 1) || !(s >= 1) || !(sl >= 1)) { setError("Digite a coordenada completa (setor:paralelo:slot)."); return; }
+    const [g,s,sl] = destination;
+    if (!fullCoords) { setError("Digite a coordenada completa (setor:paralelo:slot)."); return; }
     setBusy(true); setError("");
     try {
       await api.dispatchFleet(dFleet, { galaxy: g, system: s, slot: sl, mission: dMission, ticks: dTicks, fake: dFake, launchDelay: dDelay });
@@ -276,8 +283,8 @@ export function Frotas({ view, onChanged, guide }: { view: PlanetView; onChanged
   // === Prévia do envio (pedido do Felipe): quantos ticks a viagem leva (Sis/Set/Gal) e
   // em qual tick o combate "bate", já considerando o delay do agendamento. ===
   const envioPreview = (() => {
-    const g = parseInt(dGalaxy, 10), s = parseInt(dSystem, 10), sl = parseInt(dSlot, 10);
-    if (!(g >= 1) || !(s >= 1) || !(sl >= 1)) return null;
+    const [g,s,sl] = destination;
+    if (!fullCoords) return null;
     const sel = fleets.find((f) => f.id === dFleet);
     if (!sel) return null;
     const [og, os] = view.planet.coords.split(":").map(Number);
@@ -680,9 +687,10 @@ export function Frotas({ view, onChanged, guide }: { view: PlanetView; onChanged
               <option value="">escolha a frota...</option>
               {fleets.filter((f) => f.idle && f.totalShips > 0).map((f) => <option key={f.id} value={f.id}>{f.name} ({fmt(f.totalShips)} naves)</option>)}
             </select>
-            <button disabled={busy || !dFleet || envioPreview?.noFuel} onClick={dispatch}>{busy ? "..." : dDelay > 0 ? `🕓 agendar (${dDelay}t)` : "🚀 enviar"}</button>
+            <button disabled={busy || !dFleet || !fullCoords || attackBlocked || envioPreview?.noFuel} onClick={dispatch}>{busy ? "..." : dDelay > 0 ? `🕓 agendar (${dDelay}t)` : "🚀 enviar"}</button>
           </div>
         )}
+        {dMission === "attack" && <div role="status"><AttackLimit data={standings} target={attackTarget}/></div>}
         {/* Prévia: ticks de viagem (Sis/Set/Gal) e em qual tick o combate "bate" (Felipe). */}
         {envioPreview && (
           <div className="cost" style={{ marginTop: 8, borderTop: "1px solid var(--border)", paddingTop: 8 }}>
