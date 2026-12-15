@@ -16,6 +16,8 @@ Fonte: código do servidor do jogo original (combat.ts, constants.ts, associados
 - Atacar com frota de valor igual ou menor que o alvo pega o máximo (15%). Quanto mais você esmaga (frota muito maior que o alvo), menos rouba; cai suave até o piso de 5% (combat.ts: CAP_MIN = 0,05). Exemplos com teto 15%: frota igual ao alvo = 15%; 2× = 10,6%; 4× = 7,5%; 8× = 5,3%.
 - O cálculo considera a pontuação total do planeta alvo, incluindo as vagas de frota, mais o valor das naves aliadas que o defendem.
 - Frota só de roiders (sem naves de combate) pega sempre os 15%.
+- Em Ferramentas → Combate, escolha um planeta no ranking para preencher os pontos e os roids do tick indicado. Monte as naves da defesa, inclusive os reforços presentes. No campo de reforços, informe só os pontos de combate das frotas aliadas. Sem o total do planeta, a calculadora estima a defesa pelas naves montadas e pelos roids informados.
+- A cada tick, a simulação atualiza as naves e os roids que sobraram. O percentual exibido tem duas casas de precisão no máximo. A conta usa a taxa completa e arredonda para baixo apenas o limite em roids, respeitando a capacidade dos roiders ativos.
 
 ## Proteção de novato
 - Proteção de novato: 72 ticks (NEWBIE_PROTECTION_TICKS = 72). Vale também no início do round: ninguém ataca enquanto o tick do round for menor que 72.

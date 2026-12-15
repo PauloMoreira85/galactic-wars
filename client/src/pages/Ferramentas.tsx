@@ -1,8 +1,8 @@
 import { SabotageHelp } from "../components/PlanetRules";
 import "./combat-planner.css";
-import { CombatScenarios, raidEstimate } from "./CombatScenarios";
+import { CombatScenarios, raidEstimate, raidParams, type RaidInputs } from "./CombatScenarios";
 import "./tools-hub.css";
-import { useEffect, useRef, useState, Fragment } from "react";
+import { useEffect, useMemo, useRef, useState, Fragment } from "react";
 import { api } from "../api";
 import { CoordLink, CoordNavContext } from "../components/CoordLink";
 import { IntelReport } from "../components/IntelReport";
@@ -15,6 +15,7 @@ import { buildingArtUrl } from "../buildingArt";
 function fmt(n: number) {
   return n.toLocaleString("pt-BR");
 }
+const percent = (n:number) => n.toLocaleString("pt-BR",{maximumFractionDigits:2}) + "%";
 
 // Ícone da tecnologia (Arte 05) por ID real. Máscara CSS: herda currentColor.
 // Sem ícone mapeado → cai no emoji 🔬/🛠️ (research/building).
@@ -287,20 +288,44 @@ function Calculadora() {
   const [race, setRace] = useState<string>("Humana");
   const [atk, setAtk] = useState<Record<string, number>>({});
   const [def, setDef] = useState<Record<string, number>>({});
-  const [targetRoids, setTargetRoids] = useState(""); // roids do alvo (pra ver o saque estimado)
-  const [simulation, setResult] = useState<{atk:typeof atk; def:typeof def; report:SimResult} | null>(null);
-  const result = simulation && simulation.atk===atk && simulation.def===def ? simulation.report : null;
+  const standings = useToolData(api.ranking);
+  const [targetCoords,setTargetCoords] = useState("");
+  const [manual,setManual] = useState<RaidInputs>({targetRoids:""});
+  const target = standings.data?.ranking.find(p=>p.coords===targetCoords);
+  const raid = useMemo<RaidInputs>(()=>target ? {
+    targetRoids:String(target.roids),targetScore:String(target.score),supportScore:manual.supportScore,
+  } : manual,[target,manual]);
+  const {targetRoids,targetScore="",supportScore=""}=raid;
+  function setPlanet(coords="",values:RaidInputs={targetRoids:""}) {
+    setTargetCoords(coords);
+    setManual(values);
+  }
+  const [simulation, setResult] = useState<{atk:typeof atk; def:typeof def; raid:RaidInputs; report:SimResult} | null>(null);
+  const result = simulation && simulation.atk===atk && simulation.def===def && simulation.raid===raid ? simulation.report : null;
   const [onlySelected,setOnlySelected] = useState(false);
   const [query,setQuery] = useState("");
   // Mini-calc de roidcap rápido (sem montar frota): só pontos atk/def + roids.
   const [rcAtk, setRcAtk] = useState("");
   const [rcDef, setRcDef] = useState("");
   const [rcRoids, setRcRoids] = useState("");
-  const [rcResult, setRcResult] = useState<{ ratePct: number; saque: number | null } | null>(null);
-  async function runRoidcap() {
-    const a = parseInt(rcAtk, 10) || 0, d = parseInt(rcDef, 10) || 0, r = parseInt(rcRoids, 10) || 0;
-    if (a <= 0 || d <= 0) { setRcResult(null); return; }
-    try { setRcResult(await api.roidcapCalc(a, d, r || undefined)); } catch { setRcResult(null); }
+  const [rcResult, setRcResult] = useState<Awaited<ReturnType<typeof api.roidcapCalc>> | null>(null);
+  const [rcError,setRcError] = useState("");
+  const quickRequest=useRef(0);
+  function invalidateQuick(){
+    quickRequest.current++;
+    setRcResult(null);
+    setRcError("");
+  }
+  async function runRoidcap(a:string,d:string,r:string,mounted?:number) {
+    invalidateQuick();
+    if (!a || (!d && mounted==null)) { setRcError("Preencha os pontos do ataque e da defesa."); return; }
+    const id=quickRequest.current;
+    try {
+      const result=await api.roidcapCalc(Number(a),d ? Number(d) : undefined,r ? Number(r) : undefined,mounted);
+      if (id!==quickRequest.current) return;
+      if (!d) setRcDef(String(result.defScore));
+      setRcResult(result);
+    } catch { if(id===quickRequest.current) setRcError("Não foi possível calcular o limite. Confira os valores."); }
   }
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -333,7 +358,7 @@ function Calculadora() {
         if (s?.atk && typeof s.atk === "object") setAtk(cleanUnits(s.atk));
         if (s?.def && typeof s.def === "object") setDef(cleanUnits(s.def));
         if (s?.race) setRace(String(s.race));
-        if (s?.targetRoids) setTargetRoids(String(s.targetRoids));
+        if (s) setPlanet("",{targetRoids:String(s.targetRoids??""),targetScore:String(s.targetScore??""),supportScore:String(s.supportScore??"")});
       }
     } catch {}
     restored.current = true;
@@ -341,8 +366,8 @@ function Calculadora() {
   // Salva o estado sempre que mudar (debounce via microtask simples).
   useEffect(() => {
     if (!restored.current) return;
-    try { localStorage.setItem("gw_calc_state", JSON.stringify({ atk, def, race, targetRoids })); } catch {}
-  }, [atk, def, race, targetRoids]);
+    try { localStorage.setItem("gw_calc_state", JSON.stringify({ atk, def, race, ...raid })); } catch {}
+  }, [atk, def, race, raid]);
   // Preset vindo da Galáxia/Espionagem ("🎯 Simular" / "exportar"): hash do alvo
   // (carrega na defesa) OU frota já pronta (defUnits/atkUnits) escolhida na espionagem.
   function consumePreset() {
@@ -358,7 +383,6 @@ function Calculadora() {
       setHashBusy(false); setHash(""); setHashSources([]); setHashInfo(null); setScanWarning("");
       if (p?.defUnits && typeof p.defUnits === "object") {
         const u = cleanUnits(p.defUnits); putOnSide(u, "d", add);
-        if (!add) setTargetRoids("");
         setOnlySelected(true);
         if (p?.race) setRace(String(p.race));
         setHashMsg(`Defesa atualizada · ${fmt(totalOf(u))} naves do scan`);
@@ -374,10 +398,15 @@ function Calculadora() {
   const imported=useRef(false);
   useEffect(() => {
     function readScan() {
-      const scan=new URLSearchParams(location.hash.slice(1)).get("scan");
-      if(!scan) return false;
+      const params=new URLSearchParams(location.hash.slice(1));
+      const scan=params.get("scan"), coords=params.get("alvo");
+      if(!scan && !coords) return false;
       history.replaceState(history.state,"",location.pathname+location.search);
-      void loadHash(scan);
+      if(coords) {
+        setDef({});
+        setPlanet(coords);
+      }
+      if(scan) void loadHash(scan);
       return true;
     }
     if(!imported.current) {
@@ -412,7 +441,7 @@ function Calculadora() {
 
   async function run() {
     setErr(""); setBusy(true); setResult(null);
-    try { setResult({atk,def,report:await api.combatSim(atk, def, 3)}); }
+    try { setResult({atk,def,raid,report:await api.combatSim(atk, def, 3,raidParams(raid))}); }
     catch (e: any) { setErr(e.message ?? "Falha na simulação"); }
     finally { setBusy(false); }
   }
@@ -425,18 +454,18 @@ function Calculadora() {
       const u = nameToRace[n] ? units.find((x) => x.name === n) : undefined;
       if (!u) continue;
       if (onlyCombat && u.roider) continue;
-      s += (q as number) * (u.m + u.c) * 0.1;
+      s += q * ((u.m + u.c) * 0.1 + (onlyCombat ? 0 : u.p * 0.075));
     }
-    return Math.round(s);
+    return onlyCombat ? s : Math.floor(s);
   };
   const scoreA = scoreOf(atk), scoreD = scoreOf(def);
-  const combatA = scoreOf(atk, true), combatD = scoreOf(def, true);
+  const combatA = scoreOf(atk, true);
   // Puxa os pontos das frotas montadas direto pro roidcap rápido.
   function roidcapFromFleets() {
-    if (combatA <= 0 && combatD <= 0) return;
-    setRcAtk(String(combatA)); setRcDef(String(combatD));
-    api.roidcapCalc(combatA, Math.max(1, combatD), parseInt(targetRoids, 10) || undefined)
-      .then(setRcResult).catch(() => {});
+    const a=String(combatA);
+    const d=targetScore ? String(Number(targetScore)+Number(supportScore)) : "";
+    setRcAtk(a); setRcDef(d); setRcRoids(targetRoids);
+    void runRoidcap(a,d,targetRoids,scoreD);
   }
   const totalOf = (m: Record<string, number>) => Object.values(m).reduce((a, b) => a + b, 0);
   const cleanUnits = (o: any): Record<string, number> => {
@@ -507,10 +536,13 @@ function Calculadora() {
       if (lastRace && races.includes(lastRace)) setRace(lastRace);
       // Veio da Galáxia ("Simular"): já joga a frota do alvo na DEFESA automaticamente
       // (se só há uma fonte; com várias, deixa o jogador escolher qual).
-      if (preset && codes.length===1 && sources.length === 1 && initialDefense===defenseRevision.current) {
-        setQuery(""); setOnlySelected(true); setTargetRoids("");
-        setDef({ ...sources[0].units });
-        setHashMsg(`Defesa carregada · ${fmt(sources[0].total)} naves do scan`);
+      if (preset && codes.length===1 && initialDefense===defenseRevision.current) {
+        setPlanet(firstInfo?.targetCoords);
+        if(sources.length === 1) {
+          setQuery(""); setOnlySelected(true);
+          setDef({ ...sources[0].units });
+          setHashMsg(`Defesa carregada · ${fmt(sources[0].total)} naves do scan`);
+        }
       }
     } catch (e: any) {
       setHashMsg(`❌ ${e.message ?? "Código não encontrado"}`);
@@ -529,13 +561,16 @@ function Calculadora() {
     else {
       defenseRevision.current++;
       setDef(merge);
-      if(!addMode) setTargetRoids("");
+      if(!addMode) setPlanet();
     }
   }
   function applySources(items:FleetSource[],side:CalcSide,add:boolean) {
     const combined:Record<string,number>={};
     for(const item of items) for(const [name,n] of Object.entries(item.units)) combined[name]=(combined[name]??0)+n;
     putOnSide(combined,side,add);
+    if(side==="d" && hashInfo?.targetCoords && items.every(item=>hashSources.includes(item)) && (!add || !totD)) {
+      setPlanet(hashInfo.targetCoords);
+    }
     setOnlySelected(true); setQuery(""); setErr(""); setHashMsg(""); setMyMsg("");
     const count=totalOf(combined);
     setFeedback((side==="a"?"Ataque":"Defesa")+(add?" +":" atualizado · ")+fmt(count)+(count===1?" nave":" naves"));
@@ -567,11 +602,12 @@ function Calculadora() {
   return (
     <div className="panel combat-planner">
       <h2>Calculadora de combate</h2>
-      <CombatScenarios current={{atk,def,targetRoids}} busy={busy || hashBusy}
+      <CombatScenarios current={{atk,def,...raid}} busy={busy || hashBusy}
         load={s=>{
           defenseRevision.current++;
-          clearNotice(); setResult(null); setRcResult(null);
-          setAtk(s.atk); setDef(s.def); setTargetRoids(s.targetRoids);
+          clearNotice(); setResult(null); invalidateQuick();
+          setAtk(s.atk); setDef(s.def);
+          setPlanet("",{targetRoids:s.targetRoids,targetScore:s.targetScore,supportScore:s.supportScore});
           setQuery(""); setOnlySelected(!!(totalOf(s.atk) || totalOf(s.def)));
         }}/>
       <div className="sim-mode">
@@ -619,15 +655,40 @@ function Calculadora() {
             </details>}
           </article>)}
       </div>
+      <div className="sim-target">
+        <label>Alvo do ranking
+          <select value={target?.coords ?? ""} onChange={e=>{defenseRevision.current++;setPlanet(e.target.value);}}>
+            <option value="">Preencher à mão</option>
+            {standings.data?.ranking.map(p=><option key={p.coords} value={p.coords}>{p.coords} · {p.planet}</option>)}
+          </select>
+        </label>
+        <label>Roids do alvo
+          <input inputMode="numeric" placeholder="Ex. 1.000" value={targetRoids} maxLength={10}
+            onChange={e=>setPlanet("",{...raid,targetRoids:e.target.value.replace(/\D/g,"")})}/>
+        </label>
+        <label>Pontos do planeta
+          <input inputMode="numeric" placeholder="Estimar" value={targetScore} maxLength={13}
+            onChange={e=>{
+              const score=e.target.value.replace(/\D/g,"");
+              setPlanet("",{...raid,targetScore:score,supportScore:score?supportScore:""});
+            }}/>
+        </label>
+        <label>Reforços em pontos
+          <input inputMode="numeric" value={supportScore} placeholder="0" maxLength={13} disabled={!targetScore}
+            onChange={e=>setManual({...manual,supportScore:e.target.value.replace(/\D/g,"")})}/>
+        </label>
+      </div>
+      {standings.notice}
+      <p className="sim-basis">
+        {target && <>Ranking do tick #{standings.data?.tick}. </>}
+        {targetScore
+          ? <>O total já inclui naves e roids do planeta. Monte as naves presentes na defesa e informe em reforços só os pontos de combate dos aliados.</>
+          : <>Sem a pontuação do planeta, a estimativa considera só as naves montadas na defesa e os roids informados.</>}
+      </p>
       <div className="sim-controls">
-        <button className="sim-run" disabled={busy || (totA === 0 && totD === 0)} onClick={run}>{busy ? "simulando…" : "Simular combate (3 ticks)"}</button>
-        <button disabled={busy || (!totA && !totD)} onClick={()=>{defenseRevision.current++; clearNotice();setAtk(def);setDef(atk);setResult(null);setTargetRoids("");}}>Inverter lados</button>
-        <span className="roid-count">Roids do alvo (opcional)</span>
-        <input type="text" inputMode="numeric" aria-label="Roids do alvo" placeholder="ex: 1500" value={targetRoids}
-          onChange={(e) => setTargetRoids(e.target.value.replace(/\D/g, ""))}
-          title="Informe os roids do alvo pra ver quanto você saquearia por tick (roidcap)"
-          style={{ width: 90, margin: 0, padding: "6px 8px", textAlign: "center" }} />
-        <button className="link" onClick={() => { defenseRevision.current++; clearNotice(); setAtk({}); setDef({}); setTargetRoids(""); setResult(null); setOnlySelected(false); setQuery(""); }}>Limpar frotas</button>
+        <button className="sim-run" disabled={busy || hashBusy || (totA === 0 && totD === 0)} onClick={run}>{busy ? "simulando…" : "Simular combate (3 ticks)"}</button>
+        <button disabled={busy || (!totA && !totD)} onClick={()=>{defenseRevision.current++; clearNotice();setAtk(def);setDef(atk);setResult(null);setPlanet();}}>Inverter lados</button>
+        <button className="link" onClick={() => { defenseRevision.current++; clearNotice(); setAtk({}); setDef({}); setPlanet(); setResult(null); setOnlySelected(false); setQuery(""); }}>Limpar frotas</button>
       </div>
       {err && <div className="error" style={{ marginTop: 8 }}>{err}</div>}
 
@@ -666,29 +727,28 @@ function Calculadora() {
         <details className="calc-help">
           <summary>Como funciona o limite?</summary>
           <div className="cost" style={{ marginTop: 6 }}>
-            Informe a <b>pontuação do ataque</b>, a <b>pontuação da defesa</b> e os <b>roids do alvo</b> pra ver o <b>% de cap</b> e o saque por tick, sem precisar montar frota.
+            Use os pontos de combate do ataque, sem roiders. Para a defesa, informe os pontos totais do planeta mais os pontos de combate dos reforços. O limite por tick ainda depende da capacidade dos roiders sobreviventes.
           </div>
         </details>
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 8 }}>
           <span className="roid-count">⚔️ pts ataque</span>
           <input type="text" inputMode="numeric" placeholder="ex: 50000" value={rcAtk}
-            onChange={(e) => setRcAtk(e.target.value.replace(/\D/g, ""))} style={{ width: 110, margin: 0, padding: "6px 8px" }} />
+            onChange={(e) => { invalidateQuick(); setRcAtk(e.target.value.replace(/\D/g, "")); }} style={{ width: 110, margin: 0, padding: "6px 8px" }} />
           <span className="roid-count">🛡️ pts defesa</span>
           <input type="text" inputMode="numeric" placeholder="ex: 40000" value={rcDef}
-            onChange={(e) => setRcDef(e.target.value.replace(/\D/g, ""))} style={{ width: 110, margin: 0, padding: "6px 8px" }} />
+            onChange={(e) => { invalidateQuick(); setRcDef(e.target.value.replace(/\D/g, "")); }} style={{ width: 110, margin: 0, padding: "6px 8px" }} />
           <span className="roid-count">roids do alvo</span>
           <input type="text" inputMode="numeric" placeholder="ex: 1500" value={rcRoids}
-            onChange={(e) => setRcRoids(e.target.value.replace(/\D/g, ""))} style={{ width: 100, margin: 0, padding: "6px 8px" }} />
-          <button onClick={runRoidcap}>calcular</button>
-          {(combatA > 0 || combatD > 0) && <button className="link" onClick={roidcapFromFleets} title="Usa os pontos de combate das frotas que você montou na tabela abaixo">↓ usar frotas montadas</button>}
-          {(rcAtk || rcDef || rcRoids || rcResult) && <button className="link" onClick={() => { setRcAtk(""); setRcDef(""); setRcRoids(""); setRcResult(null); }}>limpar</button>}
+            onChange={(e) => { invalidateQuick(); setRcRoids(e.target.value.replace(/\D/g, "")); }} style={{ width: 100, margin: 0, padding: "6px 8px" }} />
+          <button onClick={()=>runRoidcap(rcAtk,rcDef,rcRoids)}>calcular</button>
+          {(totA > 0 || totD > 0) && <button className="link" onClick={roidcapFromFleets}>Usar frotas montadas</button>}
+          {(rcAtk || rcDef || rcRoids || rcResult) && <button className="link" onClick={() => { setRcAtk(""); setRcDef(""); setRcRoids(""); invalidateQuick(); }}>limpar</button>}
         </div>
-        {rcResult && (
-          <div className="cost" style={{ marginTop: 8 }}>
-            Roidcap: <b style={{ color: "var(--carbonum)", fontSize: 16 }}>{rcResult.ratePct}%</b> por tick
-            {rcResult.saque != null && <> · saque estimado: <b style={{ color: "var(--carbonum)" }}>~{fmt(rcResult.saque)} roids</b>/tick</>}
-          </div>
-        )}
+        {rcError && <p role="alert">{rcError}</p>}
+        {rcResult && <div className="cost" role="status" style={{ marginTop: 8 }}>
+          Limite por tick <b>{percent(rcResult.ratePct)}</b>
+          {rcResult.saque != null && <> · até <b>{fmt(rcResult.saque)} roids</b></>}
+        </div>}
       </details>
     </div>
   );
@@ -719,7 +779,7 @@ function SimulationReport({result, roids}: {result: SimResult; roids: number}) {
             <div><dt>Naves</dt><dd>{fmt(side.initial ?? 0)} → {fmt(Object.values(side.final).reduce((a,b)=>a+b,0))}</dd></div>
             <div><dt>Perdas</dt><dd>{fmt(losses)}</dd></div>
             {assimilated>0 && <div><dt>Assimiladas</dt><dd>+{fmt(assimilated)}</dd></div>}
-            <div><dt>Pontuação</dt><dd>{fmt(Math.round(side.start))} → {fmt(Math.round(side.end))}</dd></div>
+            <div><dt>Pontos das naves</dt><dd>{fmt(Math.round(side.start))} → {fmt(Math.round(side.end))}</dd></div>
             <div><dt>Pontos perdidos</dt><dd>{fmt(Math.round(side.lost))}</dd></div>
           </dl>
           {side.idle>0 && <details><summary>Sem alvo · {fmt(side.idle)}</summary>
@@ -732,7 +792,7 @@ function SimulationReport({result, roids}: {result: SimResult; roids: number}) {
     <p>Abra um tick para ver as perdas por nave. PEM indica naves paralisadas. O saque usa os roids restantes a cada tick.</p>
     {ticks.map(t => <details key={t.tick} className="sim-tick">
       <summary>Tick {t.tick} · Ataque {fmt(t.aBefore)} → {fmt(t.aAfter)} · Defesa {fmt(t.dBefore)} → {fmt(t.dAfter)}</summary>
-      <p>Roidcap {t.ratePct}% · Capacidade {fmt(t.raidCapacity)}{roids>0 && " · Saque "+fmt(t.captured)+" de "+fmt(t.before)+" roids"}</p>
+      <p>Ataque sem roiders {fmt(t.attackScore)} pts · Defesa total {fmt(t.defenseScore)} pts · Limite {percent(t.ratePct)} · Capacidade {fmt(t.raidCapacity)}{roids>0 && " · Saque "+fmt(t.captured)+" de "+fmt(t.before)+" roids"}</p>
       <div className="sim-pair">
         {sides.map(({label,key})=><div className="sim-scroll" key={key}>
           <table>

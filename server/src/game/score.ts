@@ -46,6 +46,8 @@ export interface ScorablePlanet {
   agents: string; tech: string; fleetSlots: number;
 }
 
+export const POINTS_PER_ROID = 250;
+
 // Pontuação CANÔNICA do planeta (ranking / alcance de ataque):
 //  - naves: scoreOfUnits
 //  - vagas de frota: 10% de Metalium + Carbonum pagos, exceto no Beta 1 encerrado
@@ -65,7 +67,7 @@ export function scoreBreakdown(p: ScorablePlanet, units: UnitMap) {
     ships,
     fleetSlots: beta1Encerrado ? 0 : slotScores[p.fleetSlots] ?? 0,
     stored: Math.floor(stock / 100),
-    roids: roids * 250,
+    roids: roids * POINTS_PER_ROID,
     agents: agents * 50,
     research: evolutions * evolutions * 200,
   };

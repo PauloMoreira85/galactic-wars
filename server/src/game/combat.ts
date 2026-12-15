@@ -9,7 +9,7 @@ import { travelReductionTicks } from "./tech.js";
 import { addNews } from "./news.js";
 import { addMorale } from "./morale.js";
 import { isLinked } from "./ipguard.js";
-import { planetScore } from "./score.js";
+import { planetScore, POINTS_PER_ROID, scoreOfUnits } from "./score.js";
 import { isProtected, NEWBIE_PROTECTION_TICKS } from "./constants.js";
 
 // ===== Balanceamento =====
@@ -451,6 +451,10 @@ export interface SimTick {
   aPemShips: number; dPemShips: number;
   raidCapacity: number; // roids que os roiders atacantes vivos carregariam neste tick
   ratePct: number;      // cap de roids deste tick (5–15%), pela razão de combate
+  attackScore: number;
+  defenseScore: number;
+  before: number;
+  captured: number;
 }
 export interface SimResult {
   ticks: SimTick[];
@@ -464,23 +468,35 @@ export interface SimResult {
   aUnused: { name: string; count: number }[]; dUnused: { name: string; count: number }[];
   aUnusedTotal: number; dUnusedTotal: number;
 }
-// `defExtraScore` = pontuação EXTRA do defensor que não está nas naves da simulação
-// (roids+estoque+pesquisa do planeta alvo). Quando o combate real chama isto, passa
-// esse valor pro divisor do roidcap bater com o resolveSiege (defesa = pontuação total
-// do planeta + aliados). A calculadora pura de naves não passa (fica só naves).
-export function simulateCombat(attacker0: UnitMap, defender0: UnitMap, ticks = BATTLE_TICKS, defExtraScore = 0): SimResult {
+export interface RaidTarget {
+  targetRoids?: number;
+  targetScore?: number; // total do ranking, já inclui roids e naves do dono
+  supportScore?: number; // só os pontos de combate das guarnições aliadas
+}
+
+// Sem o total do ranking, só conhecemos as naves montadas e os roids informados.
+export function simulatedDefense(target: RaidTarget, mountedScore: number) {
+  return target.targetScore == null
+    ? mountedScore + (target.targetRoids ?? 0) * POINTS_PER_ROID
+    : target.targetScore + (target.supportScore ?? 0);
+}
+
+export function simulateCombat(attacker0: UnitMap, defender0: UnitMap, ticks = BATTLE_TICKS, target: RaidTarget = {}): SimResult {
   let aCur: UnitMap = { ...attacker0 };
   let dCur: UnitMap = { ...defender0 };
+  let remaining = target.targetRoids ?? 0;
+  let defenseScore = simulatedDefense(target, scoreOfUnits(defender0));
   const N = Math.max(1, Math.min(BATTLE_TICKS, Math.floor(ticks)));
   const out: SimTick[] = [];
   // Naves que CHEGARAM a disparar no ÚLTIMO tick processado (pra calcular "sobraram
   // sem atirar" = sobreviventes que não acharam alvo no fim do combate).
   let lastFiredA: UnitMap = {}, lastFiredD: UnitMap = {};
   for (let t = 1; t <= N; t++) {
-    if (totalUnits(aCur) <= 0 || totalUnits(dCur) <= 0) break;
-    // Cap de roids: ataque = combate das naves enviadas (roider não conta); defesa =
-    // combate das naves defensoras + pontuação extra do planeta (roids/estoque/pesquisa).
-    const rate = roidCapRate(combatScore(aCur), combatScore(dCur) + defExtraScore);
+    if (totalUnits(aCur) <= 0) break;
+    // O cerco pode continuar saqueando mesmo sem naves defensoras.
+    if (totalUnits(dCur) <= 0 && (!remaining || !raidCapacity(aCur))) break;
+    const attackScore = combatScore(aCur);
+    const rate = roidCapRate(attackScore, defenseScore);
     const st: BattleState = { atkInit: { ...aCur }, defInit: { ...dCur }, aActive: { ...aCur }, dActive: { ...dCur }, aLost: {}, dLost: {}, aPem: {}, dPem: {}, rate };
     const firedA: UnitMap = {}, firedD: UnitMap = {};
     const { aAssim, dAssim } = oneRound(st, firedA, firedD); // aAssim = atacantes assimilados pela DEFESA; dAssim = defensores assimilados pelo ATACANTE
@@ -494,6 +510,8 @@ export function simulateCombat(attacker0: UnitMap, defender0: UnitMap, ticks = B
         .filter((r) => r.before > 0 || r.lost > 0 || r.pem > 0 || r.assim > 0 || r.survivors > 0);
     const aScoreBefore = fleetScore(st.atkInit), dScoreBefore = fleetScore(st.defInit);
     const aScoreAfter = fleetScore(aSurv), dScoreAfter = fleetScore(dSurv);
+    const capacity = raidCapacity(st.aActive);
+    const captured = Math.min(capacity, Math.floor(remaining * rate));
     out.push({
       tick: t,
       // Coluna PEM = PEM TOTAL do tick (inclui as paralisadas que morreram depois);
@@ -507,9 +525,13 @@ export function simulateCombat(attacker0: UnitMap, defender0: UnitMap, ticks = B
       aScoreLost: Math.max(0, aScoreBefore - aScoreAfter),
       dScoreLost: Math.max(0, dScoreBefore - dScoreAfter),
       aPemShips: totalUnits(st.aPem), dPemShips: totalUnits(st.dPem),
-      raidCapacity: raidCapacity(st.aActive),
-      ratePct: Math.round(rate * 100),
+      raidCapacity: capacity, ratePct: rate * 100,
+      before: remaining, captured, attackScore, defenseScore,
     });
+    remaining -= captured;
+    // Estoque, tecnologia e frotas ausentes ficam constantes. Atualiza apenas
+    // a variação das naves simuladas (inclui assimilação) e os roids perdidos.
+    defenseScore = Math.max(0, defenseScore + scoreOfUnits(dSurv) - scoreOfUnits(st.defInit) - captured * POINTS_PER_ROID);
     aCur = aSurv; dCur = dSurv;
   }
   const aLeft = totalUnits(aCur), dLeft = totalUnits(dCur);

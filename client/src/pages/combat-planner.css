@@ -104,6 +104,21 @@
 .combat-planner .sim-catalog input { max-width:100%; text-align:right; box-sizing:border-box; }
 .sim-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
 .sim-totals { margin:12px 0; }
+.combat-planner .sim-target {
+  display:grid; grid-template-columns:minmax(180px,1.6fr) repeat(3,minmax(130px,1fr)); gap:10px;
+}
+.sim-target label { display:grid; gap:5px; min-width:0; color:var(--muted); font:550 12px/1.4 system-ui; }
+.combat-planner .sim-target :is(input,select) {
+  box-sizing:border-box; min-width:0; width:100%; min-height:38px; padding:7px 9px; margin:0;
+  border:1px solid var(--border); border-radius:6px; background:var(--inset); color:var(--text);
+  font:14px/1.3 system-ui; font-variant-numeric:tabular-nums;
+}
+.sim-target input:disabled { opacity:.55; }
+.combat-planner .sim-basis { font-size:13px; line-height:1.5; color:var(--muted); margin:8px 0 14px; }
+@container simulator (max-width:680px) {
+  .combat-planner .sim-target { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .combat-planner .sim-target :is(input,select) { font-size:16px; }
+}
 .combat-planner .sim-pair > :is(article,.cost) {
   padding:12px; margin:0; border-radius:8px; background:var(--inset);
   border:1px solid var(--border); min-width:0; white-space:normal;

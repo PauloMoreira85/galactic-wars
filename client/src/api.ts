@@ -648,9 +648,11 @@ export const api = {
     request<{ ranking: { galaxy: number; coord: string; name: string | null; score: number; roids: number; planets: number; morale: number | null }[] }>("/game/tools/galaxy-ranking"),
   toolTechtree: () =>
     request<{ techs: { key: string; name: string; category: string; kind: string; desc: string; max: number; cost: number; ticks: number; requires: { name: string; level: number }[] }[] }>("/game/tools/techtree"),
-  combatSim: (attacker: Record<string, number>, defender: Record<string, number>, ticks = 3) =>
+  combatSim: (attacker: Record<string, number>, defender: Record<string, number>, ticks = 3,
+    target: { targetRoids?: number; targetScore?: number; supportScore?: number } = {}) =>
     request<{
       ticks: { tick: number; aBefore: number; dBefore: number; aAfter: number; dAfter: number; raidCapacity: number; ratePct: number;
+        attackScore: number; defenseScore: number; before: number; captured: number;
         aScoreBefore: number; dScoreBefore: number; aScoreAfter: number; dScoreAfter: number;
         aScoreLost: number; dScoreLost: number; aPemShips: number; dPemShips: number;
         attacker: { name: string; before: number; lost: number; pem: number; assim: number; survivors: number }[];
@@ -662,9 +664,10 @@ export const api = {
       aScoreLostTotal: number; dScoreLostTotal: number;
       aUnused: { name: string; count: number }[]; dUnused: { name: string; count: number }[];
       aUnusedTotal: number; dUnusedTotal: number;
-    }>("/game/tools/combat-sim", { method: "POST", body: JSON.stringify({ attacker, defender, ticks }) }),
-  roidcapCalc: (atkScore: number, defScore: number, roids?: number) =>
-    request<{ ratePct: number; saque: number | null; roids: number | null }>("/game/tools/roidcap", { method: "POST", body: JSON.stringify({ atkScore, defScore, roids }) }),
+    }>("/game/tools/combat-sim", { method: "POST", body: JSON.stringify({ attacker, defender, ticks, ...target }) }),
+  roidcapCalc: (atkScore: number, defScore?: number, roids?: number, mountedScore?: number) =>
+    request<{ ratePct: number; defScore: number; saque: number | null; roids: number | null }>("/game/tools/roidcap",
+      { method: "POST", body: JSON.stringify({ atkScore, defScore, roids, mountedScore }) }),
   toolSabotages: () =>
     request<{ morale: number; stealth: number; sabotages: { base: number; stealthCost: number; key: string; name: string; plut: number; ticks: number }[] }>("/game/tools/sabotage"),
   sabotageSim: (body: { key: string; morale: number; stealth: number; targetMorale: number; targetRace: string; targetReadiness: number }) =>

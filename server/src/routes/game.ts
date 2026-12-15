@@ -12,7 +12,7 @@ import { AGENTS, AGENT_KEYS, AGENT_FULL_NAME, isAgentKey, parseAgents, stringify
 import { recallPlayerFleet, recallPreview, createFleet, setFleetComposition, transferUnits, renameFleet, dispatchFleet, viewSystem, galaxyTraffic, viewedTraffic, type ShipCounts } from "../game/galaxy.js";
 import { galaxyId, galaxyDecompose, NUM_SETORES, NUM_PARALELOS } from "../game/geo.js";
 import { allocateRurSlot, startingPlanet } from "../game/round.js";
-import { BATTLE_TICKS, simulateCombat, roidCapRate } from "../game/combat.js";
+import { BATTLE_TICKS, simulateCombat, roidCapRate, simulatedDefense } from "../game/combat.js";
 import { unitsOfRace, isUnitUnlocked, CLASS_LABEL, unitByName, shipImage, radarVisibleCount, isInvisibleShip, raceTable } from "../game/catalog.js";
 import { UNIT_TABLE, unitTableYear } from "../game/unitTable.js";
 import { associadoView, becomeAssociado, changeName, changePlanetName, changeSkin, activateShield, deactivateShield } from "../game/associados.js";
@@ -1967,7 +1967,12 @@ gameRouter.get("/tools/techtree", async (_req, res) => {
 // sem tocar no banco). Recebe { attacker:{nave:qtd}, defender:{nave:qtd}, ticks }.
 gameRouter.post("/tools/combat-sim", async (req: AuthedRequest, res) => {
   const fleetSchema = z.record(z.string(), z.number().int().min(0).max(100_000_000));
-  const parsed = z.object({ attacker: fleetSchema, defender: fleetSchema, ticks: z.number().int().min(1).max(BATTLE_TICKS).optional() }).safeParse(req.body);
+  const parsed = z.object({
+    attacker: fleetSchema, defender: fleetSchema, ticks: z.number().int().min(1).max(BATTLE_TICKS).optional(),
+    targetRoids: z.number().int().min(0).max(1e9).optional(),
+    targetScore: z.number().int().min(0).max(1e12).optional(),
+    supportScore: z.number().int().min(0).max(1e12).optional(),
+  }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Dados inválidos" });
   // Sanitiza: só naves válidas, qtd > 0.
   const clean = (m: Record<string, number>) => {
@@ -1980,7 +1985,7 @@ gameRouter.post("/tools/combat-sim", async (req: AuthedRequest, res) => {
   if (Object.keys(attacker).length === 0 && Object.keys(defender).length === 0) {
     return res.status(400).json({ error: "Adicione naves no ataque e/ou na defesa." });
   }
-  res.json(simulateCombat(attacker, defender, parsed.data.ticks ?? BATTLE_TICKS));
+  res.json(simulateCombat(attacker, defender, parsed.data.ticks ?? BATTLE_TICKS, parsed.data));
 });
 
 // Calculadora rápida de ROIDCAP: informa pontuação do ataque, da defesa e os roids do
@@ -1988,15 +1993,17 @@ gameRouter.post("/tools/combat-sim", async (req: AuthedRequest, res) => {
 gameRouter.post("/tools/roidcap", (req, res) => {
   const parsed = z.object({
     atkScore: z.number().min(0).max(1e12),
-    defScore: z.number().min(0).max(1e12),
+    defScore: z.number().min(0).max(1e12).optional(),
+    mountedScore: z.number().min(0).max(1e12).optional(),
     roids: z.number().int().min(0).max(1e9).optional(),
   }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Dados inválidos" });
-  const { atkScore, defScore, roids } = parsed.data;
+  const { atkScore, defScore: total, mountedScore, roids } = parsed.data;
+  if (total == null && mountedScore == null) return res.status(400).json({error: "Informe os pontos da defesa."});
+  const defScore = simulatedDefense({targetRoids: roids, targetScore: total}, mountedScore ?? 0);
   const rate = roidCapRate(atkScore, defScore);
-  const ratePct = Math.round(rate * 100);
-  const saque = roids && roids > 0 ? Math.floor(roids * rate) : null;
-  res.json({ ratePct, saque, roids: roids ?? null });
+  const saque = roids == null ? null : Math.floor(roids * rate);
+  res.json({ ratePct: rate * 100, defScore, saque, roids: roids ?? null });
 });
 
 // Calculadora de Sabotagem: prevê chance/custo no jogo atual (catálogo + odds).

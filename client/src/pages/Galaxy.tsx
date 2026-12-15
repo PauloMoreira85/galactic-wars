@@ -191,8 +191,9 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide, standing
   // Abre a Calculadora (aba nova) com a defesa já carregada da espionagem do alvo.
   function simulate(coords: string) {
     const hash = spyByCoord[coords];
-    try { localStorage.setItem("gw_calc_preset", JSON.stringify({ defHash: hash ?? "", at: Date.now() })); } catch {}
-    window.open("/ferramentas?tool=calculadora", "_blank", "noopener");
+    const preset = new URLSearchParams({ alvo: coords });
+    if (hash) preset.set("scan",hash);
+    window.open("/ferramentas?tool=calculadora#" + preset, "_blank", "noopener,noreferrer");
   }
 
   // Mesma galáxia (= mesmo setor E paralelo) = aliados: só transporte (não pode atacar).

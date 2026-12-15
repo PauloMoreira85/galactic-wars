@@ -3,7 +3,8 @@ import { api } from "../api";
 import { shipLabel } from "../shipClass";
 
 type Fleet = Record<string,number>;
-type Setup = {atk:Fleet; def:Fleet; targetRoids:string};
+export type RaidInputs = {targetRoids:string; targetScore?:string; supportScore?:string};
+type Setup = {atk:Fleet; def:Fleet} & RaidInputs;
 type Saved = Setup & {name:string};
 type Result = Awaited<ReturnType<typeof api.combatSim>>;
 const storageKey="gw-combat-scenarios-v1";
@@ -14,15 +15,17 @@ const verdict={
   ambos_destruidos:"Ambos destruídos", indefinido:"Sem decisão",
 };
 
+export function raidParams({targetRoids,targetScore,supportScore}:RaidInputs) {
+  return {
+    targetRoids:targetRoids ? Number(targetRoids) : undefined,
+    targetScore:targetScore ? Number(targetScore) : undefined,
+    supportScore:targetScore && supportScore ? Number(supportScore) : undefined,
+  };
+}
+
 export function raidEstimate(result:Result,roids:number) {
-  let remaining=roids;
-  const ticks=result.ticks.map(t=>{
-    const before=remaining;
-    const captured=Math.min(t.raidCapacity,Math.floor(before*t.ratePct/100));
-    remaining-=captured;
-    return {...t,before,captured};
-  });
-  return {ticks,remaining};
+  const captured=result.ticks.reduce((sum,t)=>sum+t.captured,0);
+  return {ticks:result.ticks,remaining:roids-captured};
 }
 
 function readSaved():Saved[] {
@@ -30,7 +33,8 @@ function readSaved():Saved[] {
   const valid=(fleet:Fleet)=>fleet && typeof fleet==="object" && !Array.isArray(fleet)
     && Object.values(fleet).every(n=>Number.isSafeInteger(n) && n>=0);
   if(!Array.isArray(data) || !data.every(s=>s && typeof s.name==="string" && s.name.trim()
-    && typeof s.targetRoids==="string" && valid(s.atk) && valid(s.def))) throw Error();
+    && typeof s.targetRoids==="string" && (s.targetScore==null || typeof s.targetScore==="string")
+    && (s.supportScore==null || typeof s.supportScore==="string") && valid(s.atk) && valid(s.def))) throw Error();
   return data;
 }
 
@@ -41,7 +45,7 @@ function Compare({left,right}:{left:Setup;right:Setup}) {
   async function simulate() {
     setBusy(true); setFailed(false); setResults(undefined);
     try {
-      setResults(await Promise.all([left,right].map(s=>api.combatSim(s.atk,s.def,3))));
+      setResults(await Promise.all([left,right].map(s=>api.combatSim(s.atk,s.def,3,raidParams(s)))));
     } catch { setFailed(true); }
     finally { setBusy(false); }
   }
@@ -56,6 +60,8 @@ function Compare({left,right}:{left:Setup;right:Setup}) {
     {line("Naves no ataque",fmt(count(left.atk)),fmt(count(right.atk)))}
     {line("Naves na defesa",fmt(count(left.def)),fmt(count(right.def)))}
     {line("Roids do alvo",left.targetRoids?fmt(+left.targetRoids):"—",right.targetRoids?fmt(+right.targetRoids):"—")}
+    {line("Pontos do planeta",left.targetScore?fmt(+left.targetScore):"Estimativa",right.targetScore?fmt(+right.targetScore):"Estimativa")}
+    {(left.supportScore || right.supportScore) && line("Pontos de reforços",fmt(Number(left.supportScore)||0),fmt(Number(right.supportScore)||0))}
     {(["atk","def"] as const).map(side=>{
       const names=Array.from(new Set([...Object.keys(left[side]),...Object.keys(right[side])]));
       return names.length>0 && <details key={side}>
@@ -144,7 +150,7 @@ export function CombatScenarios({current,load,busy}:{current:Setup;load:(s:Setup
       <button disabled={!name.trim() || empty || busy}>Salvar cenário</button>
       {previous && <button type="button" disabled={busy} onClick={()=>{load(previous);setPrevious(undefined);setMessage("Montagem anterior restaurada.");}}>Voltar à montagem anterior</button>}
     </form>
-    <small>{empty?"Monte uma frota para salvar ou carregue um cenário. ":""}Frotas e roids ficam salvos apenas neste navegador.</small>
+    <small>{empty?"Monte uma frota para salvar ou carregue um cenário. ":""}Frotas, pontos e roids ficam salvos apenas neste navegador.</small>
     {message && <p role="status">{message}</p>}
     {error && <p role="alert">{error}</p>}
     {saved.length>0 && <div className="scenario-picks">
