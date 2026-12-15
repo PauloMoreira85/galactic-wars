@@ -1,3 +1,6 @@
+// Limite temporário do override de encerramento, retirado por abrir-beta2.sh.
+export const BETA1_FINAL_TICK = 1525;
+
 // O início exato identifica a rodada. Não altera o calendário de outros rounds.
 export const BETA2_OPEN = Date.parse("2026-12-15T14:00:00-03:00");
 export const BETA2_CLOSE = Date.parse("2026-12-22T14:00:00-03:00");

@@ -58,9 +58,22 @@
 .tools-hub .tool-table > table { width:100%; font:13px system-ui; }
 .tools-hub .tool-table > table > :is(thead,tbody) > tr > :is(td,th) { padding:9px 8px; white-space:nowrap; }
 .tools-hub .tool-table > table > tbody > tr > td[colspan] { white-space:normal; }
+.tools-hub[data-tool=unidades] .unit-title { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
+.tools-hub[data-tool=unidades] .unit-title a { color:var(--tool-gold); font:500 13px system-ui; }
+.tools-hub[data-tool=unidades] .unit-key p { margin:0 0 10px; max-width:90ch; }
+.tools-hub[data-tool=unidades] .tool-table > table > :is(thead,tbody) > tr > :is(th,td) { padding-inline:5px; }
+.tools-hub[data-tool=unidades] .tool-table td.roid-count { color:var(--muted); }
+.tools-hub[data-tool=unidades] .tool-table th:first-child { left:0; z-index:3; }
+.tools-hub[data-tool=unidades] .tool-table :is(th,td):nth-child(n+6) { text-align:right; }
 .tools-hub[data-tool=unidades] .tool-table { max-height:65vh; }
 .tools-hub[data-tool=unidades] .tool-table th { position:sticky; top:0; background:var(--panel); z-index:2; }
 .tools-hub[data-tool=unidades] .tool-table td:first-child { position:sticky; left:0; background:var(--panel); }
+@media(max-width:1250px) {
+  .tools-hub[data-tool=unidades] .unit-key + .tool-table::before {
+    content:"Deslize para ver os atributos →"; display:block; position:sticky; left:0;
+    color:var(--muted); font-size:12px; margin-bottom:6px;
+  }
+}
 .tools-hub .tools-main > .panel::before { content:none; }
 .tools-hub .tools-side nav button.menu-link { text-shadow:none; }
 .tools-hub[data-tool=espionagem] .tool-table > table > tbody > tr > td:nth-child(5) { white-space:normal; }

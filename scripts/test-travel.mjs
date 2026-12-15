@@ -33,16 +33,16 @@ try {
   await db.user.create({data:{id:'u',username:'Teste',email:'u@example.invalid',password:'unused'}});
   await db.planet.create({data:{userId:'u',id:'p',name:'Vega',galaxy:3,system:1,slot:1,plutonium:1000}});
   const units={Artemis:3};
-  assert.deepEqual(fuelByDistance(units),{0:15,2:23,4:30});
+  assert.deepEqual(fuelByDistance(units),{0:24,2:36,4:48});
   await db.fleet.create({data:{id:'f',ownerPlanetId:'p',originGalaxy:3,originSystem:1,originSlot:1,
     targetGalaxy:3,targetSystem:2,targetSlot:2,departTick:502,arriveTick:510,status:'scheduled',units:JSON.stringify(units)}});
   const balance=async()=>(await db.planet.findUniqueOrThrow({where:{id:'p'}})).plutonium;
   const fleet=async()=>db.fleet.findUniqueOrThrow({where:{id:'f'}});
   const send=(galaxy,system,delay=0)=>dispatchFleet('p','f',{galaxy,system,slot:2},'transport',3,false,delay);
   await recallFleet('f','p',tick);
-  assert.equal(await balance(),1030,'legacy scheduled fleet paid full price');
+  assert.equal(await balance(),1048,'legacy scheduled fleet paid full price');
   const initial=await balance();
-  for(const [sector,parallel,cost,extra] of [[3,1,15,0],[3,2,23,2],[4,1,23,2],[4,2,30,4]]){
+  for(const [sector,parallel,cost,extra] of [[3,1,24,0],[3,2,36,2],[4,1,36,2],[4,2,48,4]]){
     assert.equal(travelTime(galaxyId(3,1),galaxyId(sector,parallel),{...units,Perseu:1},4),3+extra);
     for(const delay of [0,2]){
       await send(sector,parallel,delay);
@@ -62,9 +62,9 @@ try {
   assert.equal(await balance(),initial);
   assert.equal((await fleet()).status,'idle');
   await db.planetEffect.deleteMany({where:{planetId:'p'}});
-  await db.planet.update({where:{id:'p'},data:{plutonium:22}});
+  await db.planet.update({where:{id:'p'},data:{plutonium:31}});
   await assert.rejects(send(3,2),/insuficiente/);
-  assert.equal(await balance(),22);
+  assert.equal(await balance(),31);
   assert.equal((await fleet()).status,'idle');
   await send(3,1,2);
   await launchScheduledFleets(502);
@@ -83,13 +83,13 @@ try {
   await db.planet.update({where:{id:'p'},data:{plutonium:1000}});
   await send(3,2,2);
   const planned=recallPreview(await fleet(),504,0);
-  assert.equal(planned.refund,23);
+  assert.equal(planned.refund,36);
   const cancels=await Promise.allSettled([recall(planned),recall(planned)]);
   assert.equal(cancels.filter(c=>c.status==='fulfilled').length,1);
   assert.equal(await balance(),1000);
   await send(4,1);
   const instant=recallPreview(await fleet(),504,0);
-  assert.equal(instant.refund,23);
+  assert.equal(instant.refund,36);
   assert.equal(instant.ticks,0);
   await setTick(507);
   await assert.rejects(recall(instant),/mudou/);
@@ -105,7 +105,7 @@ try {
   await processFleets(510);
   assert.equal((await fleet()).status,'idle');
   assert.deepEqual(JSON.parse((await fleet()).units),units);
-  assert.equal(await balance(),977);
+  assert.equal(await balance(),964);
   await setTick(510);
   await send(3,1);
   await db.fleet.update({where:{id:'f'},data:{status:'garrison',arriveTick:519}});
@@ -120,7 +120,7 @@ try {
   await processFleets(523);
   assert.equal((await db.planet.findUniqueOrThrow({where:{id:'p'}})).roidMetalium,before.roidMetalium+3);
   assert.equal((await fleet()).capMetalium,0);
-  assert.equal(await balance(),962);
+  assert.equal(await balance(),940);
   console.log('OK: duplicate recall, stale preview, travel back, garrison and cargo');
 } finally {
   await db?.$disconnect();

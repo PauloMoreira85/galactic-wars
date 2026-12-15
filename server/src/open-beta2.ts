@@ -3,7 +3,7 @@
 import { prisma, TX_OPTS } from "./db.js";
 import { config } from "./config.js";
 import { RUR_BOTS_PER_GALAXY, RUR_PREFILL } from "./game/constants.js";
-import { BETA2_START, registrationError } from "./game/beta2.js";
+import { BETA1_FINAL_TICK, BETA2_START, registrationError } from "./game/beta2.js";
 import { clearForRegistration } from "./game/round.js";
 import { backupBeforeEnrollment } from "./game/enrollmentBackup.js";
 
@@ -11,11 +11,11 @@ async function main() {
   const args = process.argv.slice(2);
   if (args.length && (args.length!==1 || args[0]!=="--abrir-beta2")) throw new Error("Opção inválida.");
   if (process.env.DATABASE_URL!=="file:/data/prod.db" || config.dailySchedule || RUR_PREFILL ||
-      RUR_BOTS_PER_GALAXY || config.tickIntervalSeconds!==3600 || config.roundTicks!==1525) {
+      RUR_BOTS_PER_GALAXY || config.tickIntervalSeconds!==3600 || config.roundTicks!==BETA1_FINAL_TICK) {
     throw new Error("Esperado o universo principal encerrado no tick 1525.");
   }
   const state = await prisma.gameState.findUniqueOrThrow({where:{id:1}});
-  if (state.tickNumber!==1525 || state.roundStartAt?.getTime()===BETA2_START) {
+  if (state.tickNumber!==BETA1_FINAL_TICK || state.roundStartAt?.getTime()===BETA2_START) {
     throw new Error("O Beta 1 não está no estado esperado.");
   }
   const users = await prisma.user.findMany({select:{username:true}});
@@ -35,7 +35,7 @@ async function main() {
   const backup = await backupBeforeEnrollment(prisma,"/data");
   console.log("Backup verificado em",backup);
   const result = await prisma.$transaction(async tx=>{
-    const report=await clearForRegistration(tx,1525,start);
+    const report=await clearForRegistration(tx,BETA1_FINAL_TICK,start);
     if (await tx.planet.count() || report.retained<admins.length) throw new Error("Falha ao validar o recadastro.");
     return report;
   },{...TX_OPTS,timeout:90000});

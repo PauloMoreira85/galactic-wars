@@ -625,7 +625,7 @@ export const api = {
     }>("/game/universe"),
 
   toolUnits: () =>
-    request<{ units: {
+    request<{ year: number; units: {
       name: string; race: string; classe: string; roider: boolean; tipo: string; img: string; alvos: string[];
       ini: number; agi: number; varm: number; qarm: number; pfog: number; fusel: number; rp: number;
       m: number; c: number; p: number; ticks: number; comb: number; tec: number;

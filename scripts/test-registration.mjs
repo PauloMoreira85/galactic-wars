@@ -18,6 +18,7 @@ Object.assign(process.env,{
   DATABASE_URL:"file:"+database.replaceAll("\\","/"), DOTENV_CONFIG_PATH:join(dir,"unused.env"),
   NODE_ENV:"test", JWT_SECRET:"isolated-fixture-only", ADMIN_USERS:"Diretoria", DAILY_SCHEDULE:"false",
   TICK_INTERVAL_SECONDS:"3600", ROUND_TICKS:"2400", RUR_BOTS_PER_GALAXY:"0", RUR_PREFILL:"false",
+  UNIT_TABLE:"2010", SHIP_COST_REBALANCE_F:"0.5",
 });
 copyFileSync(root("server/prisma/schema.prisma"),schema);
 writeFileSync(database,"");
@@ -69,6 +70,23 @@ try {
   assert.equal(u.fullName,"Ana D’Ávila-Souza");
   assert.equal(u.whatsapp,"+5511912345678");
   assert(u.planet);
+  const catalog=await call("/game/tools/units",200,null,token);
+  assert.equal(catalog.year,2010);
+  assert.equal(catalog.units.length,60);
+  const hangar=(await call("/game/me",200,null,token)).units;
+  assert.equal(hangar.length,12);
+  assert.deepEqual(hangar.filter(s=>s.unlocked).map(s=>s.name),["Hera"]);
+  for(const ship of hangar){
+    const row=catalog.units.find(u=>u.name===ship.name);
+    assert.equal(row.classe,ship.classeLabel);
+    assert.deepEqual(row.alvos,ship.alvos);
+    assert.deepEqual([row.m,row.c,row.p,row.ticks],[ship.cost.metalium,ship.cost.carbonum,ship.cost.plutonium,ship.ticks]);
+    for(const [key,value] of Object.entries(ship.stats)) assert.equal(row[key],value);
+    assert.equal(ship.travelTec,row.tec+4);
+  }
+  const result=await call("/game/tools/combat-sim",200,{attacker:{Macha:2},defender:{Hera:1},ticks:1},token);
+  assert.equal(result.ticks[0].raidCapacity,6);
+  console.log("OK · tabela de 2010, Hangar inicial e calculadora.");
   await call("/auth/register",409,{...input,username:"Outro",email:"luar@example.invalid"});
   await call("/auth/login",200,{login:"luar@example.invalid",password:input.password});
   await call("/game/account/profile",400,{whatsapp:""},token);
@@ -140,6 +158,7 @@ try {
   const view=await call("/game/me",200,null,enrolled.token);
   assert.equal(view.game.tickNumber,0);
   assert.equal(view.game.roundStartAt,start.toISOString());
+  assert.equal((await call("/game/tools/units",200,null,enrolled.token)).year,2010);
   await call("/game/fleets/create",403,{name:"Teste"},enrolled.token);
   await call("/auth/me",401,null,token);
   assert.notEqual((await db.user.findUniqueOrThrow({where:{email:u.email}})).id,u.id);

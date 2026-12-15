@@ -14,7 +14,7 @@ import { galaxyId, galaxyDecompose, NUM_SETORES, NUM_PARALELOS } from "../game/g
 import { allocateRurSlot, startingPlanet } from "../game/round.js";
 import { BATTLE_TICKS, simulateCombat, roidCapRate } from "../game/combat.js";
 import { unitsOfRace, isUnitUnlocked, CLASS_LABEL, unitByName, shipImage, radarVisibleCount, isInvisibleShip, raceTable } from "../game/catalog.js";
-import { UNIT_TABLE } from "../game/unitTable.js";
+import { UNIT_TABLE, unitTableYear } from "../game/unitTable.js";
 import { associadoView, becomeAssociado, changeName, changePlanetName, changeSkin, activateShield, deactivateShield } from "../game/associados.js";
 import { autoExile } from "../game/relocation.js";
 import { deleteOwnPlanet } from "../game/deleteplanet.js";
@@ -1924,6 +1924,7 @@ gameRouter.get("/universe", async (req: AuthedRequest, res) => {
 // Tabela de unidades completa (todas as raças) — referência pros jogadores.
 gameRouter.get("/tools/units", async (_req, res) => {
   res.json({
+    year: unitTableYear,
     units: UNIT_TABLE.map((u) => ({
       name: u.nome, race: u.race, classe: CLASS_LABEL[u.classe], roider: u.roider, tipo: u.tipo,
       img: shipImage(u.nome),

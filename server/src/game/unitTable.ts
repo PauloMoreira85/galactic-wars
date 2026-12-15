@@ -1,8 +1,8 @@
 import { table2010 } from "./unitTable2010.js";
 
-// ===== TABELA DE UNIDADES OFICIAL do Galactic War =====
+// ===== Catálogo legado do Beta 1 =====
 // Fonte: snapshot archive.org (testes.galacticwars.com.br/toolkit/tabela_unidades.php, 2007).
-// Dado CANÔNICO — substitui o modelo simplificado de 6 classes genéricas.
+// Os preços antigos ainda são necessários para o Museu e os pedidos sem versão.
 //
 // Legenda das colunas:
 //  classe: Ca=Caça Co=Corveta Fr=Fragata De=Destroyer Cr=Cruzador Na=Nave-mãe Ro=Roider
@@ -143,11 +143,13 @@ const originalTable: UnitRow[] = [
   ]),
 ];
 
-export const useRur2010 = process.env.RUR_PREFILL === "true" && process.env.RUR_UNIT_TABLE === "2010";
-export const UNIT_TABLE = useRur2010 ? table2010 : originalTable;
+// O catálogo independe do bônus de partida rápida. O rebalanceamento de
+// recursos acima só afeta a tabela de 2007, nunca os valores de 2010.
+export const unitTableYear = process.env.UNIT_TABLE === "2007" ? 2007 : 2010;
+export const UNIT_TABLE = unitTableYear === 2010 ? table2010 : originalTable;
 
 // Pedidos anteriores à troca não têm versão. O campo legado targetTier
-// só é usado aqui para registrar o catálogo de novos pedidos de nave no RUR.
+// registra o catálogo do pedido de nave nos dois universos.
 export function orderedShip(name: string, version: number | null) {
   return (version === 2010 ? table2010 : originalTable).find(row => row.nome === name);
 }

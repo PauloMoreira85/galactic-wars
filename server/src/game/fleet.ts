@@ -1,4 +1,4 @@
-import { useRur2010, orderedShip } from "./unitTable.js";
+import { unitTableYear, orderedShip } from "./unitTable.js";
 import { moraleChange } from "./morale.js";
 import type { BuildOrder } from "@prisma/client";
 import { prisma, TX_OPTS, withWrite } from "../db.js";
@@ -84,7 +84,7 @@ export async function buildUnit(planetId: string, unitName: string, quantity: nu
     const freeze = await tx.planetEffect.findFirst({ where: { planetId, kind: "prodfreeze", expiresTick: { gt: tick } } });
     const start = freeze ? freeze.expiresTick : tick;
     const order = await tx.buildOrder.create({
-      data: { planetId, kind: "ship", shipClass: unitName, ...(useRur2010 ? {targetTier:2010} : {}), quantity, startTick: start, completeTick: start + u.ticks },
+      data: { planetId, kind: "ship", shipClass: unitName, targetTier: unitTableYear, quantity, startTick: start, completeTick: start + u.ticks },
     });
     // Construção de naves NÃO gera notícia (mantém em segredo — a frota é a surpresa).
     return order;

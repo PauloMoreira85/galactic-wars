@@ -10,7 +10,7 @@
 // Quem NÃO pesquisou deslocamento fica mais lento que o mínimo da tabela.
 // Roider segue a classe real da nave (Fr/Co/Cr…), então a entrada Ro é só fallback.
 
-import { useRur2010, type ClasseCode } from "./unitTable.js";
+import { unitTableYear, type ClasseCode } from "./unitTable.js";
 import { unitByName } from "./catalog.js";
 import type { UnitMap } from "./unitmap.js";
 import { galaxyDecompose } from "./geo.js";
@@ -21,7 +21,7 @@ const MAX_PROPULSAO_REDUCTION = 4;
 export function effectiveTec(classe: ClasseCode, propulsaoLevel: number, minimum?: number): number {
   const red = Math.min(MAX_PROPULSAO_REDUCTION, Math.max(0, propulsaoLevel));
   // Em 2010 a Rainha possui TEC próprio, diferente das demais naves-mãe.
-  const base = useRur2010 && minimum != null ? minimum + MAX_PROPULSAO_REDUCTION : BASE_TEC[classe];
+  const base = unitTableYear === 2010 && minimum != null ? minimum + MAX_PROPULSAO_REDUCTION : BASE_TEC[classe];
   return Math.max(1, base - red);
 }
 

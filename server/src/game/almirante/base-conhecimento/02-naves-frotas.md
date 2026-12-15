@@ -1,105 +1,112 @@
 # Naves: tabela de unidades oficial
 
-Fonte: `server-src/game/unitTable.ts` ("TABELA DE UNIDADES OFICIAL do Galactic War", dado canônico). Legenda:
+O universo principal e o RUR usam a tabela de 18/03/2010. Acesse Ferramentas → Consulta → Tabela de unidades para filtrar as naves e abrir a imagem original. Os valores vêm de `server/src/game/unitTable2010.ts`.
+
 - Alvos: classes que a nave consegue atingir (Ca Caça, Co Corveta, Fr Fragata, De Destroyer, Cr Cruzador, Na Nave-mãe, Ro Roider).
 - Ini = iniciativa (menor atira primeiro). Agi = agilidade (maior = mais difícil de ser atingida). Varm = velocidade das armas (maior = acerta mais fácil).
 - Qarm = quantidade de armas (tiros por tick). Nas roiders, Qarm = roids roubados por tick de ataque.
 - Pfog = poder de fogo (dano por tiro). As naves PEM (Daharan) têm pfog 0: paralisam em vez de destruir.
 - Fusel = fuselagem (quanto dano aguenta por tick). RP = resistência ao PEM (% de chance de um tiro PEM falhar).
-- M/C/P = custo em Metalium/Carbonum/Plutonium. Ticks = tempo de construção. TEC = tempo de viagem dentro da galáxia.
+- M/C/P = custo em Metalium/Carbonum/Plutonium. Ticks = tempo de construção. Comb = combustível integral por nave. TEC mín. = tempo no mesmo sistema com propulsão máxima. Sem propulsão, some 4 ticks ao mínimo.
 
 Regras de desbloqueio (catalog.ts):
 - O roider de classe mais baixa de cada raça é NATIVO: já vem liberado desde o início.
 - Todas as outras naves (inclusive o roider avançado) exigem a FÁBRICA da própria classe na árvore de Naves.
 
 ## Naves da raça Humana (12 naves)
-| Nave | Classe | Alvos | Ini | Agi | Varm | Qarm | Pfog | Fusel | RP | M | C | P | Ticks | TEC | Tipo |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Artemis | Caça | Corveta, Caça | 15 | 35 | 35 | 3 | 2 | 6 | 45 | 1.300 | 0 | 0 | 4 | 2 | Normal |
-| Perseu | Corveta | Fragata | 37 | 25 | 32 | 6 | 3 | 15 | 55 | 2.400 | 250 | 0 | 8 | 3 | Normal |
-| Ares | Corveta | Destroyer, Cruzador | 41 | 25 | 18 | 5 | 5 | 16 | 60 | 2.100 | 750 | 0 | 8 | 3 | Normal |
-| Deméter | Fragata | Corveta | 53 | 28 | 40 | 5 | 5 | 45 | 65 | 3.200 | 2.500 | 0 | 12 | 4 | Normal |
-| Vulcano | Fragata | Cruzador, Nave-mãe | 57 | 22 | 23 | 4 | 7 | 45 | 70 | 4.000 | 1.500 | 0 | 12 | 4 | Normal |
-| Hera | Fragata | Roider | 99 | 25 | 1 | 1 | 1 | 50 | 55 | 3.200 | 1.700 | 0 | 12 | 4 | Roider |
-| Tanatos | Destroyer | Caça, Corveta | 29 | 23 | 48 | 12 | 3 | 67 | 70 | 4.000 | 8.000 | 0 | 16 | 4 | Normal |
-| Netuno | Destroyer | Roider | 99 | 17 | 1 | 2 | 1 | 55 | 75 | 10.000 | 2.000 | 0 | 16 | 4 | Roider |
-| Hermes | Cruzador | Destroyer, Fragata | 75 | 13 | 22 | 10 | 17 | 180 | 70 | 15.000 | 10.000 | 0 | 20 | 5 | Normal |
-| Apolo | Cruzador | Corveta | 73 | 10 | 30 | 21 | 10 | 200 | 75 | 22.000 | 8.000 | 0 | 20 | 5 | Normal |
-| Hercules | Nave-mãe | Fragata | 83 | 12 | 15 | 20 | 27 | 380 | 90 | 30.000 | 24.000 | 0 | 24 | 5 | Normal |
-| Zeus | Nave-mãe | Nave-mãe, Cruzador | 85 | 5 | 10 | 20 | 40 | 450 | 95 | 70.000 | 16.000 | 0 | 24 | 5 | Normal |
-Roiders: Hera (Fragata, Qarm 1); Netuno (Destroyer, Qarm 2)
+| Nave | Classe | Alvos | Ini | Agi | Varm | Qarm | Pfog | Fusel | RP | M | C | P | Ticks | Comb | TEC mín. | Tipo |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Artemis | Caça | Caça, Corveta | 15 | 34 | 30 | 6 | 2 | 6 | 66 | 1.300 | 0 | 0 | 4 | 16 | 2 | Normal |
+| Hercules | Caça | Nave-mãe | 29 | 30 | 28 | 2 | 7 | 7 | 69 | 1.000 | 400 | 0 | 4 | 17 | 2 | Normal |
+| Perseu | Corveta | Fragata | 37 | 13 | 33 | 7 | 3 | 13 | 82 | 1.200 | 1.240 | 0 | 8 | 29 | 3 | Normal |
+| Ares | Corveta | Destroyer | 41 | 18 | 22 | 6 | 7 | 15 | 85 | 2.000 | 840 | 0 | 8 | 28 | 3 | Normal |
+| Deméter | Fragata | Corveta, Caça | 53 | 31 | 38 | 18 | 2 | 32 | 92 | 3.000 | 2.500 | 0 | 12 | 50 | 4 | Normal |
+| Hera | Fragata | Roider | 99 | 29 | 1 | 1 | 1 | 28 | 90 | 2.700 | 1.700 | 0 | 12 | 40 | 4 | Roider |
+| Tanatos | Destroyer | Caça, Corveta | 50 | 32 | 33 | 50 | 2 | 70 | 67 | 4.000 | 8.000 | 0 | 16 | 72 | 4 | Normal |
+| Vulcano | Fragata | Cruzador | 57 | 18 | 31 | 6 | 7 | 27 | 90 | 3.200 | 1.300 | 0 | 12 | 41 | 4 | Normal |
+| Netuno | Destroyer | Roider | 99 | 30 | 1 | 2 | 1 | 60 | 60 | 8.000 | 2.000 | 0 | 16 | 60 | 4 | Roider |
+| Hermes | Cruzador | Cruzador, Nave-mãe | 75 | 24 | 21 | 19 | 18 | 180 | 83 | 10.000 | 14.000 | 0 | 20 | 120 | 5 | Normal |
+| Apolo | Cruzador | Fragata | 73 | 25 | 25 | 21 | 17 | 190 | 85 | 19.000 | 8.000 | 0 | 20 | 135 | 5 | Normal |
+| Zeus | Nave-mãe | Destroyer | 83 | 16 | 25 | 30 | 27 | 500 | 92 | 27.000 | 25.000 | 0 | 24 | 208 | 5 | Normal |
+
+As roiders são Hera (Fragata, Qarm 1) e Netuno (Destroyer, Qarm 2).
 
 ## Naves da raça Daharan (12 naves)
-| Nave | Classe | Alvos | Ini | Agi | Varm | Qarm | Pfog | Fusel | RP | M | C | P | Ticks | TEC | Tipo |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Osíris | Caça | Corveta | 2 | 35 | 0 | 1 | 0 | 6 | 40 | 0 | 1.000 | 0 | 4 | 2 | PEM |
-| Isis | Caça | Caça | 1 | 35 | 0 | 2 | 0 | 6 | 45 | 1.000 | 250 | 0 | 4 | 2 | PEM |
-| Hórus | Corveta | Fragata | 4 | 22 | 0 | 2 | 0 | 20 | 50 | 1.750 | 1.500 | 0 | 8 | 3 | PEM |
-| Geb | Corveta | Destroyer, Cruzador | 3 | 22 | 0 | 1 | 0 | 20 | 60 | 1.900 | 1.400 | 0 | 8 | 3 | PEM |
-| Seth | Fragata | Roider | 99 | 25 | 1 | 1 | 1 | 25 | 65 | 2.350 | 2.000 | 0 | 12 | 4 | Roider |
-| Bastet | Fragata | Caça, Corveta | 5 | 22 | 0 | 7 | 0 | 40 | 70 | 3.750 | 3.250 | 0 | 12 | 4 | PEM |
-| Nut | Destroyer | Fragata | 7 | 20 | 0 | 6 | 0 | 55 | 70 | 7.000 | 4.000 | 0 | 16 | 4 | PEM |
-| Sekmet | Cruzador | Cruzador, Destroyer | 8 | 14 | 0 | 8 | 0 | 185 | 70 | 16.000 | 12.000 | 0 | 20 | 5 | PEM |
-| Anúbis | Cruzador | Corveta, Caça | 6 | 10 | 0 | 25 | 0 | 190 | 75 | 20.000 | 7.000 | 0 | 20 | 5 | PEM |
-| Thoth | Cruzador | Roider | 99 | 10 | 1 | 3 | 1 | 125 | 80 | 18.000 | 12.500 | 0 | 20 | 5 | Roider |
-| Néftis | Nave-mãe | Nave-mãe, Cruzador | 9 | 5 | 0 | 20 | 0 | 300 | 95 | 45.000 | 35.000 | 0 | 24 | 5 | PEM |
-| Amon-Rá | Nave-mãe | Corveta, Caça | 10 | 5 | 0 | 95 | 0 | 350 | 95 | 50.000 | 36.000 | 0 | 24 | 5 | PEM |
-Roiders: Seth (Fragata, Qarm 1); Thoth (Cruzador, Qarm 3)
+| Nave | Classe | Alvos | Ini | Agi | Varm | Qarm | Pfog | Fusel | RP | M | C | P | Ticks | Comb | TEC mín. | Tipo |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Osíris | Caça | Corveta, Caça | 1 | 31 | 0 | 3 | 0 | 6 | 69 | 400 | 1.000 | 0 | 4 | 16 | 2 | PEM |
+| Isis | Caça | Fragata | 2 | 32 | 0 | 3 | 0 | 8 | 71 | 1.100 | 400 | 0 | 4 | 17 | 2 | PEM |
+| Hórus | Corveta | Destroyer | 3 | 28 | 0 | 1 | 0 | 20 | 90 | 2.600 | 1.600 | 0 | 8 | 40 | 3 | PEM |
+| Geb | Corveta | Cruzador, Nave-mãe | 4 | 28 | 0 | 1 | 0 | 20 | 90 | 2.240 | 2.200 | 0 | 8 | 40 | 3 | PEM |
+| Seth | Fragata | Roider | 99 | 31 | 1 | 1 | 1 | 23 | 89 | 2.000 | 2.000 | 0 | 12 | 36 | 4 | Roider |
+| Bastet | Fragata | Caça, Corveta | 5 | 31 | 0 | 12 | 0 | 31 | 92 | 3.000 | 2.500 | 0 | 12 | 50 | 4 | PEM |
+| Nut | Destroyer | Fragata | 6 | 29 | 0 | 24 | 0 | 60 | 57 | 6.000 | 3.200 | 0 | 16 | 57 | 4 | PEM |
+| Néftis | Destroyer | Nave-mãe | 7 | 31 | 0 | 2 | 0 | 48 | 50 | 5.000 | 3.000 | 0 | 16 | 48 | 4 | PEM |
+| Sekmet | Cruzador | Cruzador, Destroyer | 9 | 26 | 0 | 7 | 0 | 190 | 86 | 16.000 | 12.000 | 0 | 20 | 140 | 5 | PEM |
+| Anúbis | Cruzador | Corveta | 8 | 26 | 0 | 62 | 0 | 190 | 85 | 7.200 | 20.000 | 0 | 20 | 136 | 5 | PEM |
+| Thoth | Cruzador | Roider | 99 | 26 | 1 | 3 | 1 | 190 | 86 | 16.000 | 12.000 | 0 | 20 | 140 | 5 | Roider |
+| Amon-Rá | Nave-mãe | Caça | 10 | 14 | 0 | 190 | 0 | 750 | 94 | 34.000 | 36.000 | 0 | 24 | 280 | 5 | PEM |
+
+As roiders são Seth (Fragata, Qarm 1) e Thoth (Cruzador, Qarm 3).
 
 ## Naves da raça Rakshasa (12 naves)
-| Nave | Classe | Alvos | Ini | Agi | Varm | Qarm | Pfog | Fusel | RP | M | C | P | Ticks | TEC | Tipo |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Thor | Caça | Caça, Corveta | 13 | 40 | 45 | 3 | 2 | 3 | 30 | 1.200 | 0 | 0 | 4 | 2 | Invisivel |
-| Njord | Caça | Fragata | 17 | 35 | 30 | 3 | 5 | 3 | 25 | 1.200 | 500 | 0 | 4 | 2 | Invisivel |
-| Heimdall | Caça | Destroyer | 19 | 30 | 30 | 3 | 5 | 3 | 30 | 750 | 1.050 | 0 | 4 | 2 | Invisivel |
-| Attila | Corveta | Corveta, Caça | 31 | 28 | 35 | 5 | 4 | 12 | 50 | 1.500 | 1.200 | 0 | 8 | 3 | Invisivel |
-| Hela | Corveta | Roider | 99 | 32 | 1 | 1 | 1 | 9 | 45 | 1.100 | 1.400 | 0 | 8 | 3 | Roider |
-| Fenrir | Corveta | Cruzador, Nave-mãe | 39 | 32 | 24 | 5 | 8 | 10 | 50 | 2.100 | 1.000 | 0 | 8 | 3 | Invisivel |
-| Loki | Fragata | Destroyer | 49 | 30 | 32 | 7 | 7 | 30 | 70 | 4.500 | 3.000 | 0 | 12 | 4 | Invisivel |
-| Freya | Fragata | Cruzador | 55 | 25 | 20 | 9 | 6 | 35 | 60 | 4.250 | 3.250 | 0 | 12 | 4 | Invisivel |
-| Vidar | Destroyer | Roider | 99 | 20 | 1 | 2 | 1 | 50 | 70 | 10.000 | 2.000 | 0 | 16 | 4 | Roider |
-| Baldur | Destroyer | Destroyer, Fragata | 63 | 20 | 35 | 6 | 9 | 75 | 65 | 5.000 | 7.000 | 0 | 16 | 4 | Invisivel |
-| Tyr | Cruzador | Nave-mãe, Cruzador | 69 | 18 | 25 | 13 | 25 | 140 | 70 | 19.000 | 12.500 | 0 | 20 | 5 | Invisivel |
-| Odin | Nave-mãe | Corveta, Fragata | 79 | 7 | 36 | 120 | 4 | 325 | 90 | 45.000 | 35.000 | 0 | 24 | 5 | Invisivel |
-Roiders: Hela (Corveta, Qarm 1); Vidar (Destroyer, Qarm 2)
+| Nave | Classe | Alvos | Ini | Agi | Varm | Qarm | Pfog | Fusel | RP | M | C | P | Ticks | Comb | TEC mín. | Tipo |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Thor | Caça | Caça, Corveta | 11 | 19 | 30 | 5 | 2 | 6 | 57 | 800 | 400 | 0 | 4 | 14 | 2 | Invisível |
+| Njord | Caça | Fragata | 17 | 19 | 32 | 3 | 4 | 7 | 64 | 1.200 | 240 | 0 | 4 | 17 | 2 | Invisível |
+| Heimdall | Caça | Destroyer | 19 | 24 | 29 | 6 | 3 | 8 | 71 | 750 | 1.050 | 0 | 4 | 22 | 2 | Invisível |
+| Attila | Corveta | Corveta | 31 | 27 | 32 | 5 | 4 | 13 | 79 | 1.300 | 1.200 | 0 | 8 | 25 | 3 | Invisível |
+| Hela | Corveta | Roider | 99 | 29 | 1 | 1 | 1 | 12 | 82 | 1.100 | 1.400 | 0 | 8 | 25 | 3 | Roider |
+| Fenrir | Fragata | Nave-mãe, Cruzador | 39 | 25 | 26 | 8 | 6 | 27 | 89 | 2.100 | 2.500 | 0 | 12 | 41 | 4 | Invisível |
+| Loki | Destroyer | Corveta, Fragata | 56 | 28 | 31 | 22 | 4 | 75 | 57 | 5.000 | 6.000 | 0 | 16 | 66 | 4 | Invisível |
+| Baldur | Destroyer | Destroyer | 63 | 30 | 31 | 10 | 10 | 60 | 55 | 4.400 | 6.100 | 0 | 16 | 63 | 4 | Invisível |
+| Vidar | Destroyer | Roider | 99 | 30 | 1 | 2 | 1 | 70 | 67 | 10.000 | 2.000 | 0 | 16 | 72 | 4 | Roider |
+| Freya | Cruzador | Caça | 70 | 22 | 33 | 146 | 2 | 210 | 83 | 15.500 | 13.000 | 0 | 20 | 143 | 5 | Invisível |
+| Tyr | Cruzador | Cruzador, Nave-mãe | 69 | 20 | 27 | 18 | 17 | 210 | 84 | 17.000 | 12.500 | 0 | 20 | 148 | 5 | Invisível |
+| Odin | Nave-mãe | Fragata | 79 | 14 | 32 | 176 | 4 | 680 | 93 | 32.500 | 35.000 | 0 | 24 | 270 | 5 | Invisível |
+
+As roiders são Hela (Corveta, Qarm 1) e Vidar (Destroyer, Qarm 2).
 
 ## Naves da raça c-Mech (12 naves)
-| Nave | Classe | Alvos | Ini | Agi | Varm | Qarm | Pfog | Fusel | RP | M | C | P | Ticks | TEC | Tipo |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Caillech | Caça | Caça | 25 | 25 | 35 | 3 | 2 | 7 | 25 | 800 | 500 | 0 | 4 | 2 | Assimiladora |
-| Cerridwen | Caça | Fragata, Corveta | 27 | 30 | 30 | 3 | 5 | 5 | 25 | 500 | 800 | 0 | 4 | 2 | Assimiladora |
-| Gwynn | Corveta | Corveta | 43 | 20 | 30 | 5 | 6 | 25 | 60 | 1.750 | 2.500 | 0 | 8 | 3 | Assimiladora |
-| Badb | Corveta | Destroyer, Fragata | 45 | 20 | 22 | 6 | 6 | 25 | 65 | 2.500 | 1.750 | 0 | 8 | 3 | Assimiladora |
-| Smertrios | Fragata | Roider | 99 | 20 | 1 | 1 | 1 | 30 | 65 | 1.800 | 1.800 | 0 | 12 | 4 | Roider |
-| Lugh | Fragata | Caça, Corveta | 59 | 25 | 30 | 5 | 5 | 35 | 55 | 2.750 | 1.750 | 0 | 12 | 4 | Assimiladora |
-| Morrigan | Fragata | Fragata | 61 | 20 | 34 | 9 | 6 | 45 | 65 | 4.000 | 4.000 | 0 | 12 | 4 | Assimiladora |
-| Fea | Destroyer | Cruzador, Nave-mãe | 67 | 20 | 17 | 7 | 18 | 80 | 75 | 10.000 | 6.000 | 0 | 16 | 4 | Assimiladora |
-| Macha | Destroyer | Destroyer | 65 | 15 | 23 | 13 | 8 | 80 | 65 | 8.500 | 9.500 | 0 | 16 | 4 | Assimiladora |
-| Scathach | Cruzador | Cruzador | 77 | 10 | 23 | 7 | 34 | 165 | 70 | 11.000 | 13.000 | 0 | 20 | 5 | Assimiladora |
-| Danu | Nave-mãe | Nave-mãe, Cruzador | 89 | 6 | 10 | 10 | 35 | 325 | 90 | 28.500 | 25.500 | 0 | 24 | 5 | Assimiladora |
-| Cernunnos | Nave-mãe | Fragata, Destroyer | 87 | 5 | 40 | 45 | 7 | 355 | 90 | 35.000 | 32.000 | 0 | 24 | 5 | Assimiladora |
-Roiders: Smertrios (Fragata, Qarm 1)
+| Nave | Classe | Alvos | Ini | Agi | Varm | Qarm | Pfog | Fusel | RP | M | C | P | Ticks | Comb | TEC mín. | Tipo |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Caillech | Caça | Caça | 25 | 40 | 27 | 9 | 2 | 6 | 73 | 800 | 800 | 0 | 4 | 19 | 2 | Assimiladora |
+| Cerridwen | Caça | Destroyer, Fragata | 27 | 20 | 33 | 6 | 3 | 9 | 78 | 800 | 1.200 | 0 | 4 | 24 | 2 | Assimiladora |
+| Gwynn | Corveta | Corveta, Caça | 43 | 38 | 30 | 13 | 2 | 10 | 82 | 1.500 | 1.000 | 0 | 8 | 25 | 3 | Assimiladora |
+| Badb | Corveta | Cruzador | 45 | 27 | 31 | 6 | 6 | 22 | 89 | 2.000 | 2.000 | 0 | 8 | 40 | 3 | Assimiladora |
+| Smertrios | Corveta | Roider | 99 | 26 | 1 | 1 | 1 | 17 | 85 | 1.800 | 1.100 | 0 | 8 | 29 | 3 | Roider |
+| Lugh | Fragata | Caça, Corveta | 59 | 40 | 30 | 27 | 2 | 21 | 92 | 2.500 | 3.000 | 0 | 12 | 50 | 4 | Assimiladora |
+| Morrigan | Fragata | Fragata | 61 | 38 | 38 | 6 | 6 | 21 | 91 | 2.000 | 2.700 | 0 | 12 | 42 | 4 | Assimiladora |
+| Fea | Destroyer | Cruzador | 67 | 24 | 29 | 11 | 13 | 85 | 73 | 8.000 | 7.000 | 0 | 16 | 90 | 4 | Assimiladora |
+| Danu | Destroyer | Nave-mãe | 68 | 18 | 18 | 11 | 22 | 130 | 75 | 7.600 | 8.400 | 0 | 16 | 96 | 4 | Assimiladora |
+| Macha | Cruzador | Roider | 99 | 28 | 1 | 3 | 1 | 180 | 85 | 12.500 | 14.000 | 0 | 20 | 133 | 5 | Roider |
+| Scathach | Cruzador | Destroyer | 77 | 31 | 26 | 14 | 24 | 120 | 83 | 11.000 | 13.000 | 0 | 20 | 120 | 5 | Assimiladora |
+| Cernunnos | Nave-mãe | Fragata, Destroyer | 87 | 32 | 37 | 45 | 12 | 300 | 93 | 30.000 | 30.000 | 0 | 24 | 240 | 5 | Assimiladora |
+
+As roiders são Smertrios (Corveta, Qarm 1) e Macha (Cruzador, Qarm 3).
 
 ## Naves da raça Insecta (12 naves)
-| Nave | Classe | Alvos | Ini | Agi | Varm | Qarm | Pfog | Fusel | RP | M | C | P | Ticks | TEC | Tipo |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Formiga | Caça | Caça, Corveta | 11 | 25 | 32 | 2 | 1 | 1 | 5 | 250 | 250 | 0 | 4 | 2 | Inseto |
-| Abelha | Caça | Cruzador, Nave-mãe | 23 | 30 | 20 | 1 | 6 | 5 | 10 | 200 | 360 | 0 | 4 | 2 | Inseto |
-| Vespa | Caça | Destroyer | 21 | 38 | 28 | 3 | 3 | 1 | 15 | 400 | 400 | 0 | 4 | 2 | Inseto |
-| Mosca | Corveta | Fragata | 35 | 20 | 35 | 4 | 5 | 16 | 35 | 1.000 | 1.500 | 0 | 8 | 3 | Inseto |
-| Besouro | Corveta | Roider | 99 | 25 | 1 | 1 | 1 | 11 | 45 | 1.000 | 1.250 | 0 | 8 | 3 | Roider |
-| Mosquito | Corveta | Corveta, Caça | 33 | 25 | 35 | 7 | 3 | 11 | 40 | 1.250 | 1.000 | 0 | 8 | 3 | Inseto |
-| Aranha | Fragata | Destroyer, Fragata | 51 | 25 | 30 | 12 | 4 | 35 | 65 | 2.000 | 4.000 | 0 | 12 | 4 | Inseto |
-| Cupim | Destroyer | Nave-mãe, Cruzador | 65 | 20 | 17 | 8 | 18 | 32 | 34 | 3.000 | 2.500 | 0 | 16 | 4 | Inseto |
-| Louva-a-Deus | Cruzador | Roider | 99 | 13 | 1 | 3 | 1 | 190 | 87 | 16.000 | 11.500 | 0 | 20 | 5 | Roider |
-| Escorpião | Cruzador | Destroyer, Fragata | 71 | 13 | 15 | 13 | 20 | 95 | 72 | 5.000 | 8.000 | 0 | 20 | 5 | Inseto |
-| Gafanhoto | Cruzador | Caça, Corveta | 47 | 20 | 35 | 77 | 5 | 100 | 72 | 6.000 | 7.000 | 0 | 20 | 5 | Inseto |
-| Rainha | Nave-mãe | — | 91 | 7 | 0 | 0 | 0 | 300 | 90 | 20.000 | 35.000 | 0 | 24 | 5 | Inseto |
-Roiders: Besouro (Corveta, Qarm 1); Louva-a-Deus (Cruzador, Qarm 3). A Insecta só tem a Rainha como Nave-mãe; o Cupim é o único Destroyer (stats canon 2010).
+| Nave | Classe | Alvos | Ini | Agi | Varm | Qarm | Pfog | Fusel | RP | M | C | P | Ticks | Comb | TEC mín. | Tipo |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Formiga | Caça | Corveta, Caça | 13 | 34 | 30 | 4 | 1 | 2 | 9 | 220 | 220 | 0 | 4 | 5 | 2 | Inseto |
+| Abelha | Caça | Fragata | 23 | 19 | 31 | 2 | 2 | 2 | 9 | 220 | 220 | 0 | 4 | 5 | 2 | Inseto |
+| Vespa | Caça | Cruzador | 21 | 28 | 29 | 3 | 2 | 3 | 38 | 240 | 400 | 0 | 4 | 8 | 2 | Inseto |
+| Mosca | Corveta | Destroyer | 35 | 18 | 25 | 4 | 4 | 7 | 69 | 600 | 700 | 0 | 8 | 13 | 3 | Inseto |
+| Besouro | Fragata | Roider | 99 | 30 | 1 | 1 | 1 | 18 | 86 | 1.500 | 1.400 | 0 | 12 | 26 | 4 | Roider |
+| Mosquito | Fragata | Fragata | 55 | 28 | 34 | 4 | 4 | 12 | 80 | 1.000 | 1.000 | 0 | 12 | 18 | 4 | Inseto |
+| Aranha | Fragata | Caça, Corveta | 51 | 29 | 37 | 9 | 2 | 16 | 85 | 1.500 | 1.200 | 0 | 12 | 24 | 4 | Inseto |
+| Cupim | Destroyer | Nave-mãe, Cruzador | 66 | 24 | 20 | 8 | 9 | 32 | 34 | 3.000 | 2.500 | 0 | 16 | 33 | 4 | Inseto |
+| Escorpião | Cruzador | Destroyer, Fragata | 71 | 24 | 23 | 13 | 14 | 95 | 72 | 5.000 | 8.000 | 0 | 20 | 65 | 5 | Inseto |
+| Louva-a-Deus | Cruzador | Roider | 99 | 25 | 1 | 3 | 1 | 190 | 87 | 16.000 | 11.500 | 0 | 20 | 138 | 5 | Roider |
+| Gafanhoto | Cruzador | Caça, Corveta | 70 | 24 | 28 | 77 | 2 | 100 | 72 | 6.000 | 7.000 | 0 | 20 | 65 | 5 | Inseto |
+| Rainha | Nave-mãe | — | 91 | 15 | 0 | 0 | 0 | 900 | 96 | 33.000 | 34.000 | 0 | 24 | 280 | 2 | Inseto |
+
+As roiders são Besouro (Fragata, Qarm 1) e Louva-a-Deus (Cruzador, Qarm 3).
+
 ## Frotas
 - As naves ficam no hangar (base). Pra enviar naves pra fora, crie uma frota em Frotas → "Criar frota" e use as setas « » pra transferir naves do hangar pra frota.
 - Vagas de frota: compra permanente, custo ×5 a cada vaga (Metalium = Carbonum): 1ª 5.000, 2ª 25.000, 3ª 125.000, 4ª 625.000, 5ª 3.125.000. Máximo de 5 vagas.
-- No mesmo sistema, a viagem leva o TEC da nave mais lenta e gasta 50% do combustível. Outro sistema do mesmo setor leva TEC + 2 e gasta 75%. Outro setor, mesmo no mesmo paralelo, leva TEC + 4 e gasta 100%.
+- No mesmo sistema, a viagem leva o TEC da nave mais lenta e gasta 50% do combustível. Outro sistema do mesmo setor ou do mesmo paralelo leva TEC + 2 e gasta 75%. Mudar de setor e de paralelo leva TEC + 4 e gasta 100%.
 - Some o consumo de todas as naves, aplique o percentual e arredonde o total para cima. O agendamento não aumenta o custo.
 - As construções de Deslocamento reduzem o TEC: Viagem de alta velocidade, Propulsores de Anti-matéria (até −2 no total), Saltos espaciais (−3 no total), Travessia de buracos (−4 no total).
 - Envio agendado: no máximo 6 ticks pra frente.

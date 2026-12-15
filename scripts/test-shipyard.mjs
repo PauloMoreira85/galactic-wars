@@ -30,15 +30,16 @@ try {
   const read=o=>db.buildOrder.findUniqueOrThrow({where:{id:o.id}});
   const units=async()=>JSON.parse((await db.planet.findUniqueOrThrow({where:{id}})).units);
   await assert.rejects(buildUnit(id,'Artemis',0),/Quantidade/);
-  await assert.rejects(buildUnit(id,'Zeus',3),/insuficientes/);
+  await assert.rejects(buildUnit(id,'Zeus',8),/insuficientes/);
   assert.deepEqual(await balance(),money(200000));
   const short=await buildUnit(id,'Artemis',2);
   const cancel=await buildUnit(id,'Artemis',1);
   const long=await buildUnit(id,'Zeus',1);
   const tech=await startUpgrade(id,'centroMineracao');
   assert.equal(short.completeTick,504);
+  assert.equal(short.targetTier,2010);
   assert.equal(long.completeTick,524);
-  assert.deepEqual(await balance(),{metalium:123600,carbonum:181500,plutonium:0});
+  assert.deepEqual(await balance(),{metalium:166600,carbonum:172500,plutonium:0});
   await tick(502);
   await processBuildOrders(506,502);
   await pauseShipProduction(id,502,4);

@@ -43,7 +43,7 @@ const VALID_TOOLS = ["universo", "unidades", "techtree", "calculadora", "sabocal
 const groups = [
   {name:"Universo", items:[["universo","Visão geral"],["procura","Buscar planetas"],["rankings","Ranking de sistemas"],["graficos","Gráficos"]]},
   {name:"Simuladores", items:[["calculadora","Combate"],["sabocalc","Sabotagem"]]},
-  {name:"Consulta", items:[["espionagem","Espionagem"],["unidades","Naves"],["techtree","Árvore tecnológica"],["glossario","Glossário"]]},
+  {name:"Consulta", items:[["unidades","Tabela de unidades"],["espionagem","Espionagem"],["techtree","Árvore tecnológica"],["glossario","Glossário"]]},
 ] as const;
 
 function readTool(): Tool {
@@ -151,48 +151,67 @@ export function Ferramentas({ onClose }: { onClose: () => void }) {
 function TabelaUnidades() {
   const {data,notice}=useToolData(api.toolUnits);
   const [race,setRace]=useState("todas");
+  const [classe,setClasse]=useState("");
   const [query,setQuery]=useState("");
   if (!data) return <div className="panel">{notice}</div>;
   const units=data.units;
   const races = ["todas", ...Array.from(new Set(units.map((u) => u.race)))];
-  const shown = units.filter(u=>(race==="todas" || u.race===race) && matches([u.name,u.classe,...u.alvos].join(" "),query));
+  const classes = Array.from(new Set(units.map(u=>u.classe)));
+  const shown = units.filter(u=>(race==="todas" || u.race===race) && (!classe || u.classe===classe)
+    && matches([u.name, u.classe, u.tipo, ...u.alvos].join(" "),query));
 
   return (
     <div className="panel">
-      <h2>Naves</h2>
-      <div className="tool-bar"><input type="search" aria-label="Filtrar naves" placeholder="Nave, classe ou alvo" value={query} onChange={e=>setQuery(e.target.value)}/><span>{shown.length} de {units.length} modelos</span></div>
-      <div style={{ marginBottom: 10, display: "flex", gap: 6, flexWrap: "wrap" }}>
+      <h2 className="unit-title">Tabela de unidades{data.year && ` · ${data.year}`}
+        {data.year===2010 && <a href="/tabelas/tabela-2010.jpg" target="_blank" rel="noopener noreferrer">Ver original de 2010 ↗</a>}
+      </h2>
+      <div className="tool-bar">
+        <input type="search" aria-label="Filtrar naves" placeholder="Nave, tipo ou alvo" value={query} onChange={e=>setQuery(e.target.value)}/>
+        <select aria-label="Classe da nave" value={classe} onChange={e=>setClasse(e.target.value)}>
+          <option value="">Todas as classes</option>
+          {classes.map(c=><option key={c}>{c}</option>)}
+        </select>
+        <span role="status">{shown.length} de {units.length} modelos</span>
+      </div>
+      <div className="tool-bar" role="group" aria-label="Raça">
         {races.map((r) => (
-          <button key={r} className={`action-tab ${race === r ? "active" : ""}`} style={{ padding: "4px 10px" }} onClick={() => setRace(r)}>
+          <button key={r} aria-pressed={race===r} onClick={()=>setRace(r)}>
             {r === "todas" ? "Todas" : RACE_LABEL[r] ?? r}
           </button>
         ))}
       </div>
-      <div className="tool-table">
-        <table>
+      <details className="tool-branch unit-key">
+        <summary>Como ler a tabela</summary>
+        <p><b>Ini</b> é a iniciativa. A menor age primeiro. <b>Agi</b> mede a agilidade e <b>Varm</b> a velocidade das armas.</p>
+        <p><b>Qarm</b> indica os disparos por tick ou, nas roiders, os roids que cada nave pode roubar por tick. <b>Pfog</b> é o dano por disparo, <b>Fusel</b> é a fuselagem e <b>RP</b> é a resistência ao PEM.</p>
+        <p><b>M, C e P</b> são os custos de construção em Metalium, Carbonum e Plutonium. <b>Ticks</b> é o tempo de construção.</p>
+        <p><b>TEC mín.</b> é o tempo de viagem com propulsão máxima no mesmo sistema. <b>Comb.</b> indica o consumo integral de cada nave.</p>
+        <p>No mesmo sistema, a frota gasta 50%. Em outro sistema do mesmo setor ou paralelo, são 75% e mais 2 ticks. Se mudar os dois, são 100% e mais 4 ticks.</p>
+      </details>
+      <div className="tool-table" tabIndex={0} role="region" aria-label="Atributos das naves">
+        <table aria-label="Tabela de unidades">
           <thead>
             <tr>
-              <th>Nave</th><th>Raça</th><th>Classe</th><th>Alvos</th>
+              <th>Nave</th><th>Raça</th><th>Classe</th><th>Tipo</th><th>Alvos</th>
               <th>Ini</th><th>Agi</th><th>Varm</th><th>Qarm</th><th>Pfog</th><th>Fusel</th><th>RP</th>
-              <th>M</th><th>C</th><th>Ticks</th><th>Comb</th><th>TEC</th>
+              <th>M</th><th>C</th><th>P</th><th>Ticks</th><th>Comb.</th><th>TEC mín.</th>
             </tr>
           </thead>
           <tbody>
+            {!shown.length && <tr><td colSpan={18}>Nenhuma nave encontrada. Revise os filtros.</td></tr>}
             {shown.map((u) => (
               <tr key={u.race + u.name}>
-                <td><b>{u.name}</b>{u.roider && " ⛏️"}</td>
+                <td><b>{u.name}</b></td>
                 <td className="roid-count">{RACE_LABEL[u.race] ?? u.race}</td>
                 <td>{u.classe}</td>
+                <td>{u.tipo==="Invisivel" ? "Invisível" : u.tipo}</td>
                 <td className="roid-count">{u.roider ? `rouba ${u.qarm} roid${u.qarm > 1 ? "s" : ""}/tick` : u.alvos.join(", ") || "—"}</td>
-                <td>{u.ini}</td><td>{u.agi}</td><td>{u.varm}</td><td title={u.roider ? "roiders: Qarm = roids roubados por tick de ataque" : "tiros por tick"}>{u.qarm}</td><td>{u.pfog}</td><td>{u.fusel}</td><td>{u.rp}</td>
-                <td className="roid-count">{fmt(u.m)}</td><td className="roid-count">{fmt(u.c)}</td><td>{u.ticks}</td><td>{u.comb}</td><td>{u.tec}</td>
+                <td>{u.ini}</td><td>{u.agi}</td><td>{u.varm}</td><td title={u.roider ? "Roids por tick de ataque" : "Tiros por tick"}>{u.qarm}</td><td>{u.pfog}</td><td>{u.fusel}</td><td>{u.rp}%</td>
+                <td className="roid-count">{fmt(u.m)}</td><td className="roid-count">{fmt(u.c)}</td><td>{fmt(u.p)}</td><td>{u.ticks}</td><td>{u.comb}</td><td>{u.tec}</td>
               </tr>
             ))}
           </tbody>
         </table>
-      </div>
-      <div className="cost" style={{ marginTop: 8, fontSize: 12 }}>
-        ⛏️ = nave <b>roider</b> (não atira, rouba roids). Pra elas, a coluna <b>Qarm</b> é quantos <b>roids ela rouba por tick</b> de ataque. Ex.: Qarm 2 = 2 roids/tick por nave.
       </div>
     </div>
   );

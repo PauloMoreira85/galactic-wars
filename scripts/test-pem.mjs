@@ -6,21 +6,20 @@ import {fileURLToPath} from "node:url";
 
 const mode = process.argv[2];
 if (!mode) {
-  for (const table of ["2010", "principal"]) {
+  for (const table of ["2010", "2007"]) {
     execFileSync(process.execPath, ["--import", "tsx", fileURLToPath(import.meta.url), table], {
       stdio: "inherit",
-      env: {...process.env, RUR_PREFILL: String(table === "2010"),
-        RUR_UNIT_TABLE: table === "2010" ? "2010" : "", SHIP_COST_REBALANCE_F: table === "2010" ? "0" : "0.5"},
+      env: {...process.env, RUR_PREFILL: "false", UNIT_TABLE: table, SHIP_COST_REBALANCE_F: "0.5"},
     });
   }
   process.exit(0);
 }
 
 const {simulateCombat} = await import("../server/src/game/combat.ts");
-const {UNIT_TABLE, useRur2010} = await import("../server/src/game/unitTable.ts");
-assert.equal(useRur2010, mode === "2010");
+const {UNIT_TABLE, unitTableYear} = await import("../server/src/game/unitTable.ts");
+assert.equal(unitTableYear, Number(mode));
 
-if (useRur2010) {
+if (unitTableYear === 2010) {
   const hela = simulateCombat({Hela: 1}, {"Osíris": 10}, 3);
   assert.deepEqual(hela.ticks.map(t => t.raidCapacity), [0, 0, 0], "Hela sob PEM por três ticks");
   assert.deepEqual(hela.ticks.map(t => t.aPemShips), [1, 1, 1]);
