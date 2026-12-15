@@ -22,7 +22,7 @@ const Scene=location.search?SoftwareSector:GalaxyMap3D;
 function Test(){
  const [map,show]=React.useState(false);
  return map?<Scene name="Sistema 3:1" planets={[{coord:origin,name:"Rastafari",slot:1,status:"self",skin:"terra"}]} fleets={fleets}/>:
- <><button onClick={()=>show(true)}>Mapa</button><Route3D label="Frota 3" from={origin} to="4:1:1" units={ships} count={9467} liveProgress={0} attack/></>;
+ <><button onClick={()=>show(true)}>Mapa</button><Route3D label="Frota 3" from={origin} to="4:1:1" units={ships} count={9467} liveProgress={0} returning={location.search.includes("return")} attack/></>;
 }
 createRoot(document.querySelector('#root')).render(<Test/>);
 `);
@@ -53,11 +53,26 @@ try{
   await page.getByRole('button',{name:'Seguir frota',exact:true}).click();
   await page.getByText("Simular viagem").click();
   await page.getByText("Pausar",{exact:true}).click();
-  await page.getByText("Salto",{exact:false}).first().click();
+  await page.getByText("Travessia",{exact:false}).first().click();
   assert.equal(await page.locator('dialog input[type=range]').inputValue(),'400');
   assert.equal(await page.getByText('Tentar WebGL').count(),lite?1:0);
   if(process.env.GW_CAPTURE)await page.waitForTimeout(300);
     if(process.env.GW_CAPTURE)await page.screenshot({path:'route-'+lite+'.jpg'});
+  await page.getByText("Ver chegada",{exact:true}).click();
+  await page.waitForFunction(()=>Number(document.querySelector('dialog input[type=range]').value)>630);
+  await page.getByText("Pausar",{exact:true}).click();
+  await page.getByRole("button",{name:/Órbita/}).click();
+  await page.locator('dialog input[type=range]').press('End');
+  await page.waitForFunction(()=>document.querySelector('dialog input[type=range]').value==='1000');
+  if(process.env.GW_CAPTURE){
+    await page.waitForTimeout(1300);
+    await page.screenshot({path:'arrival-'+lite+'.jpg'});
+    if(!lite && process.env.GW_UHD){
+      const download=page.waitForEvent('download',{timeout:60000});
+      await page.getByRole("button",{name:"Salvar 4K"}).click();
+      await (await download).saveAs(process.env.GW_UHD);
+    }
+  }
   await page.getByText('Voltar à posição atual').click();
   await page.waitForFunction(()=>document.querySelector('dialog input[type=range]').value==='0');
   await page.getByText('Fechar',{exact:true}).click();
@@ -75,4 +90,15 @@ try{
   console.log('OK',lite?'software':'WebGL');
   await context.close();
  }
+ const {page,errors}=await fixture.open(375,812);
+ await page.addInitScript(()=>localStorage.setItem("gw-light-maps-v1","1"));
+ await page.goto("http://localhost/?return");
+ await page.getByText("Rota 3D").click();
+ assert.match(await page.locator(".voyage-info").innerText(),/4:1:1\s*→\s*3:1:1/);
+ await page.getByText("Ver retorno à base").click();
+ await page.getByRole("button",{name:/Aproximação/}).click();
+ assert.match(await page.locator('.voyage-steps button:last-child').innerText(),/3:1:1/);
+ assert.ok(await page.locator('dialog').evaluate(d=>d.scrollWidth<=d.clientWidth+1));
+ assert.deepEqual(errors,[]);
+ console.log("OK retorno em tela estreita");
 }finally{await fixture.close()}

@@ -1,6 +1,50 @@
 /* Só no painel logado. Mapas e galerias abertos explicitamente mantêm sua arte. */
 .layout.command-ui.planet-overview[data-mode="classic"] {
   font-variant-numeric: tabular-nums;
+  & .stellar-nav .nav-brand { padding-block:10px; margin-bottom:6px; letter-spacing:.05em; }
+  & .stellar-nav .nav-shortcuts { margin:0; padding:0; border:0; }
+  & .stellar-nav .nav-children { margin:0; border:none; }
+  & .stellar-nav .classic-group {
+    display:block; padding:6px 8px; margin-top:6px;
+    font:700 11px/1.3 system-ui; letter-spacing:.06em; text-transform:uppercase;
+    color:var(--deck-accent); border-block:1px solid var(--deck-line);
+  }
+  & .stellar-nav .menu-link {
+    border-radius:0; min-height:38px; padding:4px 8px; margin:0; font:13px/1.3 system-ui;
+  }
+  & .stellar-nav .menu-link.active { font-weight:700; border-left:3px solid currentColor; }
+  & .content :is(.resource-bar,.pref-center>section,.fleet-overview article,.command-queues>button,.panel,.page-command) {
+    box-shadow:none; border-radius:0; background-image:none;
+  }
+  & .content .pref-center { gap:6px; }
+  & .content .pref-center>section { padding:10px; }
+  & .content .pref-center header { margin-bottom:6px; padding-bottom:6px; }
+  & .content .pref-center .pref-choice+.pref-choice { padding-top:7px; margin-top:7px; }
+  & .content .pref-center .theme-options button { border-radius:2px; }
+  & .content .pref-center .theme-options button[aria-pressed=true] { font-weight:750; box-shadow:inset 0 -3px currentColor; }
+  & .content .page-command { padding-block:6px; margin-block:6px; display:flex; flex-wrap:wrap; justify-content:space-between; }
+  & .page-command :is(.command-icon,small), & .content .resource-bar .command-icon { display:none; }
+  & .content .page-command .section-title { font:700 18px/1.25 system-ui; letter-spacing:normal; margin:0; }
+  & .content .fleet-reserve li { grid-template-columns:minmax(0,1fr) auto; gap:4px; font-size:12px; }
+  & .content .fleet-overview article { gap:4px; padding:8px; }
+  & .content .fleet-overview h3 { margin:0; font:700 14px/1.3 system-ui; }
+  & .content :is(.resbar-value,.fleet-location,.fleet-overview b,.dock-list td,.stellar-line) {
+    font-family:ui-monospace,Consolas,monospace;
+  }
+  @media(min-width:761px) {
+    & .stellar-nav .menu-link { min-height:24px; padding-block:3px; }
+    & .content .command-top { min-height:36px; padding-block:4px; }
+    & .content .resource-bar { padding:6px 0; margin:0; }
+    & .content .resbar-item { display:flex; flex-wrap:wrap; gap:3px 8px; padding:0 8px; align-items:baseline; }
+    & .content .resbar-item .resbar-label { font:12px system-ui; letter-spacing:0; text-transform:none; }
+    & .content .resbar-item .resbar-value { font-size:14px; }
+    & .content .pref-center .theme-options button, & .content .fleet-overview article>button {
+      min-height:28px; padding:4px 8px; font-size:12px;
+    }
+    & .content .command-queues { display:flex; flex-direction:column; gap:0; }
+    & .content .command-queues>button { display:flex; flex-wrap:wrap; min-height:32px; gap:8px; align-items:center; padding:5px 10px; }
+    & .content .command-queues>button .command-icon { display:none; }
+  }
   & .content .panel, & .op-room .op-block {
     border-radius: 4px;
     padding: 12px;

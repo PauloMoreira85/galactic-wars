@@ -664,7 +664,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
     const external = ["whatsapp","forum","ferramentas"].includes(it.key);
     return <button key={it.key} data-destination={it.key} className={`menu-link ${section===it.key?"active":""}`}
       aria-current={section===it.key?"page":undefined} onClick={()=>go(it)}>
-      <SymbolIcon name={symbols[it.key] ?? "government"}/>
+      {!classic && <SymbolIcon name={symbols[it.key] ?? "government"}/>}
       <span data-office={officeBySection[it.key]}>{it.label}{external && " ↗"}</span>
       {unread[it.key]>0 && <span className="nav-count">{unread[it.key]}</span>}
     </button>;
@@ -789,7 +789,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
       <aside id="main-menu" ref={drawer} className={`sidebar stellar-nav ${menuOpen?"open":""}`}
         role={menuOpen?"dialog":undefined} aria-modal={menuOpen||undefined} aria-label="Menu principal">
         <div className="nav-brand">
-          <BrandMark/> Galactic War
+          {!classic && <BrandMark/>} Galactic War
           <button className="nav-close" aria-label="Fechar menu" onClick={()=>setMenuOpen(false)}>×</button>
         </div>
         <nav aria-label="Navegação principal">
@@ -806,21 +806,22 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
           <div className="nav-shortcuts">{shortcuts.map(menuLink)}</div>
           {groups.slice(1).map(({title,icon,links},index)=>{
             const current = links.some(it=>it.key===section);
-            const open = expanded===null ? current : expanded===title;
+            const open = classic || (expanded===null ? current : expanded===title);
             const count = links.some(it=>it.key==="mensagens") ? notifications : 0;
             const id = "nav-group-"+index;
             return <div key={title} className="nav-group">
+              {classic ? <strong className="classic-group">{title}</strong> :
               <button className="menu-link nav-trigger" aria-expanded={open} aria-controls={id}
                 data-current={current} onClick={()=>setExpanded(open?"":title)}>
                 <SymbolIcon name={icon}/><span>{title}</span>
                 {count>0 && !open && <span className="nav-count">{count}</span>}
                 <i aria-hidden="true"/>
-              </button>
+              </button>}
               <div id={id} hidden={!open} className="nav-children">
                 {links.map(menuLink)}
                 {title==="Conta e extras" && <>
                   <a className="menu-link" href={IS_RUR?MAIN_URL:RUR_URL} target="_blank" rel="noopener noreferrer">
-                    {IS_RUR?"Modo clássico":"Partida rápida (RUR)"} ↗
+                    {IS_RUR?"Universo principal":"Partida rápida (RUR)"} ↗
                   </a>
                   <a className="menu-link" href={CAMPANHA_URL} target="_blank" rel="noopener noreferrer">Campanha solo ↗</a>
                   {view.admin && <a className="menu-link" href="/admin" target="_blank" rel="noopener noreferrer">Admin (anúncios) ↗</a>}
@@ -880,7 +881,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                 recortada em círculo. Fallback pro ícone 🪐 se não houver skin. */}
             {!classic && planet.skin
               ? <img className="sh-avatar" src={`/art/planets3d/thumbs/${planet.skin}.webp`} alt="" style={{ width: 40, height: 40, borderRadius: "50%", objectFit: "cover", border: "1px solid var(--border)" }} />
-              : <span className="sh-planet-icon">🪐</span>}
+              : !classic && <span className="sh-planet-icon">🪐</span>}
             <div>
               <div className="sh-name">
                 {view.commanderTitle || view.commander}

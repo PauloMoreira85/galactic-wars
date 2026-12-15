@@ -6,6 +6,7 @@ import {createRoot} from 'react-dom/client';
 import {DisplayPanel,useDisplaySettings,usePalette} from './src/pages/DisplaySettings';
 import {ThemeToggle} from './src/components/ThemeToggle';
 import './src/pages/preferencias.css';
+import './src/pages/classic.css';
 import './src/pages/game-pages.css';
 import './src/pages/galaxy.css';
 import './src/styles.css';
@@ -17,7 +18,7 @@ import './src/theme-orbital-galaxy.css';
 function Sample(){
  const display=useDisplaySettings();
  const style=usePalette(display.settings.colors);
- return <><ThemeToggle/><div className="layout command-ui gw-dash-orbital planet-overview" style={style} data-custom-nav={!!display.settings.colors.navigation} data-custom-accent={!!display.settings.colors.accent}>
+ return <><ThemeToggle/><div className="layout command-ui gw-dash-orbital planet-overview" data-mode={display.settings.mode} style={style} data-custom-nav={!!display.settings.colors.navigation} data-custom-accent={!!display.settings.colors.accent}>
    <aside className="sidebar stellar-nav">
     <div className="nav-brand">Galactic War</div>
     <input className="page-search" placeholder="Buscar"/>
@@ -68,6 +69,16 @@ try {
   await page.waitForTimeout(350);
   assert.equal(await style('.sidebar'),'rgb(19, 40, 66)');
   await press('Restaurar cores');
+  const modernPadding=await style('.pref-display','paddingTop');
+  await press('Clássico');
+  assert.notEqual(await style('.pref-display','paddingTop'),modernPadding);
+  assert.equal(await style('.pref-display','borderRadius'),'0px');
+  await page.reload();
+  await page.locator('[data-mode=classic]').waitFor();
+  await page.getByText(/Clássico ativo/).waitFor();
+  if(process.env.GW_CAPTURE)await page.screenshot({path:'classic-'+w+'.jpg'});
+  await press('Moderno');
+  assert.equal(await style('.pref-display','paddingTop'),modernPadding);
   await press('Claro');
   await page.waitForTimeout(350);
   assert.equal(await style('.sidebar'),'rgb(255, 254, 250)');

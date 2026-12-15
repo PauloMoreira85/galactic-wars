@@ -4,12 +4,15 @@ import {Vector3,Object3D,MathUtils} from "three";
 import {flightPoint,flightPlan,departure,arrival} from "../client/src/components/flightPath.ts";
 import {flightFormation,wingPose} from "../client/src/components/flightFormation.ts";
 
-const routes=["3:1:2","3:2:1","4:1:1"].map(to=>flightPlan("3:1:1",to));
-assert.deepEqual(routes.map(p=>p.duration),[16,21,26]);
+const routes=["3:1:2","3:2:1","4:1:1","4:2:1"].map(to=>flightPlan("3:1:1",to));
+assert.deepEqual(routes.map(p=>p.duration),[16,21,21,26]);
+assert.deepEqual(routes.map(p=>p.phases[2].label),["Voo local","Travessia","Travessia","Salto"]);
 for(const {span,phases} of routes) {
   assert.equal(phases.length,5);
   for(const lane of [-.98,0,.98]) {
     const pos=t=>flightPoint(t,span,new Vector3(),lane);
+    assert.ok(Math.abs(pos(1).x-span)<1e-6);
+    assert.ok(Math.abs(pos(1).z+pos(arrival).z)<1e-6);
     for(const t of [departure,arrival]){
       const dt=.000001;
       const left=pos(t).sub(pos(t-dt)).divideScalar(dt);

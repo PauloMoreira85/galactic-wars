@@ -104,7 +104,9 @@ export function DisplayPanel({settings,update}:ReturnType<typeof useDisplaySetti
   <section className="pref-display">
     <div className="pref-choice">
       <div><strong>Modo de exibição</strong>
-        <p>Moderno com imagens e mapas 3D. Clássico com textos, listas e tabelas. A escolha fica salva neste navegador.</p>
+        <p role="status">{settings.mode==="classic"
+          ? "Clássico ativo · Menu aberto, listas compactas e mapas 3D sob demanda."
+          : "Moderno ativo · Menu expansível, imagens e mapas 3D."}</p>
       </div>
       <div className="theme-options" role="group" aria-label="Modo de exibição">
         <button type="button" aria-pressed={settings.mode==="modern"} onClick={()=>update({mode:"modern"})}>Moderno</button>

@@ -1,7 +1,7 @@
 import {shipMarker} from "./shipMarker";
 import {useEffect,useRef} from "react";
 import {Vector3} from "three";
-import {flightPoint,flightPlan} from "./flightPath";
+import {arrival,departure,flightPoint,flightPlan,transitPower} from "./flightPath";
 import {globe} from "./softwareGlobe";
 import {flightFormation,wingPose} from "./flightFormation";
 import {shipModels} from "../shipModels";
@@ -22,7 +22,7 @@ export function SoftwareVoyage(props:Props){
   useEffect(()=>{
     const el=canvas.current!;
     const c=el.getContext("2d")!;
-    const {span,duration,phases}=flightPlan(route.from,route.to);
+    const {span,duration,phases,local}=flightPlan(route.from,route.to);
     const formation=flightFormation(route);
     const hulls=new Map<string,HTMLCanvasElement>();
     let active=true;
@@ -80,14 +80,28 @@ export function SoftwareVoyage(props:Props){
       const follow=state.current.follow && !!route.units;
       function point(t:number){
         flightPoint(t,span,v);
-        const axis=Math.max(-span,Math.min(v.x,span));
-        return [w*(.5+.31*axis/span+.042*(v.x-axis)),h*(.5-.12*axis/span+.07*v.z-.12*v.y)];
+        // Na segunda metade da órbita a nave volta a cruzar o eixo do trajeto.
+        const axis=t>=arrival?span:t<=departure?-span:v.x;
+        const u=(axis/span+1)*.5;
+        return [w*(.5+.31*axis/span+.047*(v.x-axis)),h*(.62-.24*u*u*(3-2*u)+.07*v.z-.12*(v.y-.45))];
       }
       const [x,y]=point(p),[nx,ny]=point(p+.001);
       const angle=Math.atan2(ny-y,nx-x);
-      const zoom=follow?3.25:1;
+      const power=transitPower(p);
+      const zoom=follow?2.6+.85*power:1;
       if(follow){
-        c.translate(w*.52,h*.55);
+        if(!local && power>0){
+          c.save();c.translate(w*.5,h*.5);c.rotate(angle);
+          c.strokeStyle="rgba(183,221,255,"+(.45*power**3)+")";
+          c.beginPath();
+          for(let i=0;i<90;i++){
+            const sx=((i*.61803+10-p*7)%1-.5)*w*1.6;
+            const sy=((i*.41421)%1-.5)*h*1.7;
+            c.moveTo(sx,sy);c.lineTo(sx+power**3*w*(.008+.004*(i%7)),sy);
+          }
+          c.stroke();c.restore();
+        }
+        c.translate(w*.5+w*.09*Math.cos(angle),h*.5+h*.12*Math.sin(angle));
         c.scale(zoom,zoom);
         c.translate(-x,-y);
       }
@@ -107,11 +121,13 @@ export function SoftwareVoyage(props:Props){
         c.fillText(i?route.to:route.from,x,y-radius-10);
       }
       const color=route.returning?"#80dfff":route.attack?"#ff896b":"#55efba";
-      c.strokeStyle=color;c.lineWidth=1.4;c.beginPath();
-      for(let i=0;i<=150;i++){
-        const [x,y]=point(i/150);c.lineTo(x,y);
+      if(!follow){
+        c.strokeStyle=color;c.lineWidth=1.4;c.beginPath();
+        for(let i=0;i<=150;i++){
+          const [x,y]=point(i/150);c.lineTo(x,y);
+        }
+        c.stroke();
       }
-      if(!follow)c.stroke();
       c.save();c.translate(x,y);c.rotate(angle);
       const size=follow?Math.min(w*.101,h*.14)/zoom:Math.max(6,w*.019);
       c.scale(size,size);
@@ -121,7 +137,7 @@ export function SoftwareVoyage(props:Props){
         const hull=name && hulls.get(name);
         if(hull){
           c.scale(scale,scale*Math.cos(pose.roll));
-          const tail=-1.04-.76*pose.thrust;
+          const tail=-1.04-(.2+.85*power)*pose.thrust;
           const glow=c.createLinearGradient(tail,0,-.5,0);
           glow.addColorStop(0,"#38afff00");glow.addColorStop(.72,"#54dfffaa");glow.addColorStop(1,"white");
           c.fillStyle=glow;c.beginPath();c.moveTo(tail,0);c.lineTo(-.5,.085);c.lineTo(-.5,-.085);c.fill();

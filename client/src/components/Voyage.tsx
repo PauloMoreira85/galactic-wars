@@ -11,7 +11,7 @@ import { WorldBoundary, RockyWorld } from "./OrbitalWorld";
 import { MapGuard, setLightMaps, useLightMaps } from "./MapGuard";
 import { SoftwareVoyage } from "./SoftwareVoyage";
 import { Flagship } from "./FlightHull";
-import { departure, arrival, flightPlan, flightPoint } from "./flightPath";
+import { departure, arrival, flightPlan, flightPoint, orbitAngle, transitPower } from "./flightPath";
 import type { RouteProps } from "./Route3D";
 
 export { Flagship, exhaust } from "./FlightHull";
@@ -72,7 +72,7 @@ function Formation({ route, playing, follow, playback }: {
     while (step+1<phases.length && phases[step+1].at<=p+1e-8) step++;
     if(step!==last.current){last.current=step;playback.select(step);}
     if(playback.slider.current && playing) playback.slider.current.value=String(Math.round(p*1000));
-    const boost=MathUtils.smoothstep(p,.1,.38)*(1-MathUtils.smoothstep(p,.59,.84));
+    const boost=transitPower(p);
     flightPoint(p,span,center);
     g.position.copy(center);
     g.lookAt(flightPoint(p+.0001,span,next));
@@ -90,14 +90,16 @@ function Formation({ route, playing, follow, playback }: {
     }
     if(!follow) return;
     const turn=MathUtils.smoothstep(p,.06,.55);
-    const entering=MathUtils.smoothstep(p,.58,.88);
+    const entering=MathUtils.smoothstep(p,.58,arrival);
     const leaving=1-MathUtils.smoothstep(p,.06,.36);
-    const yaw=1.95-1.67*turn+1.09*entering;
-    const dist=(3.05+.75*(leaving+entering)+(ships.length>3?1.1+.86*boost:.68*boost))*Math.max(1,1.64*size.height/size.width);
-    camera.position.set(-Math.cos(yaw)*dist,dist*(.31+.19*turn-.21*boost),Math.sin(yaw)*dist).add(center);
+    // A câmera acompanha a tangente da órbita, mantendo o destino atrás da frota.
+    const orbit=orbitAngle(p);
+    const yaw=1.95-1.67*turn+1.05*entering+orbit+.35*Math.sin(orbit);
+    const dist=(3.05+.75*leaving+1.06*entering+(ships.length>3?1.1+.86*boost:.68*boost))*Math.max(1,1.64*size.height/size.width);
+    camera.position.set(-Math.cos(yaw)*dist,dist*(.31+.19*turn-.21*boost+.18*Math.sin(orbit)),Math.sin(yaw)*dist).add(center);
     aim.copy(center);
     aim.addScaledVector(next.sub(center).normalize(),ships.length>3?-.76:-.33);
-    aim.lerp(next.set(p<.5?-span:span,0,0),.26*(leaving+entering));
+    aim.lerp(next.set(p<.5?-span:span,0,0),.26*leaving+.38*entering);
     camera.lookAt(aim);
   });
   return <>
@@ -173,6 +175,7 @@ export default function Voyage(route: RouteProps) {
   return <>
     <div className="voyage-mode">
       <strong>{live?"Posição estimada pelo tick":"Simulação acelerada"}</strong>
+      <button type="button" onClick={()=>replay(.63,true)}>{route.returning?"Ver retorno à base":"Ver chegada"}</button>
       {route.liveProgress!=null && (live
         ? <button onClick={()=>replay(0,true)}>Simular viagem</button>
         : <button onClick={()=>setLive(true)}>Voltar à posição atual</button>)}
