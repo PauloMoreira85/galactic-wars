@@ -2,8 +2,8 @@ import {globe,type Atlas} from "./softwareGlobe";
 import {sceneLoop} from "./sceneLoop";
 import {shipMarker} from "./shipMarker";
 import {flightFormation,wingPose} from "./flightFormation";
-import { FlightLabels } from "./FlightLabels";
-import { progress } from "./liveRoutes";
+import { FlightLabels, PlanetCard } from "./FlightLabels";
+import { progress,flightColor } from "./liveRoutes";
 import { useEffect, useRef, useState } from "react";
 import type { Gal } from "./UniverseMap3D";
 import type { Fleet3D, Planet3D } from "./GalaxyMap3D";
@@ -186,8 +186,14 @@ export function SoftwareSector({planets,fleets,name,initialCoord,retry}:{
   const [focus,setFocus]=useState(initialCoord);
   const selected=planets.find(p=>p.coord===focus);
   const formations=fleets.map(f=>f.ownUnits ? flightFormation({units:f.ownUnits,count:Math.min(3,f.ships??1),from:"",to:"",attack:f.mission==="attack",label:""}) : []);
-  const scene=useRef({planets,fleets,selected,formations});
-  scene.current={planets,fleets,selected,formations};
+  const patrols=new Map<number,number[]>();
+  fleets.forEach((f,i)=>{
+    if(!f.stationed)return;
+    if(!patrols.has(f.toSlot))patrols.set(f.toSlot,[]);
+    patrols.get(f.toSlot)!.push(i);
+  });
+  const scene=useRef({planets,fleets,selected,formations,patrols});
+  scene.current={planets,fleets,selected,formations,patrols};
   const hits=useRef<{x:number;y:number;coord:string}[]>([]);
   const camera=useRef({yaw:0,pitch:.77,zoom:1});
   const drag=useRef<{x:number;y:number;moved:boolean}|null>(null);
@@ -224,7 +230,7 @@ export function SoftwareSector({planets,fleets,name,initialCoord,retry}:{
       const {yaw,pitch,zoom}=camera.current;
       const radius=Math.max(25,...planets.map(p=>orbitFor(p.slot).radius));
       const scale=Math.min(w*.415,h*.47)*zoom/radius;
-      const cx=w/2,cy=h*.53;
+      const cx=selected && w>740?w*.36:w*.5,cy=selected && w<=740?h*.4:h*.53;
       function project(x:number,y:number,z:number){
         const depth=z*Math.cos(pitch)+y*Math.sin(pitch);
         const k=scale/(1-depth/(radius*3.5));
@@ -284,11 +290,14 @@ export function SoftwareSector({planets,fleets,name,initialCoord,retry}:{
           const end=f.exiting?edge:bodies.find(b=>b.p.slot===f.toSlot);
           if(!end)continue;
           const start=bodies.find(b=>b.p.slot===f.fromSlot)??edge;
-          const color=f.returning?"#40dfff":f.mission==="attack"?"#ff825e":"#50edbd";
+          const color=flightColor(f);
           c.strokeStyle=color;c.beginPath();
-          if(f.stationed){c.arc(end.x,end.y,20,0,7);c.stroke();continue;}
+          if(f.stationed)continue;
           const mx=(start.x+end.x)/2,my=(start.y+end.y)/2+h*((f.lane??.5)-.62);
           c.moveTo(start.x,start.y);c.quadraticCurveTo(mx,my,end.x,end.y);c.stroke();
+          const phase=(time*.31+i*.37)%1,inv=1-phase;
+          glow(c,inv*inv*start.x+2*phase*inv*mx+phase*phase*end.x,
+            inv*inv*start.y+2*phase*inv*my+phase*phase*end.y,6,color);
           const trim=f.side ? .09:Math.min(.31,32/Math.max(1,Math.hypot(end.x-start.x,end.y-start.y)));
           const t=trim+(1-2*trim)*(f.progress??.5),u=1-t;
           const x=u*u*start.x+2*u*t*mx+t*t*end.x,y=u*u*start.y+2*u*t*my+t*t*end.y;
@@ -308,7 +317,29 @@ export function SoftwareSector({planets,fleets,name,initialCoord,retry}:{
         const p=b.p;
         if(selected && p!==selected)continue;
         const x=selected?cx:b.x,y=selected?cy:b.y;
-        const r=selected?Math.min(w,h)*(p.skin==="anelado"?.2:.29):Math.max(8,b.o.size*b.k*1.5);
+        const r=selected?Math.min(w,h)*(p.skin==="anelado" ? .18 : w<=740 ? .21 : .26):Math.max(8,b.o.size*b.k*1.5);
+        function patrol(front:boolean){
+          for(const i of scene.current.patrols.get(p.slot)??[]){
+            const f=fleets[i];
+            const angle=time*.22+i*2.4+p.slot;
+            if((Math.sin(angle)>=0)!==front)continue;
+            const radius=r*(p.skin==="anelado"?1.9:1.27)+(selected?8:12)+i%3*3;
+            const tint=flightColor(f);
+            c.save();c.translate(x+Math.cos(angle)*radius,y+.52*Math.sin(angle)*radius);
+            c.rotate(Math.atan2(.52*Math.cos(angle),-Math.sin(angle)));
+            const group=scene.current.formations[i];
+            const scale=selected?Math.min(group.length?26:13,r*.23):8;
+            glow(c,0,0,scale*1.6,tint);
+            if(!group.length)shipMarker(c,undefined,scale*.72,tint);
+            group.forEach(({name,scale:size},j)=>{
+              const pose=wingPose(j,1);
+              c.save();c.translate(-pose.trail*scale*1.6,pose.lateral*scale*1.7);
+              shipMarker(c,name,scale*size,tint);c.restore();
+            });
+            c.restore();
+          }
+        }
+        patrol(false);
         const color=p.status==="self"?"#83d1ff":p.status==="ally"?"#69f3bf":p.status==="enemy"?"#ffa183":"#d3e9ff";
         const atlas=atlases.get(p.skin||"terra");
         const ring=(start:number)=>{c.beginPath();c.ellipse(x,y,r*1.65,r*.49,-.28,start,start+Math.PI);c.strokeStyle="#eacda4bc";c.lineWidth=r*.31;c.stroke();};
@@ -326,6 +357,7 @@ export function SoftwareSector({planets,fleets,name,initialCoord,retry}:{
           g.addColorStop(0,color);g.addColorStop(1,"#061525");c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,7);c.fill();
         }
         c.restore();if(p.skin==="anelado")ring(0);
+        patrol(true);
         c.font="600 "+(w<600?11:14)+"px system-ui";c.textAlign="center";
         const label=p.slot+" · "+p.name;
         const pad=Math.min(w/2,c.measureText(label).width/2+5);
@@ -363,9 +395,9 @@ export function SoftwareSector({planets,fleets,name,initialCoord,retry}:{
       <button onClick={()=>camera.current.zoom=Math.min(3,camera.current.zoom*1.2)} aria-label="Aproximar">+</button>
       <button onClick={retry}>Tentar WebGL</button>
     </div>
-    <div className="g3d-picker">
-      {selected?<button onClick={()=>setFocus(undefined)}>Ver órbitas</button>:planets.map(p=>
+    {selected?<PlanetCard p={selected} fleets={fleets} onClose={()=>setFocus(undefined)}/>:<div className="g3d-picker">
+      {planets.map(p=>
         <button key={p.coord} title={p.name} aria-label={"Focar "+p.name} onClick={()=>setFocus(p.coord)}>{p.slot}</button>)}
-    </div>
+    </div>}
   </div>;
 }

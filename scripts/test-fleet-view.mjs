@@ -16,12 +16,16 @@ const base={origin,mission:'attack',status:'outbound',travelTicks:7};
 const fleets=systemFlights('3:1',[
  {...base,id:'a',name:'Frota 3',target:'4:1:1',ticksRemaining:5,units:ships,totalShips:9467},
  {...base,id:'b',name:'Frota 4',target:'4:2:2',ticksRemaining:1,units:{Isis:1186},totalShips:1186}
-],[]);
+],[
+ {origin:"2:1:3",target:origin,mission:"defense",status:"garrison",ships:58,ticks:0},
+ {origin:"4:1:5",target:origin,mission:"attack",status:"outbound",ships:19,ticks:2},
+ {origin:"6:1:7",target:origin,mission:"attack",status:"outbound",ships:0,ticks:3}
+]);
 api.galaxy=async()=>({slots:[{slot:1,occupied:true,skin:'terra'}]});
 const Scene=location.search?SoftwareSector:GalaxyMap3D;
 function Test(){
  const [map,show]=React.useState(false);
- return map?<Scene name="Sistema 3:1" planets={[{coord:origin,name:"Rastafari",slot:1,status:"self",skin:"terra"}]} fleets={fleets}/>:
+ return map?<Scene name="Sistema 3:1" planets={[{coord:origin,name:"Rastafari",slot:1,status:"self",skin:"terra",roids:42,commander:"Jah",shipyard:true,producing:true}]} fleets={fleets}/>:
  <><button onClick={()=>show(true)}>Mapa</button><Route3D label="Frota 3" from={origin} to="4:1:1" units={ships} count={9467} liveProgress={0} returning={location.search.includes("return")} attack/></>;
 }
 createRoot(document.querySelector('#root')).render(<Test/>);
@@ -86,6 +90,20 @@ try{
     await page.waitForTimeout(1500);
     await page.screenshot({path:'two-'+lite+'.jpg'});
   }
+  await page.getByRole("button",{name:/Focar Rastafari/}).click();
+  const panel=page.locator(".orbit-panel");
+  await panel.waitFor();
+  assert.match(await panel.innerText(),/em produção/);
+  assert.equal(await panel.locator('[aria-label="Partidas"] .orbit-entry').count(),2);
+  assert.match(await panel.locator('[aria-label="Em órbita"]').innerText(),/58 naves visíveis/);
+  assert.match(await panel.locator('[aria-label="Chegadas"]').innerText(),/19 naves visíveis/);
+  assert.doesNotMatch(await panel.innerText(),/6:1:7/);
+  if(process.env.GW_CAPTURE){
+    await page.waitForTimeout(2400);
+    await page.screenshot({path:"orbit-"+lite+".jpg"});
+  }
+  await page.getByRole("button",{name:"Voltar ao sistema"}).click();
+  await page.locator('.flight-label').first().waitFor();
   assert.deepEqual(errors,[]);
   console.log('OK',lite?'software':'WebGL');
   await context.close();
@@ -99,6 +117,15 @@ try{
  await page.getByRole("button",{name:/Aproximação/}).click();
  assert.match(await page.locator('.voyage-steps button:last-child').innerText(),/3:1:1/);
  assert.ok(await page.locator('dialog').evaluate(d=>d.scrollWidth<=d.clientWidth+1));
+ await page.getByText("Fechar",{exact:true}).click();
+ await page.getByText("Mapa",{exact:true}).click();
+ await page.getByRole("button",{name:/Focar Rastafari/}).click();
+ const mobilePanel=page.locator(".orbit-panel");
+ await mobilePanel.waitFor();
+ assert.ok(await mobilePanel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+ await mobilePanel.getByText(/Para 4:2:2/).scrollIntoViewIfNeeded();
+ await page.getByRole("button",{name:"Voltar ao sistema"}).click();
+ await page.locator(".flight-label").first().waitFor();
  assert.deepEqual(errors,[]);
  console.log("OK retorno em tela estreita");
 }finally{await fixture.close()}

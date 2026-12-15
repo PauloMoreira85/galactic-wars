@@ -7,6 +7,15 @@
 .g3d-wrap .flight-label[data-side="1"] { left:auto; right:8px; border-width:0 3px 0 0; border-style:solid; text-align:right; }
 .flight-label b,.flight-label span { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .flight-label b { color:#fff; }
+.orbit-panel .orbit-entry {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; gap:2px 6px;
+  padding-left:8px; margin-top:8px; border-left:2px solid;
+  font-size:12px; font-variant-numeric:tabular-nums; color:#c0d2df;
+}
+.orbit-entry strong { color:white; overflow-wrap:anywhere; }
+.orbit-entry span:last-child { grid-column:1/-1; }
+.orbit-panel .dock-status[data-active=true] { color:#7de9e4; }
+.g3d-wrap .orbit-panel .orbit-radar { margin-top:9px; padding-top:8px; }
 @media(max-width:600px) {
   .g3d-wrap .flight-label { font-size:10px; padding:3px 4px; }
 }

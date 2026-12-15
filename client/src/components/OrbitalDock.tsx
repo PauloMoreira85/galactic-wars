@@ -41,10 +41,14 @@ function buildDock() {
 export function OrbitalDock({ active }: { active:boolean }) {
   const geometry=useMemo(buildDock,[]);
   const rig=useRef<THREE.Group>(null);
-  useFrame((_,dt)=>{ if(rig.current) rig.current.rotation.y+=dt*.12; });
+  const lights=useRef<THREE.MeshBasicMaterial>(null);
+  useFrame(({clock},dt)=>{
+    if(rig.current)rig.current.rotation.y+=Math.min(dt,.05)*(active ? .18 : .06);
+    if(active && lights.current)lights.current.color.set("#97faff").multiplyScalar(.68+.32*Math.sin(clock.elapsedTime*3));
+  });
   return <group ref={rig} scale={.27} rotation={[.24,0,-.22]}>
     {geometry.map((geo,i)=><mesh geometry={geo} key={i}>
-      {i===2 ? <meshBasicMaterial color={active?"#97faff":"#ffbf70"} toneMapped={false}/> :
+      {i===2 ? <meshBasicMaterial ref={lights} color={active?"#97faff":"#ffbf70"} toneMapped={false}/> :
         <meshStandardMaterial metalness={.48} roughness={.36} color={["#26354c","#a0afbc","","#c48a46"][i]} />}
     </mesh>)}
   </group>;

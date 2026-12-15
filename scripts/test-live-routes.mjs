@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
-import {flightSystem,progress,systemFlights} from "../client/src/components/liveRoutes.ts";
+import {atPlanet,flightSystem,progress,systemFlights} from "../client/src/components/liveRoutes.ts";
 const fleet={id:"a",origin:"3:1:1",target:"4:2:3",mission:"defense",status:"outbound",
   units:{Artemis:5},totalShips:5,travelTicks:8,ticksRemaining:6};
 const home=(f,contacts=[])=>systemFlights("3:1",[f],contacts);
 assert.equal(progress(fleet),.25);
 assert.equal(home(fleet)[0].exiting,true);
+assert.equal(atPlanet(home(fleet)[0],1),"out");
+assert.equal(atPlanet(home(fleet)[0],3),null);
+assert.equal(atPlanet(home({...fleet,status:"returning"})[0],1),"in");
 assert.equal(home(fleet)[0].progress,.25);
 assert.equal(systemFlights("4:2",[fleet],[]).length,1);
 assert.equal(systemFlights("4:2",[{...fleet,ticksRemaining:2}],[])[0].progress,.75);
@@ -18,6 +21,10 @@ for(const status of ["engaged","garrison"]){
 assert.equal(home({idle:true,totalShips:12}).length,0);
 assert.equal(home({...fleet,status:"scheduled"}).length,0);
 const local={...fleet,target:"3:1:4"};
+assert.equal(atPlanet(home(local)[0],1),"out");
+assert.equal(atPlanet(home(local)[0],4),"in");
+assert.equal(atPlanet(home({...local,status:"garrison"})[0],1),null);
+assert.equal(atPlanet(home({...local,status:"garrison"})[0],4),"orbit");
 const contact={origin:"5:1:2",target:"3:1:4",mission:"attack",status:"outbound",ships:0,ticks:2};
 const routes=home(local,[contact,{...contact,ships:3,own:true},{...contact,ships:2}]);
 assert.equal(routes.length,2);

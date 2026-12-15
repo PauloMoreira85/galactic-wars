@@ -6,6 +6,18 @@ type Contact = Awaited<ReturnType<typeof api.trafficAt>>["fleets"][number];
 const system = (coord:string)=>coord.slice(0,coord.lastIndexOf(":"));
 const slot = (coord:string)=>Number(coord.split(":")[2]);
 
+// Nas saídas externas toSlot identifica a âncora local, não o destino remoto.
+export function atPlanet(f:Fleet3D,slot:number){
+  if(f.stationed)return f.toSlot===slot?"orbit":null;
+  if(f.fromSlot===slot)return "out";
+  if(!f.exiting && f.toSlot===slot)return "in";
+  return null;
+}
+
+export function flightColor(f:Fleet3D){
+  return f.returning?"#83ceff":f.mission==="attack"?"#ff825e":"#50edbd";
+}
+
 export function progress(f:Pick<Owned,"travelTicks"|"ticksRemaining"|"status">) {
   if(f.status==="scheduled" || f.status==="idle") return 0;
   if(f.status==="engaged" || f.status==="garrison") return 1;

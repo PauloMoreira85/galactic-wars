@@ -1,4 +1,5 @@
-import { FlightLabels } from "./FlightLabels";
+import { FlightLabels, PlanetCard } from "./FlightLabels";
+import { atPlanet, flightColor } from "./liveRoutes";
 // Sistema orbital. As animações ilustram o tráfego visível no radar.
 import { Suspense, type ComponentRef, useEffect, useMemo, useRef, useState } from "react";
 import { GameCanvas as Canvas } from "./GameCanvas";
@@ -137,7 +138,8 @@ function Fleet({ fleet, index, focused, tracking }: { tracking?:THREE.Vector3; f
   const formation=useMemo(()=>fleet.ownUnits ? flightFormation({
     from:"",to:"",label:"",attack:fleet.mission==="attack",units:fleet.ownUnits,count:Math.min(3,fleet.ships??1)
   }) : [],[fleet.ownUnits,fleet.ships,fleet.mission]);
-  const col = fleet.returning ? "#83ceff" : fleet.mission === "attack" ? "#ff5454" : "#36e0a0";
+  const col = flightColor(fleet);
+  const tracer=useRef<THREE.Mesh>(null);
   const grp = useRef<THREE.Group>(null);
   const from = useMemo(() => fleet.fromSlot ? orbitFor(fleet.fromSlot) : null, [fleet.fromSlot]);
   const to = useMemo(() => orbitFor(fleet.toSlot), [fleet.toSlot]);
@@ -161,7 +163,7 @@ function Fleet({ fleet, index, focused, tracking }: { tracking?:THREE.Vector3; f
     if (fleet.stationed) {
       drive.current=.16;
       const a = focusStart.current == null ? t * .22 + phase :
-        Math.atan2(-dest.z,-dest.x) + .38 + .22 * (t - focusStart.current) + (index % 3) * .62;
+        Math.atan2(-dest.z,-dest.x) + .38 + .22 * (t - focusStart.current) + index * 2.4;
       const radius = to.size * 1.3 + (focused ? .52 : 1.35) + .14 * (index % 3);
       g.position.set(radius*Math.cos(a), .52*Math.sin(a+phase), radius*Math.sin(a)).add(dest);
       tracking?.copy(g.position);
@@ -205,6 +207,12 @@ function Fleet({ fleet, index, focused, tracking }: { tracking?:THREE.Vector3; f
       path.setXYZ(i,next.x,next.y,next.z);
     }
     path.needsUpdate = true;
+    // O sinal indica o sentido da viagem sem alterar a posição estimada pelo tick.
+    if(tracer.current){
+      const phase=(t*.31+index*.37)%1;
+      curve.getPoint(phase,tracer.current.position);
+      tracer.current.scale.setScalar((focused ? .044 : .1)*Math.sin(Math.PI*phase));
+    }
     const u=flight.current=THREE.MathUtils.damp(flight.current,fleet.progress??.5,2,delta);
     drive.current=.22+.78*Math.sin(Math.PI*u);
     if(formation.length)g.children.forEach((ship,i)=>{
@@ -231,6 +239,10 @@ function Fleet({ fleet, index, focused, tracking }: { tracking?:THREE.Vector3; f
           color="#ff8759" blending={THREE.AdditiveBlending} toneMapped={false} />
       </mesh>
     </group>}
+    {!fleet.stationed && <mesh ref={tracer}>
+      <sphereGeometry args={[1,8,6]}/>
+      <meshBasicMaterial color={col} toneMapped={false}/>
+    </mesh>}
     {!fleet.stationed && <lineSegments frustumCulled={false}>
       <bufferGeometry>
         <primitive object={segments} attach="index" />
@@ -355,32 +367,6 @@ function Nebula() {
   );
 }
 
-function PlanetCard({ p, fleets, onClose }: { fleets: Fleet3D[]; p: Planet3D; onClose: () => void }) {
-  return (
-    <div className="g3d-card orbit-panel">
-      <div className="orbit-kicker">Sistema {p.coord.split(":").slice(0,2).join(":")} · Slot {p.slot}</div>
-      <button className="g3d-card-x" aria-label="Voltar ao sistema" onClick={onClose}>✕</button>
-      <div className="g3d-card-name" style={{ color: STATUS_COLOR[p.status] }}>{p.name}</div>
-      <div className="g3d-card-sub">{p.coord} · {p.commander}{p.race && ` · ${p.race}`}</div>
-      <div className="g3d-card-stats">
-        {p.shipyard && <span>Estaleiro orbital{p.producing ? " · em produção" : ""}</span>}
-        <span>{p.roids.toLocaleString("pt-BR")} roids</span>
-        {p.score != null && <span>{p.score.toLocaleString("pt-BR")} pts</span>}
-        <span>{p.online ? "Online" : "Offline"}</span>
-      </div>
-      {fleets.length > 0 && <div className="orbit-radar">
-        <div className="orbit-kicker">Radar · aproximações estimadas</div>
-        {fleets.map((f,i) => <div key={i} style={{color:f.mission === "attack" ? "#ff8787" : "#68efbe",paddingBlock:6}}>
-          {f.returning ? "Retorno" : f.stationed ? (f.mission === "attack" ? "Em combate" : "Em defesa") :
-            (f.mission === "attack" ? "Ataque" : "Defesa")}
-          {f.origin && ` · origem ${f.origin}`}
-          <br />{f.ships != null && `${f.ships.toLocaleString("pt-BR")} ${f.ships === 1 ? "nave visível" : "naves visíveis"}`}
-          {!f.stationed && f.ticks != null && ` · ${f.ticks} ${f.ticks === 1 ? "tick" : "ticks"}`}
-        </div>)}
-      </div>}
-    </div>
-  );
-}
 
 // ---- Dados demo ----
 const DEMO_SYSTEM: Planet3D[] = [
@@ -439,7 +425,7 @@ export default function GalaxyMap3D({ name = "Sistema 4:1", planets = DEMO_SYSTE
           <PlanetNode key={p.slot} p={p} focused={!!sel} selected={sel?.slot === p.slot}
             onClick={() => { setCoord(p.coord); onPlanetClick?.(p); }} />
         ))}
-        {fleets.map((f, i) => (!sel || f.toSlot === sel.slot || f.fromSlot === sel.slot) && <Fleet key={f.id ? f.id+":"+!!f.returning : "contact-"+i+f.origin+f.toSlot} index={i} focused={!!sel} tracking={f.id===followId?tracking:undefined} fleet={f} />)}
+        {fleets.map((f, i) => (!sel || atPlanet(f,sel.slot)) && <Fleet key={f.id ? f.id+":"+!!f.returning : "contact-"+i+f.origin+f.toSlot} index={i} focused={!!sel} tracking={f.id===followId?tracking:undefined} fleet={f} />)}
         <SystemCamera selected={sel} tracking={tracking} />
       </Canvas>
       {lost && (
@@ -452,7 +438,7 @@ export default function GalaxyMap3D({ name = "Sistema 4:1", planets = DEMO_SYSTE
       {!sel && <div className="g3d-picker" aria-label="Focar planeta">{planets.map(p => (
         <button key={p.slot} title={p.name} aria-label={`Focar ${p.name}, slot ${p.slot}`} style={{color: STATUS_COLOR[p.status]}} onClick={() => { setCoord(p.coord); onPlanetClick?.(p); }}>{p.slot}</button>
       ))}</div>}
-      {sel && <PlanetCard p={sel} fleets={fleets.filter(f => !f.exiting && f.toSlot === sel.slot)} onClose={() => setCoord(null)} />}
+      {sel && <PlanetCard p={sel} fleets={fleets} onClose={() => setCoord(null)} />}
     </div>
   );
 }
