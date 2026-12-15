@@ -80,16 +80,9 @@ try {
   }
   assert.equal((await call("/game/ranking",players[0])).ranking.length,5);
   assert((await adminRound(false)).races.every(r=>r.players===1));
-  await advance(BETA2_CLOSE,0);
-  assert.equal((await call("/auth/registration")).registration.phase,"closed");
-  assert.deepEqual(await call("/game/ranking/races",players[0]),{total:0,dist:[]});
-  await advance(start-1,0);
   for(const p of players){
-    for(const [path,body] of [["/upgrade",{key:techs[0]}],["/roids/build",{resource:"metalium"}],
-      ["/fleets/create",{name:"Teste"}],["/seen/galaxy",{}],["/news/seen",{}]]) {
-      await call("/game"+path,p,body,403);
-    }
     const view=await me(p);
+    assert.equal(view.game.preparing,true);
     assert.equal(view.mustChooseRace,false);
     assert.equal(view.race.key,p.race);
     assert.equal(view.game.roundStartAt,new Date(start).toISOString());
@@ -109,14 +102,66 @@ try {
     console.log(p.race,"·",view.planet.coords,"· roider inicial",unlocked[0].name);
   }
   assert.equal(await db.buildOrder.count(),0);
-  console.log("OK · 21h59, cinco inscrições de datas distintas, recursos iniciais e bloqueios.");
+  // Um jogador prepara tudo durante as inscrições. Os demais começam no tick 1.
+  const early=players.pop();
+  const joined=await call("/game/associado/join",early,{});
+  const skin=joined.skins.find(s=>s.key!==joined.skin).key;
+  assert.equal((await call("/game/associado/skin",early,{skin})).skin,skin);
+  await call("/game/associado/rename-planet",early,{name:"Orbe Azul"});
+  const shield=await call("/game/associado/shield",early,{});
+  assert.equal(shield.shield.startsIn,72);
+  const trial=await call("/game/upgrade",early,{key:techs[0]});
+  const canceled=await call("/game/queue/"+trial.queue[0].id+"/cancel",early,{});
+  assert.deepEqual(canceled.planet.resources,stock);
+  for(const key of techs) await call("/game/upgrade",early,{key});
+  await call("/game/upgrade",early,{key:techs[0]},400);
+  await call("/game/upgrade",early,{key:"extracaoCristal"},400);
+  await call("/game/roids/build",early,{resource:"metalium"});
+  await call("/game/roids/build",early,{resource:"metalium"},400);
+  await call("/game/seen/galaxy",early,{});
+  const pre=await me(early);
+  assert.deepEqual(pre.planet.resources,resources(1000,5000,10000));
+  assert.deepEqual(pre.planet.roids,{...resources(4,2,1),total:7});
+  assert.deepEqual(pre.queue.map(o=>o.key).sort(),techs);
+  assert(pre.queue.every(o=>o.ticksRemaining===12));
+  await advance(BETA2_CLOSE,0);
+  assert.equal((await call("/auth/registration")).registration.phase,"closed");
+  await call("/game/news/seen",early,{});
+  await advance(start-1,0);
+  const saved=await call("/game/associado",early);
+  assert(saved.associado && saved.skin===skin && saved.planetName==="Orbe Azul");
+  assert.equal(saved.memberRounds,0);
+  assert.equal(saved.shield.startsIn,72);
+  const checkPrep=async()=>{
+    const view=await me(early);
+    assert.equal(view.game.preparing,true);
+    assert.deepEqual(view.planet.resources,pre.planet.resources);
+    assert.deepEqual(view.queue,pre.queue);
+    assert(view.planet.protection.active);
+    const {missions:list}=await call("/game/missions",early);
+    assert.deepEqual(list.filter(m=>m.rewardPending).map(m=>m.key).sort(),["m_galaxia","m_news"]);
+    assert(!list.some(m=>m.done));
+  };
+  await checkPrep();
   now=start;
-  // Entre a abertura do relógio e o primeiro processamento, não se dá uma hora
-  // de vantagem a quem clicou antes da primeira produção.
-  await call("/game/upgrade",players[0],{key:techs[0]},403);
+  await checkPrep(); // relógio na abertura, motor ainda no tick 0
   assert.deepEqual(await call("/game/ranking/races",players[0]),{total:0,dist:[]});
   await advance(start,1);
   await advance(start,1);
+  // Sem /me após a abertura. Uma produção e dois prêmios, mesmo offline.
+  const offline=await db.planet.findUniqueOrThrow({where:{id:pre.planet.id}});
+  assert.deepEqual([offline.metalium,offline.carbonum,offline.plutonium],[15000,18500,10250]);
+  assert.deepEqual(JSON.parse(offline.missionsDone).sort(),["m_galaxia","m_news"]);
+  const opened=await me(early);
+  assert.equal(opened.game.preparing,false);
+  assert.deepEqual(opened.planet.resources,resources(15000,18500,10250));
+  assert.equal(opened.queue.length,2);
+  assert(opened.queue.every(o=>o.ticksRemaining===11));
+  assert.deepEqual(await missions(early),["m_galaxia","m_news"]);
+  const liveMember=await call("/game/associado",early);
+  assert.equal(liveMember.memberRounds,1);
+  assert.equal(liveMember.shield.startsIn,71);
+  console.log("OK · preparação, benefícios, prazos e prêmios únicos no tick 1.");
   await db.user.create({data:{username:"SemPlaneta",email:"solo@example.invalid",password:"unused"}});
   const distribution=await call("/game/ranking/races",players[0]);
   assert.equal(distribution.total,5);
@@ -157,6 +202,11 @@ try {
     if(catchUp && (t===12 || t===13 || (t>14 && t<71))) continue;
     await advance(start+(t-1)*hour,t);
     if(![2,5,6,11,12,13,14,71,72].includes(t)) continue;
+    if(t===11 || t===12) {
+      const v=await me(early);
+      assert.equal(v.queue.length,t===11?2:0);
+      assert.deepEqual(v.tech.filter(x=>x.level).map(x=>x.key).sort(),t===12?techs:[]);
+    }
     for(const p of players) {
       const view=await me(p);
       assert.equal(view.game.tickNumber,t);
@@ -170,12 +220,15 @@ try {
     }
     if(t===71 || t===72) {
       const {ranking}=await call("/game/ranking",players[0]);
-      const other=ranking.find(r=>!r.sameGalaxy);
+      const other=ranking.find(r=>!r.sameGalaxy && r.coords!==pre.planet.coords);
       assert.equal(other.inRange,t===72,other.attackBlock);
       assert.equal(now,Date.parse(t===72?"2026-12-25T21:00:00-03:00":"2026-12-25T20:00:00-03:00"));
     }
     console.log("OK · tick",t,expected,"· moral",morale,"· proteção",protection(t).ticksLeft);
   }
+  await db.gameState.update({where:{id:1},data:{tickNumber:2400}});
+  await call("/game/roids/build",early,{resource:"metalium"},403);
+  await call("/game/associado/rename-planet",early,{name:"Bloqueado"},403);
   console.log("OK · Beta 2",catchUp?"com retomada":"hora a hora","· 5 raças, 72 ticks.");
 } finally {
   stopTickEngine();

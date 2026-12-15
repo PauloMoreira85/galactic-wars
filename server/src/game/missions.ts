@@ -1,4 +1,6 @@
+import type { Planet } from "@prisma/client";
 import { prisma } from "../db.js";
+import { onMap } from "./standings.js";
 import { addNews } from "./news.js";
 import { parseUnits, totalUnits } from "./unitmap.js";
 
@@ -72,14 +74,14 @@ export const MISSIONS: MissionDef[] = [
 
 export const MISSION_BY_KEY: Record<string, MissionDef> = Object.fromEntries(MISSIONS.map((m) => [m.key, m]));
 
-// Monta o contexto do planeta e verifica/concede as missões recém-cumpridas.
-// Retorna as keys concedidas AGORA (pra avisar). Idempotente (não paga 2x).
-export async function checkMissions(planetId: string): Promise<string[]> {
-  const planet = await prisma.planet.findUnique({ where: { id: planetId } });
-  if (!planet) return [];
-  let done: string[] = [];
-  try { done = JSON.parse(planet.missionsDone || "[]"); } catch { done = []; }
-  const doneSet = new Set(done);
+function paidKeys(planet: Pick<Planet,"missionsDone">) {
+  try { return new Set<string>(JSON.parse(planet.missionsDone)); }
+  catch { return new Set<string>(); }
+}
+
+// Prévia e pagamento usam os mesmos critérios. A prévia nunca altera o saldo.
+async function eligibleMissions(planet: Planet, doneSet: Set<string>) {
+  const planetId = planet.id;
   // Se já concluiu todas, nada a fazer.
   if (doneSet.size >= MISSIONS.length) return [];
 
@@ -90,7 +92,7 @@ export async function checkMissions(planetId: string): Promise<string[]> {
   const fleetUnits: Record<string, number> = {};
   for (const f of fleets) { const u = parseUnits(f.units); for (const n of Object.keys(u)) fleetUnits[n] = (fleetUnits[n] || 0) + u[n]; }
 
-  const [alliance, pm, vote, combat, spied, sabotaged, tick] = await Promise.all([
+  const [alliance, pm, vote, combat, spied, sabotaged] = await Promise.all([
     prisma.allianceMember.findUnique({ where: { planetId } }).then((x) => !!x),
     prisma.privateMessage.count({ where: { fromUserId: planet.userId } }).then((n) => n > 0),
     prisma.galaxyVote.count({ where: { voterPlanetId: planetId } }).then((n) => n > 0),
@@ -100,7 +102,6 @@ export async function checkMissions(planetId: string): Promise<string[]> {
       prisma.sabotageCooldown.count({ where: { planetId } }),
       prisma.sabotageOrder.count({ where: { saboteurPlanetId: planetId } }),
     ]).then(([a, b]) => a + b > 0),
-    prisma.gameState.findUnique({ where: { id: 1 } }).then((s) => s?.tickNumber ?? 0),
   ]);
   // Enviou frota? (tem frota fora da base, ou já teve combate = com certeza enviou)
   const sentFleet = combat || fleets.some((f) => f.status !== "idle");
@@ -116,11 +117,18 @@ export async function checkMissions(planetId: string): Promise<string[]> {
     galaxyViewed: planet.galaxySeenAt != null,
   };
 
+  return MISSIONS.filter(m => !doneSet.has(m.key) && m.done(ctx));
+}
+
+// O motor de ticks e /me compartilham a fila de escrita. Cada concessão grava
+// o saldo e as chaves pagas na mesma atualização, inclusive após uma retomada.
+export async function checkMissions(planetId: string, tick: number): Promise<string[]> {
+  const planet = await prisma.planet.findUnique({ where: { id: planetId } });
+  if (!planet) return [];
+  const doneSet = paidKeys(planet);
   const granted: string[] = [];
   let addM = 0, addC = 0, addP = 0, addRM = 0, addRC = 0, addRP = 0;
-  for (const mission of MISSIONS) {
-    if (doneSet.has(mission.key)) continue;
-    if (!mission.done(ctx)) continue;
+  for (const mission of await eligibleMissions(planet, doneSet)) {
     const r = mission.reward;
     addM += r.m ?? 0; addC += r.c ?? 0; addP += r.p ?? 0;
     addRM += r.roidM ?? 0; addRC += r.roidC ?? 0; addRP += r.roidP ?? 0;
@@ -150,14 +158,23 @@ export async function checkMissions(planetId: string): Promise<string[]> {
   return granted;
 }
 
-// Lista as missões com status (feito/pendente) pro painel do cliente.
-export async function missionsView(planetId: string) {
-  const planet = await prisma.planet.findUnique({ where: { id: planetId }, select: { missionsDone: true } });
-  let done: string[] = [];
-  try { done = JSON.parse(planet?.missionsDone || "[]"); } catch { done = []; }
-  const doneSet = new Set(done);
+// Mesmo quem preparou o planeta e saiu recebe na abertura, após a produção.
+export async function payOpeningMissions(start: Date) {
+  const planets = await prisma.planet.findMany({
+    where: { ...onMap, isBot: false, pendingDeleteTick: 0, user: { raceRound: start } },
+    select: { id: true },
+  });
+  for (const p of planets) await checkMissions(p.id, 1);
+}
+
+export async function missionsView(planetId: string, preparing: boolean) {
+  const planet = await prisma.planet.findUnique({ where: { id: planetId } });
+  if (!planet) return [];
+  const doneSet = paidKeys(planet);
+  const pending = new Set(preparing ? await eligibleMissions(planet, doneSet) : []);
   return MISSIONS.map((m) => ({
     key: m.key, title: m.title, desc: m.desc, done: doneSet.has(m.key),
+    ...(pending.has(m) && { rewardPending: true }),
     reward: m.reward,
   }));
 }

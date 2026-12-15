@@ -181,7 +181,8 @@ function planTask(m:Mission, view:PlanetView, preview:boolean):Task {
 }
 
 export function missionPlan(missions:Mission[], view:PlanetView, preview:boolean) {
-  const tasks=missions.map(m=>planTask(m,view,preview));
+  // Um objetivo já alcançado sai das sugestões, mesmo com o prêmio pendente.
+  const tasks=missions.map(m=>planTask(m.rewardPending ? {...m,done:true} : m,view,preview));
   const byKey=new Map(tasks.map(m=>[m.key,m]));
   const groups=chapters.map(({name,keys})=>({
     name,tasks:keys.map(key=>byKey.get(key)).filter((m):m is Task=>!!m),

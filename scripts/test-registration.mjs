@@ -320,7 +320,7 @@ try {
   assert.equal(view.game.tickNumber,0);
   assert.equal(view.game.roundStartAt,start.toISOString());
   assert.equal((await call("/game/tools/units",200,null,enrolled.token)).year,2010);
-  await call("/game/fleets/create",403,{name:"Teste"},enrolled.token);
+  assert.equal((await call("/game/fleets/create",200,{name:"Teste"},enrolled.token)).planet.fleetSlots,1);
   await call("/auth/me",401,null,token);
   assert.notEqual((await db.user.findUniqueOrThrow({where:{email:u.email}})).id,u.id);
   const orion=await db.user.findUniqueOrThrow({where:{username:"Orion"}});

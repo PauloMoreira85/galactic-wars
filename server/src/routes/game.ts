@@ -72,10 +72,8 @@ gameRouter.use(async (req: AuthedRequest, res, next) => {
     if (st && st.tickNumber >= config.roundTicks) {
       return res.status(403).json({ error: "Round encerrado — aguarde o próximo round." });
     }
-    if (st && awaitingStart(st) &&
-        !req.path.startsWith("/account/") && !req.path.startsWith("/admin/")) {
-      return res.status(403).json({ error: "Inscrição confirmada. As ações serão liberadas no início do round." });
-    }
+    // No tick 0 as ações seguem as regras normais, inclusive proteção e custos.
+    // Só o motor de ticks avança as filas, a produção e os prazos.
   } catch (error) { return next(error); }
   next();
 });
@@ -323,6 +321,7 @@ async function planetView(userId: string) {
     game: {
       tickNumber: tick, lastTickAt: state?.lastTickAt ?? null, tickIntervalSeconds: config.tickIntervalSeconds,
       roundTicks: config.roundTicks, roundEnded: tick >= config.roundTicks,
+      preparing: !!state && awaitingStart(state),
       roundStartAt: state?.roundStartAt ?? null,
       nextRoundStartAt: config.dailySchedule && roundStartMs != null ? new Date(nextScheduledStart(roundStartMs)) : null,
     },
@@ -360,7 +359,7 @@ gameRouter.get("/me", async (req: AuthedRequest, res) => {
     const state = await prisma.gameState.findUnique({ where: { id: 1 } });
     if (state?.roundStartAt && myP.user.raceRound?.getTime() !== state.roundStartAt.getTime()) return;
     if (state && (state.tickNumber >= config.roundTicks || awaitingStart(state))) return;
-    await checkMissions(myP.id);
+    await checkMissions(myP.id, state?.tickNumber ?? 0);
     if (myP.user.associado) await recordMemberRound(prisma, req.userId!, state);
   }).catch(() => {});
   const view = await planetView(req.userId!);
@@ -371,7 +370,8 @@ gameRouter.get("/me", async (req: AuthedRequest, res) => {
 gameRouter.get("/missions", async (req: AuthedRequest, res) => {
   const planet = await prisma.planet.findUnique({ where: { userId: req.userId! }, select: { id: true } });
   if (!planet) return res.status(404).json({ error: "Planeta nao encontrado" });
-  res.json({ missions: await missionsView(planet.id) });
+  const state = await prisma.gameState.findUnique({ where: { id: 1 } });
+  res.json({ missions: await missionsView(planet.id, !!state && awaitingStart(state)) });
 });
 
 const buildSchema = z.object({ resource: z.enum(["metalium", "carbonum", "plutonium"]), count: z.number().int().min(1).max(1000).optional() });

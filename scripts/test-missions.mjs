@@ -118,10 +118,22 @@ try {
     await page.goto("http://localhost/");
     await page.waitForFunction(()=>!!window.setView);
     const update=view=>page.evaluate(v=>window.setView(v),view);
-    await update({...start,game:{...start.game,roundStartAt:new Date(Date.now()+3600000).toISOString()}});
-    await page.getByText(/Prévia das missões/).waitFor();
+    await update({...start,game:{...start.game,roundEnded:true}});
+    await page.getByText(/Round encerrado/).waitFor();
     assert.equal(await page.locator(".mission-chapter button,.next-mission").count(),0);
     assert.match(await page.getByRole("link",{name:/Entrar no grupo/}).getAttribute("href"),/^https:\/\/chat.whatsapp.com\//);
+    const waiting={...start.game,preparing:true,roundStartAt:new Date(Date.now()+3600000).toISOString()};
+    await update({...start,game:waiting});
+    await page.getByText(/recompensas entram a partir do tick 1/).waitFor();
+    await page.locator(".next-mission button").last().click();
+    assert.equal(await page.locator("body").getAttribute("data-target"),"centroMineracao");
+    rows=missions.map(m=>m.key==="m_news"?{...m,rewardPending:true}:m);
+    await update({...both,game:waiting});
+    await page.getByText(/Pagamento no tick 1/).waitFor();
+    assert.equal(await page.getByText(/Recebido/).count(),0);
+    await page.locator(".next-mission").getByText("Explore a galáxia").waitFor();
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    rows=missions;
     await update(building);
     await page.locator(".next-mission").getByText(/Pesquise Propulsores/).waitFor();
     await page.locator(".next-mission button").last().click();
@@ -136,6 +148,6 @@ try {
     await page.locator('[data-guide-action=true]').getByText("Coordenador de Operação (CO)").waitFor();
     assert.deepEqual(errors,[]);
     await context.close();
-    console.log(width,"OK · prévia, atalho, atualização das filas e guia de espionagem");
+    console.log(width,"OK · encerramento, preparação, prêmios pendentes, filas e guia de espionagem");
   }
 } finally {await fixture.close();}

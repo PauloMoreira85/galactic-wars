@@ -8,6 +8,7 @@ import { processEffects, resolveSabotages } from "./sabotage.js";
 import { addNews } from "./news.js";
 import { recoverOperations, decayAndClampMorale, MORALE_DECAY_EVERY } from "./morale.js";
 import { softResetRound } from "./round.js";
+import { payOpeningMissions } from "./missions.js";
 import { runBotsTick, runBotCombat } from "./bots.js";
 import { finalizePendingDeletes } from "./deleteplanet.js";
 import { NEWBIE_PROTECTION_TICKS } from "./constants.js";
@@ -202,6 +203,7 @@ async function advanceFree() {
       where: { id: 1 },
       data: { tickNumber, lastTickAt: new Date(lastBoundary + step * intervalMs) },
     });
+    if (opening && tickNumber === 1) await payOpeningMissions(new Date(BETA2_START));
   }
   console.log(`[tick] +${due} tick(s) -> tick #${state.tickNumber + due}`);
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { api, IS_RUR, type PlanetView } from "../api";
+import { api, type PlanetView } from "../api";
 import "./next-mission.css";
 import { destinations, missionPlan, type Mission, type OpenMission, type Task } from "./missionPlan";
 export type { OpenMission } from "./missionPlan";
@@ -25,7 +25,9 @@ export function useMissions(view:PlanetView|null, listOpen:boolean, notify:boole
   const memory=useRef<{scope:string; keys:string[]}>();
   const tick=view?.game.tickNumber;
   const news=view?.newsUnread;
-  const listRefresh=listOpen ? view : null;
+  // No tick 0 a conclusão não muda o tick nem gera notícia de pagamento.
+  const preparing=!!view?.game.preparing;
+  const listRefresh=listOpen || preparing ? view : null;
   useEffect(()=>{
     if(!scope) return;
     let active=true;
@@ -52,12 +54,11 @@ export function useMissions(view:PlanetView|null, listOpen:boolean, notify:boole
     return ()=>{ active=false; clearTimeout(timer); };
   },[scope,tick,news,listRefresh,notify,attempt]);
   const current=state.scope===scope ? state : undefined;
-  const preview=!!view && (view.game.roundEnded ||
-    (!IS_RUR && Date.parse(view.game.roundStartAt ?? "")>Date.now()));
+  const preview=!!view?.game.roundEnded;
   const plan=useMemo(()=>view && current?.missions ? missionPlan(current.missions,view,preview) : null,
     [view,current?.missions,preview]);
-  return {plan,preview,ended:view?.game.roundEnded,failed:!!current?.failed,
-    earned:preview ? [] : current?.earned ?? [],
+  return {plan,preview,preparing,failed:!!current?.failed,
+    earned:preview || preparing ? [] : current?.earned ?? [],
     retry:()=>retry(n=>n+1),dismiss:()=>setState(old=>({...old,earned:[]}))};
 }
 type Feed=ReturnType<typeof useMissions>;
@@ -149,7 +150,7 @@ export function NextMission({feed,onOpen,onList,welcome=false}:{
 }
 
 export function Missoes({feed,groupUrl,onOpen}: {feed:Feed; groupUrl:string; onOpen:OpenMission}) {
-  const {failed,retry,plan,preview,ended}=feed;
+  const {failed,retry,plan,preview,preparing}=feed;
   const [pending,setPending]=useState(false);
   const {groups,remaining,done,next,focus}=plan ?? {groups:[],remaining:[],done:0};
   const total=done+remaining.length;
@@ -163,7 +164,7 @@ export function Missoes({feed,groupUrl,onOpen}: {feed:Feed; groupUrl:string; onO
         <strong>{m.title}</strong>
         {!m.done && <p>{m.hint}</p>}
         {m.detail && <p className="mission-cost">{m.detail}</p>}
-        <span>{m.done ? "Recebido" : "Recompensa"} · {rewardLabel(m.reward)}</span>
+        <span>{m.rewardPending ? "Pagamento no tick 1" : m.done ? "Recebido" : "Recompensa"} · {rewardLabel(m.reward)}</span>
       </div>
       {m.done ? <small>✓ Concluída</small> : action &&
         <button onClick={()=>onOpen(action.destination,action.target)}>
@@ -185,8 +186,8 @@ export function Missoes({feed,groupUrl,onOpen}: {feed:Feed; groupUrl:string; onO
         <progress aria-label="Missões concluídas" max={total} value={done}/>
         <button aria-pressed={pending} onClick={() => setPending(!pending)}>Só pendentes · {remaining.length}</button>
       </div>
-      {preview ? <p role="status">{ended ? "Round encerrado. Confira o progresso final." :
-        "Prévia das missões. Os guias e as recompensas serão liberados no início do round."}</p>
+      {preview ? <p role="status">Round encerrado. Confira o progresso final.</p>
+        : preparing ? <p role="status">Você já pode cumprir missões. As recompensas entram a partir do tick 1.</p>
         : remaining.length ? <p>Você pode fazer uma pesquisa e uma construção ao mesmo tempo. As recompensas entram automaticamente.</p>
         : <p role="status">Você concluiu todas as missões!</p>}
       {groups.map(({name,tasks}) => {

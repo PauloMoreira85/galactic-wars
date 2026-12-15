@@ -606,7 +606,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
     return <div className="app">Carregando o universo...</div>;
   }
 
-  const opening = !IS_RUR && view.game.roundStartAt && Date.parse(view.game.roundStartAt)>Date.now()
+  const opening = view.game.preparing && view.game.roundStartAt
     ? new Date(view.game.roundStartAt).toLocaleString("pt-BR", {
         timeZone:"America/Sao_Paulo",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"
       }) : null;
@@ -789,8 +789,9 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
       {welcome && <Welcome commander={view.commander} planet={planet.name} coords={planet.coords}
         groupUrl={WHATSAPP_GROUP_URL} onDismiss={onDismissWelcome} protectionTicks={opening ? 0 : protectionTicks}>
         {opening && <section><h3>Inscrição confirmada</h3>
-          <p>Início do round em {opening} (Brasília). A produção, as missões e a proteção inicial começam juntos.</p>
-          <button onClick={()=>{onDismissWelcome();showMissions();}}>Conhecer as missões</button>
+          <p>Você já pode iniciar uma pesquisa e uma construção, minerar roids e usar os benefícios de associado.</p>
+          <p>Os custos são descontados agora. As filas, a produção e os prazos começam a contar no tick 1, em {opening} (Brasília).</p>
+          <button onClick={()=>{onDismissWelcome();showMissions();}}>Abrir missões</button>
         </section>}
         {!opening && !game.roundEnded && <NextMission welcome key={planet.id} feed={missions}
           onOpen={(key,target)=>{ onDismissWelcome(); openMission(key,target); }}
@@ -878,8 +879,9 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
 
       {/* ===== Conteúdo ===== */}
       <main className={`content sec-${section}`}>
-        {opening && <div className="finale-bar" role="status"><strong>Inscrição confirmada</strong>
-          <span>Início em {opening} (Brasília). Até lá, o jogo fica em modo de consulta.</span>
+        {opening && <div className="finale-bar" role="status"><strong>Preparação liberada</strong>
+          <span>Custos descontados agora. Filas, produção e recompensas a partir do tick 1 em {opening} (Brasília).</span>
+          {section==="planeta" && <button onClick={()=>go({key:"associados",label:TITLES.associados})}>Personalizar planeta</button>}
         </div>}
         {game.roundEnded && <RoundFinale game={game} planetId={planet.id} key={game.roundStartAt ?? planet.id}
           next={roundStatus?.at ? {at:roundStatus.at,time:roundStatus.time} : undefined}
@@ -1069,7 +1071,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                 <SymbolIcon name="traffic"/>{alerts.underAttack?"Ataque ao planeta":alerts.galaxyUnderAttack?"Ataque no sistema":alerts.incomingDefense?"Reforços a caminho":"Ver tráfego"}
               </button>
             </div>
-            {showIntro && !welcome && !opening && !game.roundEnded && <NextMission key={planet.id} feed={missions}
+            {showIntro && !welcome && !game.roundEnded && <NextMission key={planet.id} feed={missions}
               onOpen={openMission} onList={showMissions}/>}
             <div className="command-queues">
               <button onClick={()=>setSection("frotas")}>
