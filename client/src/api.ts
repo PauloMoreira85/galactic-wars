@@ -90,7 +90,7 @@ export interface UnitItem {
 
 export interface QueueItem {
   id: string;
-  kind: "ship" | "tech";
+  kind: "ship" | "tech" | "agent";
   techKind: "research" | "building" | null;
   shipClass: string | null;
   key: string | null;

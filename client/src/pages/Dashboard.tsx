@@ -777,13 +777,14 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
       style={paletteStyle} data-mode={display.settings.mode} data-custom-nav={!!display.settings.colors.navigation} data-custom-accent={!!display.settings.colors.accent} data-size={display.settings.size} data-spacing={display.settings.spacing}>
       {center.panel}
       {!welcome && display.settings.alerts.missoes && missions.earned.length>0 &&
-        <MissionReward feed={missions} queue={view.queue} onOpen={openMission} onList={showMissions}/>}
+        <MissionReward feed={missions} onOpen={openMission} onList={showMissions}/>}
       {welcome && <Welcome commander={view.commander} planet={planet.name} coords={planet.coords}
-        groupUrl={WHATSAPP_GROUP_URL} onDismiss={onDismissWelcome} protectionTicks={protectionTicks}>
+        groupUrl={WHATSAPP_GROUP_URL} onDismiss={onDismissWelcome} protectionTicks={opening ? 0 : protectionTicks}>
         {opening && <section><h3>Inscrição confirmada</h3>
           <p>Início do round em {opening} (Brasília). A produção, as missões e a proteção inicial começam juntos.</p>
+          <button onClick={()=>{onDismissWelcome();showMissions();}}>Conhecer as missões</button>
         </section>}
-        {!opening && !game.roundEnded && <NextMission welcome key={planet.id} feed={missions} queue={view.queue}
+        {!opening && !game.roundEnded && <NextMission welcome key={planet.id} feed={missions}
           onOpen={(key,target)=>{ onDismissWelcome(); openMission(key,target); }}
           onList={()=>{ onDismissWelcome(); showMissions(); }}/>}
       </Welcome>}
@@ -1060,7 +1061,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                 <SymbolIcon name="traffic"/>{alerts.underAttack?"Ataque ao planeta":alerts.galaxyUnderAttack?"Ataque no sistema":alerts.incomingDefense?"Reforços a caminho":"Ver tráfego"}
               </button>
             </div>
-            {showIntro && !welcome && !opening && !game.roundEnded && <NextMission key={planet.id} feed={missions} queue={view.queue}
+            {showIntro && !welcome && !opening && !game.roundEnded && <NextMission key={planet.id} feed={missions}
               onOpen={openMission} onList={showMissions}/>}
             <div className="command-queues">
               <button onClick={()=>setSection("frotas")}>
@@ -1094,7 +1095,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                   <a href={WHATSAPP_GROUP_URL} target="_blank" rel="noopener noreferrer">Pedir ajuda no WhatsApp do GW ↗</a>
                 </div>
                 <details><summary>Produção e pesquisa</summary>
-                  <p>Comece pela Fundição de Metalium em Tecnologia. Depois, minere asteroides em Recursos. Cada asteroide, também chamado de roid, aumenta sua produção por tick.</p>
+                  <p>Em Tecnologia, inicie a construção da Fundição de Metalium e a pesquisa de Propulsores de alta velocidade. As duas filas avançam juntas. Em Recursos, minere asteroides para aumentar sua produção por tick.</p>
                   <p>Na árvore de tecnologia, faça a pesquisa e depois construa a instalação para liberar a próxima etapa.</p>
                 </details>
                 <details><summary>Naves, frotas e combate</summary>
@@ -1537,7 +1538,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
           );
         })()}
 
-        {section === "missoes" && <Missoes feed={missions} groupUrl={WHATSAPP_GROUP_URL} queue={view.queue} onOpen={openMission}/>}
+        {section === "missoes" && <Missoes feed={missions} groupUrl={WHATSAPP_GROUP_URL} onOpen={openMission}/>}
         {section === "enquetes" && <Enquetes />}
 
         {section === "galaxia" && <Galaxy view={view} guide={guideTarget === "galaxy" ? guideActions : undefined} gotoCoords={galaxyGoto} onChanged={refresh} onMessage={openMessage} />}

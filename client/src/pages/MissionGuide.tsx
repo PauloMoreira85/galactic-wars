@@ -1,33 +1,8 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { PlanetView, UnitItem } from "../api";
+import { canPay } from "./missionPlan";
+export { firstShip } from "./missionPlan";
 import "./mission-guide.css";
-
-export const tutorialTargets: Readonly<Record<string, string | undefined>> = {
-  m_fundicao: "centroMineracao",
-  m_roids5: "roids",
-  m_carbonum_pesq: "extracaoCristal",
-  m_carbonum_build: "minaCristal",
-  m_plutonium: "labEonio",
-  m_roids15: "roids15",
-  m_mina_profunda: "recursosProfundidade",
-  m_desloc: "mecanicaQuantica",
-  m_intel: "centralInteligencia",
-  m_fabrica: "fundicaoCacas",
-  m_nave1: "ship",
-  m_frota: "fleet",
-  m_galaxia: "galaxy",
-  m_calc: "tools",
-  m_envio: "dispatch",
-  m_combate: "battle",
-  m_agente: "train",
-  m_ce: "defense",
-  m_espionar: "spy",
-  m_sabotar: "sabotage",
-  m_msg: "message",
-  m_news: "news",
-  m_voto: "vote",
-  m_alianca: "alliance",
-};
 
 export type GuideActions = {
   onBack: () => void;
@@ -86,18 +61,6 @@ export function Guide({title, hint, onBack, onDismiss, restore, action = "Mostra
       <button onClick={onDismiss}>Encerrar guia</button>
     </div>
   </aside>;
-}
-
-const ores = ["metalium", "carbonum", "plutonium"] as const;
-function canPay(view: PlanetView, unit: UnitItem, quantity = 1) {
-  return ores.every(k => view.planet.resources[k] >= unit.cost[k] * quantity);
-}
-
-export function firstShip(view: PlanetView) {
-  if (view.units.some(u => u.total > 0) || view.queue.some(q => q.kind === "ship")) return;
-  const cost = (u: UnitItem) => ores.reduce((sum,k) => sum + u.cost[k], 0);
-  const options = view.units.filter(u => u.unlocked && !u.captured).sort((a,b) => cost(a) - cost(b));
-  return options.find(u => canPay(view,u)) ?? options[0];
 }
 
 export function ShipGuide({view, unit, quantity, locate, factory, ...actions}: GuideActions & {

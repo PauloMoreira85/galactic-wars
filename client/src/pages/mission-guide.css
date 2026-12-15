@@ -51,3 +51,6 @@
 .command-ui .content .mission-chapter > summary::marker { color:var(--deck-accent); }
 .command-ui .content .mission-chapter > summary span { float:right; margin-left:6px; }
 .command-ui .content .mission-chapter > summary:hover { background:var(--deck-bg); }
+.mission-chapter article[data-status=running] small { color:var(--deck-accent); }
+.command-ui .command-feed .mission-cost { margin-top:4px; color:var(--deck-ink); font-variant-numeric:tabular-nums; }
+.command-ui .content .mission-chapter article button { max-width:100%; white-space:normal; }

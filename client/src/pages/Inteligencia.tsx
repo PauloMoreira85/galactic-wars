@@ -75,7 +75,8 @@ const roles = {P:"Padrão",M:"Militar",T:"Transmissão",D:"Duplo"};
 export function Inteligencia({onChanged,guide}:{onChanged:()=>void; guide?:GuideActions & {target:string}}) {
   const {data,refresh,warning}=useOperations(api.agents);
   const trainingMission = guide?.target === "train" || guide?.target === "defense";
-  const [tab,setTab]=useState(trainingMission ? 1 : 0);
+  const spyMission = guide?.target === "spy" || guide?.target === "spy-training";
+  const [tab,setTab]=useState(trainingMission || guide?.target==="spy-training" ? 1 : 0);
   const [coords,setCoords]=useState<Coords>(["","",""]);
   const [agent,setAgent]=useState<Agent>();
   const [qty,setQty]=useState<Record<string,number>>({});
@@ -114,17 +115,20 @@ export function Inteligencia({onChanged,guide}:{onChanged:()=>void; guide?:Guide
   if(!data)return <div className="op-room">{warning}</div>;
   const count=(k:string)=>data.catalog.find(a=>a.key===k)?.count??0;
   const defense = guide?.target === "defense";
-  const matchesMission = (key:string) => !defense || key === "CE";
+  const needsCO = !count("AE");
+  const matchesMission = (key:string) => spyMission ? (needsCO ? key==="AE" : key in roles) : !defense || key==="CE";
   const trained = data.catalog.some(a => matchesMission(a.key) && a.count > 0);
   const queued = data.training.find(t => matchesMission(t.key));
   const candidate = data.catalog.find(a => matchesMission(a.key) && a.unlocked);
-  const canSpy = ["P","M","T","D"].some(k => count(k) > 0);
+  const canSpy = !needsCO && Object.keys(roles).some(k => count(k) > 0);
   const showTab = trainingMission || !canSpy ? 1 : 0;
   const trainingHint = trained ? "Agente em estoque. Volte às missões para conferir seu progresso." :
     queued ? "Treinamento em andamento. A missão exige um agente pronto em estoque." :
     !candidate ? "Confira os requisitos do agente em Treinamento e libere a tecnologia necessária." :
     "Informe a quantidade e clique em Treinar. " + (defense ? "Escolha Contraespionagem (CE)." : "Qualquer tipo de agente conta.");
   const spyHint = report ? "Relatório gerado. Confira o resultado e volte às missões." :
+    !canSpy && queued ? "Treinamento em andamento. Aguarde a conclusão antes de espionar." :
+    needsCO ? "Treine um Coordenador de Operação (CO). Sem ele, a tentativa falha e consome o agente enviado." :
     !canSpy ? "Treine um agente P, M, T ou D antes de tentar o reconhecimento." :
     "Confira o destino e escolha um agente. Cada tentativa consome um agente. A missão exige gerar um relatório.";
   const portrait=(key:string,size:number)=><AgentIcon key={data.race+key} k={key} race={data.race} size={size} onZoom={(src,alt)=>setZoom({src,alt})}/>;
@@ -158,7 +162,7 @@ export function Inteligencia({onChanged,guide}:{onChanged:()=>void; guide?:Guide
       </details>
       {warning}
       {tab===0 && <>
-        <section className="op-block" data-guide-action={guide?.target === "spy" && canSpy && !report}>
+        <section className="op-block" data-guide-action={spyMission && canSpy && !report}>
           <header><h2>Reconhecimento</h2><span>Custo por tentativa · 1 agente</span></header>
           <Target coords={coords} disabled={busy} change={next=>{setCoords(next);setReport(undefined);setFeedback("");setError("");}}/>
           <div className="op-agents" data-guide-focus={valid(coords) && (!agent || !count(agent))?"Escolher agente":undefined}>
@@ -204,7 +208,7 @@ export function Inteligencia({onChanged,guide}:{onChanged:()=>void; guide?:Guide
             const n=qty[a.key]||0;
             const cost=[a.cost.metalium,a.cost.carbonum,a.cost.plutonium];
             const enough=(Object.keys(a.cost) as (keyof AgentCat["cost"])[]).every(k=>a.cost[k]*n<=data.resources[k]);
-            return <article key={a.key} className="op-block" data-guide-action={trainingMission && !trained && !queued && a === candidate}>
+            return <article key={a.key} className="op-block" data-guide-action={(trainingMission || spyMission) && !trained && !queued && a === candidate}>
               <header>{portrait(a.key,72)}<div><small>{a.key==="AE"?"CO":a.key} · {fmt(a.count)} em estoque</small><h3>{a.name}</h3></div></header>
               <p>{a.desc}</p>
               <div className="op-metrics"><span>Metalium / Carbonum / Plutonium</span><b>{cost.map(fmt).join(" / ")} · {a.ticks}t</b></div>
