@@ -50,6 +50,7 @@ services:
       SLOTS_PER_SYSTEM: "3"                 # galáxias de 3 planetas no RUR (1 jogador + 2 bots)
       ALLOW_MULTI_ACCOUNT: "true"           # RUR: libera interação entre contas do mesmo IP (round descartável)
       # ===== Preenchimento do mundo (reter o jogador novo) =====
+      RUR_UNIT_TABLE: "2010"                # catálogo histórico exclusivo do app-rur
       RUR_PREFILL: "true"                   # jogador nasce com tech no penúltimo nível + empurrão de recursos
       RUR_START_MULT: "20"                  # recursos iniciais ×20 (fecha as últimas techs rápido no round curto)
       RUR_BOTS_PER_GALAXY: "2"              # 2 bots por galáxia (deixa 1 slot livre pro jogador real)

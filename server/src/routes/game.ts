@@ -171,7 +171,7 @@ async function planetView(userId: string) {
     img: shipImage(u.nome),
     alvos: u.alvos.map((a) => CLASS_LABEL[a]),
     stats: { ini: u.ini, agi: u.agi, varm: u.varm, qarm: u.qarm, pfog: u.pfog, fusel: u.fusel, rp: u.rp, tec: u.tec, comb: u.comb },
-    travelTec: effectiveTec(u.classe, propLevel), // TEC efetivo dentro da galáxia (com propulsão)
+    travelTec: effectiveTec(u.classe, propLevel, u.tec), // TEC efetivo dentro da galáxia (com propulsão)
     cost: { metalium: u.m, carbonum: u.c, plutonium: u.p },
     ticks: u.ticks,
     count: hangar[u.nome] ?? 0,           // na BASE (pra Frotas usar)
@@ -192,7 +192,7 @@ async function planetView(userId: string) {
       img: shipImage(u.nome),
       alvos: u.alvos.map((a) => CLASS_LABEL[a]),
       stats: { ini: u.ini, agi: u.agi, varm: u.varm, qarm: u.qarm, pfog: u.pfog, fusel: u.fusel, rp: u.rp, tec: u.tec, comb: u.comb },
-      travelTec: effectiveTec(u.classe, propLevel),
+      travelTec: effectiveTec(u.classe, propLevel, u.tec),
       cost: { metalium: u.m, carbonum: u.c, plutonium: u.p },
       ticks: u.ticks,
       count: hangar[name] ?? 0,

@@ -9,6 +9,15 @@ export const SHIP_CLASS: Record<string, string> = {
   Formiga: "Ca", Abelha: "Ca", Vespa: "Ca", Mosca: "Co", Besouro: "Co", Mosquito: "Co", Aranha: "Fr", "Louva-a-Deus": "Cr", "Escorpião": "Cr", Cupim: "De", Gafanhoto: "Cr", Rainha: "Na",
 };
 
+// O RUR é servido no subdomínio próprio. As classes também aparecem em
+// relatórios e formações que recebem só os nomes, sem o catálogo completo.
+if (typeof window !== "undefined" && window.location.hostname.startsWith("rur.")) {
+  Object.assign(SHIP_CLASS, {
+    Hercules:"Ca", "Néftis":"De", Fenrir:"Fr", Loki:"De", Freya:"Cr",
+    Smertrios:"Co", Danu:"De", Macha:"Cr", Besouro:"Fr", Mosquito:"Fr",
+  });
+}
+
 // Código da classe de uma nave (ou "" se desconhecida).
 export function shipClassOf(name: string): string {
   return SHIP_CLASS[name] ?? "";

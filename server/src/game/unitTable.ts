@@ -1,3 +1,5 @@
+import { table2010 } from "./unitTable2010.js";
+
 // ===== TABELA DE UNIDADES OFICIAL do Galactic War =====
 // Fonte: snapshot archive.org (testes.galacticwars.com.br/toolkit/tabela_unidades.php, 2007).
 // Dado CANÔNICO — substitui o modelo simplificado de 6 classes genéricas.
@@ -68,7 +70,7 @@ function rows(race: RaceTable, data: Raw[]): UnitRow[] {
   });
 }
 
-export const UNIT_TABLE: UnitRow[] = [
+const originalTable: UnitRow[] = [
   ...rows("Humana", [
     ["Artemis", "Ca", ["Co", "Ca"], 15, 35, 35, 3, 2, 6, 45, 1300, 0, 0, 4, 10, 2, "Normal"],
     ["Perseu", "Co", ["Fr"], 37, 25, 32, 6, 3, 15, 55, 2400, 250, 0, 8, 20, 3, "Normal"],
@@ -140,6 +142,15 @@ export const UNIT_TABLE: UnitRow[] = [
     ["Rainha", "Na", [], 91, 7, 0, 0, 0, 300, 90, 20000, 35000, 0, 24, 1000, 5, "Inseto"],
   ]),
 ];
+
+export const useRur2010 = process.env.RUR_PREFILL === "true" && process.env.RUR_UNIT_TABLE === "2010";
+export const UNIT_TABLE = useRur2010 ? table2010 : originalTable;
+
+// Pedidos anteriores à troca não têm versão. O campo legado targetTier
+// só é usado aqui para registrar o catálogo de novos pedidos de nave no RUR.
+export function orderedShip(name: string, version: number | null) {
+  return (version === 2010 ? table2010 : originalTable).find(row => row.nome === name);
+}
 
 export const RACE_TABLE_KEYS: RaceTable[] = ["Humana", "Daharan", "Rakshasa", "c-Mech", "Insecta"];
 export function unitsByRace(race: RaceTable) {
