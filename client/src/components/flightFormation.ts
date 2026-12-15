@@ -4,6 +4,7 @@ import type { RouteProps } from "./Route3D";
 
 // Escala visual relativa. Mantém os caças legíveis mesmo junto de naves-mãe.
 const size: Record<string, number> = { Ca:.34, Co:.43, Fr:.54, De:.66, Cr:.81, Na:1 };
+export function hullScale(name:string){return size[shipClassOf(name)] ?? .6;}
 
 export function flightFormation({units, models, count}: RouteProps) {
   const limit = Math.min(5, count ?? 3);

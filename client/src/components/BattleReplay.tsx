@@ -6,35 +6,44 @@ import * as THREE from "three";
 import { api } from "../api";
 import { PlanetUltra } from "./PlanetUltra";
 import { RockyWorld, WorldBoundary } from "./OrbitalWorld";
-import { SceneBoundary } from "./ShipScene";
-import { Flagship, exhaust } from "./Voyage";
+import { MapGuard, useLightMaps } from "./MapGuard";
+import { SoftwareBattle } from "./SoftwareBattle";
+import { battleFrame, combatPair, duration, effects, type Pair, type BattleEvent as Event } from "./battleScene";
+import { Flagship, exhaust } from "./FlightHull";
 import { useUHD } from "./useUHD";
 
 type Report = Awaited<ReturnType<typeof api.combat>>["detail"];
-type Event = NonNullable<Report["log"]>[number];
-const effects = {
-  destroy:{name:"Destruição",color:"#ff8b43"},
-  pem:{name:"Paralisia por PEM",color:"#a890ff"},
-  assim:{name:"Assimilação",color:"#47ffcd"},
-};
-const duration=3;
 type Clock={current:number};
 
-function Squadron({name,count,sign}:{name:string;count:number;sign:number}) {
-  return <group rotation={[0,sign*Math.PI*.5,0]}>
-    {Array.from({length:Math.min(3,count)},(_,i)=>
-      <group key={i} position={i===0?[0,0,0]:[(i===1?1:-1)*.94,.18,-.73]} scale={i===0 ? 1 : .55}>
-        <Flagship name={name} color={sign===1?"#ff8855":"#48dfed"}/>
+function Squadron({side,sign}:{side:Pair["left"];sign:number}) {
+  const drive=useRef(.35);
+  return <group>
+    {Array.from({length:Math.min(3,side.count)},(_,i)=>
+      <group key={i} position={i===0?[0,0,0]:[(i===1?1:-1)*.94,.23,-.88]} scale={side.scale*(i===0?1:.7)}>
+        <Flagship key={side.name} name={side.name} color={sign===1?"#ff8855":"#48dfed"} drive={drive}/>
       </group>)}
   </group>;
 }
 
-function Clash({event,time,leftCount,rightCount}:{event:Event;time:Clock;leftCount:number;rightCount:number}) {
+function Clash({event,time,pair}:{event:Event;time:Clock;pair:Pair}) {
   const left=useRef<THREE.Group>(null);
   const right=useRef<THREE.Group>(null);
   const spark=useRef<THREE.Group>(null);
   const pulse=useRef<THREE.Group>(null);
   const light=useRef<THREE.PointLight>(null);
+  const flash=useMemo(()=>{
+    const canvas=document.createElement("canvas");
+    canvas.width=canvas.height=128;
+    const c=canvas.getContext("2d")!;
+    const gradient=c.createRadialGradient(64,64,0,64,64,64);
+    gradient.addColorStop(0,"#ffffef");
+    gradient.addColorStop(.18,"#ffe799d0");
+    gradient.addColorStop(.49,"#ff71153a");
+    gradient.addColorStop(1,"#ab240000");
+    c.fillStyle=gradient;c.fillRect(0,0,128,128);
+    return new THREE.CanvasTexture(canvas);
+  },[]);
+  useEffect(()=>()=>flash.dispose(),[flash]);
   const shards=useMemo(()=>{
     const p=new Float32Array(144*3);
     for(let i=0;i<144;i++){
@@ -44,45 +53,65 @@ function Clash({event,time,leftCount,rightCount}:{event:Event;time:Clock;leftCou
     }
     return p;
   },[]);
-  const attack=event.side==="a";
-  const hit=event.amount>0;
+  const fragments=useMemo(()=>{
+    const positions=new Float32Array(60*6);
+    for(let i=0;i<60;i++){
+      const len=.07+.22*((i*19)%29)/29;
+      for(let j=0;j<3;j++){
+        positions[6*i+j]=shards[3*i+j]*(1.25-len);
+        positions[6*i+j+3]=shards[3*i+j]*1.25;
+      }
+    }
+    return positions;
+  },[shards]);
   const color=effects[event.action].color;
-  const beam=event.action==="destroy" ? (attack?"#ff7549":"#69edff") : color;
+  const {beam,bolts}=battleFrame(event,0);
   const end=useMemo(()=>new THREE.Vector3(),[]);
   useFrame(({camera})=>{
     const l=left.current!,r=right.current!,s=spark.current!,p=pulse.current!;
     const t=time.current;
-    const u=(t%duration)/duration;
-    l.position.set(-1.58+.18*Math.sin(t*.8),.15+.22*Math.sin(t*.52),.32*Math.cos(t*.67));
-    r.position.set(1.58+.18*Math.cos(t*.8),-.15+.25*Math.cos(t*.52),-.32*Math.cos(t*.67));
-    const a=attack?l:r,b=attack?r:l;
+    const frame=battleFrame(event,t);
+    const {left:L,right:R,impact:v,hit,advance}=frame;
+    l.position.set(L.x,L.y,L.z);
+    r.position.set(R.x,R.y,R.z);
+    l.lookAt(r.position);r.lookAt(l.position);
+    l.rotateZ(L.bank);r.rotateZ(R.bank);
+    const a=event.side==="a"?l:r,b=event.side==="a"?r:l;
     end.copy(b.position);
-    if(!hit) end.y+=.82;
-    const flight=THREE.MathUtils.clamp((u-.12)/.32,0,1);
-    p.visible=u>.12 && u<(hit ? .45 : .65);
-    p.position.lerpVectors(a.position,end,hit?flight:(u-.12)/.32);
-    p.lookAt(end.sub(a.position).add(p.position));
-    const v=THREE.MathUtils.clamp((u-.44)/.48,0,1);
+    if(!hit)end.y+=1;
+    p.children.forEach((shot,i)=>{
+      const bolt=frame.bolts[i];
+      shot.visible=bolt.visible;
+      shot.position.lerpVectors(a.position,end,bolt.t);
+      shot.position.y+=bolt.offset;
+      shot.lookAt(end);
+    });
     s.position.copy(b.position);
     s.visible=hit && v>0 && v<1;
-    s.scale.setScalar(.12+Math.sqrt(v)*1.04);
+    s.scale.setScalar(.16+Math.sqrt(v)*1.32);
     s.rotation.z=t;
+    if(event.action==="assim"){
+      s.position.lerp(a.position,v*v);
+      s.scale.multiplyScalar(1-v*.85);
+    }
     const fade=1-v;
     for(const child of s.children) {
       if("material" in child) (child.material as THREE.Material).opacity=fade*fade;
     }
     light.current!.intensity=s.visible ? 8*fade**3 : 0;
-    camera.position.set(.9*Math.sin(t*.38),1.8+.4*Math.cos(t*.32),6.2+.52*Math.sin(t*.48));
-    camera.lookAt(0,0,0);
+    const focus=hit?Math.sin(Math.PI*v)*.33:0;
+    camera.position.set(1.4*Math.sin(t*.54),2.55+.4*Math.cos(t*.52),6.7-1.32*advance);
+    camera.lookAt(b.position.x*focus,b.position.y*focus,0);
   });
   return <>
-    <group ref={left}><Squadron name={attack?event.ship:event.target} count={leftCount} sign={1}/></group>
-    <group ref={right}><Squadron name={attack?event.target:event.ship} count={rightCount} sign={-1}/></group>
+    <group ref={left}><Squadron side={pair.left} sign={1}/></group>
+    <group ref={right}><Squadron side={pair.right} sign={-1}/></group>
     <group ref={pulse}>
-      {[-.07,.07].map(y=><mesh key={y} position={[0,y,0]} scale={[.017,.017,.34]}>
-        <sphereGeometry args={[1,12,8]}/><meshBasicMaterial color={beam} toneMapped={false}/>
-      </mesh>)}
-      <sprite scale={.38}><spriteMaterial map={exhaust()} color={beam} transparent blending={THREE.AdditiveBlending} depthWrite={false}/></sprite>
+      {bolts.map((_,i)=><group key={i}>
+        <mesh scale={[.018,.018,.26]}><sphereGeometry args={[1,12,8]}/><meshBasicMaterial color="#fffcf2" toneMapped={false}/></mesh>
+        <mesh scale={[.043,.043,.35]}><sphereGeometry args={[1,12,8]}/><meshBasicMaterial color={beam} transparent opacity={.58} blending={THREE.AdditiveBlending} depthWrite={false}/></mesh>
+        <sprite scale={.46}><spriteMaterial map={exhaust()} color={beam} transparent blending={THREE.AdditiveBlending} depthWrite={false}/></sprite>
+      </group>)}
     </group>
     <group ref={spark}>
       <pointLight ref={light} color={color} distance={3}/>
@@ -96,19 +125,22 @@ function Clash({event,time,leftCount,rightCount}:{event:Event;time:Clock;leftCou
       {event.action==="destroy" && Array.from({length:22},(_,i)=>{
         const radius=.48*Math.sqrt(i/22);
         return <sprite key={i} position={[radius*Math.cos(i*2.4),radius*Math.sin(i*2.4),.35]} scale={.6-i*.013}>
-          <spriteMaterial map={exhaust()} color={i<5?"#fff5b6":"#ff7727"} transparent
+          <spriteMaterial map={flash} color={i<5?"#fff5b6":"#ff7727"} transparent
             blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false}/>
         </sprite>;
       })}
-      <sprite scale={2.2}><spriteMaterial color={color} map={exhaust()} transparent depthWrite={false} blending={THREE.AdditiveBlending}/></sprite>
-      <mesh><torusGeometry args={[.84,.017,8,80]}/><meshBasicMaterial color={color} transparent depthWrite={false} blending={THREE.AdditiveBlending}/></mesh>
+      <sprite scale={2.2}><spriteMaterial color={color} map={event.action==="destroy"?flash:exhaust()} transparent depthWrite={false} blending={THREE.AdditiveBlending}/></sprite>
+      {event.action==="destroy"?<lineSegments>
+        <bufferGeometry><bufferAttribute attach="attributes-position" args={[fragments,3]}/></bufferGeometry>
+        <lineBasicMaterial color="#ffcc74" transparent depthWrite={false} blending={THREE.AdditiveBlending}/>
+      </lineSegments>:<mesh><torusGeometry args={[.84,.017,8,80]}/><meshBasicMaterial color={color} transparent depthWrite={false} blending={THREE.AdditiveBlending}/></mesh>}
     </group>
   </>;
 }
 
 function Timeline({time,playing,index,change}:{time:Clock;playing:boolean;index:number;change:(i:number)=>void}) {
-  useFrame((_,dt)=>{
-    if(!playing) return;
+  useFrame(({scene},dt)=>{
+    if(!playing || scene.getObjectByName("loading-hull"))return;
     time.current+=Math.min(.1,dt);
     if(time.current>=(index+1)*duration) {
       time.current=(index+1)*duration-.0001;
@@ -126,10 +158,10 @@ export default function BattleReplay({log,coord,attacker,defender}:Pick<Report,"
   const time=useRef(0);
   const uhd=useUHD("combate");
   const event=log[index];
-  const leftName=event.side==="a"?event.ship:event.target;
-  const rightName=event.side==="d"?event.ship:event.target;
-  const leftCount=attacker.find(row=>row.name===leftName)?.before || 1;
-  const rightCount=defender.find(row=>row.name===rightName)?.before || 1;
+  const pair=useMemo(()=>combatPair(event,attacker,defender),[event,attacker,defender]);
+  const [failed,setFailed]=useState(false);
+  const light=useLightMaps();
+  const lite=failed || light;
   useEffect(()=>{
     const [g,s,slot]=coord.split(":").map(Number);
     if(!g||!s||!slot) return;
@@ -146,7 +178,9 @@ export default function BattleReplay({log,coord,attacker,defender}:Pick<Report,"
     finish(false);
     setIndex(i);
   }
-  return <SceneBoundary fallback={<p>Visualização 3D indisponível. Consulte o relatório abaixo.</p>}>
+  return <>
+    {lite?<div className="route-space"><SoftwareBattle {...{event,pair,index,playing,time,skin}} change={jump}/></div>:
+    <MapGuard fallback={null} onFailure={()=>setFailed(true)}>
     <div className="route-space">
       <Canvas dpr={[1,2]} camera={{fov:40,position:[0,2,6]}} onCreated={root=>{uhd.renderer.current=root;}}>
         <Timeline time={time} index={index} change={jump} playing={playing}/>
@@ -154,18 +188,18 @@ export default function BattleReplay({log,coord,attacker,defender}:Pick<Report,"
         <directionalLight position={[-4,5,2]} intensity={3}/>
         <directionalLight position={[4,2,-3]} intensity={2} color="#80bfff"/>
         <Stars radius={65} count={1600} factor={3} speed={0}/>
-        <group position={[.5,-4.2,-5]} scale={4.55}>
+        <group position={[.5,-13.4,-6]} scale={6.7}>
           <WorldBoundary><Suspense fallback={<RockyWorld/>}>
             {skin?<PlanetUltra key={skin} skin={skin} spin={playing}/>:<RockyWorld/>}
           </Suspense></WorldBoundary>
         </group>
-        <Clash event={event} time={time} leftCount={leftCount} rightCount={rightCount}/>
+        <Clash event={event} time={time} pair={pair}/>
       </Canvas>
-    </div>
+    </div></MapGuard>}
     <div className="voyage-track">
       <div className="battle-sides">
-        <span style={{color:"#ff9878"}}>Ataque · {leftName}</span>
-        <span style={{color:"#76ecff"}}>Defesa · {rightName}</span>
+        <span style={{color:"#ff9878"}}>Ataque · {pair.left.name}</span>
+        <span style={{color:"#76ecff"}}>Defesa · {pair.right.name}</span>
       </div>
       <input type="range" aria-label="Evento do combate" min={1} max={log.length} value={index+1}
         onChange={e=>{jump(Number(e.currentTarget.value)-1,true);play(false);}}/>
@@ -177,8 +211,8 @@ export default function BattleReplay({log,coord,attacker,defender}:Pick<Report,"
       <button disabled={!index} onClick={()=>jump(index-1,!playing)}>Anterior</button>
       <button onClick={()=>{if(ended)jump(0);play(!playing);}}>{ended?"Repetir":playing?"Pausar":"Continuar"}</button>
       <button disabled={index===log.length-1} onClick={()=>jump(index+1,!playing)}>Próximo</button>
-      {uhd.button}
+      {!lite && uhd.button}
     </div>
-    <small>Eventos do relatório em ordem. Formações, duração e posições ilustrativas. {skin?"Aparência atual do planeta.":"Planeta sem dados em cinza."}</small>
-  </SceneBoundary>;
+    <small>{lite && "Modo leve · "}Eventos do relatório em ordem. Formações, duração e posições ilustrativas. {skin?"Aparência atual do planeta.":"Planeta sem dados em cinza."}</small>
+  </>;
 }
