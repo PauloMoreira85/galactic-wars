@@ -324,7 +324,10 @@ function fireAt(typeName: string, count: number, enemyActive: UnitMap, enemyLost
     const T = unitByName(t)!;
     if (A.tipo === "PEM") {
       const hit = Math.max(0, (100 - T.rp) / 100); // RP = chance de resistir
-      const par = Math.min(enemyActive[t], Math.floor(shotsT * hit));
+      // A divisão e o rateio podem devolver 0,9999999999999999 para 1 PEM
+      // inteiro. Compensa só o erro de precisão, mantendo o piso das frações.
+      const expected = shotsT * hit;
+      const par = Math.min(enemyActive[t], Math.floor(expected + 8 * Number.EPSILON * expected));
       enemyActive[t] -= par; enemyPem[t] = (enemyPem[t] || 0) + par;
       // PEM total do tick (não decrementa quando a nave morre depois) — p/ relatório.
       if (enemyPemHit && par > 0) enemyPemHit[t] = (enemyPemHit[t] || 0) + par;
