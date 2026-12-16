@@ -46,6 +46,8 @@ import { RUR_PREFILL, RUR_BOTS_PER_GALAXY } from "../game/constants.js";
 import { nextScheduledStart } from "../game/tick.js";
 import { pendingBeta2Start } from "../game/beta2.js";
 import { roundResults } from "../game/hall.js";
+import { roundCommunity } from "./roundCommunity.js";
+import { recordVisit } from "../game/roundCommunity.js";
 import { rurOperation, rurReport } from "../game/rurOperation.js";
 import { allianceTotals, fleetFields, onMap, scoreFields, scorePlanets, systemTotals, teamFields } from "../game/standings.js";
 import { clientIp, trackIp, isLinked, InteractionBlocked, MULTI_ACCOUNT_ALLOWED, MULTI_BLOCK_MSG } from "../game/ipguard.js";
@@ -90,6 +92,8 @@ gameRouter.use((req: AuthedRequest, _res, next) => {
   }
   next();
 });
+
+if (!quickRound) gameRouter.use("/community",roundCommunity);
 
 // Ordem canônica das classes de nave (igual ao Hangar/Frotas): Caça > Corveta >
 // Fragata > Destroyer > Cruzador > Nave-mãe > Roider.
@@ -249,6 +253,11 @@ async function planetView(userId: string) {
 
   return {
     commander: planet.user.username,
+    orientation: quickRound || mustChooseRace ? undefined : {
+      elapsed:Math.max(0,tick-planet.createdTick),
+      until:planet.createdTick+NEWBIE_PROTECTION_TICKS,
+      requests:await prisma.apprenticeship.count({where:{mentorId:planet.id,accepted:false}}),
+    },
     rur: quickRound && !mustChooseRace && tick < config.roundTicks
       ? await rurOperation(prisma,planet,myFleets) : undefined,
     progressResetAt: planet.progressResetAt,
@@ -361,13 +370,15 @@ gameRouter.get("/me", async (req: AuthedRequest, res) => {
   // Verifica/concede missões de novato cumpridas (recompensa automática).
   await withWrite(async () => {
     const myP = await prisma.planet.findUnique({ where: { userId: req.userId! },
-      select: { id: true, galaxy: true, user: { select: { raceRound: true, associado: true } } } });
+      select: { id:true,galaxy:true,isBot:true,pendingDeleteTick:true,slot:true,user:{select:{raceRound:true,associado:true}} } });
     if (!myP || myP.galaxy > NUM_SETORES) return;
     const state = await prisma.gameState.findUnique({ where: { id: 1 } });
     if (state?.roundStartAt && myP.user.raceRound?.getTime() !== state.roundStartAt.getTime()) return;
     if (state && (state.tickNumber >= config.roundTicks || awaitingStart(state))) return;
     await checkMissions(myP.id, state?.tickNumber ?? 0);
     if (myP.user.associado) await recordMemberRound(prisma, req.userId!, state);
+    if (!quickRound && req.query.visit==="1" && state && state.tickNumber>0 &&
+        !myP.isBot && !myP.pendingDeleteTick && myP.slot>0) await recordVisit(prisma,myP.id);
   }).catch(() => {});
   const view = await planetView(req.userId!);
   if (!view) return res.status(404).json({ error: "Planeta nao encontrado" });
@@ -1060,11 +1071,11 @@ gameRouter.post("/alliance/rename", (req: AuthedRequest, res) => {
 });
 // Jogador PEDE pra entrar numa aliança (por tag/nome).
 gameRouter.post("/alliance/request", async (req: AuthedRequest, res) => {
-  const p = z.object({ tag: z.string() }).safeParse(req.body);
+  const p = z.object({ tag: z.string(), listingId: z.string().min(1).max(100).optional() }).safeParse(req.body);
   if (!p.success) return res.status(400).json({ error: "Pedido invalido" });
   // (Trava anti multi-conta REMOVIDA das alianças — contas do mesmo IP podem se aliar.
   //  A proteção segue ativa em ataque/defesa, que é onde o abuso importa.)
-  return allianceAction(req, res, (id) => requestJoin(id, p.data.tag));
+  return allianceAction(req, res, (id) => requestJoin(id, p.data.tag, p.data.listingId));
 });
 // Jogador cancela o próprio pedido.
 gameRouter.post("/alliance/request/cancel", (req: AuthedRequest, res) => allianceAction(req, res, (id) => cancelJoinRequest(id)));

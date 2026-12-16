@@ -146,7 +146,21 @@ export interface RurReport {
   initialScore:number; initialRoids:number; firstAttackTick:number|null; targets:number; captured:number;
 }
 
+export type MentorFocus="geral"|"economia"|"frotas"|"aliancas";
+export type MentorCommand=
+  | {action:"offer";focus:MentorFocus} | {action:"pause"}
+  | {action:"ask";mentorId:string} | {action:"accept"|"end";id:string};
+export type MentoringView={
+  capacity:number; onVacation:boolean; offer:{open:boolean;focus:MentorFocus}|null;
+  mentors:{id:string;commander:string;focus:MentorFocus}[];
+  links:{id:string;teaching:boolean;accepted:boolean;restricted:boolean;commander:string;planet:string;coords:string|null}[];
+};
+export type RetentionView={
+  total:number;since:string|null;windows:{day:number;eligible:number;returned:number}[];
+};
+
 export interface PlanetView {
+  orientation?:{elapsed:number;until:number;requests:number};
   rur?: {
     firstAttackTick:number|null; docked:number; loaded:boolean;
     arrivalTick:number|null; launchTick:number|null;
@@ -247,6 +261,8 @@ export interface GovView {
 
 export interface AllianceMemberView { planetId: string; role: string; name: string; commander: string; coords: string }
 export interface AllianceView {
+  recruitment?:string|null;
+  openings?:{id:string;name:string;tag:string;message:string;vacancies:number}[];
   inAlliance: boolean;
   myRequests?: { allianceId: string; name: string; tag: string }[]; // pedidos pendentes DELE (sem aliança)
   id?: string; name?: string; tag?: string; maxMembers?: number;
@@ -336,7 +352,12 @@ export const api = {
   resetPassword: (token: string, password: string) =>
     request<{ ok: true }>("/auth/reset", { method: "POST", body: JSON.stringify({ token, password }) }),
 
-  me: () => request<PlanetView>("/game/me"),
+  me: (visit=false) => request<PlanetView>(visit?"/game/me?visit=1":"/game/me"),
+  mentoring: (command?:MentorCommand)=>request<MentoringView>("/game/community/mentoring",
+    command?{method:"POST",body:JSON.stringify(command)}:{cache:"no-store"}),
+  retention: ()=>request<RetentionView>("/game/community/retention",{cache:"no-store"}),
+  recruit: (allianceId:string,message:string|null)=>request<AllianceView>("/game/community/recruitment",
+    {method:"POST",body:JSON.stringify({allianceId,message})}),
 
   buildRoid: (resource: Resource, count = 1) =>
     request<PlanetView>("/game/roids/build", {
@@ -474,8 +495,8 @@ export const api = {
     request<AllianceView>("/game/alliance/create", { method: "POST", body: JSON.stringify({ name, tag }) }),
   allianceRename: (name: string, tag?: string) =>
     request<AllianceView>("/game/alliance/rename", { method: "POST", body: JSON.stringify({ name, tag }) }),
-  allianceRequest: (tag: string) =>
-    request<AllianceView>("/game/alliance/request", { method: "POST", body: JSON.stringify({ tag }) }),
+  allianceRequest: (tag: string,listingId?:string) =>
+    request<AllianceView>("/game/alliance/request", { method: "POST", body: JSON.stringify({ tag,listingId }) }),
   allianceRequestCancel: () =>
     request<AllianceView>("/game/alliance/request/cancel", { method: "POST" }),
   allianceRequestAccept: (planetId: string) =>

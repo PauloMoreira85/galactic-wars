@@ -34,6 +34,8 @@ import { ScoreDialog, ScoreValue } from "../components/ScoreDialog";
 import { Museu } from "./Museu";
 import { recordCampaignEntry } from "../campaignEntry";
 import { RoundFinale } from "./RoundFinale";
+import { RoundPath, useRoundPresence } from "./RoundPath";
+import { Mentoring } from "./Mentoring";
 import { RurCoach } from "./RurOperation";
 import { starterShip, type RurPage, type RurStep } from "./rurPlan";
 import { Forum } from "./Forum";
@@ -269,6 +271,9 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
     return saved && Object.prototype.hasOwnProperty.call(TITLES,saved)?saved as Section:"planeta";
   });
   useEffect(()=>{try{sessionStorage.removeItem("gw-recover-section");}catch{}},[]);
+  const activeVisit=useRoundPresence();
+  const [mentorJump,jump]=useState(0);
+  useEffect(()=>{ if(section!=="missoes")jump(0); },[section]);
   const [briefing,setBriefing] = useState<string|null>(null);
   const raceRevision = useRef(0);
   const [guide, setGuide] = useState<{section:MenuItem["key"]; target:string}>();
@@ -425,7 +430,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
       // (bug: Promise.all([me, ranking]) — se o ranking desse 500, o view ficava null
       // pra sempre). Cada secundário tem seu próprio try isolado.
       const revision = raceRevision.current;
-      const v = await api.me();
+      const v = await api.me(activeVisit());
       if (revision !== raceRevision.current) return;
       setView(v);
       if (!v.game.roundEnded && !v.game.preparing) void recordCampaignEntry();
@@ -632,6 +637,15 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
   const { planet, game } = view;
   const protectionTicks=planet.protection.active ? planet.protection.ticksLeft : 0;
   const showMissions=()=>go({key:"missoes",label:TITLES.missoes});
+  const normal=!IS_RUR && !!view.orientation && !game.roundEnded;
+  const initial=normal && !!view.orientation && game.tickNumber<view.orientation.until;
+  const roundPath=(mode:"welcome"|"planet"|"missions")=>{
+    const dismiss=()=>{if(welcome)onDismissWelcome();setBriefing(null);};
+    return <RoundPath key={planet.id+"-"+game.roundStartAt} mode={mode} view={view} plan={missions.plan} failed={missions.failed}
+      onList={()=>{dismiss();showMissions();}}
+      onMentors={()=>{dismiss();showMissions();jump(n=>n+1);}}
+      onOpen={(key,target)=>{dismiss();openMission(key,target);}}/>;
+  };
   const hasRurGuide=IS_RUR && !!view.rur && !game.roundEnded && !game.preparing;
   const openOperation=(key:RurPage,focus?:RurStep["focus"])=>{
     if(welcome) onDismissWelcome();
@@ -827,12 +841,13 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
       {welcome && <Welcome commander={view.commander} planet={planet.name} coords={planet.coords}
         groupUrl={WHATSAPP_GROUP_URL} onDismiss={onDismissWelcome} protectionTicks={opening ? 0 : protectionTicks}>
         {opening && <section><h3>Inscrição confirmada</h3>
-          <p>Você já pode iniciar uma pesquisa e uma construção, minerar roids e usar os benefícios de associado.</p>
+          {!initial && <p>Você já pode iniciar uma pesquisa e uma construção, minerar roids e usar os benefícios de associado.</p>}
           <p>Os custos são descontados agora. As filas, a produção e os prazos começam a contar no tick 1, em {opening} (Brasília).</p>
-          <button onClick={()=>{onDismissWelcome();showMissions();}}>Abrir missões</button>
+          {!initial && <button onClick={()=>{onDismissWelcome();showMissions();}}>Abrir missões</button>}
         </section>}
         {hasRurGuide && coach(true)}
-        {!hasRurGuide && !opening && !game.roundEnded && <NextMission welcome key={planet.id} feed={missions}
+        {initial && roundPath("welcome")}
+        {!initial && !hasRurGuide && !opening && !game.roundEnded && <NextMission welcome key={planet.id} feed={missions}
           onOpen={(key,target)=>{ onDismissWelcome(); openMission(key,target); }}
           onList={()=>{ onDismissWelcome(); showMissions(); }}/>}
       </Welcome>}
@@ -1054,7 +1069,8 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
         {hasRurGuide && !welcome && !guideTarget && ["planeta","naves","frotas"].includes(section) && coach()}
         {section === "planeta" && (
           <>
-            {!hasRurGuide && !welcome && !game.roundEnded && briefing && briefing===game.roundStartAt &&
+            {normal && !welcome && ((initial && showIntro) || !!view.orientation?.requests) && roundPath("planet")}
+            {!initial && !hasRurGuide && !welcome && !game.roundEnded && briefing && briefing===game.roundStartAt &&
               <RoundBriefing view={view} status={roundStatus} groupUrl={WHATSAPP_GROUP_URL}
                 onDismiss={()=>setBriefing(null)}
                 onOpen={()=>{
@@ -1117,7 +1133,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                 <SymbolIcon name="traffic"/>{alerts.underAttack?"Ataque ao planeta":alerts.galaxyUnderAttack?"Ataque no sistema":alerts.incomingDefense?"Reforços a caminho":"Ver tráfego"}
               </button>
             </div>
-            {showIntro && !hasRurGuide && !welcome && !game.roundEnded && <NextMission key={planet.id} feed={missions}
+            {showIntro && !initial && !hasRurGuide && !welcome && !game.roundEnded && <NextMission key={planet.id} feed={missions}
               onOpen={openMission} onList={showMissions}/>}
             <div className="command-queues">
               <button onClick={()=>setSection("frotas")}>
@@ -1595,6 +1611,10 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
           );
         })()}
 
+        {section==="missoes" && normal && <>
+          {roundPath("missions")}
+          <Mentoring key={planet.id+"-"+game.roundStartAt} jump={mentorJump} requests={view.orientation!.requests} onMessage={openMessage}/>
+        </>}
         {section === "missoes" && <Missoes feed={missions} groupUrl={WHATSAPP_GROUP_URL} onOpen={openMission}/>}
         {section === "enquetes" && <Enquetes />}
 
@@ -1618,7 +1638,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
 
         {section === "noticias" && <Noticias guide={activeGuide} />}
 
-        {section === "aliancas" && <Aliancas guide={activeGuide} myPlanetId={planet.id}
+        {section === "aliancas" && <Aliancas guide={activeGuide} myPlanetId={planet.id} recruitment={normal}
           onChat={()=>go({key:"chatAlianca",label:TITLES.chatAlianca})}
           onMessage={openMessage} />}
         {section === "ranking" && <Ranking data={standings} failed={rankFailed}

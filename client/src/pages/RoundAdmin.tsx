@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { api, IS_RUR, type AdminContact, type AdminRoundData } from "../api";
+import { RoundRetention } from "./RoundRetention";
 import { CampaignAdmin } from "./CampaignAdmin";
 import { MultiAccounts } from "./MultiAccounts";
 import "./round-admin.css";
 
-const tabs = { overview: "Visão geral", contacts: "Cadastros", pairs: "Multicontas", campaign:"Campanha Solo", ads: "Anúncios" };
+const tabs = { overview: "Visão geral", contacts: "Cadastros", pairs: "Multicontas", campaign:"Campanha Solo", retention:"Retenção", ads: "Anúncios" };
 type Tab = keyof typeof tabs;
 type Snapshot = AdminRoundData & { contacts?: AdminContact[]; received: number };
 const initialFilters = { scope:"enrolled", race:"", system:"", activity:"", query:"" };
@@ -170,7 +171,7 @@ export function RoundAdmin({children}:{children:ReactNode}) {
     let disposed = false;
     let loading = false;
     async function load() {
-      if (loading || tab==="pairs" || tab==="campaign") return;
+      if (loading || tab==="pairs" || tab==="campaign" || tab==="retention") return;
       loading = true;
       setBusy(true);
       try {
@@ -213,7 +214,7 @@ export function RoundAdmin({children}:{children:ReactNode}) {
     <div className="ra-line"><h1>Administração</h1><a href="/jogar">← Voltar ao jogo</a></div>
     <div className="ra-line ra-toolbar">
       <nav aria-label="Administração">
-        {(Object.keys(tabs) as Tab[]).map(key=>(key==="pairs" || key==="campaign") && IS_RUR ? null :
+        {(Object.keys(tabs) as Tab[]).map(key=>(key==="pairs" || key==="campaign" || key==="retention") && IS_RUR ? null :
           <button key={key} aria-pressed={tab===key} onClick={()=>select(key)}>{tabs[key]}</button>)}
       </nav>
       {data && tab!=="ads" && <div className="ra-actions">
@@ -221,7 +222,7 @@ export function RoundAdmin({children}:{children:ReactNode}) {
         <button disabled={busy} onClick={reload}>Atualizar</button>
       </div>}
     </div>
-    {tab==="campaign" && !IS_RUR ? <CampaignAdmin/> : tab==="pairs" ? <MultiAccounts/>
+    {tab==="retention" && !IS_RUR ? <RoundRetention/> : tab==="campaign" && !IS_RUR ? <CampaignAdmin/> : tab==="pairs" ? <MultiAccounts/>
       : error ? <div role="alert">{error} <button onClick={reload}>Tentar novamente</button></div>
       : !data ? <p role="status">Carregando…</p>
       : tab==="ads" ? children

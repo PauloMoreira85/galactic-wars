@@ -201,10 +201,42 @@ model Planet {
 
   buildOrders BuildOrder[]
   fleets      Fleet[]
+  mentorOffer MentorOffer?
+  apprenticeship Apprenticeship?
+  roundVisit RoundVisit?
 
   createdAt DateTime @default(now())
 
   @@unique([galaxy, system, slot])
+}
+
+model MentorOffer {
+  planetId String @id
+  planet Planet @relation(fields: [planetId], references: [id], onDelete: Cascade)
+  focus String
+  open Boolean @default(true)
+  students Apprenticeship[]
+}
+
+model Apprenticeship {
+  id String @id @default(cuid())
+  studentId String @unique
+  student Planet @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  mentorId String
+  mentor MentorOffer @relation(fields: [mentorId], references: [planetId], onDelete: Cascade)
+  accepted Boolean @default(false)
+
+  @@index([mentorId, accepted])
+}
+
+// Amostra do round em curso. Não guarda cada acesso ou histórico de navegação.
+model RoundVisit {
+  planetId String @id
+  planet Planet @relation(fields: [planetId], references: [id], onDelete: Cascade)
+  firstAt DateTime @default(now())
+  day1 Boolean @default(false)
+  day3 Boolean @default(false)
+  day7 Boolean @default(false)
 }
 
 // Uma frota em movimento (ou voltando). As naves saem do hangar e ficam aqui
@@ -318,6 +350,7 @@ model BattleReport {
 
 // Alianca: grupo de ate 60 planetas (cruza galaxias). Criador vira Lider.
 model Alliance {
+  recruitment String? // null = sem anúncio. Pedidos por tag continuam disponíveis.
   id        String   @id @default(cuid())
   name      String   @unique
   tag       String   @unique

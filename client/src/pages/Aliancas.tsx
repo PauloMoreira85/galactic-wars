@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { IntelReport } from "../components/IntelReport";
 import "./aliancas.css";
+import { Recruitment } from "./Recruitment";
 import { Guide, type GuideActions } from "./MissionGuide";
 import { api, REFRESH_MS, type AllianceView, type AttackBoardView, type AllianceIntelItem, ROLE_LABEL, ALLIANCE_ROLES } from "../api";
 import { CoordLink } from "../components/CoordLink";
@@ -53,7 +54,8 @@ const roleNames: Record<string,string> = {
   ...ROLE_LABEL, lider: "Líder (TL)", ac: "Comando de ataque (AC)", dc: "Comando de defesa (DC)",
 };
 
-export function Aliancas({guide, myPlanetId, onChat, onMessage}: {
+export function Aliancas({guide, myPlanetId, onChat, onMessage,recruitment}: {
+  recruitment?:boolean;
   guide?: GuideActions;
   myPlanetId?: string;
   onChat?: () => void;
@@ -89,6 +91,7 @@ export function Aliancas({guide, myPlanetId, onChat, onMessage}: {
           "Seu pedido está pendente. A missão conta quando a aliança aceitar sua entrada." :
           "Peça entrada usando a tag ou o nome da aliança. Você também pode criar a sua. A missão exige fazer parte de uma aliança."}/>}
         {warning}
+        {recruitment && <Recruitment alliance={a} update={setA}/>}
         <div className="panel" data-guide-action={!!guide && !a.myRequests?.length}>
           <h2>Entrar em uma aliança</h2>
           <div className="cost">Digite a <b>tag</b> (ou o nome) da aliança. Os líderes recebem seu pedido e aceitam ou recusam.</div>
@@ -125,7 +128,7 @@ export function Aliancas({guide, myPlanetId, onChat, onMessage}: {
   const command=commandRoles.includes(a.myRole??"");
   const tabs=[["members","Membros"],["intel","Scans"],["board","Ataque"]];
   if(command) tabs.push(["movement","Movimentação"]);
-  if(a.canInvite) tabs.push(["requests","Pedidos ("+(a.pending?.length??0)+")"]);
+  if(a.canInvite) tabs.push(["requests",(recruitment?"Recrutamento e pedidos":"Pedidos")+" ("+(a.pending?.length??0)+")"]);
   const current=tabs.some(([key])=>key===tab)?tab:"members";
   const roster = a.members ?? [];
   const query = normalize(search.trim());
@@ -194,6 +197,7 @@ export function Aliancas({guide, myPlanetId, onChat, onMessage}: {
 
       <div hidden={current!=="intel"}><IntelDaTag active={current==="intel"}/></div>
 
+      {recruitment && current==="requests" && a.canInvite && <Recruitment key={a.id} alliance={a} update={setA}/>}
       {current==="requests" && a.canInvite && (
         <div className="panel" style={(a.pending?.length ?? 0) > 0 ? { borderColor: "var(--accent)" } : undefined}>
           <h2>Pedidos de entrada</h2>

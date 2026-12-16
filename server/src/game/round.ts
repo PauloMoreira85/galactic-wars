@@ -95,6 +95,8 @@ async function clearRoundData(tx: Prisma.TransactionClient) {
   await tx.attackTarget.deleteMany();
   await tx.attackBoard.deleteMany();
   await tx.allianceIntel.deleteMany();
+  await tx.mentorOffer.deleteMany(); // também remove os vínculos pelo FK
+  await tx.roundVisit.deleteMany();
   await tx.allianceInvite.deleteMany();
   await tx.allianceMember.deleteMany();
   await tx.alliance.deleteMany();
