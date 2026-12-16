@@ -538,6 +538,8 @@ export const api = {
     request<{ ok: true; email: string }>("/game/account/email", { method: "POST", body: JSON.stringify({ password, email }) }),
   changeRace: (race: string, preparation?: {roundStartAt:string; shipOrderIds:string[]}) =>
     request<PlanetView>("/game/account/race", { method: "POST", body: JSON.stringify({ race, preparation }) }),
+  resetPlanet: (planetId: string, roundStartAt: string | null) =>
+    request<PlanetView>("/game/account/reset-planet", { method: "POST", body: JSON.stringify({ confirm: true, planetId, roundStartAt }) }),
   cancelOrder: (id: string) =>
     request<PlanetView>(`/game/queue/${id}/cancel`, { method: "POST" }),
   marketTrade: (from: Resource, to: Resource, amount: number) =>

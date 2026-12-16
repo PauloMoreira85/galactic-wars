@@ -131,7 +131,8 @@ export function Votacao({guide}: {guide?: GuideActions}) {
   </div>;
 }
 
-export function FundoGalaxia({stock, resources, refresh, children}: {
+export function FundoGalaxia({stock, resources, refresh, children, tick}: {
+  tick: number;
   stock: import("../api").PlanetView["galaxyFund"];
   resources: GovView["fund"];
   refresh: () => Promise<void>;
@@ -151,6 +152,7 @@ export function FundoGalaxia({stock, resources, refresh, children}: {
       <small>Imposto · {gov ? gov.taxPerResource[k] + "%" : "—"}</small>
     </div>)}</div>
     <p>O fundo recebe impostos e taxas de troca. O Ministro da Economia distribui os recursos aos planetas.</p>
+    {tick===0 ? <p>Doações e trocas com o fundo abrem no tick 1. O Mercado Negro já está disponível.</p> : <>
     {children}
     <details className="give">
       <summary>Doar ao fundo</summary>
@@ -182,6 +184,7 @@ export function FundoGalaxia({stock, resources, refresh, children}: {
           total > 0 && <p>Total da doação · <b>{fmt(total)}</b></p>}
       </form>
     </details>
+    </>}
     {error ? <p role="alert">{error} <button onClick={() => {setError(""); reload();}}>Atualizar dados</button></p> : okMsg && <p role="status">{okMsg}</p>}
   </details>
     <details className="exchange public-fund">
@@ -395,7 +398,7 @@ function RateSelect({label, value, change, busy}: {label: string; value: number;
   </label>;
 }
 
-export function CargoME() {
+export function CargoME({tick}:{tick:number}) {
   const { gov, error, okMsg, act, reload, setError } = useGov();
   const [busy, setBusy] = useState(false);
   const [taxInput, setTaxInput] = useState<number | null>(null);
@@ -445,6 +448,7 @@ export function CargoME() {
           </small>
         </div>)}
       </div>
+      {tick===0 ? <p>As doações para planetas abrem no tick 1.</p> : <>
       <h3>Doar a um planeta</h3>
       <p>Em 72 ticks, cada planeta pode receber até 50% do saldo do fundo. O limite muda com o saldo e soma os três recursos.</p>
       <form onSubmit={e => {
@@ -491,6 +495,7 @@ export function CargoME() {
           <button disabled={busy || !sel || !total || !!warning}>Doar recursos</button>
         </footer>
       </form>
+      </>}
       <details className="me-log">
         <summary>Últimas doações</summary>
         <FundLog entries={gov.donations}/>

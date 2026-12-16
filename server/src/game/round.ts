@@ -1,5 +1,5 @@
 import type { Prisma } from "@prisma/client";
-import { prisma, TX_OPTS } from "../db.js";
+import { prisma, TX_OPTS, withWrite } from "../db.js";
 import { STARTING, SLOTS_PER_SYSTEM, GALAXIES, RUR_PREFILL, RUR_START_RESOURCES, RUR_BOTS_PER_GALAXY } from "./constants.js";
 import { galaxyDecompose, galaxyId, NUM_SETORES } from "./geo.js";
 import { recordPodium } from "./hall.js";
@@ -19,6 +19,42 @@ export function startingPlanet() {
     roider1: 0, roider2: 0, units: "{}", agents: "{}", researchTier: 0,
     prodMul: 100, travelMul: 100, fleetSlots: 0,
   };
+}
+
+function initialProgress() {
+  return {
+    ...startingPlanet(), createdTick: 0, morale: 100, stealth: 100, alertBonus: 0,
+    moraleHistory: "[]", roidMoraleTick: -1, roidMoraleGain: 0,
+    missionsDone: "[]", onVacation: false, shieldUsed: false, shieldUntilTick: 0,
+    toolsSeenAt: null, galaxySeenAt: null,
+  };
+}
+
+// A fila é a mesma do motor de ticks. Confira o round e o dono dentro da
+// transação, inclusive se a confirmação veio de uma aba antiga.
+export async function resetOwnPlanet(userId: string, planetId: string, roundStartAt: string | null) {
+  return withWrite(() => prisma.$transaction(async tx => {
+    const state = await tx.gameState.findUnique({ where: { id: 1 } });
+    if (!state || state.tickNumber !== 0 || (state.roundStartAt?.toISOString() ?? null) !== roundStartAt) {
+      return { status: 409, message: "Só é possível resetar o planeta no tick 0 deste round. Atualize a página." };
+    }
+    const planet = await tx.planet.findUnique({ where: { userId }, select: {
+      id: true, isBot: true, pendingDeleteTick: true,
+    } });
+    if (!planet || planet.id !== planetId || planet.isBot) {
+      return { status: 404, message: "Planeta não encontrado." };
+    }
+    if (planet.pendingDeleteTick) return { status: 409, message: "Exclusão em andamento." };
+    await tx.buildOrder.deleteMany({ where: { planetId } });
+    await tx.fleet.deleteMany({ where: { ownerPlanetId: planetId } });
+    await tx.planetEffect.deleteMany({ where: { planetId } });
+    await tx.sabotageOrder.deleteMany({ where: { saboteurPlanetId: planetId } });
+    await tx.sabotageCooldown.deleteMany({ where: { planetId } });
+    // A identidade, os vínculos sociais e os limites por round (como exílios)
+    // pertencem ao jogador. O reset individual restaura só o progresso.
+    await tx.planet.update({ where: { id: planetId }, data: initialProgress() });
+    return null;
+  }, TX_OPTS));
 }
 
 // O pódio, a redistribuição e o novo relógio são confirmados juntos.
@@ -121,9 +157,8 @@ async function resetPlanets(tx: Prisma.TransactionClient, start: Date) {
   await tx.planet.updateMany({
     where: { isBot: false },
     data: {
-      ...startingPlanet(), galaxy: { increment: offset }, morale: 100, stealth: 100, alertBonus: 0, moraleHistory: "[]", roidMoraleTick: -1, roidMoraleGain: 0, createdTick: 0, autoExiles: 3,
-      missionsDone: "[]", onVacation: false, shieldUsed: false, shieldUntilTick: 0,
-      newsSeenAt: null, chatSeenAt: null, toolsSeenAt: null, galaxySeenAt: null,
+      ...initialProgress(), galaxy: { increment: offset }, autoExiles: 3,
+      newsSeenAt: null, chatSeenAt: null,
     },
   });
   await tx.user.updateMany({ where: { planet: { isBot: false } }, data: { raceRound: null } });

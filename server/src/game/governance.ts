@@ -1,6 +1,6 @@
 import { prisma } from "../db.js";
 import { ROID_PRODUCTION_PER_TICK } from "./constants.js";
-import { taxRates } from "./economy.js";
+import { fundTick, taxRates } from "./economy.js";
 import { addNews } from "./news.js";
 import { addMorale } from "./morale.js";
 import { galaxyId, galaxyWhere, galaxyDecompose } from "./geo.js";
@@ -316,6 +316,7 @@ export async function setMarketLocked(mePlanetId: string, locked: boolean) {
 // distribui com donate(). Desconta do planeta e soma no fundo; registra no livro
 // caixa (from = planeta, to = "Fundo da galáxia").
 export async function contributeToFund(planetId: string, amounts: { metalium: number; carbonum: number; plutonium: number }) {
+  const tick = await fundTick(prisma);
   const g = await planetGalaxy(planetId);
   if (g == null) throw new Error("Planeta nao encontrado");
   await ensureGalaxy(g);
@@ -329,7 +330,6 @@ export async function contributeToFund(planetId: string, amounts: { metalium: nu
   if (m > planet.metalium || c > planet.carbonum || p > planet.plutonium) {
     throw new Error(`Recursos insuficientes. Você tem: ${planet.metalium} M · ${planet.carbonum} C · ${planet.plutonium} P.`);
   }
-  const tick = (await prisma.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;
   await prisma.$transaction([
     prisma.planet.update({ where: { id: planetId }, data: { metalium: { decrement: m }, carbonum: { decrement: c }, plutonium: { decrement: p } } }),
     prisma.galaxyState.update({ where: { galaxy: g }, data: { fundMetalium: { increment: m }, fundCarbonum: { increment: c }, fundPlutonium: { increment: p } } }),
@@ -338,6 +338,7 @@ export async function contributeToFund(planetId: string, amounts: { metalium: nu
 }
 
 export async function donate(mePlanetId: string, toPlanetId: string, amounts: { metalium: number; carbonum: number; plutonium: number }) {
+  const tick = await fundTick(prisma);
   const g = await planetGalaxy(mePlanetId);
   if (g == null) throw new Error("Planeta nao encontrado");
   const st = await ensureGalaxy(g);
@@ -355,7 +356,6 @@ export async function donate(mePlanetId: string, toPlanetId: string, amounts: { 
   if (m > st.fundMetalium || c > st.fundCarbonum || p > st.fundPlutonium) {
     throw new Error(`Fundo insuficiente. Disponível no fundo: ${st.fundMetalium} M · ${st.fundCarbonum} C · ${st.fundPlutonium} P.`);
   }
-  const tick = (await prisma.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;
   const doacao = m + c + p;
 
   // Teto ACUMULADO por JANELA: um planeta pode RECEBER até DONATION_MAX_PCT% do fundo

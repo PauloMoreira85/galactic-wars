@@ -1300,7 +1300,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                 </div>
                 {message && <div className="error" role="alert">{message}</div>}
               </>;
-              return fund ? <FundoGalaxia key={channel} stock={view.galaxyFund} resources={planet.resources} refresh={refresh}>
+              return fund ? <FundoGalaxia key={channel} stock={view.galaxyFund} resources={planet.resources} refresh={refresh} tick={game.tickNumber}>
                 {fields}
               </FundoGalaxia> : <details className="exchange" key={channel}>
                 <summary>Mercado Negro<span>Taxa de {fee}%</span></summary>
@@ -1579,7 +1579,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
         {section === "cargoCG" && <CargoCG
           onOpen={key => go({key, label:TITLES[key]})}
           onMessage={openMessage} />}
-        {section === "cargoME" && <CargoME />}
+        {section === "cargoME" && <CargoME tick={game.tickNumber} />}
         {section === "cargoMG" && <CargoMG />}
         {section === "cargoMD" && <CargoMD />}
         {section === "economia" && <InfoEconomia />}

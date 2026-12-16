@@ -71,6 +71,14 @@ try {
   assert.equal((await planet()).morale,54);
   console.log('OK: mineração parcial, custo progressivo e moral');
 
+  await db.gameState.update({where:{id:1},data:{tickNumber:0}});
+  await assert.rejects(contributeToFund('me',money(1000)),/tick 1/);
+  await assert.rejects(donate('me','me',money(500)),/tick 1/);
+  await assert.rejects(tradeResources('me','metalium','carbonum',10,true),/tick 1/);
+  assert.equal(await db.donationLog.count(),0);
+  assert.deepEqual(await balance(),money(5999));
+  assert.deepEqual(await fund(),money(1700,21,466));
+  await db.gameState.update({where:{id:1},data:{tickNumber:1}});
   await contributeToFund('me',money(1000));
   assert.deepEqual(await balance(),money(4999));
   assert.deepEqual(await fund(),money(2700,21,466));

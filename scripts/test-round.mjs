@@ -123,6 +123,20 @@ try {
   assert.equal((await planet('A')).shieldUntilTick,0);
   assert.equal((await choose('A')).code,200);
   assert.equal((await activateShield('A')).start,72);
+  const before=await planet('A');
+  await db.planet.update({where:{id:'A'},data:{
+    units:'{"Hera":3}',agents:'{"CE":4}',tech:'{"custom":1}',metalium:37,roidMetalium:10,
+    onVacation:true,morale:52,stealth:79,missionsDone:'["m_fundicao"]',toolsSeenAt:old,autoExiles:1,
+  }});
+  const reset=await request(gameRouter,'/account/reset-planet','A',{
+    confirm:true,planetId:'A',roundStartAt:following.toISOString(),
+  });
+  assert.equal(reset.code,200);
+  const fresh=await planet('A');
+  checkStock(fresh);
+  assert.deepEqual(fresh,{...before,shieldUsed:false,shieldUntilTick:0,autoExiles:1});
+  assert.equal((await user('A')).associado,true);
+  assert.equal((await gs()).tickNumber,0);
   console.log('OK:',process.argv[2],'dois resets, pódio, proteção, cadastro, escolha e rollback');
 } finally {
   await db?.$disconnect();

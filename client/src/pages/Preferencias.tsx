@@ -53,6 +53,16 @@ export function Preferencias({ view, onChanged, focusRace }: { view: PlanetView;
   // Excluir planeta: modal com 1 checkbox de confirmação.
   const [delOpen, setDelOpen] = useState(false);
   const [delChecked, setDelChecked] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
+  const [resetChecked, setResetChecked] = useState(false);
+  const [resetError, setResetError] = useState("");
+  const [resetDone, setResetDone] = useState(false);
+  const allowReset = view.game.tickNumber === 0 && !view.game.roundEnded;
+  useEffect(() => {
+    setResetOpen(false);
+    setResetChecked(false);
+    setResetDone(false);
+  }, [view.planet.id, view.game.roundStartAt, allowReset]);
 
   // ===== Notificações push =====
   const [pushOn, setPushOn] = useState(false);
@@ -216,6 +226,22 @@ export function Preferencias({ view, onChanged, focusRace }: { view: PlanetView;
     catch (e: any) { setError(e.message ?? "Falha"); }
   }
 
+  async function resetPlanet() {
+    if (!allowReset || !resetChecked) return;
+    setResetError("");
+    try {
+      const next = await api.resetPlanet(view.planet.id, view.game.roundStartAt);
+      setResetOpen(false);
+      setResetDone(true);
+      setError(""); setRaceErr(""); setRaceMsg("");
+      onChanged(next);
+    } catch (e) {
+      setResetChecked(false);
+      setResetError(e instanceof Error ? e.message : "Não foi possível resetar o planeta.");
+      onChanged();
+    }
+  }
+
   // Excluir o planeta DE VEZ (irreversível). Confirma marcando 1 checkbox no modal.
   async function doDeletePlanet() {
     setError("");
@@ -342,6 +368,17 @@ export function Preferencias({ view, onChanged, focusRace }: { view: PlanetView;
         {raceMsg && <p role="status">{raceMsg}</p>}
         {raceErr && <p role="alert">{raceErr}</p>}
       </section>
+      {allowReset && <section>
+        <header>
+          <strong>Recomeçar no tick 0</strong>
+          <button disabled={pending} onClick={() => {
+            setResetChecked(false); setResetDone(false); setResetError(""); setResetOpen(true);
+          }}>Resetar planeta</button>
+        </header>
+        <p>Restaure os recursos e roids iniciais para refazer sua preparação. Você mantém sua conta, raça, aparência, posição e aliança.</p>
+        {resetDone && <p role="status">Planeta resetado. Você já pode começar uma nova preparação.</p>}
+      </section>}
+      {!allowReset && resetError && <p role="alert">{resetError}</p>}
       <section>
         <header>
           <div><strong>Modo férias</strong><p>{view.planet.onVacation ? "Seu planeta está de férias." : "Seu planeta está ativo."}</p></div>
@@ -363,6 +400,21 @@ export function Preferencias({ view, onChanged, focusRace }: { view: PlanetView;
         <button disabled={pending} onClick={() => {setDelChecked(false); setDelOpen(true);}}>Revisar exclusão</button>
       </details>
     </>}
+    {allowReset && resetOpen && <dialog aria-labelledby="reset-title" aria-describedby="reset-info"
+      ref={el => { if (el && !el.open) el.showModal(); }}
+      onCancel={e => { if (pending) e.preventDefault(); else setResetOpen(false); }}>
+      <strong id="reset-title">Resetar {view.planet.name} · {view.planet.coords}?</strong>
+      <p id="reset-info">Os recursos, roids e tecnologias voltam aos valores iniciais. Todas as filas serão canceladas. Você perde naves, frotas e agentes. As missões serão recalculadas e as férias e o escudo manual serão desativados.</p>
+      <p>Seu cadastro, nome, raça, aparência, coordenadas, associação e aliança continuam os mesmos. O reset não devolve os auto-exílios usados.</p>
+      <label><input type="checkbox" checked={resetChecked} disabled={pending} onChange={e => setResetChecked(e.target.checked)}/>Entendo que esta ação não pode ser desfeita.</label>
+      {resetError && <p role="alert">{resetError}</p>}
+      <div className="pref-buttons">
+        <button disabled={pending} onClick={() => setResetOpen(false)}>Cancelar</button>
+        <button className="pref-danger" disabled={!resetChecked || pending} onClick={() => run(resetPlanet)}>
+          {pending ? "Resetando…" : "Confirmar reset"}
+        </button>
+      </div>
+    </dialog>}
     {delOpen && <dialog aria-labelledby="delete-title" ref={el => { if (el && !el.open) el.showModal(); }}
       onCancel={e => { if (pending) e.preventDefault(); else setDelOpen(false); }}>
       <strong id="delete-title">Excluir {view.planet.name} e sua conta?</strong>

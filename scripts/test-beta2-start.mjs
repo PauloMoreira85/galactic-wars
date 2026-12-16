@@ -108,6 +108,55 @@ try {
   const skin=joined.skins.find(s=>s.key!==joined.skin).key;
   assert.equal((await call("/game/associado/skin",early,{skin})).skin,skin);
   await call("/game/associado/rename-planet",early,{name:"Orbe Azul"});
+  const resetPath="/game/account/reset-planet";
+  const neighbor=await call("/game/upgrade",players[0],{key:techs[0]});
+  const original=await me(early);
+  const resetRequest={confirm:true,planetId:original.planet.id,roundStartAt:original.game.roundStartAt};
+  await call("/game/associado/shield",early,{});
+  await call("/game/roids/build",early,{resource:"plutonium"});
+  await call("/game/fleets/create",early,{});
+  await call("/game/upgrade",early,{key:techs[0]});
+  await call("/game/units/build",early,{name:original.units.find(u=>u.unlocked).name,quantity:1});
+  await call("/game/seen/galaxy",early,{});
+  const prepared=await me(early);
+  assert.equal(prepared.planet.fleetSlots,1);
+  assert.equal(prepared.planet.roids.total,7);
+  assert.equal(prepared.queue.length,2);
+  await call(resetPath,early,{...resetRequest,confirm:false},400);
+  await call(resetPath,early,{...resetRequest,planetId:neighbor.planet.id},404);
+  await call(resetPath,early,{...resetRequest,roundStartAt:new Date(start-hour).toISOString()},409);
+  assert.deepEqual((await me(early)).queue,prepared.queue);
+  // Uma falha na última escrita deve preservar tanto a fila quanto a frota.
+  const {resetOwnPlanet}=await import("../server/src/game/round.ts");
+  const owner=await db.planet.findUniqueOrThrow({where:{id:original.planet.id}});
+  await db.$executeRawUnsafe("CREATE TRIGGER fail_planet BEFORE UPDATE OF metalium ON Planet BEGIN SELECT RAISE(ABORT,'test rollback'); END");
+  try {
+    await assert.rejects(resetOwnPlanet(owner.userId,owner.id,resetRequest.roundStartAt));
+    assert.deepEqual((await me(early)).queue,prepared.queue);
+    assert.equal(await db.fleet.count({where:{ownerPlanetId:owner.id}}),1);
+  } finally { await db.$executeRawUnsafe("DROP TRIGGER fail_planet"); }
+  const reset=await call(resetPath,early,resetRequest);
+  assert.deepEqual(reset.planet,original.planet);
+  assert.deepEqual(reset.queue,[]);
+  assert.deepEqual(reset.units,original.units);
+  assert.deepEqual(reset.tech,original.tech);
+  assert.deepEqual(reset.agents,original.agents);
+  assert.equal(reset.race.key,early.race);
+  assert.equal(reset.commander,original.commander);
+  assert.equal((await call("/game/associado",early)).shield.used,false);
+  assert(!(await call("/game/missions",early)).missions.some(m=>m.rewardPending));
+  const contribution=await call("/game/galaxy/contribute",early,resources(1000,0,0),400);
+  assert.match(contribution.error,/tick 1/);
+  const trade={from:"metalium",to:"carbonum",amount:1000};
+  const denied=await call("/game/market/fund-trade",early,trade,400);
+  assert.match(denied.error,/tick 1/);
+  const localTrade=await call("/game/market/trade",early,trade);
+  assert.deepEqual(localTrade.planet.resources,resources(9000,10750,10000));
+  assert.deepEqual(localTrade.galaxyFund,original.galaxyFund);
+  assert.deepEqual((await call(resetPath,early,resetRequest)).planet.resources,stock);
+  assert.deepEqual((await me(players[0])).queue,neighbor.queue);
+  await call("/game/queue/"+neighbor.queue[0].id+"/cancel",players[0],{});
+  console.log("OK · reset individual, confirmação, isolamento, rollback e novo preparo no tick 0.");
   const shield=await call("/game/associado/shield",early,{});
   assert.equal(shield.shield.startsIn,72);
   const trial=await call("/game/upgrade",early,{key:techs[0]});
@@ -218,6 +267,7 @@ try {
   assert.deepEqual(JSON.parse(offline.missionsDone).sort(),["m_galaxia","m_news"]);
   const opened=await me(early);
   assert.equal(opened.game.preparing,false);
+  await call(resetPath,early,resetRequest,409);
   // Uma confirmação aberta no tick 0 não pode reiniciar o planeta no tick 1.
   await call(change,early,{race:"daharan",preparation:approval(pre)},409);
   const afterLateRequest=await me(early);

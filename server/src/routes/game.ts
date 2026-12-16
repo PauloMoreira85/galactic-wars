@@ -12,7 +12,7 @@ import { startUpgrade, buildUnit, buildAgent, parseTech, cancelOrder, orderRefun
 import { AGENTS, AGENT_KEYS, AGENT_FULL_NAME, isAgentKey, parseAgents, stringifyAgents, isShielded, ceNeeded, spySuccessChance, ROIDS_POR_CE } from "../game/agents.js";
 import { recallPlayerFleet, recallPreview, createFleet, setFleetComposition, transferUnits, renameFleet, dispatchFleet, viewSystem, galaxyTraffic, viewedTraffic, type ShipCounts } from "../game/galaxy.js";
 import { galaxyId, galaxyDecompose, NUM_SETORES, NUM_PARALELOS } from "../game/geo.js";
-import { allocateRurSlot, startingPlanet } from "../game/round.js";
+import { allocateRurSlot, startingPlanet, resetOwnPlanet } from "../game/round.js";
 import { BATTLE_TICKS, simulateCombat, roidCapRate, simulatedDefense } from "../game/combat.js";
 import { unitsOfRace, isUnitUnlocked, CLASS_LABEL, unitByName, shipImage, radarVisibleCount, isInvisibleShip, raceTable } from "../game/catalog.js";
 import { UNIT_TABLE, unitTableYear } from "../game/unitTable.js";
@@ -945,7 +945,7 @@ gameRouter.post("/galaxy/contribute", async (req: AuthedRequest, res) => {
   if (!parsed.success) return res.status(400).json({ error: "Pedido invalido" });
   const planet = await myPlanet(req.userId!);
   if (!planet) return res.status(404).json({ error: "Planeta nao encontrado" });
-  try { await contributeToFund(planet.id, parsed.data); }
+  try { await withWrite(() => contributeToFund(planet.id, parsed.data)); }
   catch (e: any) { return res.status(400).json({ error: e.message ?? "Falha ao doar ao fundo" }); }
   res.json(await govView(planet.id));
 });
@@ -1745,6 +1745,19 @@ gameRouter.post("/account/race", async (req: AuthedRequest, res) => {
     return null;
   }, TX_OPTS));
   if (error) return res.status(error.status).json({ error: error.message });
+  res.json(await planetView(req.userId!));
+});
+
+const resetPlanetSchema = z.object({
+  confirm: z.literal(true),
+  planetId: z.string().min(1),
+  roundStartAt: z.string().datetime().nullable(),
+}).strict();
+gameRouter.post("/account/reset-planet", async (req: AuthedRequest, res) => {
+  const parsed = resetPlanetSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Confirme o reset do seu planeta." });
+  const failure = await resetOwnPlanet(req.userId!, parsed.data.planetId, parsed.data.roundStartAt);
+  if (failure) return res.status(failure.status).json({ error: failure.message });
   res.json(await planetView(req.userId!));
 });
 

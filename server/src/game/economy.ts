@@ -1,4 +1,4 @@
-import type { GalaxyState, Planet } from "@prisma/client";
+import type { GalaxyState, Planet, Prisma } from "@prisma/client";
 import { prisma, TX_OPTS } from "../db.js";
 import { MARKET_FEE, RESOURCES, RESOURCE_CAP, ROID_PRODUCTION_PER_TICK, type ResourceKey } from "./constants.js";
 import { parseTech } from "./fleet.js";
@@ -7,6 +7,14 @@ import { clampMorale } from "./morale.js";
 import { miningBonus } from "./tech.js";
 
 type Rates = Pick<GalaxyState,"taxRate" | "taxMetalium" | "taxCarbonum" | "taxPlutonium">;
+
+// Enquanto o estoque inicial puder ser restaurado, ele não pode sair do planeta
+// para um fundo compartilhado. O Mercado Negro não movimenta esse fundo.
+export async function fundTick(db: Pick<Prisma.TransactionClient, "gameState">) {
+  const state = await db.gameState.findUnique({where:{id:1},select:{tickNumber:true}});
+  if (!state || state.tickNumber < 1) throw new Error("Doações e trocas com o fundo ficam disponíveis no tick 1.");
+  return state.tickNumber;
+}
 type Producer = Pick<Planet,"roidMetalium" | "roidCarbonum" | "roidPlutonium" | "tech" | "morale" | "onVacation">;
 const empty = () => ({metalium:0, carbonum:0, plutonium:0});
 
@@ -72,6 +80,7 @@ export async function tradeResources(userId:string, from:ResourceKey, to:Resourc
   if (from === to) throw new Error("Escolha recursos diferentes");
   if (!Number.isSafeInteger(amount) || amount < 1) throw new Error("Quantidade inválida");
   return prisma.$transaction(async tx => {
+    if (useFund) await fundTick(tx);
     const planet = await tx.planet.findUnique({where:{userId}});
     if (!planet) throw new Error("Planeta não encontrado");
     if (planet[from] < amount) throw new Error("Recurso insuficiente para a troca");
