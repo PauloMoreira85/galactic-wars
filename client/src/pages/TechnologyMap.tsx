@@ -33,20 +33,21 @@ export function TechnologyMap({view,labels,branches,available,busy,upgrade,guide
   const stage=(t:TechItem)=>t.maxed?"done":running(t)?"active":available(t)?"ready":"locked";
   const status={done:"Concluída",active:"Em andamento",ready:"Disponível",locked:"Indisponível"};
   function inspect(t:TechItem) {
-    const track=tech.filter(x=>x.category===t.category && x.kind===t.kind);
+    const track=tech.filter(x=>x.category===t.category);
     const index=track.indexOf(t);
     const task=running(t);
     const building=t.kind==="building";
     const occupied=queue.some(q=>q.kind==="tech" && q.techKind===t.kind);
     const previous=track[index-1], next=track[index+1];
+    const missing=t.requires.filter(r=>!track.some(x=>x.name===r.name && x.level>=r.level));
     const cost=t.cost;
     return <article className="study-detail" data-guided={guide?.target === t.key} aria-live="polite">
       {BUILDING_ART.has(t.key) && <img src={"/art/buildings/"+t.key+".webp"} alt=""/>}
       <div className="study-copy">
-        <small>{building?"Construção":"Pesquisa"} · {index+1} de {track.length}{t.max>1 && " · Nível "+t.level+"/"+t.max}</small>
+        <small>{building?"Construção":"Pesquisa"} · Etapa {index+1} de {track.length}{t.max>1 && " · Nível "+t.level+"/"+t.max}</small>
         <h3>{t.name}</h3>
         <p>{t.desc}</p>
-        {!t.reqsMet && <p>Requer {t.requires.map(r=>r.name+(r.level>1?" nível "+r.level:"")).join(", ")}.</p>}
+        {!t.reqsMet && missing.length>0 && <p>Conclua primeiro {missing.map(r=>r.name+(r.level>1?" nível "+r.level:"")).join(" e ")}.</p>}
         <div className="study-links">
           {previous && <button onClick={()=>{search("");select(previous.key)}}>← {previous.name}</button>}
           {next && <button onClick={()=>{search("");select(next.key)}}>{next.name} →</button>}
@@ -88,11 +89,12 @@ export function TechnologyMap({view,labels,branches,available,busy,upgrade,guide
               return <div key={kind} className="study-group" role="group" aria-label={labels[cat]+" · "+kinds[kind]}>
                 <div className="study-kind">{kinds[kind]} <span>{group.filter(t=>t.maxed).length}/{group.length}</span></div>
                 <div className="study-nodes">
-                  {group.map((t,i)=>{
-                    const label=kinds[kind]+" · "+(i+1)+". "+t.name+" · "+status[stage(t)];
+                  {group.map(t=>{
+                    const step=items.indexOf(t)+1;
+                    const label=kinds[kind]+" · Etapa "+step+" · "+t.name+" · "+status[stage(t)];
                     return <button key={t.key} data-step={stage(t)} aria-label={label} title={label}
                       aria-pressed={current?.key===t.key} disabled={!matches(t)} onClick={()=>select(t.key)}>
-                      {TECH_ICON[t.key]?<i style={{maskImage:"url("+TECH_ICON[t.key]+")"}}/>:i+1}
+                      {TECH_ICON[t.key]?<i style={{maskImage:"url("+TECH_ICON[t.key]+")"}}/>:step}
                     </button>;
                   })}
                 </div>

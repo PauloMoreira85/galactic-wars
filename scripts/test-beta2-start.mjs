@@ -115,13 +115,29 @@ try {
   assert.equal(trial.tech.find(t=>t.key===techs[1]).canStart,true);
   await call("/game/upgrade",early,{key:"fundicaoCacas"},400);
   const propulsion="pesqMultiplosPropulsores";
-  assert.equal(trial.tech.find(t=>t.key===propulsion).canStart,true);
-  const pair=await call("/game/upgrade",early,{key:propulsion});
+  const locked=trial.tech.find(t=>t.key===propulsion);
+  assert.equal(locked.canStart,false);
+  assert.equal(locked.reqsMet,false);
+  assert.deepEqual(locked.requires,[{name:"Indústrias de Naves",level:1}]);
+  await call("/game/upgrade",early,{key:propulsion},400);
+  assert.deepEqual((await me(early)).planet.resources,trial.planet.resources);
+  // Simula a ordem antiga, já paga, ao lado da Fundição de Metalium.
+  const planetId=trial.planet.id;
+  await db.planet.update({where:{id:planetId},data:{metalium:{decrement:7500},carbonum:{decrement:7500}}});
+  await db.buildOrder.create({data:{planetId,kind:"tech",techKey:propulsion,targetLevel:1,startTick:0,completeTick:12}});
+  for(let i=0;i<2;i++){
+    await advance(now,0);
+    const corrected=await me(early);
+    assert.deepEqual(corrected.queue,trial.queue);
+    assert.deepEqual(corrected.planet.resources,resources(7500,7500,10000));
+  }
+  console.log("OK · estorno único de Múltiplos Propulsores, preservando a construção e o Plutonium.");
+  const pair=await call("/game/upgrade",early,{key:techs[1]});
   assert.deepEqual(pair.queue.map(q=>q.techKind).sort(),["building","research"]);
   assert(pair.queue.every(q=>q.ticksRemaining===12));
-  assert.deepEqual(pair.planet.resources,resources(0,0,10000));
+  assert.deepEqual(pair.planet.resources,resources(5000,5000,10000));
   assert(!pair.tech.some(t=>t.canStart));
-  const researchId=pair.queue.find(q=>q.key===propulsion).id;
+  const researchId=pair.queue.find(q=>q.key===techs[1]).id;
   const single=await call("/game/queue/"+researchId+"/cancel",early,{});
   assert.deepEqual(single.queue,trial.queue);
   assert.deepEqual(single.planet.resources,trial.planet.resources);

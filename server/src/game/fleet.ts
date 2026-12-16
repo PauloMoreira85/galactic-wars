@@ -12,6 +12,7 @@ import {
 } from "./tech.js";
 import { AGENTS, isAgentKey, parseAgents, stringifyAgents } from "./agents.js";
 import { pushToUser } from "./push.js";
+import { pendingBeta2Start } from "./beta2.js";
 
 async function currentTick(): Promise<number> {
   const s = await prisma.gameState.findUnique({ where: { id: 1 } });
@@ -20,6 +21,34 @@ async function currentTick(): Promise<number> {
 function raceOf(race: string): RaceKey { return isRaceKey(race) ? race : "humanos"; }
 export function parseTech(json: string): TechLevels {
   try { return JSON.parse(json) as TechLevels; } catch { return {}; }
+}
+
+// Corrige só os pedidos aceitos pela regra provisória na preparação do Beta 2.
+// A própria ordem é o comprovante da cobrança. Remoção e crédito são atômicos.
+export async function refundEarlyShipResearch() {
+  return withWrite(() => prisma.$transaction(async (tx) => {
+    const state = await tx.gameState.findUnique({ where: { id: 1 } });
+    if (!state || !pendingBeta2Start(state)) return 0;
+    const orders = await tx.buildOrder.findMany({
+      where: {
+        kind: "tech", techKey: "pesqMultiplosPropulsores", targetLevel: 1,
+        startTick: 0, completeTick: { gt: 0 }, planet: { isBot: false },
+      },
+      include: { planet: { select: { tech: true } } },
+    });
+    let refunded = 0;
+    for (const order of orders) {
+      const levels = parseTech(order.planet.tech);
+      if (levelOf(levels, "fundicaoCacas") || levelOf(levels, "pesqMultiplosPropulsores")) continue;
+      const refund = orderRefund(order, 0);
+      await tx.buildOrder.delete({ where: { id: order.id } });
+      await tx.planet.update({ where: { id: order.planetId }, data: {
+        metalium: { increment: refund.metalium }, carbonum: { increment: refund.carbonum },
+      } });
+      refunded++;
+    }
+    return refunded;
+  }, TX_OPTS));
 }
 
 // Inicia uma Pesquisa OU Construção (sobe 1 nível). 1 de cada por vez.

@@ -4,7 +4,7 @@ Fonte: painel "Primeiros passos, Comandante" do site e as "Missões de novato" d
 
 ## Guia "Primeiros passos, Comandante" (site)
 1. Minere roids em Recursos (botão "minerar …"). Você paga pra abrir cada roid. Mais roids = mais recursos por tick.
-2. Em Tecnologia, você pode construir a Fundição de Metalium e pesquisar o Sistema de Múltiplos Propulsores em Naves ao mesmo tempo. As duas ordens juntas consomem 10.000 de Metalium e 10.000 de Carbonum. Para produzir caças, construa também as Indústrias de Naves quando a fila de construção estiver livre.
+2. Em Tecnologia, você pode construir a Fundição de Metalium e pesquisar Propulsores de alta velocidade em Deslocamento ao mesmo tempo. Juntas, as ordens custam 5.000 de Metalium e 5.000 de Carbonum. Se preferir priorizar os caças, construa primeiro as Indústrias de Naves. Só depois de concluí-las você pode pesquisar Sistema de Múltiplos Propulsores para liberar a Fabricação de Corvetas.
 3. Construa naves (em Naves) e monte uma frota em Frotas, com as coordenadas do alvo.
 4. Você pode atacar por até 3 ticks ou defender por até 6. Na sua galáxia só dá pra defender (aliados); em outras galáxias dá pra atacar e defender.
 5. Inteligência: treine agentes pra espionar. Pra se defender, treine Contra-Espionagem (CE).
@@ -22,7 +22,7 @@ Dica do jogo: a raça dos inimigos é segredo; descubra com um Agente Padrão (I
 6. 15 asteroides: Menu → Recursos. Continue minerando até 15 roids no total. Quanto mais roids, mais recursos por tick e mais naves você constrói depois.
 7. Mineração avançada: Tecnologia → 'Mineração'. Pesquise 'Ruptura nuclear de baixo custo' — libera as minas profundas (+25.000/tick cada). É o salto de economia do meio de jogo.
 8. Use a Calculadora: Menu → Ferramentas → Calculadora. Simule quanto rende construir naves/roids ou quanto custa uma pesquisa antes de gastar. Planejar economiza recursos.
-9. Indústrias de Naves: Tecnologia → trilha 'Naves'. Construa as 'Indústrias de Naves' — sem ela você não fabrica nenhuma nave.
+9. Em Tecnologia → Naves, construa as Indústrias de Naves para liberar os caças e a primeira pesquisa da área. A nave que captura roids já está disponível desde o início.
 10. Sua 1ª nave: Menu → Naves. Clique no Caça (a nave mais barata), escolha a quantidade e construa. Cada raça tem naves próprias com funções diferentes.
 11. Crie uma frota: Menu → Frotas → 'Criar frota'. Depois use as setas « » pra transferir naves do hangar (base) pra frota. Só com naves numa frota você consegue enviá-las pra fora.
 12. Pesquise Deslocamento: Tecnologia → trilha 'Deslocamento'. Pesquise 'Propulsores de alta velocidade' — cada nível reduz o tempo (TEC) que as frotas levam pra chegar ao alvo.
@@ -40,21 +40,20 @@ Dica do jogo: a raça dos inimigos é segredo; descubra com um Agente Padrão (I
 24. Entre numa aliança: Menu → Alianças. Crie uma ou entre numa existente. Alianças cruzam galáxias — é a estrutura política grande do jogo. Juntos vocês dominam o universo.
 
 ## Ordem sugerida de pesquisa e construção
-- Pelas missões de novato: Fundição de Metalium (Mineração) → minerar roids → Desenvolvimento de Carbonum → Extração de Carbonum → Reator de geração rápida (Plutonium) → Indústrias de Naves → 1ª nave → criar frota → Propulsores de alta velocidade (Deslocamento) → Central de Inteligência → agentes.
-- A ordem detalhada passo a passo abaixo vem da Campanha Solo (MISSOES.md). TODO: confirmar se a equipe recomenda a mesma ordem no clássico/RUR.
+Em cada passo, as duas ordens podem correr juntas se você tiver os recursos. Neste exemplo, espere as duas terminarem antes de passar à linha seguinte. No tick 0, as filas ficam paradas até o início do round.
 
 | Passo | Fila de obras (construção) | Fila do laboratório (pesquisa) |
 |---|---|---|
 | 1 | Fundição de Metalium [Mineração] | Propulsores de alta velocidade [Deslocamento] |
-| 2 | Viagem de alta velocidade [Deslocamento] | Desenvolvimento de Carbonum [Mineração] |
+| 2 | Indústrias de Naves [Naves] | Desenvolvimento de Carbonum [Mineração] |
 | 3 | Extração de Carbonum [Mineração] | Sistema de Múltiplos Propulsores [Naves] |
 | 4 | Fabricação de Corvetas [Naves] | Estudo da Tecnologia Nuclear Taakh [Mineração] |
 | 5 | Reator de geração rápida [Mineração] | Ampliação de Fuselagem [Naves] |
-| 6 | Fabricação de Fragatas [Naves] | Queima de anti-plutônium [Deslocamento] |
-| 7 | Propulsores de Anti-matéria [Deslocamento] | Sistema múltiplo de armas [Naves] |
-| 8 | Fabricação de Destroyers [Naves] | Ruptura nuclear de baixo custo [Mineração] |
-| 9 | Mini aceleradores de transmutação [Mineração] | Escola de Espionagem [Inteligência] |
-| 10 | Central de Inteligência [Inteligência] | Extrativismo de alto rendimento [Mineração] |
-| 11 | Formação do Serviço Secreto [Inteligência] | Táticas de Sabotagem [Sabotagem] |
-| 12 | Fabricação de Cruzadores [Naves] | Armas de alto impacto [Naves] |
-| 13 | Fabricação de Naves Mãe [Naves] | Reatores auto-sustentáveis [Mineração] |
+| 6 | Viagem de alta velocidade [Deslocamento] | Escola de Espionagem [Inteligência] |
+| 7 | Fabricação de Fragatas [Naves] | Queima de anti-plutônium [Deslocamento] |
+| 8 | Propulsores de Anti-matéria [Deslocamento] | Sistema múltiplo de armas [Naves] |
+| 9 | Fabricação de Destroyers [Naves] | Ruptura nuclear de baixo custo [Mineração] |
+| 10 | Central de Inteligência [Inteligência] | Armas de alto impacto [Naves] |
+| 11 | Fabricação de Cruzadores [Naves] | Treinamento padrão [Inteligência] |
+| 12 | Formação do Serviço Secreto [Inteligência] | Cidades espaciais [Naves] |
+| 13 | Fabricação de Naves Mãe [Naves] | Treinamento de especialistas [Inteligência] |

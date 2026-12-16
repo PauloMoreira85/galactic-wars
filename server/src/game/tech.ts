@@ -26,13 +26,12 @@ export const SHIP_FACTORY: Record<ShipClass, string> = {
   destroyer: "fabricaDestroyers", cruzador: "industriaCruzadores", navemae: "estaleirosOrbitais",
 };
 
-// Por padrão, cada etapa exige a anterior da árvore original. Requisitos
-// explícitos permitem etapas independentes ([]) ou que exigem mais de uma conclusão.
-interface TItem { key: string; name: string; kind: TechKind; desc: string; cost: number; ticks: number; requires?: string[] }
+// Só a primeira etapa de cada área é livre. Requisitos extras nunca substituem a etapa anterior.
+interface TItem { key: string; name: string; kind: TechKind; desc: string; cost: number; ticks: number; alsoRequires?: string[] }
 function track(category: TechCategory, items: TItem[]): TechDef[] {
   return items.map((it, i) => ({
     key: it.key, name: it.name, category, kind: it.kind, max: 1, desc: it.desc,
-    requires: (it.requires ?? (i > 0 ? [items[i - 1].key] : [])).map(key => ({ key, level: 1 })),
+    requires: [...(i > 0 ? [items[i - 1].key] : []), ...(it.alsoRequires ?? [])].map(key => ({ key, level: 1 })),
     baseCost: { metalium: it.cost, carbonum: it.cost, plutonium: 0 },
     costGrowth: 1, baseTicks: it.ticks,
   }));
@@ -108,11 +107,12 @@ const SABOTAGEM = track("sabotagem", [
   { key: "sabIsolamento", name: "Equipe de Bloqueio", kind: "building", desc: "Isolamento Militar: isola o alvo — ele não recebe defesa de aliados por 8 ticks.", cost: 600000, ticks: 72 },
 ]);
 
-// ===== Naves — a indústria e a primeira pesquisa são independentes até Corvetas. =====
+// ===== Naves — começa com as Indústrias de Naves. =====
 const NAVES = track("naves", [
   { key: "fundicaoCacas", name: "Indústrias de Naves", kind: "building", desc: "Cria indústrias que constroem naves. Permite produzir Caças.", cost: 2500, ticks: 12 },
-  { key: "pesqMultiplosPropulsores", name: "Sistema de Múltiplos Propulsores", kind: "research", requires: [], desc: "Pode ser pesquisado desde o início. Junto com Indústrias de Naves, libera a Fabricação de Corvetas.", cost: 7500, ticks: 12 },
-  { key: "producaoCorvetas", name: "Fabricação de Corvetas", kind: "building", requires: ["fundicaoCacas", "pesqMultiplosPropulsores"], desc: "Permite produzir Corvetas.", cost: 10000, ticks: 24 },
+  { key: "pesqMultiplosPropulsores", name: "Sistema de Múltiplos Propulsores", kind: "research", desc: "Libera a construção da fábrica de corvetas.", cost: 7500, ticks: 12 },
+  // Um planeta pode ter obtido a pesquisa pela regra anterior, sem concluir as Indústrias.
+  { key: "producaoCorvetas", name: "Fabricação de Corvetas", kind: "building", alsoRequires: ["fundicaoCacas"], desc: "Permite produzir Corvetas.", cost: 10000, ticks: 24 },
   { key: "pesqFuselagem", name: "Ampliação de Fuselagem", kind: "research", desc: "Novas ligas: naves maiores e mais resistentes.", cost: 15000, ticks: 24 },
   { key: "montagemFragatas", name: "Fabricação de Fragatas", kind: "building", desc: "Permite produzir Fragatas.", cost: 25000, ticks: 36 },
   { key: "pesqMultiploArmas", name: "Sistema múltiplo de armas", kind: "research", desc: "Alocação e controle de várias armas em uma única nave.", cost: 45000, ticks: 36 },

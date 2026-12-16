@@ -692,7 +692,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
   const branches=CAT_ORDER.filter(cat=>view.tech.some(t=>t.category===cat));
   const techQueue=view.queue.filter(q=>q.kind==="tech");
   function queueHint() {
-    if(!techQueue.length) return "Uma pesquisa e uma construção podem avançar ao mesmo tempo.";
+    if(!techQueue.length) return "Uma pesquisa e uma construção podem avançar juntas. Em cada área, conclua a etapa anterior para liberar a próxima.";
     if(techQueue.length>1) return "As filas de pesquisa e construção estão ocupadas.";
     const researchFree=techQueue[0].techKind==="building";
     const areas=branches.filter(cat=>view!.tech.some(t=>t.category===cat && available(t))).map(cat=>CAT_LABELS[cat]);
@@ -1122,7 +1122,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                 </div>
                 <details><summary>Produção e pesquisa</summary>
                   <p>Em Tecnologia, inicie a construção da Fundição de Metalium e a pesquisa de Propulsores de alta velocidade. As duas filas avançam juntas. Em Recursos, minere asteroides para aumentar sua produção por tick.</p>
-                  <p>Se quiser priorizar Naves, pesquise Sistema de Múltiplos Propulsores enquanto constrói a Fundição. Para liberar a Fabricação de Corvetas, conclua essa pesquisa e as Indústrias de Naves.</p>
+                  <p>Em Naves, conclua as Indústrias de Naves para liberar os caças. Depois pesquise Sistema de Múltiplos Propulsores. Ao concluir a pesquisa, você poderá iniciar a Fabricação de Corvetas.</p>
                 </details>
                 <details><summary>Naves, frotas e combate</summary>
                   <p>Construa naves no hangar, crie uma frota em Frotas e transfira as naves da base para ela.</p>

@@ -1,7 +1,7 @@
 import { prisma, withWrite } from "../db.js";
 import { config } from "../config.js";
 import { BETA2_START, pendingBeta2Start } from "./beta2.js";
-import { processBuildOrders } from "./fleet.js";
+import { processBuildOrders, refundEarlyShipResearch } from "./fleet.js";
 import { processFleets, launchScheduledFleets } from "./galaxy.js";
 import { processProduction } from "./economy.js";
 import { processEffects, resolveSabotages } from "./sabotage.js";
@@ -226,7 +226,11 @@ async function advance() {
 }
 
 export async function startTickEngine() {
-  await ensureGameState();
+  const state = await ensureGameState();
+  if (!config.dailySchedule && state && pendingBeta2Start(state)) {
+    const count = await refundEarlyShipResearch();
+    if (count) console.log(`[beta2] Pesquisas de corvetas canceladas e reembolsadas no tick 0: ${count}`);
+  }
   await advance(); // catch-up de ticks perdidos enquanto estava offline
   // Checa com frequência pra processar logo na virada do relógio (tick alinhado).
   const checkMs = Math.min(config.tickIntervalSeconds * 1000, 5_000);
