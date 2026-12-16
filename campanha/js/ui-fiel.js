@@ -28,7 +28,7 @@ G.tabsNow = () => {
   return [
     ["comando", "", "Planeta"], ["mapa", "", "Mapa"], ["planeta", "", "Recursos"], ["pesquisa", "", "Tecnologia"],
     ["estaleiro", "", "Naves"], ["frota", "", "Frotas"], ["relatorios", "", "Combates"],
-    ["inteligencia", "", "Inteligência"], warTab, ["comandante", "", "Comandante"],
+    ["inteligencia", "", "Inteligência"], warTab, ["diario", "", "Diário"], ["comandante", "", "Comandante"],
   ];
 };
 G.TABS = G.tabsNow();
@@ -69,6 +69,7 @@ G.views.comando = () => {
   </section>
   ${G.radarHtml()}
   ${G.nextStepHtml()}
+  ${G.journalShortcut()}
   ${G.allyHtml()}
   <div class="grid2">
     <div class="card operation-goal">
@@ -332,6 +333,7 @@ G.openReport = (id) => {
   const r = G.S.reports.find((x) => x.id === id);
   if (!r) return;
   const firstView = !r.seen;
+  if (firstView && r.battle) G._st("reportsRead");
   r.seen = true;
   G.S.flags.readReport = true;
   G.checkMissions(); G.save();

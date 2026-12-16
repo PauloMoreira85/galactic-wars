@@ -17,6 +17,8 @@ const app = express();
 // (via X-Forwarded-For). Necessário para a proteção anti multi-conta.
 app.set("trust proxy", true);
 app.use(cors());
+// A campanha envia os três espaços em um único save.
+app.use("/api/campaign/save",express.json({limit:"1mb"}));
 app.use(express.json({ limit: "256kb" }));
 
 // Diagnóstico: loga requisições lentas (> limiar) pra achar gargalos no servidor.

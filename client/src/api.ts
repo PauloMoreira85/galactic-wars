@@ -136,6 +136,12 @@ export interface ScoreBreakdown {
   fleetSlotsScored: boolean;
 }
 
+export interface CampaignOverview {
+  days:number; now:string; total:number; existing:number; eligible:number; returned:number; inactive:number;
+  steps:Array<{min:number;reached:number;inactive:number}>;
+  rurClick:number; mainClick:number; rur:number; normal:number; viaRur:number;
+}
+
 export interface PlanetView {
   commander: string;
   memberRounds?: number;
@@ -737,6 +743,10 @@ export const api = {
   adClick: (id: string) => request<{ ok: boolean }>(`/ads/${id}/click`, { method: "POST" }).catch(() => {}),
   // Admin
   adminAds: () => request<{ ads: AdminAd[] }>("/ads/admin/all"),
+  adminCampaign: (days:7|30)=>request<CampaignOverview>("/campaign/admin/overview?days="+days,{cache:"no-store"}),
+  campaignEntry: (visit:string)=>request<{ok?:boolean;time?:number;mac?:string}>("/campaign/entry",{
+    method:"POST",body:JSON.stringify({visit}),
+  }),
   adminRound: () => request<AdminRoundData>("/ads/admin/round",{cache:"no-store"}),
   adminPairs: (filter:PairFilter,search:string,page:number) =>
     request<{rows:AccountPair[];counts:Record<PairFilter,number>;page:number;pages:number}>(

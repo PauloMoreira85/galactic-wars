@@ -32,6 +32,7 @@ import { Aliancas } from "./Aliancas";
 import { Ranking, Relacoes } from "./Ranking";
 import { ScoreDialog, ScoreValue } from "../components/ScoreDialog";
 import { Museu } from "./Museu";
+import { recordCampaignEntry } from "../campaignEntry";
 import { RoundFinale } from "./RoundFinale";
 import { Forum } from "./Forum";
 import { Chat, chatRooms } from "./Chat";
@@ -423,6 +424,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
       const v = await api.me();
       if (revision !== raceRevision.current) return;
       setView(v);
+      if (!v.game.roundEnded && !v.game.preparing) void recordCampaignEntry();
       setLoadError("");
       setNewsUnread(v.newsUnread ?? 0);
       try { setStandings(await api.ranking()); setRankFailed(false); }

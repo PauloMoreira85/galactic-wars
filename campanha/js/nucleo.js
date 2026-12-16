@@ -695,6 +695,55 @@ G.applyReward = (rw) => {
   }
 };
 
+// Uma oportunidade por vez. Só decisões explícitas consomem recursos ou
+// provocam um novo ataque. Nenhuma penalidade ao fechar ou deixar pendente.
+G.incidentTick = () => {
+  const s=G.S;
+  if (!s.camp || s.offline || s.incident || s.raids.length || s.allyEvents.length || s.paused) return;
+  if (!s.incidentAt) s.incidentAt=s.tick+G.randInt(3,7);
+  if (s.tick<s.incidentAt) return;
+  const pool=["resgate","campo"];
+  if (!G.novatoShield()) pool.push("invasao");
+  const kind=G.pick(pool.filter(k=>k!==s.lastIncident));
+  s.incident={id:s.nextId++,kind,resource:G.pick(G.RES),tick:s.tick};
+  G.toast("Novo sinal recebido. Abra o Diário para decidir.","good");
+};
+G.respondIncident = (id,action) => {
+  const s=G.S, event=s?.incident;
+  if (!event || event.id!==id || s.paused || (G.isOwner && !G.isOwner())) return false;
+  let message;
+  if(action==="skip") message="Sinal arquivado.";
+  else if(event.kind==="campo" && action==="mine"){
+    s.roids[event.resource]++;
+    message="Campo de asteroides · +1 roid de "+G.RES_NAME[event.resource]+".";
+  } else if(event.kind==="campo" && action==="sell"){
+    G.gain({metalium:3000,carbonum:3000});
+    message="Venda do minério · +3.000 de Metalium e Carbonum.";
+  } else if(event.kind==="resgate" && action==="rescue"){
+    if(s.res.plutonium<1000) return false;
+    s.res.plutonium-=1000;
+    G.addXp(40);
+    message="Tripulação resgatada · +40 XP.";
+  } else if(event.kind==="resgate" && action==="relay"){
+    G.addXp(10);
+    message="Pedido retransmitido à Estação Aurora · +10 XP.";
+  } else if(event.kind==="invasao" && action==="intercept"){
+    if (G.novatoShield() || s.raids.length || s.allyEvents.length) return false;
+    const enemy=G.raidSource();
+    if(!enemy) return false;
+    s.raid=G.launchRaid(enemy,4);
+    message="Você desviou a invasão para seu planeta. Prepare a defesa em 4 ticks.";
+  } else return false;
+  s.lastIncident=event.kind;
+  s.incident=null;
+  s.incidentAt=s.tick+G.randInt(18,36);
+  G.log(message, action==="intercept"?"warn":"good");
+  G.toast(message);
+  G.checkMissions();
+  G.save();
+  return true;
+};
+
 // ---------- tick ----------
 // A aceleração acompanha a primeira patrulha, inclusive a volta com o espólio.
 // Sem evento, o tempo só passa pelo relógio real. Nunca pule um ataque ou
@@ -792,6 +841,7 @@ G.advance = () => {
   }
   G.allyTick();
   const rr = G.maybeRaid();
+  G.incidentTick();
   if (rr) out.push(rr);
   if (out.length && S.level>oldLevel) {
     const report=out.find(r=>r?.battle);

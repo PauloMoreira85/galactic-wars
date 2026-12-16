@@ -40,6 +40,7 @@ model User {
   notifOff  String?
   planet    Planet?
   campaignSave CampaignSave?
+  campaignResults CampaignResult[]
   memberRounds MemberRound[]
 }
 
@@ -59,6 +60,36 @@ model CampaignSave {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   data      String   // JSON do save da campanha (slots)
   updatedAt DateTime @updatedAt
+}
+
+// O classificado escolhe um apelido público específico para o desafio.
+model CampaignResult {
+  week String
+  userId String
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  alias String
+  score Int
+  achievedAt DateTime
+  active Boolean @default(true)
+  snapshot String
+  @@id([week,userId])
+  @@index([week,score,achievedAt])
+}
+
+// Somente a impressão de um identificador aleatório compartilhado por esse
+// navegador. Sem relação com User, nomes, coordenadas ou credenciais.
+model CampaignVisit {
+  id String @id
+  started DateTime
+  lastActive DateTime
+  resumed Boolean
+  peak Int
+  returned DateTime?
+  rurClick DateTime?
+  mainClick DateTime?
+  rurEntered DateTime?
+  mainEntered DateTime?
+  @@index([started])
 }
 
 model Planet {

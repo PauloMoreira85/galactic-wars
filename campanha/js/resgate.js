@@ -10,7 +10,7 @@
     mech: ["cidade", "Assimilação de naves", "Caillech", "Cerridwen", "Caillech assimila caças. Cerridwen atinge fragatas e corvetas."],
     insecta: ["toxico", "Força em números", "Formiga", "Formiga", "Formigas são leves. As cinco naves de uma patrulha pequena não têm força para atravessar este bloqueio."]
   };
-  G.soloIcons = {mapa:"galaxy",comando:"planet",planeta:"trees/mineracao",pesquisa:"trees/deslocamento",estaleiro:"trees/naves",frota:"fleet",relatorios:"combat",inteligencia:"intel",missoes:"mission",guerra:"combat",comandante:"rank"};
+  G.soloIcons = {diario:"dashboard",mapa:"galaxy",comando:"planet",planeta:"trees/mineracao",pesquisa:"trees/deslocamento",estaleiro:"trees/naves",frota:"fleet",relatorios:"combat",inteligencia:"intel",missoes:"mission",guerra:"combat",comandante:"rank"};
   G.orbitalAsset = file => new URL(art+file, document.baseURI).href;
   G.landscape = race => G.orbitalAsset("planet-scenes/" + faces[race][0] + ".webp");
   const portrait = race => art+"race-portraits/"+(G.RACE_KEYS.includes(race)?race:"humanos")+".webp";
@@ -98,6 +98,7 @@
         <button class="btn primary big" type="submit">Iniciar resgate <span aria-hidden="true" class="solo-arrow"></span></button>
       </form>
       <div class="solo-skip">Frota de treino · Sem custo para o planeta <button data-skip>Pular treino</button></div>
+      ${G.measurementBox()}
       ${services()}</div>`;
       const setRace = key => {
         race=key;
@@ -125,7 +126,7 @@
       G.ui.tab="comando"; G.ui.missTrack="principal"; G.ui.chapterOpen={};
       G.checkMissions();
       G.claimMission("p101");
-      G.save(); G.showGame();
+      G.save(); G.showGame(true);
       window.scrollTo(0,0);
     }
 

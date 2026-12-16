@@ -1,6 +1,8 @@
 import { Router, json } from "express";
 import { z } from "zod";
-import { prisma } from "../db.js";
+import { prisma, withWrite } from "../db.js";
+import { syncWeek } from "../game/campaignWeek.js";
+import { campaignProgress } from "./campaignProgress.js";
 import { requireAuth, type AuthedRequest } from "../auth.js";
 
 export const campaignRouter = Router();
@@ -9,6 +11,7 @@ export const campaignRouter = Router();
 // global (256kb) sem exagerar. ~1MB cobre os 3 slots com folga.
 const MAX_SAVE = 1_000_000;
 campaignRouter.use(json({ limit: "1mb" }));
+campaignRouter.use(campaignProgress);
 
 const saveSchema = z.object({
   data: z.string().min(2).max(MAX_SAVE), // JSON serializado pela campanha
@@ -19,12 +22,15 @@ campaignRouter.post("/save", requireAuth, async (req: AuthedRequest, res) => {
   const parsed = saveSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Save invalido" });
   const userId = req.userId!;
-  await prisma.campaignSave.upsert({
-    where: { userId },
-    update: { data: parsed.data.data },
-    create: { userId, data: parsed.data.data },
-  });
-  const row = await prisma.campaignSave.findUnique({ where: { userId }, select: { updatedAt: true } });
+  const row = await withWrite(()=>prisma.$transaction(async tx=>{
+    const save=await tx.campaignSave.upsert({
+      where:{userId},update:{data:parsed.data.data},create:{userId,data:parsed.data.data},
+      select:{updatedAt:true},
+    });
+    await syncWeek(tx,userId,parsed.data.data);
+    return save;
+  })).catch(()=>null);
+  if (!row) return res.status(503).json({error:"Não foi possível salvar agora."});
   return res.json({ ok: true, updatedAt: row?.updatedAt ?? null });
 });
 

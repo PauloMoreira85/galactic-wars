@@ -312,7 +312,7 @@ G.MISSIONS_V2 = [
   { id: "f301", track: "funil", cap: 10, title: "Próximo nível", type: "link", link: "round", text: "Você zerou a Campanha. O próximo nível é o round clássico, contra comandantes de verdade.", verify: "clique", check: (S) => G._f("clicked_round") && G.storyMissions().every((m) => G.mState().claimed[m.id]), reward: { badge: "Pronto pro Clássico" } },
 
   // ===== DIÁRIAS (repetíveis, 3 sorteadas por dia) =====
-  { id: "t01", track: "diaria", title: "Presença", period: "daily", text: "Abra o jogo hoje.", verify: "solo", check: () => G.periodCount("daily", "sessions") >= 1, reward: { metalium: 3000, carbonum: 2000 } },
+  { id: "t01", track: "diaria", title: "Presença", period: "daily", text: "Abra o jogo hoje.", verify: "solo", check: S => S.stats.lastLoginDay === G.localDayKey(), reward: { metalium: 3000, carbonum: 2000 } },
   { id: "t02", track: "diaria", title: "Ciência do dia", period: "daily", text: "Conclua 1 pesquisa hoje.", verify: "contador", check: () => G.periodCount("daily", "researchDone") >= 1, reward: { metalium: 4000, carbonum: 3000 } },
   { id: "t03", track: "diaria", title: "Obra do dia", period: "daily", text: "Conclua 1 construção hoje.", verify: "contador", check: () => G.periodCount("daily", "buildingDone") >= 1, reward: { metalium: 4000, carbonum: 3000 } },
   { id: "t04", track: "diaria", title: "Estaleiro ativo", period: "daily", text: "Construa 10 naves hoje.", verify: "contador", check: () => G.periodCount("daily", "built") >= 10, reward: { metalium: 5000, carbonum: 3000 } },
@@ -320,7 +320,7 @@ G.MISSIONS_V2 = [
   { id: "t06", track: "diaria", title: "Alvo do dia", period: "daily", text: "Vença 1 Alvo hoje.", verify: "contador", check: () => G.periodCount("daily", "contractWins") >= 1, reward: { metalium: 5000, carbonum: 4000 } },
   { id: "t07", track: "diaria", title: "Guarda do dia", period: "daily", text: "Segure 1 ataque ao seu planeta hoje.", verify: "contador", check: () => G.periodCount("daily", "raidsHeld") >= 1, reward: { metalium: 5000, carbonum: 3000 } },
   { id: "t08", track: "diaria", title: "Minerador do dia", period: "daily", text: "Compre 1 roid hoje.", verify: "contador", check: () => G.periodCount("daily", "roidBuys") >= 1, reward: { carbonum: 4000 } },
-  { id: "t09", track: "diaria", title: "Filas ocupadas", period: "daily", text: "Tenha pesquisa e obra rodando ao mesmo tempo em algum momento do dia.", verify: "flag", check: () => G.periodCount("daily", "bothQueues") >= 1, reward: { metalium: 3000, carbonum: 3000 } },
+  { id: "t09", track: "diaria", title: "Filas ocupadas", period: "daily", text: "Tenha pesquisa e obra rodando ao mesmo tempo em algum momento do dia.", verify: "flag", check: () => G.periodCount("daily", "parallelQueues") >= 1, reward: { metalium: 3000, carbonum: 3000 } },
   { id: "t10", track: "diaria", title: "Relatório do dia", period: "daily", text: "Leia 1 relatório de batalha hoje.", verify: "contador", check: () => G.periodCount("daily", "reportsRead") >= 1, reward: { metalium: 2000, carbonum: 2000 } },
   { id: "t11", track: "diaria", title: "Coletor", period: "daily", text: "Colete 3 recompensas de missão hoje.", verify: "contador", check: () => G.periodCount("daily", "missionsClaimed") >= 3, reward: { metalium: 3000, carbonum: 2000 } },
   { id: "t12", track: "diaria", title: "Vitória limpa do dia", period: "daily", text: "Vença 1 batalha sem perder nave hoje.", verify: "contador", check: () => G.periodCount("daily", "flawlessWins") >= 1, reward: { plutonium: 4000 } },
@@ -555,7 +555,17 @@ G.periodCount = (period, name) => {
 };
 // Sorteia 3 diárias do dia (determinístico pela data, só entre as visíveis).
 G.pickDailyMissions = () => {
-  const pool = G.visibleMissions().filter((m) => m.period === "daily");
+  const pool = G.visibleMissions().filter(m => {
+    if (m.period !== "daily") return false;
+    if (!G.S) return true;
+    if (m.id==="t07" && G.novatoShield()) return false;
+    if (m.id==="t11" && G.allMissionsDone()) return false;
+    if (["t05","t06","t10","t12"].includes(m.id) && !G.S.camp) return false;
+    if (m.id==="t02" && !G.TECH.some(t=>t.kind!=="building" && !G.techDone(t.key))) return false;
+    if (m.id==="t03" && !G.TECH.some(t=>t.kind==="building" && !G.techDone(t.key))) return false;
+    if (m.id==="t09" && !["building","research"].every(kind=>G.TECH.some(t=>t.kind===kind && !G.techDone(t.key)))) return false;
+    return true;
+  });
   const key = G.localDayKey();
   let h = 2166136261;
   for (const ch of key) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
@@ -581,12 +591,34 @@ G.periodMissionDone = (mi) => {
   return ok;
 };
 G.periodMissionClaimed = (mi) => !!G.periodState(mi.period).claimed[mi.id];
+// A sequência conta dias de resgate manual. Um tick offline nunca paga presença.
+G.nextStreak = (now=new Date()) => {
+  const s=G.S.stats;
+  if(s.lastVisitReward===G.localDayKey(now)) return s.visitStreak || 1;
+  const previous=new Date(now);
+  previous.setDate(previous.getDate()-1);
+  return s.lastVisitReward===G.localDayKey(previous) ? (s.visitStreak||0)+1 : 1;
+};
+G.visitBonus = days => Math.min(6,Math.max(0,days-1))*500;
 G.claimPeriodMission = (id) => {
   const mi = G.MISSION_BY_ID[id];
   if (!mi || !mi.period) return false;
   const p = G.periodState(mi.period);
+  if (mi.period==="daily" && !p.picks?.includes(id)) return false;
   if (p.claimed[id] || !G.periodMissionDone(mi)) return false;
   p.claimed[id] = true;
+  G._st("missionsClaimed");
+  if (id==="t01") {
+    const s=G.S.stats;
+    s.visitStreak = G.nextStreak();
+    s.lastVisitReward = p.key;
+    const bonus = G.visitBonus(s.visitStreak);
+    if (bonus) {
+      G.gain({plutonium:bonus});
+      G.log("Bônus de presença · "+s.visitStreak+" dias seguidos · +"+G.fmt(bonus)+" de Plutonium.","good");
+      G.toast("Sequência de "+s.visitStreak+" dias · +"+G.fmt(bonus)+" de Plutonium","good");
+    }
+  }
   G.applyReward(mi.reward);
   G.save();
   return true;
@@ -645,7 +677,11 @@ G.buyRoid = (r) => { const ok = _buyRoidV1(r); if (ok) G._st("roidBuys"); return
 const _startResearchV1 = G.startResearch;
 G.startResearch = (key) => {
   const ok = _startResearchV1(key);
-  if (ok && G.S.research && G.S.building) G.setFlagNoCheck("bothQueues");
+  if (ok && G.S.research && G.S.building) {
+    G.setFlagNoCheck("bothQueues");
+    G._st("parallelQueues");
+    G.save();
+  }
   return ok;
 };
 G.setFlagNoCheck = (k) => { if (!G.S.flags) G.S.flags = {}; G.S.flags[k] = true; };
@@ -717,6 +753,7 @@ G.advance = () => {
   const S = G.S;
   const rKey = S.research && S.research.key, rLeft = S.research && S.research.left;
   const bKey = S.building && S.building.key, bLeft = S.building && S.building.left;
+  G.checkPeriodMissions();
   const reports = _advanceV1();
   if (rKey && rLeft === 1 && G.techDone(rKey)) G._st("researchDone");
   if (bKey && bLeft === 1 && G.techDone(bKey)) G._st("buildingDone");
@@ -726,19 +763,9 @@ G.advance = () => {
 
 // claimMission: conta coletas (diária "Coletor") e missões de honra.
 const _claimMissionV1 = G.claimMission;
-G.claimMission = (id) => { const ok = _claimMissionV1(id); if (ok) G._st("missionsClaimed"); return ok; };
+G.claimMission = (id) => { const ok = _claimMissionV1(id); if (ok) { G._st("missionsClaimed"); G.save(); } return ok; };
 
-// openReport / openExport: contam relatórios lidos e exportação.
-if (typeof G.openReport === "function") {
-  const _openReportV1 = G.openReport;
-  G.openReport = (id) => {
-    const r = G.S && G.S.reports.find((x) => x.id === id);
-    const first = r && !r.seen;
-    const out = _openReportV1(id);
-    if (first) G._st("reportsRead");
-    return out;
-  };
-}
+// A leitura é contada em ui-fiel.js, que carrega depois deste arquivo.
 if (typeof G.openExport === "function") {
   const _openExportV1 = G.openExport;
   G.openExport = () => { G.setFlagNoCheck("exportedSave"); return _openExportV1(); };

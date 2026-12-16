@@ -152,7 +152,7 @@ G.openExportMenu = () => {
 
 G.showNewGame = slot => G.rescue(slot);
 
-G.showGame = () => {
+G.showGame = (fresh=false) => {
   document.body.dataset.screen = "game";
   G.ui.mapTarget = null;
   $("#app").innerHTML = `
@@ -174,6 +174,7 @@ G.showGame = () => {
   </div>
   ${G.footerHtml()}`;
   G.heartbeatClaim(); // esta aba assume a posse do save
+  G.beginMeasurement(fresh===true);
   // Catch-up de ausência ANTES de desenhar: se passou tempo com o jogo fechado,
   // avança tudo e mostra o resumo "Enquanto você estava fora".
   const away = G.absenceCatchUp();
@@ -378,10 +379,10 @@ G.render = () => {
   const keys = G.tabsNow().map((t) => t[0]);
   if (!keys.includes(G.ui.tab)) G.ui.tab = G.ui.tab === "missoes" ? "guerra" : G.ui.tab === "guerra" ? "missoes" : "comando";
   $("#tabs").innerHTML = G.tabsNow().map(([k, ic, name]) => `<button class="tab ${G.ui.tab === k ? "on" : ""}" data-act="tab" data-tab="${k}">
-    <span class="nav-logo" style="--symbol:url(${G.orbitalAsset("icons/"+G.soloIcons[k]+".svg")})"></span>${name}${k === "relatorios" && unseen ? `<em>${unseen}</em>` : ""}${k === "missoes" && ready ? `<em class="good">${ready}</em>` : ""}${k === "comando" && S.raid ? `<em class="warn">!</em>` : ""}</button>`).join("");
+    <span class="nav-logo" style="--symbol:url(${G.orbitalAsset("icons/"+G.soloIcons[k]+".svg")})"></span>${name}${k === "relatorios" && unseen ? `<em>${unseen}</em>` : ""}${k === "missoes" && ready ? `<em class="good">${ready}</em>` : ""}${k === "diario" && S.incident ? '<em class="warn">!</em>' : ""}${k === "comando" && S.raid ? `<em class="warn">!</em>` : ""}</button>`).join("");
   $("#content").dataset.page = G.ui.tab;
   const current = G.nextStepMission();
-  const hint = !["comando","mapa","missoes","guerra"].includes(G.ui.tab) && current && (current.cap===1 || G.missionReady(current.id));
+  const hint = !["comando","mapa","missoes","guerra","diario"].includes(G.ui.tab) && current && (current.cap===1 || G.missionReady(current.id));
   $("#content").innerHTML = (S.raid && G.ui.tab !== "comando" ? G.raidBarHtml() : "") + G.tutorialBar() + (hint ? G.nextStepHtml() : "") + (G.views[G.ui.tab] || G.views.comando)();
 };
 // Faixa de radar em qualquer aba (menos Comando, que já tem o card).
@@ -411,7 +412,8 @@ G.nextStepHtml = () => {
   else if (mi.type === "batalha") btn = G.campaignBusy() ? `<span class="muted">Frota a caminho…</span>` : `<button class="btn primary big" data-act="mission-camp">Preparar operação</button>`;
   else btn = `<button class="btn primary big" data-act="goto" data-tab="${(mi.guide && mi.guide.tab) || "missoes"}"${mi.guide && mi.guide.tech ? ` data-tech="${mi.guide.tech}"` : ""}>${esc(G.tabsNow().find(item=>item[0]===mi.guide?.tab)?.[2] || "Ver missão")}</button>`;
   if (!ready && (mi.guide?.tab || "missoes")===G.ui.tab && mi.type!=="batalha" && !mi.guide?.tech) btn="";
-  return `<div class="card nextstep ${ready ? "ready" : ""}">
+  return `<div class="card nextstep ${ready ? "ready" : ""} ${G.S.flags?.guideOff?"":"guided-order"}">
+    ${G.commanderAdvice(mi,ready)}
     <div class="ns-kick">${esc(cap ? cap.name : "Capítulo " + mi.cap)} · ${doneN}/${caps.length}</div>
     <h3>${esc(mi.title)}</h3>
     <p>${esc(mi.text || "")}</p>
@@ -726,7 +728,7 @@ G.views.missoes = () => {
     body = `<p class="muted">${cur === "diaria" ? "3 missões por dia." : "Missões da semana."} Renovam em <b>${G.periodRenewIn(cur === "diaria" ? "daily" : "weekly")}</b>.</p>
       <ol class="mlist">${list.map((mi) => {
         const done = G.periodMissionDone(mi), claimed = G.periodMissionClaimed(mi);
-        const right = claimed ? `<span class="tech-ok">✓ coletada</span>` : (done ? `<button class="btn primary small" data-act="claimperiod" data-id="${mi.id}">🎁 Coletar</button>` : `<button class="btn small" data-act="goto" data-tab="${(mi.guide && mi.guide.tab) || "comando"}">ir fazer</button>`);
+        const right = claimed ? `<span class="tech-ok">✓ coletada</span>` : (done ? `<button class="btn primary small" data-act="claimperiod" data-id="${mi.id}">🎁 Coletar</button>` : `<button class="btn small" data-act="goto" data-task="${mi.id}" data-tab="${G.dailyTab(mi)}">Ir para a tarefa</button>`);
         return `<li class="${claimed ? "done" : done ? "next" : ""}">
           <div class="mi-txt"><b>${esc(mi.title)}</b><small class="muted">${esc(mi.text || "")}</small>${claimed ? "" : G.missExtra(mi)}${G.rewardEmpty(mi.reward) ? "" : `<small class="mi-rw">${rewardHtml(mi.reward)}</small>`}</div>
           <div class="mi-act">${right}</div></li>`;
@@ -794,7 +796,7 @@ G.guerraExtrasHtml = () => {
     body = `<p class="muted">Renovam em <b>${G.periodRenewIn(cur === "diaria" ? "daily" : "weekly")}</b>.</p>
       <ol class="mlist">${list.map((mi) => {
         const done = G.periodMissionDone(mi), claimed = G.periodMissionClaimed(mi);
-        const right = claimed ? `<span class="tech-ok">✓ coletada</span>` : (done ? `<button class="btn primary small" data-act="claimperiod" data-id="${mi.id}">🎁 Coletar</button>` : `<button class="btn small" data-act="goto" data-tab="${(mi.guide && mi.guide.tab) || "comando"}">ir fazer</button>`);
+        const right = claimed ? `<span class="tech-ok">✓ coletada</span>` : (done ? `<button class="btn primary small" data-act="claimperiod" data-id="${mi.id}">🎁 Coletar</button>` : `<button class="btn small" data-act="goto" data-tab="${G.dailyTab(mi)}">Ir para a tarefa</button>`);
         return `<li class="${claimed ? "done" : done ? "next" : ""}"><div class="mi-txt"><b>${esc(mi.title)}</b><small class="muted">${esc(mi.text || "")}</small>${claimed ? "" : G.missExtra(mi)}${G.rewardEmpty(mi.reward) ? "" : `<small class="mi-rw">${rewardHtml(mi.reward)}</small>`}</div><div class="mi-act">${right}</div></li>`;
       }).join("")}</ol>`;
   } else if (cur === "conquista") {
@@ -822,6 +824,7 @@ G.views.relatorios = () => {
 G.views.comandante = () => {
   const S = G.S, st = S.stats;
   return `<h2>Comandante</h2>
+  ${G.measurementBox()}
   <div class="grid2">
     <div class="card"><h3>${esc(S.name)}</h3>
       <p>${G.RACES[S.race].name} — ${G.RACES[S.race].tagline}</p>
@@ -995,6 +998,7 @@ G.openImport = () => {
 G.finishTick = reports => {
   G.render();
   if (reports.length) {
+    G.recordActivity();
     const r = reports[0];
     G.openReport(r.id);
     G.afterAdvanceCta();
@@ -1078,8 +1082,10 @@ document.addEventListener("click", (e) => {
     case "goto": {
       const tab = el.dataset.tab;
       if (tab === "missoes-camp") { G.ui.tab = "missoes"; G.render(); setTimeout(() => { const t = document.getElementById("missoes-camp"); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); }, 30); break; }
+      if (el.dataset.task && tab==="missoes") G.ui.missTrack="principal";
       if (el.dataset.tech) G.ui.highlightTech = el.dataset.tech;
       G.goTab(tab);
+      if (el.dataset.task==="t06") document.querySelector('[data-act="mission-contract"]')?.closest(".card")?.scrollIntoView({block:"nearest"});
       break;
     }
     case "claim": {

@@ -160,6 +160,51 @@ for (const [race,{right,order}] of Object.entries(races)) {
   assert(engine.loadSlot(1));
   assert.equal(JSON.stringify(engine.npcFor(target).ships),'{"Ares":1}',"mantém o chefe da carreira antiga");
 }
+{
+  const sim=motor();
+  sim.newGame("Vega","humanos",1);
+  sim.checkMissions();
+  const s=sim.S, yesterday=new Date();
+  yesterday.setDate(yesterday.getDate()-1);
+  s.stats.lastVisitReward=sim.localDayKey(yesterday);
+  s.stats.visitStreak=1;
+  const before=s.res.plutonium;
+  const daily=sim.periodState("daily");
+  assert.equal(new Set(daily.picks).size,3);
+  assert(daily.picks.includes("t01"));
+  assert(sim.claimPeriodMission("t01"));
+  assert.equal(s.res.plutonium,before+500);
+  assert.equal(s.stats.visitStreak,2);
+  assert.equal(sim.visitBonus(12),3000);
+  assert(!sim.claimPeriodMission("t01"));
+  s.camp=1;
+  s.incidentAt=s.tick=1;
+  s.offline=true;
+  sim.incidentTick();
+  assert(!s.incident);
+  s.offline=false;
+  sim.incidentTick();
+  assert(s.incident && s.incident.kind!=="invasao");
+  assert(sim.respondIncident(s.incident.id,"skip"));
+  const roids=s.roids.metalium;
+  s.incident={kind:"campo",id:31,resource:"metalium"};
+  assert(!sim.respondIncident(30,"mine"));
+  assert(sim.respondIncident(31,"mine"));
+  assert(!sim.respondIncident(31,"mine"));
+  assert.equal(s.roids.metalium,roids+1);
+  s.incident={kind:"resgate",id:32};
+  s.res.plutonium=999;
+  assert(!sim.respondIncident(32,"rescue"));
+  assert(sim.respondIncident(32,"relay"));
+  s.incident={kind:"invasao",id:33};
+  assert(!sim.respondIncident(33,"intercept"));
+  s.tick=sim.NEWBIE_PROTECTION_TICKS;
+  assert(sim.respondIncident(33,"intercept"));
+  assert.equal(s.raids.length,1);
+  assert.equal(s.raids[0].left,4);
+  console.log("Diário OK · sequência, coleta única, resgate, mineração e defesa opcional");
+}
+
 const g=motor();
 g.newGame("Carreira antiga","daharan",1);
 assert(!g.storyMissions().some(m=>m.type==="link"));
@@ -289,6 +334,15 @@ async function testUI(){
     }
     await click("[data-skip]");
     assert.equal(await page.evaluate(()=>G.S.roids.metalium),3);
+    await click('#tabs [data-tab=diario]');
+    assert.equal(await page.locator('.day-task').count(),3);
+    await click('[data-guide]');
+    await click('#tabs [data-tab=comando]');
+    assert.equal(await page.locator(".lyra").count(),0);
+    await click('#tabs [data-tab=diario]');
+    await click('[data-guide]');
+    await click('#tabs [data-tab=comando]');
+    assert.equal(await page.locator(".lyra").count(),1);
     await click('#tabs [data-tab=pesquisa]');
     await click('[data-act=research][data-key=centroMineracao]');
     await click('[data-act=tutorial-next]');

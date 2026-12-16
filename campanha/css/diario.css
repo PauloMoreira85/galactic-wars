@@ -1,0 +1,61 @@
+/* Diário e orientação */
+.guided-order .lyra,.guide-setting img {
+  width:66px;height:78px;object-fit:cover;object-position:top;border-radius:6px;
+}
+.guided-order .lyra {float:left;margin:0 16px 10px 0}
+.guided-order .advice {display:block;font-size:13px;color:#cfdee9;margin-bottom:8px}
+.guided-order .ns-kick {letter-spacing:.08em;font-size:10px}
+.guided-order .ns-row {clear:both}
+.day-summary,.day-summary button,.day-head,.journal-title,.guide-setting,.week-join {
+  display:flex;align-items:center;justify-content:space-between;gap:14px;
+}
+.day-summary {margin-bottom:15px;border-bottom:1px solid var(--line);padding:0 4px 10px}
+.day-summary button {border:0;background:transparent;padding:5px 0;color:var(--accent)}
+.day-summary span,.day-head span,.guide-setting p,.week-rules,.weekly small,.day-task p,.incident p,.my-entry p {
+  color:var(--muted);font-size:13px;
+}
+.journal-title {margin-bottom:16px}
+.journal-title h2 {font:normal clamp(26px,3vw,38px)/1.12 Georgia,serif;margin:0}
+.incident {background:linear-gradient(95deg,#131e29 10%,#101620ad),url(../assets/orbital/mundos/deep-field.webp) center/cover;border-color:#85683d;padding:20px}
+.incident h3 {margin:6px 0;font-size:20px}
+.incident .row {margin-top:14px}
+.journal-tasks {padding:20px}
+.day-head h3 {margin-bottom:3px;font-size:19px}
+.day-head {padding-bottom:12px}
+.streak {text-align:right;font-size:13px;color:var(--accent)}
+.streak div {display:flex;gap:4px;margin-top:7px;justify-content:flex-end}
+.streak i {width:16px;height:4px;background:#364354;border-radius:3px}
+.streak .lit {background:var(--accent)}
+.day-task {display:grid;grid-template-columns:1.4fr 1fr 130px;gap:12px;align-items:center;padding:17px 0;border-top:1px solid var(--line)}
+.day-task p,.guide-setting p {margin:2px 0 0}
+.day-task>span,.day-task>b {text-align:right;font-size:13px}
+.day-task>b {text-align:center}
+.guide-setting>div {flex:1}
+.measure {margin:15px 0;color:var(--muted);max-width:75ch;font-size:12px}
+.measure summary,.measure label {cursor:pointer}
+.measure input {accent-color:var(--accent);vertical-align:middle}
+.weekly {font-size:14px}
+.weekly p {margin:10px 0}
+.weekly h3 {margin:24px 0 12px}
+.week-join {justify-content:flex-start;flex-wrap:wrap;align-items:end;margin:12px 0}
+.week-join input {display:block;padding:9px 12px;margin-top:4px;border-radius:5px;border:1px solid var(--line);background:var(--bg)}
+.my-entry {margin:14px 0;padding:16px;background:var(--panel2);border-radius:8px}
+.my-entry b {color:var(--accent);float:right}
+.week-list {padding-left:27px;font-variant-numeric:tabular-nums}
+.week-list li {padding:10px;border-top:1px solid var(--line)}
+.week-list li.mine {background:#192d33;color:var(--good)}
+.week-list li::marker {color:var(--muted)}
+.week-list b {float:right}
+@media(max-width:710px){
+  .guided-order .lyra {width:46px;height:54px;margin-right:10px}
+  .guided-order .advice {min-height:55px}
+  .day-summary button:first-child {align-items:start;flex-direction:column;gap:0}
+  .day-summary button:last-child {flex:none;font-size:12px}
+  .day-task {grid-template-columns:1fr auto;gap:8px}
+  .day-task div {grid-column:1/-1}
+  .day-task>span {text-align:left}
+  .day-head,.guide-setting,.journal-title {flex-wrap:wrap}
+  .guide-setting>div {min-width:134px}
+  .journal-tasks {padding:14px}
+  .my-entry b {display:block;float:none}
+}

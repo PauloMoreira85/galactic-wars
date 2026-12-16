@@ -8,12 +8,12 @@
   <!-- BUMP ao mudar QUALQUER js/css da campanha: invalida o cache do navegador de
        TODOS os arquivos de uma vez. Senão o jogador fica com build antiga em cache
        (ex.: combat.js com o bug de arredondamento já corrigido no disco). -->
-  <script>window.GW_BUILD = "20261216-conquista1";</script>
+  <script>window.GW_BUILD = "20261216-diario1";</script>
   <script>
   (function(){
     var v = "?v=" + window.GW_BUILD;
     // CSS
-    ["css/style.css","css/fiel.css","css/narrado.css","css/orbital.css","css/tecnologias.css","css/conquista.css"].forEach(function(href){
+    ["css/style.css","css/fiel.css","css/narrado.css","css/orbital.css","css/tecnologias.css","css/conquista.css","css/diario.css"].forEach(function(href){
       document.write('<link rel="stylesheet" href="'+href+v+'">');
     });
   })();
@@ -64,7 +64,7 @@
     // document.write mantém o carregamento SÍNCRONO e na ordem declarada.
     ["js/data.js","js/units.js","js/combat.js","js/agents.js","js/engine.js",
      "js/nucleo.js","js/missoes.js","js/viewer.js","js/ui.js","js/ui-fiel.js",
-     "js/narrado.js","js/nuvem.js","js/resgate.js","js/conquista.js"].forEach(function(src){
+     "js/narrado.js","js/nuvem.js","js/resgate.js","js/conquista.js","js/diario.js","js/ponte.js"].forEach(function(src){
       document.write('<script src="'+src+v+'"><\/script>');
     });
   })();

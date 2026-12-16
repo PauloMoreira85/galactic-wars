@@ -16,12 +16,13 @@ G.cloud = (() => {
   const setSession = (token, username) => {
     try { localStorage.setItem(TOKEN_KEY, token); if (username) localStorage.setItem(USER_KEY, username); } catch {}
   };
-  const clear = () => { try { localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(USER_KEY); } catch {} };
+  let checkedToken=null;
+  const clear = () => { checkedToken=null; try { localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(USER_KEY); } catch {} };
   const isLogged = () => !!getToken();
 
-  async function req(path, { method = "GET", body, auth = false } = {}) {
+  async function req(path, { method = "GET", body, auth = false, token = null } = {}) {
     const headers = { "Content-Type": "application/json" };
-    if (auth) { const t = getToken(); if (t) headers.Authorization = `Bearer ${t}`; }
+    if (auth) { const t = token || getToken(); if (t) headers.Authorization = `Bearer ${t}`; }
     const res = await fetch(API + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || `Erro ${res.status}`);
@@ -36,8 +37,26 @@ G.cloud = (() => {
   }
   async function login({ login, password }) {
     const r = await req("/auth/login", { method: "POST", body: { login, password } });
+    // O login dentro da partida ativa o salvamento automático. Confira
+    // os três espaços antes de vincular a conta a este dispositivo.
+    if (G.S) await checkSlots(r.token);
     setSession(r.token, r.username);
     return r;
+  }
+
+  async function checkSlots(token=getToken()) {
+    checkedToken=null;
+    const r=await req("/campaign/load",{auth:true,token});
+    if (!r.data) { checkedToken=token; return; }
+    const local=collectLocalSlots();
+    for (const [id,raw] of Object.entries(JSON.parse(r.data).slots||{})) {
+      if (!raw) continue;
+      const here=local[id] && JSON.parse(local[id]), there=JSON.parse(raw);
+      if (!here || here.tick<there.tick || here.createdAt!==there.createdAt) {
+        throw Error("Há outra versão salva na nuvem. Entre pelo menu inicial e confira as carreiras antes de sincronizar.");
+      }
+    }
+    checkedToken=token;
   }
 
   // Junta todos os espaços locais num objeto { slot: saveJSON }.
@@ -57,7 +76,10 @@ G.cloud = (() => {
   }
 
   async function cloudSave() {
-    if (!isLogged()) return;
+    const token=getToken();
+    if (!token) return;
+    if (checkedToken!==token) await checkSlots(token);
+    if (getToken()!==token) return;
     const payload = JSON.stringify({ v: 1, slots: collectLocalSlots() });
     await req("/campaign/save", { method: "POST", auth: true, body: { data: payload } });
   }
@@ -76,7 +98,7 @@ G.cloud = (() => {
     _t = setTimeout(() => { cloudSave().catch((e) => console.warn("[cloud] save falhou:", e.message)); }, 1500);
   }
 
-  return { API, getToken, getUser, isLogged, clear, register, login, cloudSave, cloudLoad, scheduleCloudSave, collectLocalSlots, writeLocalSlots, req };
+  return { API, getToken, getUser, isLogged, clear, register, login, checkSlots, cloudSave, cloudLoad, scheduleCloudSave, collectLocalSlots, writeLocalSlots, req };
 })();
 
 // Hook: todo save local também agenda um save na nuvem (se logado).
