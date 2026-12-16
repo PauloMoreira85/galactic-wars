@@ -1,0 +1,185 @@
+/* Aceleração e mapa de carreira */
+.time-jump,.chart-title,.chart-key,.dossier,.boss-intel,.victory-record,.solo-reward,.drill-top {
+  display:flex;align-items:center;gap:16px;
+}
+.time-jump {
+  background:#12212a;border:1px solid #30505a;padding:12px 18px;
+  border-radius:8px;margin-bottom:14px;
+}
+.time-jump small,.time-jump strong,.chart-progress progress,.sector-switch small,.sector-switch strong {display:block}
+.time-jump small {color:#90e3d2}
+.time-jump>span {margin-left:auto;color:#b4c9cf;font-size:12px;text-align:right}
+.time-jump .btn {color:#b9f5e6;background:#19383d;border-color:#437071;flex-shrink:0}
+.time-jump .btn:hover {background:#245058}
+.chart-title,.drill-top,.dossier {justify-content:space-between}
+.chart-title {margin:4px 0 18px}
+.chart-title h2 {font:normal clamp(26px,3vw,40px)/1.15 Georgia,serif;letter-spacing:-.04em;margin:6px 0 0}
+.chart-progress {font-size:13px;color:var(--muted);text-align:right}
+.chart-progress b {color:var(--text)}
+.chart-progress progress {width:156px;height:6px;accent-color:var(--accent);margin-top:6px}
+.sector-switch {display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
+.sector-switch button {
+  border:1px solid var(--line);border-radius:7px;text-align:left;padding:10px 14px;color:#bac6d3;background:#101822;
+}
+.sector-switch small {font-size:11px;letter-spacing:.075em;color:var(--muted);text-transform:uppercase}
+.sector-switch strong {font-size:15px;margin-top:2px;font-weight:600}
+.sector-switch button:hover {border-color:#74879b}
+.sector-switch [aria-pressed=true] {background:#251f19;border-color:#977849;color:#ffe2af}
+.sector-switch [aria-pressed=true] small {color:var(--accent)}
+.star-map {
+  --mist:#3089a431;position:relative;isolation:isolate;overflow:hidden;height:clamp(315px,37vh,460px);
+  background:radial-gradient(ellipse at 46% 44%,var(--mist),transparent 70%),linear-gradient(180deg,#060e19a1,#050b15ad),url(../assets/orbital/mundos/deep-field.webp) center/cover;
+  border:1px solid #334554;border-radius:10px;
+}
+.star-map[data-zone="1"] {--mist:#5caa7040;background-position:center 25%}
+.star-map[data-zone="2"] {--mist:#a2552a47;background-position:center 90%}
+.star-map[data-zone="3"] {--mist:#84529642;background-position:center 6%}
+.sector-route {position:absolute;inset:0;width:100%;height:100%;fill:none;stroke-width:1.5;stroke:#8fa1b6;stroke-dasharray:4 7}
+.sector-route .taken {stroke:var(--good);stroke-dasharray:none}
+.sector-route .current {stroke:var(--accent);stroke-dasharray:none}
+.narrow-route {display:none}
+.orbit-stop {
+  position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);
+  display:grid;place-items:center;background:none;border:0;padding:0;width:16.5%;height:96px;
+  --diameter:clamp(60px,6vw,85px);--edge:#617285;color:#b2bfd1;
+}
+.orbit-stop.command-post {--diameter:clamp(72px,7.5vw,108px)}
+.orbit-stop.taken {--edge:var(--good);color:#b5f3e0}
+.orbit-stop.current {--edge:var(--accent);color:#ffdd9c}
+.world {
+  position:relative;display:grid;place-items:center;width:var(--diameter);height:var(--diameter);
+  border-radius:50%;background:#050c15;box-shadow:0 0 0 1px var(--edge),0 8px 30px #000a;
+}
+.world img {width:100%;height:100%;object-fit:contain;transition:scale .2s}
+.orbit-stop.future .world img {filter:saturate(.6) brightness(.78)}
+.orbit-stop .world:after {
+  content:"";position:absolute;inset:-7px;border-radius:50%;border:1px dashed transparent;pointer-events:none;
+}
+.orbit-stop:is(:hover,[aria-pressed=true]) .world:after {border-color:#f6efdd}
+.orbit-stop:hover .world img {scale:1.06}
+.orbit-stop.current .world {box-shadow:0 0 0 2px var(--edge),0 0 34px #efb25469}
+.orbit-stop .world i {
+  position:absolute;right:-7px;bottom:0;display:grid;place-items:center;
+  font:600 11px/1 system-ui;color:#0c1420;border:2px solid #0c1420;background:var(--edge);border-radius:50%;width:26px;height:26px;
+}
+.orbit-stop.future i {color:#fff;background:#304359}
+.orbit-stop.taken i:before {content:"✓"}
+.world-label {
+  position:absolute;top:calc(50% + var(--diameter) / 2 + 12px);font-weight:600;line-height:1.25;
+  font-size:14px;text-shadow:0 1px 4px #010810,0 1px 10px black;text-wrap:balance;
+}
+.world-label small {display:block;text-align:center;letter-spacing:.15em;text-transform:uppercase;font-size:10px;margin-bottom:4px;color:#ffb79b}
+.chart-key {flex-wrap:wrap;gap:10px 18px;margin:12px 0 16px;font-size:12px;color:var(--muted);min-height:29px}
+.chart-key span:before {content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#788698;vertical-align:1px;margin-right:7px}
+.chart-key .taken:before {background:var(--good)}
+.chart-key .current:before {background:var(--accent)}
+.chart-key button {margin-left:auto}
+.dossier {padding:20px 24px}
+.dossier h3 {font-size:21px;margin:5px 0}
+.dossier p,.boss-intel p {color:#b8c9d8}
+.prize-row {font-size:13px;color:var(--muted);margin-top:12px}
+.prize-row .cost {margin-left:5px}
+.map-actions {flex:0 0 auto;max-width:225px;text-align:right}
+.map-actions p {font-size:13px}
+.boss-intel {border-block:1px solid var(--line);margin:12px 0;padding-block:12px;max-width:660px}
+.boss-intel img {width:95px;height:72px;object-fit:contain;border-radius:6px}
+.boss-intel b {color:var(--accent)}
+.boss-intel p {font-size:13px;margin:3px 0}
+.operation-goal .btn+.btn {margin-left:4px}
+
+/* Avisos não podem bloquear os controles do relógio. */
+#toasts {top:auto;bottom:18px;pointer-events:none;max-width:calc(100vw - 32px)}
+#toasts .toast:nth-last-child(n+3),body:has(#bcv) #toasts {display:none}
+.time-jump {scroll-margin-top:155px}
+/* Retorno visual das conquistas e exercícios da Estação Aurora */
+.toast.solo-reward {pointer-events:none;max-width:min(350px,90vw);gap:14px;background:#101c26;border-color:#395064;border-left-color:var(--accent);animation:report-in .3s ease-out}
+.solo-reward strong,.solo-reward small {display:block}
+.solo-reward small {color:var(--accent);font-size:11px;letter-spacing:.08em}
+.solo-reward .tech-glyph,.rank-seal {width:30px;height:30px}
+.rank-seal {flex:none;display:block;background:var(--accent);mask:url(../assets/orbital/icons/rank.svg) center/contain no-repeat}
+.victory-record {padding:12px 16px;border:1px solid #40615e;border-radius:8px;margin:14px 0;background:linear-gradient(100deg,#102931ee,#0d1925ec),url(../assets/orbital/mundos/deep-field.webp) center/cover}
+.victory-record img {width:74px;height:74px}
+.victory-record .eyebrow {color:var(--good)}
+.victory-record h3 {margin:3px 0;font-size:19px}
+.victory-record span {font-size:13px;color:var(--muted)}
+.victory-record .btn {margin-left:auto;flex:none}
+.new-victory {animation:report-in .35s ease-out}
+.new-victory img {animation:world-arrival .8s ease-out}
+@keyframes world-arrival {from{scale:.6;opacity:.2}70%{scale:1.07}to{scale:1;opacity:1}}
+@keyframes report-in {from{translate:0 7px;opacity:0}to{translate:0 0;opacity:1}}
+.aurora {background:linear-gradient(95deg,#101b28,#0c151ff5 60%,#111d2abf),url(../assets/orbital/scenes/hangar-orbital.webp) right center/55% auto no-repeat}
+.aurora .solo-actions {gap:8px}
+.aurora .solo-actions .btn.ghost {background:#0a1421}
+.modal.drill-modal {max-width:745px;width:100%;padding:24px}
+.drill-top {margin-bottom:16px}
+.drill h2 {font:normal 32px/1.13 Georgia,serif;letter-spacing:-.03em}
+.drill p {color:#c6d4e1;max-width:68ch}
+.drill-options {display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0}
+.drill-options button {
+  display:grid;place-items:center;border:1px solid #3a4b5d;background:#0a111c;
+  padding:12px 8px;border-radius:8px;gap:6px;
+}
+.drill-options img {width:100%;height:100px;object-fit:contain}
+.drill-options small {color:var(--muted)}
+.drill-options button:hover {border-color:var(--accent)}
+.drill-options .missed {border-color:var(--bad)}
+.drill-options button:disabled {cursor:default}
+.drill-options .passed {border-color:var(--good);color:var(--good)}
+.drill-result {border-top:1px solid var(--line);padding-top:14px;color:var(--muted)}
+.drill-result.success strong {color:var(--good)}
+.drill-result strong {color:var(--warn)}
+.drill-result .btn {margin:8px 4px 0 0}
+
+.simulation-readout {margin:12px 0;font-size:12px;font-variant-numeric:tabular-nums}
+.simulation-readout>div {display:grid;grid-template-columns:84px 1fr 55px;align-items:center;margin:4px 0}
+.simulation-readout b {text-align:right;color:var(--text)}
+.simulation-track {height:6px;border-radius:5px;overflow:hidden;background:var(--line)}
+.simulation-track i {height:100%;background:var(--accent);display:block;transform-origin:left;animation:arrival .45s ease-out}
+.simulation-readout>div+div i {background:#88b5de}
+.success .simulation-readout>div:first-child i {background:var(--good)}
+@keyframes arrival {from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media(max-width:1000px){
+  .sector-switch button {padding:9px}
+  .sector-switch strong {font-size:14px}
+  .time-jump span {text-align:left;font-size:11px}
+  .map-actions {max-width:168px}
+  .dossier {padding:16px}
+}
+@media(max-width:720px),(min-width:761px) and (max-width:920px){
+  .chart-title {gap:8px}
+  .chart-title .eyebrow {font-size:10px}
+  .chart-progress progress {width:100px}
+  .chart-progress {font-size:11px}
+  .sector-switch {grid-template-columns:1fr 1fr}
+  .sector-switch small {font-size:10px}
+  .star-map {height:435px}
+  .wide-route {display:none}
+  .narrow-route {display:block}
+  .orbit-stop {left:var(--sx);top:var(--sy);width:46%;--diameter:62px}
+  .orbit-stop.command-post {--diameter:72px}
+  .world-label {background:#081322d9;padding:2px 6px;border-radius:4px;font-size:13px;top:calc(50% + var(--diameter) / 2 + 9px)}
+  .world-label small {display:inline;margin-right:5px;font-size:9px}
+  .chart-key {gap:8px 11px;font-size:11px}
+  .chart-key button {margin-left:0}
+  .dossier {display:block}
+  .map-actions {max-width:none;margin-top:14px;text-align:left}
+  .time-jump {display:grid;grid-template-columns:1fr auto;gap:8px;padding:12px}
+  .time-jump>span {grid-row:2;grid-column:1/-1;margin:0}
+  .time-jump>span br {display:none}
+  .time-jump .btn {font-size:13px;padding:8px}
+  .victory-record {flex-wrap:wrap;gap:9px}
+  .victory-record img {width:52px;height:52px}
+  .victory-record div {flex:1;min-width:130px}
+  .boss-intel {align-items:start}
+  .boss-intel img {width:70px;height:54px}
+}
+@media(max-width:575px){
+  .modal.drill-modal {padding:14px}
+  .drill h2 {font-size:25px}
+  .drill-options {grid-template-columns:1fr;gap:7px}
+  .drill-options button {grid-template-columns:72px 1fr;justify-items:start;padding:8px 12px;gap:2px 14px}
+  .drill-options img {grid-row:span 2;height:56px}
+}
+@media(prefers-reduced-motion:reduce) {
+  .simulation-track i,.world img,.new-victory,.new-victory img,.toast.solo-reward {transition:none;animation:none}
+}

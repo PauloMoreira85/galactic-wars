@@ -76,11 +76,9 @@ G.addXp = (n) => {
   S.xp += Math.round(n);
   while (S.xp >= G.xpNext(S.level)) {
     S.xp -= G.xpNext(S.level);
-    const oldRank = G.rankName(S.level);
     S.level++;
-    if (G.rankName(S.level) !== oldRank && S.level >= 6) G.ctaState().q.push({ k: "patente", rank: G.rankName(S.level) });
     G.log(`Promoção: agora você é ${G.rankName(S.level)} (nível ${S.level}).`, "good");
-    G.toast(`Promovido a ${G.rankName(S.level)}`, "good");
+    if (!S.offline) G.soloReward?.("rank", G.rankName(S.level), "Nível "+S.level);
   }
 };
 
@@ -162,6 +160,19 @@ G.transferShips = (fid, name, n, toFleet) => {
   return true;
 };
 
+// Os destacamentos dos chefes fazem parte da guarnição local. Assim eles
+// aparecem nos scans e no replay e são reconstruídos pelas regras do planeta.
+G.sectorBosses = {
+  s1: { ship:"Ares", formation:{ Artemis:2 }, trait:"Escolta do Galeão",
+    hint:"O Galeão traz caças Artemis para cobrir as corvetas. Combine naves que atinjam as duas classes." },
+  s2: { ship:"Rainha", formation:{ Rainha:1 }, trait:"Fúria do enxame",
+    hint:"A Rainha aumenta o poder de fogo do enxame em 30% enquanto estiver ativa. Leve naves que atinjam naves-mãe." },
+  s3: { ship:"Cernunnos", formation:{ Caillech:32, Cerridwen:18 }, trait:"Linha de assimilação",
+    hint:"Os caças do Núcleo assimilam caças, corvetas e fragatas. Use o Agente Militar e confira os alvos antes de partir." },
+  s4: { ship:"Amon-Rá", formation:{ "Amon-Rá":12, Sekmet:140, Bastet:160 }, trait:"Cerco eletromagnético",
+    hint:"O Arauto combina pulsos PEM contra várias classes. Compare a resistência a PEM e leve escoltas para manter a frota em ação." }
+};
+
 // ---------- planetas NPC ----------
 G.npcBudget = (diff, boss) => 2600 * Math.pow(1.45, diff - 1) * (boss ? 1.5 : 1);
 G.npcMaxRank = (diff) => Math.min(6, 1 + Math.floor((diff - 1) / 3));
@@ -210,7 +221,14 @@ G.npcFor = (t) => {
     const key = "c" + t.idx;
     if (!S.npc[key]) {
       const cm = G.campaignMission(t.idx);
-      S.npc[key] = G.makeNpc(key, { name: cm.m.name, faction: cm.sector.faction, diff: cm.m.diff, boss: !!cm.m.boss, sector: cm.sIdx });
+      const npc = G.makeNpc(key, { name: cm.m.name, faction: cm.sector.faction, diff: cm.m.diff, boss: !!cm.m.boss, sector: cm.sIdx });
+      const boss = cm.m.boss && G.sectorBosses[cm.sector.id];
+      if (boss) {
+        npc.detachment = { ...boss.formation };
+        npc.ships = G.umap.add(npc.ships, npc.detachment);
+        npc.base = { ...npc.ships };
+      }
+      S.npc[key] = npc;
     }
     return S.npc[key];
   }
@@ -261,6 +279,8 @@ G.sendFleet = (fid, target) => {
   if (typeof fid === "object") return false;
   const f = G.fleetById(fid);
   if (!f || f.status !== "base" || !target) return false;
+  // Uma janela de envio pode ficar aberta enquanto outra frota chega.
+  if (target.kind === "camp" && (target.idx !== S.camp || G.campaignBusy() || !G.missionFromCampaign())) return false;
   if (G.umap.total(f.units) <= 0) return false;
   const fuel = G.fuelCost(f.units);
   if (S.res.plutonium < fuel) return false;
@@ -329,7 +349,12 @@ G.resolveMission = (f) => {
     if (sec && !m.boss) {
       const bossIdx = G.CAMPAIGN.slice(0, cm.sIdx).reduce((t, s) => t + s.missions.length, 0) + sec.missions.length - 1;
       const boss = G.npcFor({ kind: "camp", idx: bossIdx });
-      const help = {}; for (const k in boss.ships) { const h = Math.floor(boss.ships[k] * 0.25); if (h > 0) help[k] = h; }
+      const help = {};
+      for (const k in boss.ships) {
+        const available = boss.ships[k] - (boss.detachment?.[k] || 0);
+        const h = Math.floor(available * 0.25);
+        if (h > 0) help[k] = h;
+      }
       if (G.umap.total(help)) { defUnits = G.umap.add(defUnits, help); allyNote = `Vizinhos do setor mandaram ${G.fmt(G.umap.total(help))} nave(s) para defender (use Isolamento Militar para impedir).`; }
     }
   }
@@ -385,6 +410,7 @@ G.resolveMission = (f) => {
   }
   const title = `${secured ? "Escolta concluída" : win ? "Vitória" : b.official === "defesa" ? "Derrota" : "Combate sem vencedor"}: ${m.name}`;
   const rep = G.addReport(title, b, win, { kind: "ataque", lost, killed, loot, captured: got, lines, enemy: b.start.B, mine: b.start.A, back: b.finalA, target: n.key });
+  if (m.kind === "camp") rep.summary.campIndex = m.idx;
   if (win) { const c = G.ctaState(); c.wins++; if (c.q.length) c.last = c.wins; else if (c.wins - c.last >= 3) { c.last = c.wins; rep.summary.cta = true; } }
   f.units = b.finalA;
   f.loot = loot;
@@ -670,8 +696,49 @@ G.applyReward = (rw) => {
 };
 
 // ---------- tick ----------
+// A aceleração acompanha a primeira patrulha, inclusive a volta com o espólio.
+// Sem evento, o tempo só passa pelo relógio real. Nunca pule um ataque ou
+// ultrapasse o fim da proteção inicial.
+G.tutorialEvent = () => {
+  const s = G.S;
+  if (!s || s.paused || s.tick >= G.NEWBIE_PROTECTION_TICKS || s.raids.length || s.allyEvents.length) return null;
+  const returning = s.fleets.some(f => f.mission?.kind === "camp" && f.mission.idx === 0 && ["combate","volta"].includes(f.status));
+  if (s.camp !== 0 && !(s.camp === 1 && returning)) return null;
+  const events = [];
+  const add = (job,label) => {
+    if (job && Number.isInteger(job.left) && job.left>0) events.push({ticks:job.left,label});
+  };
+  for (const job of [s.research,s.building]) if (job) add(job,G.TECH_BY_KEY[job.key].name);
+  for (const job of s.build) add(job,job.n+" "+job.name+" no hangar");
+  for (const job of s.agentQueue) add(job,"Treino de agentes");
+  for (const job of s.sabs) add(job,"Fim da preparação");
+  for (const f of s.fleets) {
+    if (f.status==="ida") add(f,"Chegada de "+f.name);
+    if (f.status==="combate") add(f,"Fim do combate");
+    if (f.status==="volta") add(f,"Retorno de "+f.name);
+  }
+  const first = events.sort((a,b)=>a.ticks-b.ticks)[0];
+  if (!first || first.ticks+s.tick>G.NEWBIE_PROTECTION_TICKS) return null;
+  return { ...first, at:s.tick, simultaneous:events.filter(e=>e.ticks===first.ticks).length };
+};
+
+G.advanceTutorial = (at) => {
+  const s = G.S, event = G.tutorialEvent();
+  if (!event || event.at !== at || (G.isOwner && !G.isOwner())) return [];
+  // Resolva primeiro uma virada real que tenha ocorrido entre o desenho e o clique.
+  if (Date.now()-s.lastTickAt >= G.TICK_MS) return G.catchUp(false);
+  const reports = [];
+  for (let i=0; i<event.ticks; i++) {
+    reports.push(...G.advance());
+    if (reports.length || s.raids.length || s.allyEvents.length) break;
+  }
+  s.lastTickAt = Date.now();
+  G.save();
+  return reports;
+};
+
 G.advance = () => {
-  const S = G.S;
+  const S = G.S, oldLevel = S.level;
   S.tick++;
   const out = [];
   G.gain(G.production());
@@ -684,6 +751,7 @@ G.advance = () => {
     if (job.left <= 0) {
       const t = G.TECH_BY_KEY[job.key];
       S.tech[job.key] = 1;
+      if (!S.offline && t) G.soloReward?.(q, t.name, job.key);
       G.addMorale(5);
       G.log(`${t && t.kind === "building" ? "Construção concluída" : "Pesquisa concluída"}: ${t ? t.name : job.key}.`, "good");
       S[q] = null;
@@ -725,6 +793,10 @@ G.advance = () => {
   G.allyTick();
   const rr = G.maybeRaid();
   if (rr) out.push(rr);
+  if (out.length && S.level>oldLevel) {
+    const report=out.find(r=>r?.battle);
+    if (report) report.summary.promotion = S.level;
+  }
   // ataques ao aliado resolvidos dentro do allyTick geram relatório no topo
   G.refreshContracts(false);
   const ready = G.checkMissions();

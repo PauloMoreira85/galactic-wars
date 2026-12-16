@@ -154,6 +154,7 @@ G.showNewGame = slot => G.rescue(slot);
 
 G.showGame = () => {
   document.body.dataset.screen = "game";
+  G.ui.mapTarget = null;
   $("#app").innerHTML = `
   <header class="top"><img class="command-crest" src="assets/img/brasao.webp" alt="Galactic War">
     <div class="who"><b id="t-name"></b><span id="t-rank"></span><div id="t-xp"></div></div>
@@ -218,15 +219,8 @@ G.startClock = () => {
     if (G.S.paused) { G.updateClockUI(); return; } // pausado: o tempo não anda
     const before = G.S.tick;
     const reports = G.catchUp(false);
-    if (G.S.tick !== before) G.render(); // tick andou: atualiza tick, recursos e a aba (filas, frotas)
-    if (reports.length) {
-      const r = reports[0];
-      G.toast(r.title, r.win ? "good" : "bad");
-      G.openReport(r.id);
-      G.afterAdvanceCta();
-    }
-    G.flushMissionToasts(); // avisa missões que ficaram prontas no(s) tick(s)
-    G.updateClockUI(); // sempre: contador regressivo + barrinha
+    if (G.S.tick !== before) G.finishTick(reports);
+    else G.updateClockUI();
   };
   G.updateClockUI();
   G._clock = setInterval(beat, 1000);
@@ -348,6 +342,7 @@ G.missionsReadyCount = () => {
 G.goTab = (tab) => {
   if (!G.S.flags) G.S.flags = {};
   G.S.flags["visitTab_" + tab] = true;
+  if (tab==="mapa") G.ui.mapTarget = null;
   G.ui.tab = tab;
   if (tab === "pesquisa" && G.ui.highlightTech) {
     const t = G.TECH_BY_KEY[G.ui.highlightTech];
@@ -386,8 +381,8 @@ G.render = () => {
     <span class="nav-logo" style="--symbol:url(${G.orbitalAsset("icons/"+G.soloIcons[k]+".svg")})"></span>${name}${k === "relatorios" && unseen ? `<em>${unseen}</em>` : ""}${k === "missoes" && ready ? `<em class="good">${ready}</em>` : ""}${k === "comando" && S.raid ? `<em class="warn">!</em>` : ""}</button>`).join("");
   $("#content").dataset.page = G.ui.tab;
   const current = G.nextStepMission();
-  const hint = !["comando","missoes","guerra"].includes(G.ui.tab) && current && (current.cap===1 || G.missionReady(current.id));
-  $("#content").innerHTML = (S.raid && G.ui.tab !== "comando" ? G.raidBarHtml() : "") + (hint ? G.nextStepHtml() : "") + (G.views[G.ui.tab] || G.views.comando)();
+  const hint = !["comando","mapa","missoes","guerra"].includes(G.ui.tab) && current && (current.cap===1 || G.missionReady(current.id));
+  $("#content").innerHTML = (S.raid && G.ui.tab !== "comando" ? G.raidBarHtml() : "") + G.tutorialBar() + (hint ? G.nextStepHtml() : "") + (G.views[G.ui.tab] || G.views.comando)();
 };
 // Faixa de radar em qualquer aba (menos Comando, que já tem o card).
 G.raidBarHtml = () => {
@@ -996,23 +991,18 @@ G.openImport = () => {
   };
 };
 
-// ---------- avançar ----------
-G.doAdvance = (n) => {
-  if (!G.S) return;
-  let reports = [];
-  for (let i = 0; i < n; i++) {
-    reports = reports.concat(G.advance());
-    if (reports.length || G.S.raid?.left === 3) break;
-  }
+// A passagem manual usa a mesma saída visual do relógio automático.
+G.finishTick = reports => {
   G.render();
   if (reports.length) {
     const r = reports[0];
-    G.toast(r.title, r.win ? "good" : "bad");
     G.openReport(r.id);
+    G.afterAdvanceCta();
   }
-  G.afterAdvanceCta();
+  G.flushMissionToasts();
+  G.updateClockUI();
 };
-// CTA pós-avanço (setor conquistado / nova patente). Chamado pelo clock e pelo doAdvance.
+// CTA pós-avanço (setor conquistado / nova patente). Chamado pelo relógio e pela aceleração do tutorial.
 G.afterAdvanceCta = () => {
   if (!G.S) return;
   G.S.sectorCtaPending = false; G.S.sectorCtaShown = true; G.S.campaignCtaShown = true; // fluxo antigo aposentado
@@ -1041,6 +1031,11 @@ document.addEventListener("click", (e) => {
   const a = el.dataset.act;
   const S = G.S;
   switch (a) {
+    case "tutorial-next":
+      if (S && G.isOwner() && !S.paused && !document.querySelector(".modal-bg")) {
+        G.finishTick(G.advanceTutorial(+el.dataset.at));
+      }
+      break;
     case "new": G.showNewGame(+el.dataset.slot); break;
     case "load":
       if (G.loadSlot(+el.dataset.slot)) {

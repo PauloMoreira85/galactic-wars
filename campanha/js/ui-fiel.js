@@ -26,7 +26,7 @@ const fUnits = (m, empty = "nenhuma") => {
 G.tabsNow = () => {
   const warTab = G.allMissionsDone() ? ["guerra", "", "Guerra"] : ["missoes", "", "Missões"];
   return [
-    ["comando", "", "Planeta"], ["planeta", "", "Recursos"], ["pesquisa", "", "Tecnologia"],
+    ["comando", "", "Planeta"], ["mapa", "", "Mapa"], ["planeta", "", "Recursos"], ["pesquisa", "", "Tecnologia"],
     ["estaleiro", "", "Naves"], ["frota", "", "Frotas"], ["relatorios", "", "Combates"],
     ["inteligencia", "", "Inteligência"], warTab, ["comandante", "", "Comandante"],
   ];
@@ -76,6 +76,7 @@ G.views.comando = () => {
       ${next ? `<h3>${fesc(next.name)}</h3><p>${fesc(next.text)}</p><p>${freward(next.reward)}</p>
           ${G.campaignBusy() ? `<p class="muted">Frota em missão.</p>` : `<button class="btn" data-act="mission-camp">Preparar operação</button>`}`
         : `<h3>Campanha concluída</h3><p>Continue nos alvos da aba Guerra.</p>`}
+      <button class="btn ghost" data-act="tab" data-tab="mapa">Mapa de conquista →</button>
     </div>
   <div class="card"><h3>Em andamento</h3>
     <p>Pesquisa: ${r ? `${fesc(G.TECH_BY_KEY[r.key].name)}, ${r.left} tick(s)` + fbar(1 - r.left / r.total) : `<a data-act="tab" data-tab="pesquisa">nenhuma</a>`}</p>
@@ -296,7 +297,7 @@ G.openSend = (target, fid) => {
   G.modal(`
     <h2>${fesc(target.name)} ${target.boss ? `<span class="boss">CHEFE</span>` : ""}</h2>
     <p>${fesc(target.text || "")}</p>
-    ${target.kind==="camp" ? G.formationTip() : ""}
+    ${target.kind==="camp" ? G.formationTip() + G.bossBrief(target.idx) : ""}
     ${n ? `<p class="muted">Planeta de ${fesc(G.FACTIONS[n.faction].name)} · raça ${fesc(G.RACES[n.race].name)} · ${G.npcRoids(n)} roids · nível ${n.diff}</p>${G.intelBox(n)}` : ""}
     <p>Recompensa: ${freward(target.reward)}</p>
     ${others.length > 1 ? `<label class="field">Frota <select id="send-fleet">${others.map((x) => `<option value="${x.id}" ${x.id === f.id ? "selected" : ""}>${fesc(x.name)} (${G.fmt(G.umap.total(x.units))} naves)</option>`).join("")}</select></label>` : ""}
@@ -367,10 +368,22 @@ G.openReport = (id) => {
       ${ctaLine}
     </div>
     <div class="row right"><button class="btn primary" data-act="close">Fechar</button></div>`, "wide");
+  const boxOnReplay = () => {
+    $("#rep-result", m).classList.add("hidden");
+    const title = $("#rep-title", m);
+    title.textContent = "Combate em andamento";
+    title.className = "pending";
+    m.querySelector(".modal").scrollTop = 0;
+  };
   const reveal = () => {
     const t = $("#rep-title", m), box = $("#rep-result", m);
     if (!t || !box) return;
     t.textContent = r.title; t.className = r.win ? "good" : "bad";
+    if (s.promotion) t.textContent += " · Promoção a "+G.rankName(s.promotion)+" (nível "+s.promotion+")";
+    if (!m.querySelector(".victory-record")) {
+      t.insertAdjacentHTML("afterend", G.victoryCard(r, firstView));
+    }
+    if (m.querySelector(".victory-record")) m.querySelector(".modal").scrollTop=0;
     box.classList.remove("hidden");
     const rb = m.querySelector('[data-v="replay"]'); if (rb) rb.disabled = false;
   };
@@ -379,7 +392,11 @@ G.openReport = (id) => {
     G.ui.viewer = v;
     m.querySelectorAll("[data-v]").forEach((btn) => btn.onclick = () => {
       const k = btn.dataset.v;
-      if (k === "skip") v.skip(); else if (k === "replay") v.restart();
+      if (k === "skip") v.skip(); else if (k === "replay") {
+        m.querySelector(".victory-record")?.remove();
+        boxOnReplay();
+        v.restart();
+      }
       else { v.speed = +k; m.querySelectorAll("[data-v]").forEach((x) => x.classList.toggle("on", x === btn)); }
     });
   } catch (e) { console.error(e); reveal(); }
@@ -452,6 +469,8 @@ G.openHowTo = () => {
     <h2>Como jogar</h2>
     <div class="howto">
       <p><b>Resgate em Órion</b> · Selecione uma escolta que atinja caças. Você pode repetir o treino sem custo. A vitória rende um asteroide de Metalium ao criar a carreira.</p>
+      <p><b>Avançar</b> · Até a volta da primeira patrulha, avance até o próximo evento da fila. Cada tick adiantado também consome proteção inicial. O atalho termina no tick 72, mesmo que a patrulha ainda não tenha voltado.</p>
+      <p><b>Mapa de conquista</b> · Selecione um planeta para conferir sua missão. Vença o chefe para dominar o setor. Depois da primeira vitória, treine com a Estação Aurora para o RUR sem gastar recursos.</p>
       <p><b>Campanha</b> · Siga o objetivo destacado no Planeta e colete as recompensas. Os convites para a comunidade e o multijogador são opcionais.</p>
       <p><b>Escolta Daharan</b> · Na campanha e nos contratos, você também avança se paralisar toda a defesa que sobrou em uma rodada, com uma roider ativa e pelo menos uma nave sobrevivente ao fim da batalha.</p>
       <p><b>O tempo corre sozinho:</b> 1 tick a cada 30 segundos, mesmo com o jogo fechado (até 8 horas de ausência). No multiplayer o RUR tem tick de 5 segundos e o round clássico, de 1 hora.</p>

@@ -35,7 +35,7 @@ function motor() {
 }
 
 // Chegar ao relatório usando produção, custos, tempo de viagem e recompensas reais.
-function patrulha(race, order, rescue) {
+function patrulha(race, order, rescue, accelerated=false) {
   const g=motor();
   g.newGame("Órion",race,1);
   const s=g.S;
@@ -51,7 +51,12 @@ function patrulha(race, order, rescue) {
   const until=ready=>{
     while(!ready()){
       assert(s.tick<60,race+" excedeu 60 ticks");
-      g.advance();
+      if (accelerated) {
+        const event=g.tutorialEvent();
+        assert(event,race+" sem próximo evento no tick "+s.tick);
+        g.advanceTutorial(event.at);
+        assert.equal(s.tick,event.at+event.ticks);
+      } else g.advance();
       collect();
     }
   };
@@ -88,6 +93,9 @@ function patrulha(race, order, rescue) {
     const noRoider=g.combat(g.playerSide({Isis:3}),{race:"humanos",units:{Artemis:2}});
     assert(!g.operationSuccess("daharan",noRoider));
   }
+  until(()=>f.status==="base");
+  assert.equal(g.tutorialEvent(),null);
+  return JSON.stringify([s.tick,s.roids,s.res,s.tech,f.units,s.stats.built]);
 }
 
 for (const [race,{right,order}] of Object.entries(races)) {
@@ -96,19 +104,61 @@ for (const [race,{right,order}] of Object.entries(races)) {
   assert(g.tryRescue(race,right).ok,race);
   assert(!g.S);
   patrulha(race,order,false);
-  patrulha(race,order,true);
+  assert.equal(patrulha(race,order,true,true),patrulha(race,order,true),race+" com e sem aceleração");
   // Exercita os 20 objetivos de setor com uma frota ampla, sem medir balanceamento.
   g.newGame("Vega",race,1);
   for(let i=0;i<20;i++){
     const mission=g.missionFromCampaign();
     const units=Object.fromEntries(g.raceUnits().map(u=>[u.nome,2000]));
-    assert(g.resolveMission({mission,units}).win,race+" "+mission.name);
+    if (mission.boss) {
+      const npc=g.npcFor(mission),spec=g.sectorBosses[g.campaignMission(i).sector.id];
+      assert.deepEqual(npc.detachment,spec.formation);
+      for(const [ship,n] of Object.entries(spec.formation)) {
+        assert(npc.ships[ship]>=n);
+        assert.equal(npc.base[ship],npc.ships[ship]);
+      }
+    }
+    const victory=g.resolveMission({mission,units});
+    assert(victory.win,race+" "+mission.name);
+    assert.equal(victory.summary.campIndex,i);
     assert.equal(g.S.camp,i+1);
   }
   assert(g.S.campaignDone);
   g.S.stats.killed=0;
   g.S.stats.neutralized=200;
   assert.equal(g.MISSION_BY_ID.m043.check(g.S),race==="daharan");
+}
+{
+  const engine=motor();
+  engine.newGame("Pioneiro","humanos",1);
+  const s=engine.S;
+  assert.equal(engine.tutorialEvent(),null);
+  assert(engine.startResearch("centroMineracao"));
+  assert(engine.startResearch("mecanicaQuantica"));
+  const expected=engine.tutorialEvent();
+  assert.equal(expected.ticks,Math.min(s.building.left,s.research.left));
+  engine.isOwner=()=>false;
+  engine.advanceTutorial(0);
+  assert.equal(s.tick,0);
+  engine.isOwner=()=>true;
+  s.paused=true;
+  engine.advanceTutorial(0);
+  assert.equal(s.tick,0);
+  s.paused=false;
+  s.lastTickAt=Date.now()-engine.TICK_MS;
+  engine.advanceTutorial(0);
+  assert.equal(s.tick,1,"a virada real tem precedência");
+  engine.advanceTutorial(0);
+  assert.equal(s.tick,1,"descarta clique repetido");
+  s.tick=engine.NEWBIE_PROTECTION_TICKS;
+  assert.equal(engine.tutorialEvent(),null);
+  const target={kind:"camp",idx:4};
+  const npc=engine.npcFor(target);
+  delete npc.detachment;
+  npc.ships={Ares:1};
+  engine.save();
+  assert(engine.loadSlot(1));
+  assert.equal(JSON.stringify(engine.npcFor(target).ships),'{"Ares":1}',"mantém o chefe da carreira antiga");
 }
 const g=motor();
 g.newGame("Carreira antiga","daharan",1);
@@ -126,7 +176,7 @@ assert(g.S.missions.claimed.m061);
 assert(!g.allMissionsDone());
 for(const mi of g.storyMissions()) g.S.missions.claimed[mi.id]=true;
 assert(g.allMissionsDone());
-console.log("Solo OK · 5 raças, 10 aberturas, 10 patrulhas, 100 batalhas de setor e migração");
+console.log("Solo OK · 5 raças, 10 aberturas, 15 patrulhas, 100 batalhas de setor e migração");
 
 if (process.argv.includes("--ui")) await testUI();
 
@@ -198,14 +248,52 @@ async function testUI(){
         G.resolveMission({mission:G.missionFromCampaign(),units:Object.fromEntries(G.raceUnits().map(u=>[u.nome,300]))});
         G.render();
       });
-      const link=await page.locator(".mp-invite .primary").getAttribute("href");
+      const link=await page.locator(".mp-invite a[data-link=rur]").getAttribute("href");
       assert.equal(new URL(link).hostname,"rur.galacticwar.com.br");
       assert.equal(new URL(link).searchParams.get("tab"),"cadastro");
+      assert.equal(await page.locator("[data-act=tutorial-next]").count(),0);
+      const snapshot=()=>page.evaluate(()=>JSON.stringify([G.S.tick,G.S.res,G.S.home,G.S.fleets,G.S.npc,G.S.camp]));
+      const before=await snapshot();
+      await click("[data-training]");
+      await click('[data-plan="0"]');
+      await page.locator(".drill-options .missed").waitFor();
+      await click('[data-plan="1"]');
+      await click('.drill [data-act=close]');
+      await page.reload();
+      await click('[data-act=load]');
+      await click("[data-training]");
+      await click('[data-plan="2"]');
+      await click('[data-continue]');
+      await click('[data-plan="0"]');
+      await page.locator('.drill-result a[data-link=rur]').waitFor();
+      await click(".drill-result button");
+      assert(await page.evaluate(()=>G.academyComplete() && G.S.badges.includes("Insígnia da Aurora")));
+      await click('#tabs [data-tab=mapa]');
+      assert.equal(await page.locator('.orbit-stop.taken').count(),1);
+      for (const sector of [1,2,3,0]){
+        await click('[data-sector="'+sector+'"]');
+        await click('.command-post');
+        await page.locator('.boss-intel').waitFor();
+        assert.equal(await page.locator('.dossier [data-act=mission-camp]').count(),0);
+        await fits();
+      }
+      assert.equal(await snapshot(),before,"treino e consulta não alteram economia, frotas ou defesas");
+      await click('[data-destination="0"]');
+      await click('[data-review]');
+      await click('[data-v=skip]');
+      await page.locator(".victory-record").waitFor();
+      await click(".victory-record [data-locate]");
+      await page.locator('.orbit-stop.current[aria-pressed=true]').waitFor();
       await page.evaluate(()=>{G.stopClock();localStorage.clear()});
       await page.reload();
     }
     await click("[data-skip]");
     assert.equal(await page.evaluate(()=>G.S.roids.metalium),3);
+    await click('#tabs [data-tab=pesquisa]');
+    await click('[data-act=research][data-key=centroMineracao]');
+    await click('[data-act=tutorial-next]');
+    await page.locator(".solo-reward").waitFor();
+    assert.equal(await page.evaluate(()=>G.S.tick),3);
     await page.reload();
     await click("[data-act=new]");
     await click("[data-faction=insecta]");

@@ -10,7 +10,7 @@
     mech: ["cidade", "Assimilação de naves", "Caillech", "Cerridwen", "Caillech assimila caças. Cerridwen atinge fragatas e corvetas."],
     insecta: ["toxico", "Força em números", "Formiga", "Formiga", "Formigas são leves. As cinco naves de uma patrulha pequena não têm força para atravessar este bloqueio."]
   };
-  G.soloIcons = {comando:"planet",planeta:"trees/mineracao",pesquisa:"trees/deslocamento",estaleiro:"trees/naves",frota:"fleet",relatorios:"combat",inteligencia:"intel",missoes:"mission",guerra:"combat",comandante:"rank"};
+  G.soloIcons = {mapa:"galaxy",comando:"planet",planeta:"trees/mineracao",pesquisa:"trees/deslocamento",estaleiro:"trees/naves",frota:"fleet",relatorios:"combat",inteligencia:"intel",missoes:"mission",guerra:"combat",comandante:"rank"};
   G.orbitalAsset = file => new URL(art+file, document.baseURI).href;
   G.landscape = race => G.orbitalAsset("planet-scenes/" + faces[race][0] + ".webp");
   const portrait = race => art+"race-portraits/"+(G.RACE_KEYS.includes(race)?race:"humanos")+".webp";
@@ -182,6 +182,7 @@
   G.multiplayerPanel = () => {
     if(G.S.camp < 1) return "";
     const done=G.S.camp>=G.campaignTotal();
+    if(!done && !G.academyComplete()) return G.academyPanel();
     return `<section class="card mp-invite"><div><div class="eyebrow">Multijogador · Próxima etapa</div>
       <h3>${done?"Leve sua estratégia para o round normal":"Experimente a partida rápida"}</h3>
       <p>${done?"No round normal, planeje com a sua aliança entre os ticks e dispute o ranking da galáxia.":"No RUR, você enfrenta outros jogadores em ritmo acelerado. Depois, jogue o round normal com uma aliança."} Sua carreira solo continua salva aqui.</p></div>
