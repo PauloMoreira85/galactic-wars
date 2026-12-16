@@ -37,7 +37,7 @@ import { sendPM, inbox, sentbox, markRead, unreadCount, conversations, conversat
 import { SABOTAGES, availableSabotages, executeSabotage, cancelSabotage, sabotageRefund, sabotageOdds, sabotageCatalog, readiness } from "../game/sabotage.js";
 import { parseUnits, totalUnits } from "../game/unitmap.js";
 import {
-  TECHS, TECH_BY_KEY, levelOf, upgradeCost, upgradeTicks, reqsMet, espionageLevel,
+  TECHS, TECH_BY_KEY, levelOf, upgradeCost, upgradeTicks, reqsMet, espionageLevel, techQueueBusy,
   travelReductionTicks,
 } from "../game/tech.js";
 import { config } from "../config.js";
@@ -176,7 +176,7 @@ async function planetView(userId: string) {
       level, max: def.max, maxed, cost, ticks: maxed ? null : upgradeTicks(def, level),
       reqsMet: ok, requires: def.requires.map((r) => ({ name: TECH_BY_KEY[r.key]?.name ?? r.key, level: r.level })),
       affordable: !!cost && afford(cost),
-      canStart: !maxed && ok && !!cost && afford(cost),
+      canStart: !maxed && ok && !!cost && afford(cost) && !techQueueBusy(def, orders),
     };
   });
 

@@ -687,11 +687,18 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
   // Plutonium, etc. planet.nextRoidCost[r] = custo (no recurso r) do próximo roid de r.
   const roidCost = (r: Resource) => planet.nextRoidCost[r];
 
-  // Árvore de Tecnologia: Pesquisa + Construção JUNTAS, na ordem do canon, por
-  // categoria (mesmo esquema da referência). Construção só libera depois da sua
-  // pesquisa (reqsMet) — exceto a 1ª construção das trilhas que começam construindo.
+  // A árvore e a lista mostram as mesmas opções, inclusive durante o tick 0.
   const available=(t:TechItem)=>t.canStart && !t.maxed && !view.queue.some(q=>q.kind==="tech" && (q.key===t.key || q.techKind===t.kind));
   const branches=CAT_ORDER.filter(cat=>view.tech.some(t=>t.category===cat));
+  const techQueue=view.queue.filter(q=>q.kind==="tech");
+  function queueHint() {
+    if(!techQueue.length) return "Uma pesquisa e uma construção podem avançar ao mesmo tempo.";
+    if(techQueue.length>1) return "As filas de pesquisa e construção estão ocupadas.";
+    const researchFree=techQueue[0].techKind==="building";
+    const areas=branches.filter(cat=>view!.tech.some(t=>t.category===cat && available(t))).map(cat=>CAT_LABELS[cat]);
+    const slot=researchFree?"Pesquisa livre":"Construção livre";
+    return areas.length ? slot+" · "+areas.join(" · ") : slot+" · Nenhuma opção disponível agora.";
+  }
   const currentGroup = groups.find(group=>group.links.some(item=>item.key===section));
   const chosenTech=view.tech.filter(t=>!branch || t.category===branch);
   function renderTechTree() {
@@ -752,7 +759,10 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                   {!t.reqsMet && t.requires.length > 0 && (
                     <div className="roid-count" style={{ color: "var(--danger)" }}>🔒 requer: {t.requires.map((r) => r.name).join(", ")}</div>
                   )}
-                  {t.reqsMet && !t.maxed && !t.affordable && (
+                  {t.reqsMet && !t.maxed && !inQueue && kindPending && (
+                    <div className="roid-count">{isR ? "Já há uma pesquisa em andamento." : "Já há uma construção em andamento."}</div>
+                  )}
+                  {t.reqsMet && !t.maxed && !inQueue && !kindPending && !t.affordable && (
                     <div className="roid-count" style={{ color: "#e6a23c" }}>⚠️ liberado — faltam recursos</div>
                   )}
                   {t.cost && (
@@ -762,7 +772,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
               </div>
               <div>
                 {t.maxed ? <span className="roid-count">máx</span> : (
-                  <button disabled={!t.canStart || shipBusy !== null || inQueue || kindPending}
+                  <button disabled={!available(t) || shipBusy !== null}
                     title={kindPending && !inQueue ? `Já há ${isR ? "uma pesquisa" : "uma construção"} em andamento — cancele na fila pra trocar` : undefined}
                     onClick={() => doUpgrade(t.key)}>
                     {shipBusy === t.key ? "..." : inQueue ? progress : verb}
@@ -1106,7 +1116,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                 </div>
                 <details><summary>Produção e pesquisa</summary>
                   <p>Em Tecnologia, inicie a construção da Fundição de Metalium e a pesquisa de Propulsores de alta velocidade. As duas filas avançam juntas. Em Recursos, minere asteroides para aumentar sua produção por tick.</p>
-                  <p>Na árvore de tecnologia, faça a pesquisa e depois construa a instalação para liberar a próxima etapa.</p>
+                  <p>Se quiser priorizar Naves, pesquise Sistema de Múltiplos Propulsores enquanto constrói a Fundição. Para liberar a Fabricação de Corvetas, conclua essa pesquisa e as Indústrias de Naves.</p>
                 </details>
                 <details><summary>Naves, frotas e combate</summary>
                   <p>Construa naves no hangar, crie uma frota em Frotas e transfira as naves da base para ela.</p>
@@ -1298,7 +1308,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
         {section === "tecnologia" && (
           <>
             <div className="study-queue">
-              {view.queue.filter(q=>q.kind==="tech").map(q=>{
+              {techQueue.map(q=>{
                 const cat=view.tech.find(t=>t.key===q.key)?.category;
                 return <div key={q.id}>
                   <span>{q.techKind==="research"?"Pesquisa":"Construção"}{cat && " · "+CAT_LABELS[cat]}</span>
@@ -1316,7 +1326,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                 <button aria-pressed={treeMode} onClick={()=>setTreeMode(true)}>Árvore</button>
                 <button aria-pressed={!treeMode} onClick={()=>{setGuide(undefined); setTreeMode(false);}}>Lista</button>
               </div>
-              <span>Uma pesquisa e uma construção podem avançar ao mesmo tempo.</span>
+              <span role="status">{queueHint()}</span>
               <details><summary>Bônus ativos</summary>
                 <p>{RES_META.map(({key,label})=><span key={key}>{label} +{fmt(planet.miningBonus[key])} por tick</span>)}
                 <span>Viagem −{planet.travelReduction} ticks</span></p>

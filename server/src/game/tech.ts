@@ -1,7 +1,4 @@
-// ===== Tecnologias e Construcoes (arvore canonica) =====
-// Cada item e Pesquisa ou Construcao, numa categoria, com pre-requisitos.
-// Mineracao/Deslocamento/Naves seguem a arvore oficial (cadeia sequencial:
-// cada item requer o anterior). Inteligencia e Sabotagem mantem suas cadeias.
+// ===== Tecnologias e construções =====
 
 import type { ShipClass } from "./ships.js";
 
@@ -29,19 +26,13 @@ export const SHIP_FACTORY: Record<ShipClass, string> = {
   destroyer: "fabricaDestroyers", cruzador: "industriaCruzadores", navemae: "estaleirosOrbitais",
 };
 
-// Árvore CANÔNICA (recuperada do site original, snapshot 2007). Cadeia
-// ESTRITAMENTE SEQUENCIAL por categoria: cada item exige o item IMEDIATAMENTE
-// ANTERIOR (construção ↔ pesquisa, alternando). O 1º item é LIVRE — e define se a
-// categoria "começa construindo" (Mineração, Naves) ou "começa pesquisando"
-// (Deslocamento, Inteligência, Sabotagem). Assim não dá pra pular a fábrica de
-// caça pesquisando à frente: você constrói a fábrica → pesquisa → constrói a
-// próxima → e assim por diante. Custo (M = C) e ticks explícitos por item;
-// plutonium é só combustível (upgradeCost zera o plutonium das techs).
-interface TItem { key: string; name: string; kind: TechKind; desc: string; cost: number; ticks: number }
+// Por padrão, cada etapa exige a anterior da árvore original. Requisitos
+// explícitos permitem etapas independentes ([]) ou que exigem mais de uma conclusão.
+interface TItem { key: string; name: string; kind: TechKind; desc: string; cost: number; ticks: number; requires?: string[] }
 function track(category: TechCategory, items: TItem[]): TechDef[] {
   return items.map((it, i) => ({
     key: it.key, name: it.name, category, kind: it.kind, max: 1, desc: it.desc,
-    requires: i > 0 ? [{ key: items[i - 1].key, level: 1 }] : [],
+    requires: (it.requires ?? (i > 0 ? [items[i - 1].key] : [])).map(key => ({ key, level: 1 })),
     baseCost: { metalium: it.cost, carbonum: it.cost, plutonium: 0 },
     costGrowth: 1, baseTicks: it.ticks,
   }));
@@ -117,11 +108,11 @@ const SABOTAGEM = track("sabotagem", [
   { key: "sabIsolamento", name: "Equipe de Bloqueio", kind: "building", desc: "Isolamento Militar: isola o alvo — ele não recebe defesa de aliados por 8 ticks.", cost: 600000, ticks: 72 },
 ]);
 
-// ===== Naves — COMEÇA CONSTRUINDO (Indústrias de Naves / caças é livre) =====
+// ===== Naves — a indústria e a primeira pesquisa são independentes até Corvetas. =====
 const NAVES = track("naves", [
   { key: "fundicaoCacas", name: "Indústrias de Naves", kind: "building", desc: "Cria indústrias que constroem naves. Permite produzir Caças.", cost: 2500, ticks: 12 },
-  { key: "pesqMultiplosPropulsores", name: "Sistema de Múltiplos Propulsores", kind: "research", desc: "Permite que naves maiores naveguem pelo espaço.", cost: 7500, ticks: 12 },
-  { key: "producaoCorvetas", name: "Fabricação de Corvetas", kind: "building", desc: "Permite produzir Corvetas.", cost: 10000, ticks: 24 },
+  { key: "pesqMultiplosPropulsores", name: "Sistema de Múltiplos Propulsores", kind: "research", requires: [], desc: "Pode ser pesquisado desde o início. Junto com Indústrias de Naves, libera a Fabricação de Corvetas.", cost: 7500, ticks: 12 },
+  { key: "producaoCorvetas", name: "Fabricação de Corvetas", kind: "building", requires: ["fundicaoCacas", "pesqMultiplosPropulsores"], desc: "Permite produzir Corvetas.", cost: 10000, ticks: 24 },
   { key: "pesqFuselagem", name: "Ampliação de Fuselagem", kind: "research", desc: "Novas ligas: naves maiores e mais resistentes.", cost: 15000, ticks: 24 },
   { key: "montagemFragatas", name: "Fabricação de Fragatas", kind: "building", desc: "Permite produzir Fragatas.", cost: 25000, ticks: 36 },
   { key: "pesqMultiploArmas", name: "Sistema múltiplo de armas", kind: "research", desc: "Alocação e controle de várias armas em uma única nave.", cost: 45000, ticks: 36 },
@@ -141,6 +132,11 @@ export const TECHS: TechDef[] = [
 ];
 
 export const TECH_BY_KEY: Record<string, TechDef> = Object.fromEntries(TECHS.map((t) => [t.key, t]));
+
+// A consulta do planeta e a criação da ordem devem usar a mesma regra de fila.
+export function techQueueBusy(def: TechDef, orders: { kind: string; techKey: string | null }[]): boolean {
+  return orders.some(o => o.kind === "tech" && TECH_BY_KEY[o.techKey ?? ""]?.kind === def.kind);
+}
 
 export type TechLevels = Record<string, number>;
 

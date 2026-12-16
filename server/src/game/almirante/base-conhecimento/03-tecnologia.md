@@ -4,8 +4,9 @@ Fonte: `server-src/game/tech.ts` (árvore canônica do servidor do jogo original
 
 Regras da árvore:
 - São 5 categorias: Mineração, Deslocamento, Inteligência, Sabotagem e Naves. Total de 60 itens.
-- Cada categoria é uma cadeia estritamente sequencial: cada item exige o item imediatamente anterior (construção e pesquisa se alternam). O 1º item é livre.
-- Mineração e Naves começam construindo. Deslocamento, Inteligência e Sabotagem começam pesquisando.
+- Há duas filas independentes. Você pode manter uma pesquisa e uma construção ao mesmo tempo. Cada fila aceita uma única ordem.
+- Em Naves, Indústrias de Naves (construção) e Sistema de Múltiplos Propulsores (pesquisa) são independentes. As Indústrias liberam os caças. A Fabricação de Corvetas exige as duas etapas concluídas.
+- As demais etapas exigem a anterior na mesma categoria. Mineração começa com uma construção. Deslocamento, Inteligência e Sabotagem começam com uma pesquisa.
 - Custo: Metalium e Carbonum iguais (M = C). Plutonium é só combustível (as tecnologias não custam Plutonium).
 
 ## Categoria: Mineração (11 itens, em ordem)

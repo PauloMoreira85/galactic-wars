@@ -4,7 +4,7 @@ Fonte: painel "Primeiros passos, Comandante" do site e as "Missões de novato" d
 
 ## Guia "Primeiros passos, Comandante" (site)
 1. Minere roids em Recursos (botão "minerar …"). Você paga pra abrir cada roid. Mais roids = mais recursos por tick.
-2. Pesquise pra desbloquear e depois construa. Em Naves, Inteligência e Sabotagem a cadeia é: pesquisa → construção → libera a próxima.
+2. Em Tecnologia, você pode construir a Fundição de Metalium e pesquisar o Sistema de Múltiplos Propulsores em Naves ao mesmo tempo. As duas ordens juntas consomem 10.000 de Metalium e 10.000 de Carbonum. Para produzir caças, construa também as Indústrias de Naves quando a fila de construção estiver livre.
 3. Construa naves (em Naves) e monte uma frota em Frotas, com as coordenadas do alvo.
 4. Você pode atacar por até 3 ticks ou defender por até 6. Na sua galáxia só dá pra defender (aliados); em outras galáxias dá pra atacar e defender.
 5. Inteligência: treine agentes pra espionar. Pra se defender, treine Contra-Espionagem (CE).

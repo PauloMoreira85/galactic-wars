@@ -8,7 +8,7 @@ import { parseUnits, stringifyUnits, addUnits } from "./unitmap.js";
 import { addNews } from "./news.js";
 import {
   TECH_BY_KEY, type TechLevels,
-  levelOf, upgradeCost, upgradeTicks, reqsMet, espionageLevel,
+  levelOf, upgradeCost, upgradeTicks, reqsMet, espionageLevel, techQueueBusy,
 } from "./tech.js";
 import { AGENTS, isAgentKey, parseAgents, stringifyAgents } from "./agents.js";
 import { pushToUser } from "./push.js";
@@ -36,7 +36,7 @@ export async function startUpgrade(planetId: string, key: string) {
     if (!reqsMet(def, levels)) throw new Error("Pre-requisitos nao atendidos");
 
     const pendingTech = await tx.buildOrder.findMany({ where: { planetId, kind: "tech" } });
-    if (pendingTech.some((o) => TECH_BY_KEY[o.techKey ?? ""]?.kind === def.kind)) {
+    if (techQueueBusy(def, pendingTech)) {
       throw new Error(def.kind === "research" ? "Ja ha uma pesquisa em andamento" : "Ja ha uma construcao em andamento");
     }
     const cost = upgradeCost(def, cur);
