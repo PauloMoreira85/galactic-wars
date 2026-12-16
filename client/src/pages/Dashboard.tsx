@@ -891,7 +891,13 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
       <main className={`content sec-${section}`}>
         {opening && <div className="finale-bar" role="status"><strong>Preparação liberada</strong>
           <span>Custos descontados agora. Filas, produção e recompensas a partir do tick 1 em {opening} (Brasília).</span>
-          {section==="planeta" && <button onClick={()=>go({key:"associados",label:TITLES.associados})}>Personalizar planeta</button>}
+          {section==="planeta" && <>
+            {!IS_RUR && game.tickNumber===0 && <button onClick={()=>{
+              setGuide({section:"preferencias",target:"race"});
+              go({key:"preferencias",label:TITLES.preferencias});
+            }}>Trocar raça</button>}
+            <button onClick={()=>go({key:"associados",label:TITLES.associados})}>Personalizar planeta</button>
+          </>}
         </div>}
         {game.roundEnded && <RoundFinale game={game} planetId={planet.id} key={game.roundStartAt ?? planet.id}
           next={roundStatus?.at ? {at:roundStatus.at,time:roundStatus.time} : undefined}
@@ -1588,7 +1594,14 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
 
         {section === "associados" && <Associados onChanged={refresh} />}
         {section === "museu" && <Museu standings={rankFailed ? undefined : standings} />}
-        {section === "preferencias" && <Preferencias view={view} onChanged={refresh} />}
+        {section === "preferencias" && <Preferencias view={view} focusRace={guideTarget==="race"} onChanged={next=>{
+          if(next) {
+            raceRevision.current++;
+            setView(next);
+            setShipModel(""); setShipClasses([]); setQty({});
+          }
+          void refresh();
+        }} />}
 
         {section === "forum" && <Forum />}
 

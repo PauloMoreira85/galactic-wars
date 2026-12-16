@@ -162,7 +162,7 @@ export function Auth({ onAuthed }: { onAuthed: (registered: boolean) => void }) 
         </div>
         <small>Seu nome no jogo · <b>{username.trim()||"Comandante"} {preposition} {planetName||"Planeta"}</b></small>
         <div role="group" aria-label="Raça">
-          <strong>Raça</strong> <span>· Escolha permanente</span>
+          <strong>Raça</strong> {!IS_RUR && info?.phase==="open" && <span>· Você pode trocar na página do planeta antes do início do round.</span>}
           {raceFailure ? <p role="alert">Falha ao carregar as raças. <button type="button" onClick={loadRaces}>Tentar novamente</button></p>
             : !selected ? <p role="status">Carregando raças…</p> : <>
               <div className="access-races">

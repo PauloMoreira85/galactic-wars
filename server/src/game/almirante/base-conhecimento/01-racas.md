@@ -1,6 +1,8 @@
 # Raças do Galactic War
 
-Fonte: `server-src/game/races.ts` (servidor do jogo original) e `GET /api/auth/races`. A escolha da raça é feita no registro e é permanente. No RUR com ciclo diário, a raça é escolhida de novo a cada round (tela obrigatória de escolha de raça).
+A raça é escolhida no cadastro. Antes do tick 1 do universo principal, use **Planeta → Trocar raça** ou **Conta e extras → Preferências → Planeta → Raça** quantas vezes quiser. A troca mantém o cadastro, a posição, os roids e as filas de pesquisa e construção. Se houver naves em produção, confira o reembolso integral e confirme o cancelamento dessas encomendas para trocar.
+
+Depois do início, trocar de raça durante a proteção de novato reinicia o planeta. No RUR com ciclo diário, a raça é escolhida de novo a cada round.
 
 São 5 raças jogáveis: Humanos, Daharan, Rakshasa, c-Mech e Insecta.
 

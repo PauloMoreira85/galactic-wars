@@ -49,6 +49,8 @@ try{
  await page.locator('input[type=tel]').fill('(11) 91234-5678');
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  await go.click();
+ await page.getByText(/Você pode trocar na página do planeta/).waitFor();
+ assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  await page.getByLabel('Nome do comandante').fill('Luar');
  await page.getByPlaceholder('Ex. Vega').fill('Vega');
  await page.getByRole('button',{name:'Fundar planeta'}).click();

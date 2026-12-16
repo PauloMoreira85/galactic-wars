@@ -131,6 +131,31 @@ try {
   for(const key of techs) await call("/game/upgrade",early,{key});
   await call("/game/upgrade",early,{key:techs[0]},400);
   await call("/game/upgrade",early,{key:"extracaoCristal"},400);
+  // É possível mudar de ideia sem perder as duas filas. Só as encomendas
+  // de naves confirmadas pelo próprio jogador devem ser canceladas e pagas.
+  const change="/game/account/race";
+  const beforeShips=await me(early);
+  const approval=v=>({roundStartAt:v.game.roundStartAt,shipOrderIds:v.queue.filter(o=>o.kind==="ship").map(o=>o.id)});
+  const ship=beforeShips.units.find(u=>u.unlocked);
+  const orderShip=()=>call("/game/units/build",early,{name:ship.name,quantity:1});
+  const first=await orderShip();
+  const both=await orderShip();
+  const request={race:"humanos",preparation:approval(both)};
+  await call(change,early,{race:"humanos"},409);
+  await call(change,early,{race:"humanos",preparation:approval(first)},409);
+  await call(change,early,{race:"humanos",preparation:{...approval(both),roundStartAt:new Date(start-hour).toISOString()}},409);
+  const unchanged=await call(change,early,{...request,race:early.race});
+  assert.deepEqual(unchanged.queue,both.queue);
+  assert.deepEqual(unchanged.planet.resources,both.planet.resources);
+  const switched=await call(change,early,request);
+  assert.equal(switched.race.key,"humanos");
+  assert.equal(switched.units.find(u=>u.unlocked).name,"Hera");
+  assert.equal(switched.mustChooseRace,false);
+  assert.deepEqual(switched.queue,beforeShips.queue);
+  assert.deepEqual(switched.planet.resources,beforeShips.planet.resources);
+  assert.deepEqual((await call(change,early,request)).planet.resources,beforeShips.planet.resources);
+  await call("/game/units/build",early,{name:ship.name,quantity:1},400);
+  assert.deepEqual(await call("/game/ranking/races",players[0]),{total:0,dist:[]});
   await call("/game/roids/build",early,{resource:"metalium"});
   await call("/game/roids/build",early,{resource:"metalium"},400);
   await call("/game/seen/galaxy",early,{});
@@ -143,6 +168,14 @@ try {
   assert.equal((await call("/auth/registration")).registration.phase,"closed");
   await call("/game/news/seen",early,{});
   await advance(start-1,0);
+  const lastChoice={race:early.race,preparation:approval(pre)};
+  const returned=await call(change,early,lastChoice);
+  assert.equal(returned.race.key,early.race);
+  assert.equal(returned.planet.id,pre.planet.id);
+  assert.equal(returned.planet.coords,pre.planet.coords);
+  assert.deepEqual(returned.planet.roids,pre.planet.roids);
+  assert.deepEqual(returned.planet.resources,pre.planet.resources);
+  assert.deepEqual(returned.queue,pre.queue);
   const saved=await call("/game/associado",early);
   assert(saved.associado && saved.skin===skin && saved.planetName==="Orbe Azul");
   assert.equal(saved.memberRounds,0);
@@ -169,6 +202,13 @@ try {
   assert.deepEqual(JSON.parse(offline.missionsDone).sort(),["m_galaxia","m_news"]);
   const opened=await me(early);
   assert.equal(opened.game.preparing,false);
+  // Uma confirmação aberta no tick 0 não pode reiniciar o planeta no tick 1.
+  await call(change,early,{race:"daharan",preparation:approval(pre)},409);
+  const afterLateRequest=await me(early);
+  assert.equal(afterLateRequest.race.key,early.race);
+  assert.deepEqual(afterLateRequest.planet.resources,opened.planet.resources);
+  assert.deepEqual(afterLateRequest.queue,opened.queue);
+  console.log("OK · trocas até a abertura, cancelamento confirmado, reembolso único e bloqueio da confirmação antiga.");
   assert.deepEqual(opened.planet.resources,resources(15000,18500,10250));
   assert.equal(opened.queue.length,2);
   assert(opened.queue.every(o=>o.ticksRemaining===11));

@@ -1675,23 +1675,63 @@ gameRouter.post("/account/email", async (req: AuthedRequest, res) => {
   res.json({ ok: true, email });
 });
 
-// Escolher/trocar de raça no ciclo diário. Liberado quando o player AINDA não
-// escolheu a raça do round atual (tela obrigatória) OU enquanto está na proteção
-// de novato (pode mudar de ideia no início). Como as naves são específicas de
-// cada raça, recomeça o planeta do zero (naves, tech, roids, agentes, frotas).
+// A confirmação da preparação vale apenas para o round e as encomendas exibidas.
+// Uma aba aberta no tick 0 nunca deve disparar o reinício da proteção de novato.
+const raceChoiceSchema = z.object({
+  race: z.enum(RACE_KEYS as [string, ...string[]]),
+  preparation: z.object({
+    roundStartAt: z.string().datetime(),
+    shipOrderIds: z.array(z.string()),
+  }).optional(),
+});
 gameRouter.post("/account/race", async (req: AuthedRequest, res) => {
-  const parsed = z.object({ race: z.enum(RACE_KEYS as [string, ...string[]]) }).safeParse(req.body);
+  const parsed = raceChoiceSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Raça inválida" });
+  const { race, preparation } = parsed.data;
   const userId = req.userId!;
   const error = await withWrite(() => prisma.$transaction(async tx => {
     const planet = await tx.planet.findUnique({
-      where: { userId }, include: { user: { select: { raceRound: true } } },
+      where: { userId }, include: { user: { select: { race: true, raceRound: true } } },
     });
     if (!planet) return { status: 404, message: "Planeta não encontrado." };
     const state = await tx.gameState.findUnique({ where: { id: 1 } });
     const tick = state?.tickNumber ?? 0;
     const start = state?.roundStartAt ?? null;
     const firstChoice = start && start.getTime() !== planet.user.raceRound?.getTime();
+    const preparing = !RUR_PREFILL && !RUR_BOTS_PER_GALAXY && state && tick === 0 && awaitingStart(state);
+    if (preparation && (!preparing || preparation.roundStartAt !== start?.toISOString())) {
+      return { status: 409, message: "A preparação desse round terminou. Atualize a página. Seu planeta foi preservado." };
+    }
+    if (preparing) {
+      if (!firstChoice && planet.user.race === race) return null;
+      const slot = planet.galaxy > NUM_SETORES ? await allocateRurSlot(tx) : undefined;
+      if (slot === null) return { status: 409, message: "Universo cheio. Tente novamente quando houver uma vaga." };
+      const ships = await tx.buildOrder.findMany({ where: { planetId: planet.id, kind: "ship" } });
+      const confirmed = new Set(preparation?.shipOrderIds);
+      if (ships.length !== confirmed.size || ships.some(o => !confirmed.has(o.id))) {
+        return { status: 409, message: "Confira as naves em produção e confirme a troca novamente. Nenhuma ordem foi cancelada." };
+      }
+      if (ships.length) {
+        const refund = { metalium: 0, carbonum: 0, plutonium: 0 };
+        for (const order of ships) {
+          const cost = orderRefund(order, tick);
+          if (order.startTick < tick || order.completeTick <= order.startTick || !Object.values(cost).some(v => v > 0)) {
+            return { status: 409, message: "Não foi possível garantir o reembolso integral das naves. A troca não foi realizada." };
+          }
+          refund.metalium += cost.metalium;
+          refund.carbonum += cost.carbonum;
+          refund.plutonium += cost.plutonium;
+        }
+        await tx.buildOrder.deleteMany({ where: { planetId: planet.id, kind: "ship" } });
+        await tx.planet.update({ where: { id: planet.id }, data: {
+          metalium: { increment: refund.metalium }, carbonum: { increment: refund.carbonum }, plutonium: { increment: refund.plutonium },
+        } });
+      }
+      if (slot) await tx.planet.update({ where: { id: planet.id }, data: slot });
+      await tx.user.update({ where: { id: userId }, data: { race, raceRound: start } });
+      return null;
+    }
+    // RUR e escolha após a abertura continuam seguindo a regra de reinício.
     if (!firstChoice && tick >= planet.createdTick + NEWBIE_PROTECTION_TICKS) {
       return { status: 400, message: "A troca de raça só fica disponível durante a proteção inicial." };
     }
@@ -1699,7 +1739,7 @@ gameRouter.post("/account/race", async (req: AuthedRequest, res) => {
     if (!coords) return { status: 409, message: "Universo cheio. Tente novamente quando houver uma vaga." };
     await tx.fleet.deleteMany({ where: { ownerPlanetId: planet.id } });
     await tx.buildOrder.deleteMany({ where: { planetId: planet.id } });
-    await tx.user.update({ where: { id: userId }, data: { race: parsed.data.race, raceRound: start } });
+    await tx.user.update({ where: { id: userId }, data: { race, raceRound: start } });
     await tx.planet.update({ where: { id: planet.id }, data: { ...coords, ...startingPlanet() } });
     await recordMemberRound(tx, userId, state);
     return null;

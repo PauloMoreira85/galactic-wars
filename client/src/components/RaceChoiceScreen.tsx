@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, IS_RUR, type PlanetView, type RaceInfo } from "../api";
 import { AdBanner } from "./AdBanner";
 import { TrailerButton } from "./TrailerButton";
+import { raceChangePreview } from "../pages/raceChange";
 import "./round-opening.css";
 
 type Timing = {label:string;time:string} | null;
@@ -25,6 +26,7 @@ export function RaceChoiceScreen({view,status,onChosen,onLogout}:{
   const [failed,setFailed]=useState(false);
   const [attempt,retry]=useState(0);
   const current=races.find(r=>r.key===key) ?? races[0];
+  const preview=raceChangePreview(view);
 
   useEffect(()=>{
     let active=true;
@@ -37,9 +39,10 @@ export function RaceChoiceScreen({view,status,onChosen,onLogout}:{
 
   async function confirm(){
     if(!current || busy || view.game.roundEnded) return;
+    if(preview?.warning && !window.confirm(preview.warning+"\n\nConfirmar "+current.name+"?")) return;
     setBusy(true);
     setError("");
-    try { onChosen(await api.changeRace(current.key)); }
+    try { onChosen(await api.changeRace(current.key,preview?.preparation)); }
     catch(e){setError(e instanceof Error ? e.message : "Não foi possível confirmar. Tente novamente.");}
     finally {setBusy(false);}
   }
@@ -82,7 +85,8 @@ export function RaceChoiceScreen({view,status,onChosen,onLogout}:{
             <TrailerButton raceKey={current.key} label="▶ Ver trailer"/>
             <details><summary>História de {current.name}</summary><p>{current.lore}</p></details>
           </div>
-          <p>{IS_RUR?"Você começa com recursos e tecnologias avançadas.":"Seu planeta começa com os recursos iniciais do round."} Confirmar reinicia o progresso do planeta.</p>
+          {preview ? <p>Você pode rever essa escolha em Trocar raça na página do planeta até o início do round. {preview.warning}</p>
+            : <p>{IS_RUR?"Você começa com recursos e tecnologias avançadas.":"Seu planeta começa com os recursos iniciais do round."} Confirmar reinicia o progresso do planeta.</p>}
           {error && <p role="alert">{error}</p>}
           <button className="race-confirm" onClick={confirm} disabled={busy}>
             {busy?"Confirmando…":"Comandar "+current.name+" →"}

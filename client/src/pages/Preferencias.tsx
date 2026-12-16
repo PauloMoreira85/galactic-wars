@@ -3,6 +3,7 @@ import "./preferencias.css";
 import { useContext, useEffect, useState } from "react";
 import { BellPanel, DisplayContext, DisplayPanel } from "./DisplaySettings";
 import { api, IS_RUR, type PlanetView, type RaceInfo } from "../api";
+import { raceChangePreview } from "./raceChange";
 import { mobileOf, mobileHint } from "../../../server/src/contact";
 import { enablePush, disablePush, pushSupported, pushPermission, pushUnsupportedReason } from "../push";
 
@@ -47,7 +48,7 @@ function fmtOnline(ms: number): string {
 }
 
 // Minha Conta: avatar, e-mail, contato p/ premiação, senha + auto-exílio.
-export function Preferencias({ view, onChanged }: { view: PlanetView; onChanged: () => void }) {
+export function Preferencias({ view, onChanged, focusRace }: { view: PlanetView; onChanged: (next?:PlanetView) => void; focusRace?:boolean }) {
   const [error, setError] = useState("");
   // Excluir planeta: modal com 1 checkbox de confirmação.
   const [delOpen, setDelOpen] = useState(false);
@@ -116,12 +117,13 @@ export function Preferencias({ view, onChanged }: { view: PlanetView; onChanged:
   const [profMsg, setProfMsg] = useState("");
   const [profErr, setProfErr] = useState("");
 
-  // ===== Raça (trocável durante a proteção de novato) =====
+  // ===== Raça =====
   const [races, setRaces] = useState<RaceInfo[]>([]);
   const [raceMsg, setRaceMsg] = useState("");
   const [raceErr, setRaceErr] = useState("");
   const [raceBusy, setRaceBusy] = useState(false);
-  const canChangeRace = view.planet.protection.active;
+  const preview = raceChangePreview(view);
+  const canChangeRace = !!preview || view.planet.protection.active;
 
   const [accountReady, setAccountReady] = useState(false);
   const [accountError, setAccountError] = useState(false);
@@ -144,12 +146,15 @@ export function Preferencias({ view, onChanged }: { view: PlanetView; onChanged:
   async function pickRace(key: string) {
     if (key === view.race.key) return;
     const name = races.find((r) => r.key === key)?.name ?? key;
-    if (!window.confirm(`Trocar para ${name}? Seu planeta RECOMEÇA do zero (naves, tecnologias, roids e agentes são zerados) com a nova raça.`)) return;
+    const message = preview
+      ? [`Trocar para ${name}?`, "Você mantém o planeta, os roids, as pesquisas e as construções.", preview.warning].filter(Boolean).join("\n\n")
+      : `Trocar para ${name}? Seu planeta RECOMEÇA do zero (naves, tecnologias, roids e agentes são zerados) com a nova raça.`;
+    if (!window.confirm(message)) return;
     setRaceMsg(""); setRaceErr(""); setRaceBusy(true);
     try {
-      await api.changeRace(key);
-      setRaceMsg(`Raça alterada para ${name}! Planeta recomeçado.`);
-      onChanged();
+      const next = await api.changeRace(key, preview?.preparation);
+      setRaceMsg(`Raça alterada para ${name}. ` + (preview ? (preview.warning ? "Naves canceladas e recursos devolvidos." : "Preparação mantida.") : "Planeta recomeçado."));
+      onChanged(next);
     } catch (e: any) { setRaceErr(e.message ?? "Falha ao trocar de raça"); }
     finally { setRaceBusy(false); }
   }
@@ -223,7 +228,7 @@ export function Preferencias({ view, onChanged }: { view: PlanetView; onChanged:
   }
 
   const display = useContext(DisplayContext);
-  const [section, setSection] = useState("Aparência");
+  const [section, setSection] = useState(focusRace ? "Planeta" : "Aparência");
   const [pending, setPending] = useState(false);
   async function run(action: () => Promise<void>) {
     if (pending) return;
@@ -325,6 +330,19 @@ export function Preferencias({ view, onChanged }: { view: PlanetView; onChanged:
 
     {section === "Planeta" && <>
       <section>
+        <strong>Raça · {view.race.name}</strong>
+        {canChangeRace ? <>
+          {preview ? <>
+            <p>Até o início do round, você pode trocar de raça quantas vezes quiser. Seu cadastro, posição, roids, pesquisas e construções serão mantidos.</p>
+            {preview.warning && <p>{preview.warning}</p>}
+          </> : <p>Restam {view.planet.protection.ticksLeft} ticks de proteção de novato. Trocar de raça reinicia seu planeta do zero.</p>}
+          <div className="pref-buttons">{races.map(r => <button key={r.key} disabled={raceBusy || pending || r.key === view.race.key}
+            title={r.tagline} aria-pressed={r.key === view.race.key} onClick={() => run(() => pickRace(r.key))}>{r.name}</button>)}</div>
+        </> : <p>Você só pode mudar de raça durante a preparação ou a proteção de novato.</p>}
+        {raceMsg && <p role="status">{raceMsg}</p>}
+        {raceErr && <p role="alert">{raceErr}</p>}
+      </section>
+      <section>
         <header>
           <div><strong>Modo férias</strong><p>{view.planet.onVacation ? "Seu planeta está de férias." : "Seu planeta está ativo."}</p></div>
           <button disabled={pending} onClick={() => run(() => doVacation(!view.planet.onVacation))}>
@@ -334,16 +352,6 @@ export function Preferencias({ view, onChanged }: { view: PlanetView; onChanged:
         <p>As férias pausam a produção, a mineração e as pesquisas. O planeta não pode atacar, ser atacado, espionar ou sabotar. Para entrar, mantenha as frotas na base, esvazie as filas de produção, pesquisa e treino e aguarde o fim dos ataques contra você e das sabotagens enviadas ou recebidas.</p>
       </section>
       {error && <p role="alert">{error}</p>}
-      <section>
-        <strong>Raça · {view.race.name}</strong>
-        {canChangeRace ? <>
-          <p>Restam {view.planet.protection.ticksLeft} ticks de proteção de novato. Trocar de raça reinicia seu planeta do zero.</p>
-          <div className="pref-buttons">{races.map(r => <button key={r.key} disabled={raceBusy || pending || r.key === view.race.key}
-            title={r.tagline} onClick={() => run(() => pickRace(r.key))}>{r.name}</button>)}</div>
-        </> : <p>Você só pode mudar de raça durante a proteção de novato.</p>}
-        {raceMsg && <p role="status">{raceMsg}</p>}
-        {raceErr && <p role="alert">{raceErr}</p>}
-      </section>
       <details>
         <summary>Auto-exílio · {view.planet.autoExiles} de 3 disponíveis</summary>
         <p>Seu planeta vai para um sistema público aleatório e perde os cargos do sistema atual. Ataques, defesas e sabotagens acompanham o planeta sem reiniciar os prazos.</p>
