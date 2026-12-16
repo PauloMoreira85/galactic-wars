@@ -181,6 +181,7 @@ export interface PlanetView {
   mustChooseRace: boolean;
   onlineCount: number;
   newsUnread: number;
+  progressResetAt?: string | null;
   admin: boolean;
   galaxyFund: { metalium: number; carbonum: number; plutonium: number; taxRate: number; marketFee: number; marketLocked: boolean; iAmCG?: boolean; iAmME?: boolean; iAmMG?: boolean; iAmMD?: boolean };
   tech: TechItem[];
@@ -410,7 +411,7 @@ export const api = {
 
   news: () => request<{ news: { tick: number; message: string }[] }>("/game/news"),
   newsSeen: () => request<{ ok: boolean }>("/game/news/seen", { method: "POST" }).catch(() => {}),
-  markSeen: (what: "tools" | "galaxy") => request<{ ok: boolean }>(`/game/seen/${what}`, { method: "POST" }).catch(() => {}),
+  markSeen: (what: "tools" | "galaxy" | "alliance") => request<{ ok: boolean }>(`/game/seen/${what}`, { method: "POST" }).catch(() => {}),
 
   forum: () => request<{ forums: { key: string; cat: string; name: string; desc: string; topics: number; messages: number; last: { authorName: string; memberRounds?: number; at: string } | null }[] }>("/game/forum"),
   forumTopics: (key: string) => request<{ topics: { id: string; title: string; author: string; memberRounds?: number; createdAt: string; bumpedAt: string; replies: number }[] }>(`/game/forum/topics/${key}`),

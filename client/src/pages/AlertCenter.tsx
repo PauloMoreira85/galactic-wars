@@ -12,7 +12,7 @@ type Entry = { id:string; title:string; detail:string; dest:Destination; read?:b
 
 export function useAlertCenter(view:PlanetView|null, radar:Radar|null, unread:number, go:(key:Destination)=>void, enabled:Record<Destination,boolean>) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const scope = view && "gw-alerts-" + view.planet.id + "-" + view.game.roundStartAt;
+  const scope = view && "gw-alerts-" + view.planet.id + "-" + (view.progressResetAt ?? view.game.roundStartAt);
   const [seen,setSeen] = useState<string[]>([]);
   const [recent,setRecent] = useState<Entry[]>([]);
   const [failed,setFailed] = useState(false);

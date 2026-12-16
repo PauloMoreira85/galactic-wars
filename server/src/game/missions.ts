@@ -69,7 +69,7 @@ export const MISSIONS: MissionDef[] = [
   { key: "m_msg", title: "Mande uma mensagem", desc: "📍 Menu ☰ → Mensagens → 'Nova conversa'. Digite a coordenada de outro comandante e escreva (estilo chat, Enter envia). Diplomacia vence tanto quanto frota.", reward: { m: 8000, c: 8000 }, done: (c) => c.sentPM },
   { key: "m_news", title: "Leia as Notícias", desc: "📍 Menu ☰ → Notícias. É o painel onde chegam os avisos do seu planeta: ataque chegando, defesa, espionagem sofrida, pesquisa concluída. Olhe sempre.", reward: { m: 5000, c: 5000 }, done: (c) => c.newsOpened },
   { key: "m_voto", title: "Vote na galáxia", desc: "📍 Menu ☰ → Governo. Vote para Comandante da Galáxia — ele gerencia o fundo de recursos e organiza a defesa dos aliados. Sua galáxia é seu time.", reward: { m: 10000, c: 10000 }, done: (c) => c.voted },
-  { key: "m_alianca", title: "Entre numa aliança", desc: "📍 Menu ☰ → Alianças. Crie uma ou entre numa existente. Alianças cruzam galáxias — é a estrutura política grande do jogo. Juntos vocês dominam o universo.", reward: { m: 20000, c: 20000, p: 20000 }, done: (c) => c.hasAlliance },
+  { key: "m_alianca", title: "Entre numa aliança", desc: "Crie uma aliança ou entre em uma existente. Se você manteve a aliança ao resetar o planeta, abra Alianças novamente.", reward: { m: 20000, c: 20000, p: 20000 }, done: (c) => c.hasAlliance },
 ];
 
 export const MISSION_BY_KEY: Record<string, MissionDef> = Object.fromEntries(MISSIONS.map((m) => [m.key, m]));
@@ -92,12 +92,13 @@ async function eligibleMissions(planet: Planet, doneSet: Set<string>) {
   const fleetUnits: Record<string, number> = {};
   for (const f of fleets) { const u = parseUnits(f.units); for (const n of Object.keys(u)) fleetUnits[n] = (fleetUnits[n] || 0) + u[n]; }
 
+  const sinceReset = planet.progressResetAt ? { createdAt: { gt: planet.progressResetAt } } : {};
   const [alliance, pm, vote, combat, spied, sabotaged] = await Promise.all([
-    prisma.allianceMember.findUnique({ where: { planetId } }).then((x) => !!x),
-    prisma.privateMessage.count({ where: { fromUserId: planet.userId } }).then((n) => n > 0),
+    prisma.allianceMember.findUnique({ where: { planetId }, select: { joinedAt: true } }),
+    prisma.privateMessage.count({ where: { fromUserId: planet.userId, ...sinceReset } }).then((n) => n > 0),
     prisma.galaxyVote.count({ where: { voterPlanetId: planetId } }).then((n) => n > 0),
-    prisma.battleReport.count({ where: { OR: [{ attackerPlanetId: planetId }, { defenderPlanetId: planetId }] } }).then((n) => n > 0),
-    prisma.spyReport.count({ where: { spyPlanetId: planetId } }).then((n) => n > 0),
+    prisma.battleReport.count({ where: { ...sinceReset, OR: [{ attackerPlanetId: planetId }, { defenderPlanetId: planetId }] } }).then((n) => n > 0),
+    prisma.spyReport.count({ where: { spyPlanetId: planetId, ...sinceReset } }).then((n) => n > 0),
     Promise.all([
       prisma.sabotageCooldown.count({ where: { planetId } }),
       prisma.sabotageOrder.count({ where: { saboteurPlanetId: planetId } }),
@@ -110,7 +111,8 @@ async function eligibleMissions(planet: Planet, doneSet: Set<string>) {
     tech, agents, baseUnits, fleetUnits,
     roidsTotal: planet.roidMetalium + planet.roidCarbonum + planet.roidPlutonium,
     fleetSlots: planet.fleetSlots,
-    hasAlliance: alliance, sentPM: pm, voted: vote, hadCombat: combat, sentFleet,
+    hasAlliance: !!alliance && (!planet.progressResetAt || alliance.joinedAt > planet.progressResetAt || !!planet.allianceSeenAt),
+    sentPM: pm, voted: vote, hadCombat: combat, sentFleet,
     newsOpened: planet.newsSeenAt != null,
     spied, sabotaged,
     toolsUsed: planet.toolsSeenAt != null,

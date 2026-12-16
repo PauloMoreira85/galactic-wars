@@ -124,9 +124,21 @@ try {
   assert.equal((await choose('A')).code,200);
   assert.equal((await activateShield('A')).start,72);
   const before=await planet('A');
+  const {galaxyId}=await import('../server/src/game/geo.ts');
+  const galaxy=galaxyId(before.galaxy,before.system);
+  await db.galaxyState.upsert({where:{galaxy},create:{galaxy,cgPlanetId:'A'},update:{cgPlanetId:'A'}});
+  await db.galaxyVote.createMany({data:['A','B'].map(voterPlanetId=>({voterPlanetId,candidatePlanetId:'A',galaxy}))});
+  await db.galaxyBanVote.createMany({data:[
+    {voterPlanetId:'A',targetPlanetId:'B',galaxy},{voterPlanetId:'B',targetPlanetId:'A',galaxy}
+  ]});
+  await db.battleReport.create({data:{tick:0,attackerPlanetId:'A',defenderPlanetId:'B',attackerName:'A',
+    defenderName:'B',attackerCoords:'1:1:1',defenderCoords:'1:1:2',winner:'defender',report:'{}',createdAt:old}});
+  await db.spyReport.create({data:{hash:'ANTIGO',spyPlanetId:'A',targetName:'B',targetCoords:'1:1:2',
+    agent:'P',tick:0,data:'{}',createdAt:old}});
   await db.planet.update({where:{id:'A'},data:{
     units:'{"Hera":3}',agents:'{"CE":4}',tech:'{"custom":1}',metalium:37,roidMetalium:10,
     onVacation:true,morale:52,stealth:79,missionsDone:'["m_fundicao"]',toolsSeenAt:old,autoExiles:1,
+    newsSeenAt:old,galaxySeenAt:old,allianceSeenAt:old,
   }});
   const reset=await request(gameRouter,'/account/reset-planet','A',{
     confirm:true,planetId:'A',roundStartAt:following.toISOString(),
@@ -134,7 +146,18 @@ try {
   assert.equal(reset.code,200);
   const fresh=await planet('A');
   checkStock(fresh);
-  assert.deepEqual(fresh,{...before,shieldUsed:false,shieldUntilTick:0,autoExiles:1});
+  assert(fresh.progressResetAt instanceof Date);
+  assert.deepEqual(fresh,{...before,shieldUsed:false,shieldUntilTick:0,autoExiles:1,progressResetAt:fresh.progressResetAt});
+  assert.deepEqual(await db.galaxyVote.findMany(),[{voterPlanetId:'B',candidatePlanetId:'A',galaxy}]);
+  assert.deepEqual(await db.galaxyBanVote.findMany(),[{voterPlanetId:'B',targetPlanetId:'A',galaxy}]);
+  assert.equal((await db.galaxyState.findUniqueOrThrow({where:{galaxy}})).cgPlanetId,'A');
+  assert.deepEqual((await request(gameRouter,'/combats','A')).data.combats,[]);
+  assert.equal((await request(gameRouter,'/combats','B')).data.combats.length,1);
+  assert.deepEqual((await request(gameRouter,'/spy-reports','A')).data.reports,[]);
+  assert.equal(await db.spyReport.count({where:{hash:'ANTIGO'}}),1);
+  const {missionsView}=await import('../server/src/game/missions.ts');
+  const replayed=(await missionsView('A',true)).filter(m=>['m_combate','m_envio','m_espionar','m_voto','m_news'].includes(m.key));
+  assert(replayed.every(m=>!m.done && !m.rewardPending));
   assert.equal((await user('A')).associado,true);
   assert.equal((await gs()).tickNumber,0);
   console.log('OK:',process.argv[2],'dois resets, pódio, proteção, cadastro, escolha e rollback');

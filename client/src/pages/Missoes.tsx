@@ -19,7 +19,7 @@ type MissionState = {scope:string; missions?:Mission[]; earned:Mission[]; failed
 // O servidor concede a recompensa ao atualizar o planeta e gera uma notícia.
 // Compartilhamos uma única leitura entre o guia, a lista e o aviso de conclusão.
 export function useMissions(view:PlanetView|null, listOpen:boolean, notify:boolean) {
-  const scope=view && !view.mustChooseRace ? "gw-missions-"+view.planet.id+"-"+view.game.roundStartAt : "";
+  const scope=view && !view.mustChooseRace ? "gw-missions-"+view.planet.id+"-"+(view.progressResetAt ?? view.game.roundStartAt) : "";
   const [state,setState]=useState<MissionState>({scope:"",earned:[],failed:false});
   const [attempt,retry]=useState(0);
   const memory=useRef<{scope:string; keys:string[]}>();

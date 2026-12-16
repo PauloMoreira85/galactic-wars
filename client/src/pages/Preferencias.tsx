@@ -375,7 +375,7 @@ export function Preferencias({ view, onChanged, focusRace }: { view: PlanetView;
             setResetChecked(false); setResetDone(false); setResetError(""); setResetOpen(true);
           }}>Resetar planeta</button>
         </header>
-        <p>Restaure os recursos e roids iniciais para refazer sua preparação. Você mantém sua conta, raça, aparência, posição e aliança.</p>
+        <p>Recomece com os recursos e roids iniciais. O reset apaga notícias, missões, pesquisas e construções. Sua posição e sua aliança são mantidas.</p>
         {resetDone && <p role="status">Planeta resetado. Você já pode começar uma nova preparação.</p>}
       </section>}
       {!allowReset && resetError && <p role="alert">{resetError}</p>}
@@ -404,8 +404,8 @@ export function Preferencias({ view, onChanged, focusRace }: { view: PlanetView;
       ref={el => { if (el && !el.open) el.showModal(); }}
       onCancel={e => { if (pending) e.preventDefault(); else setResetOpen(false); }}>
       <strong id="reset-title">Resetar {view.planet.name} · {view.planet.coords}?</strong>
-      <p id="reset-info">Os recursos, roids e tecnologias voltam aos valores iniciais. Todas as filas serão canceladas. Você perde naves, frotas e agentes. As missões serão recalculadas e as férias e o escudo manual serão desativados.</p>
-      <p>Seu cadastro, nome, raça, aparência, coordenadas, associação e aliança continuam os mesmos. O reset não devolve os auto-exílios usados.</p>
+      <p id="reset-info">Você perde todas as notícias, missões e recompensas pendentes. Pesquisas, construções, recursos e roids voltam ao estado inicial. Todas as filas, naves, frotas, agentes e seus votos no sistema serão removidos. As férias e o escudo manual serão desativados.</p>
+      <p>Você mantém sua conta, nome, raça, aparência, posição, associação, conversas, aliança e cargo nela. Os auto-exílios gastos continuam usados.</p>
       <label><input type="checkbox" checked={resetChecked} disabled={pending} onChange={e => setResetChecked(e.target.checked)}/>Entendo que esta ação não pode ser desfeita.</label>
       {resetError && <p role="alert">{resetError}</p>}
       <div className="pref-buttons">

@@ -3,6 +3,7 @@ import { prisma, TX_OPTS, withWrite } from "../db.js";
 import { STARTING, SLOTS_PER_SYSTEM, GALAXIES, RUR_PREFILL, RUR_START_RESOURCES, RUR_BOTS_PER_GALAXY } from "./constants.js";
 import { galaxyDecompose, galaxyId, NUM_SETORES } from "./geo.js";
 import { recordPodium } from "./hall.js";
+import { clearPlanetVotes } from "./governance.js";
 import { prefillTechPenultimate } from "./tech.js";
 import { seedBots } from "./bots.js";
 import { config } from "../config.js";
@@ -26,7 +27,7 @@ function initialProgress() {
     ...startingPlanet(), createdTick: 0, morale: 100, stealth: 100, alertBonus: 0,
     moraleHistory: "[]", roidMoraleTick: -1, roidMoraleGain: 0,
     missionsDone: "[]", onVacation: false, shieldUsed: false, shieldUntilTick: 0,
-    toolsSeenAt: null, galaxySeenAt: null,
+    newsSeenAt: null, toolsSeenAt: null, galaxySeenAt: null, allianceSeenAt: null, progressResetAt: null,
   };
 }
 
@@ -45,14 +46,18 @@ export async function resetOwnPlanet(userId: string, planetId: string, roundStar
       return { status: 404, message: "Planeta não encontrado." };
     }
     if (planet.pendingDeleteTick) return { status: 409, message: "Exclusão em andamento." };
+    await tx.news.deleteMany({ where: { planetId } });
+    await clearPlanetVotes(tx, planetId);
     await tx.buildOrder.deleteMany({ where: { planetId } });
     await tx.fleet.deleteMany({ where: { ownerPlanetId: planetId } });
     await tx.planetEffect.deleteMany({ where: { planetId } });
     await tx.sabotageOrder.deleteMany({ where: { saboteurPlanetId: planetId } });
     await tx.sabotageCooldown.deleteMany({ where: { planetId } });
-    // A identidade, os vínculos sociais e os limites por round (como exílios)
-    // pertencem ao jogador. O reset individual restaura só o progresso.
-    await tx.planet.update({ where: { id: planetId }, data: initialProgress() });
+    await tx.sabotageLog.deleteMany({ where: { saboteurPlanetId: planetId } });
+    await tx.donationCooldown.deleteMany({ where: { planetId } });
+    // Conversas, aliança e relatórios compartilhados pertencem também a outros
+    // jogadores. O marco separa o histórico antigo do progresso deste planeta.
+    await tx.planet.update({ where: { id: planetId }, data: { ...initialProgress(), progressResetAt: new Date() } });
     return null;
   }, TX_OPTS));
 }
@@ -158,7 +163,7 @@ async function resetPlanets(tx: Prisma.TransactionClient, start: Date) {
     where: { isBot: false },
     data: {
       ...initialProgress(), galaxy: { increment: offset }, autoExiles: 3,
-      newsSeenAt: null, chatSeenAt: null,
+      chatSeenAt: null,
     },
   });
   await tx.user.updateMany({ where: { planet: { isBot: false } }, data: { raceRound: null } });

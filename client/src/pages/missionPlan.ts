@@ -49,7 +49,7 @@ const guide: Record<string, [Destination, string, string] | undefined> = {
   m_msg: ["mensagens", "message", "Inicie uma conversa pelas coordenadas de outro comandante e envie uma mensagem."],
   m_news: ["noticias", "news", "Abra Notícias para acompanhar o que acontece no seu planeta."],
   m_voto: ["votacao", "vote", "Vote para escolher o Comandante Geral (CG) do seu sistema."],
-  m_alianca: ["aliancas", "alliance", "Crie uma aliança ou entre em uma existente para jogar com outros comandantes."],
+  m_alianca: ["aliancas", "alliance", "Crie uma aliança ou entre em uma existente. Se manteve sua aliança após o reset, abra Alianças novamente."],
 };
 
 export interface Task extends Mission {

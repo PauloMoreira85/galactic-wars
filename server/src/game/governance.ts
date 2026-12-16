@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "../db.js";
 import { ROID_PRODUCTION_PER_TICK } from "./constants.js";
 import { fundTick, taxRates } from "./economy.js";
@@ -51,20 +52,27 @@ async function planetGalaxy(planetId: string): Promise<number | null> {
   return p ? galaxyId(p.galaxy, p.system) : null;
 }
 
-// Recalcula o CG (mais votado) da galáxia. Se mudar, zera os ministros.
-async function recomputeCG(galaxy: number) {
-  const votes = await prisma.galaxyVote.findMany({ where: { galaxy } });
+// A mesma contagem serve para o voto e para sua retirada no reset.
+async function recomputeCG(db: Prisma.TransactionClient, galaxy: number) {
+  const votes = await db.galaxyVote.findMany({ where: { galaxy } });
   const tally: Record<string, number> = {};
   for (const v of votes) tally[v.candidatePlanetId] = (tally[v.candidatePlanetId] || 0) + 1;
   let top: string | null = null, max = 0;
   for (const k of Object.keys(tally)) if (tally[k] > max) { max = tally[k]; top = k; }
-  const st = await ensureGalaxy(galaxy);
-  if (st.cgPlanetId !== top) {
-    await prisma.galaxyState.update({ where: { galaxy }, data: { cgPlanetId: top, mePlanetId: null, mgPlanetId: null, mdPlanetId: null } });
-    // Moral: quem assume o posto de Comandante da Galaxia ganha +10; quem perde, -10.
-    if (st.cgPlanetId) await addMorale(st.cgPlanetId, -10, "Saída do comando");
-    if (top) await addMorale(top, 10, "Comandante Geral");
-  }
+  const state = await db.galaxyState.findUnique({ where: { galaxy } });
+  if (!state || state.cgPlanetId === top) return null;
+  await db.galaxyState.update({ where: { galaxy }, data: { cgPlanetId: top, mePlanetId: null, mgPlanetId: null, mdPlanetId: null } });
+  return { previous: state.cgPlanetId, current: top };
+}
+
+// No tick 0, retirar o próprio voto não apaga votos recebidos nem altera a moral de terceiros.
+export async function clearPlanetVotes(tx: Prisma.TransactionClient, planetId: string) {
+  const where = { voterPlanetId: planetId };
+  await tx.galaxyBanVote.deleteMany({ where });
+  const vote = await tx.galaxyVote.findUnique({ where });
+  if (!vote) return;
+  await tx.galaxyVote.delete({ where });
+  await recomputeCG(tx, vote.galaxy);
 }
 
 // Voto para CG (voto único por planeta; candidato deve ser da mesma galáxia).
@@ -80,7 +88,9 @@ export async function vote(voterPlanetId: string, candidatePlanetId: string) {
     update: { candidatePlanetId, galaxy: g },
     create: { voterPlanetId, candidatePlanetId, galaxy: g },
   });
-  await recomputeCG(g);
+  const change = await recomputeCG(prisma, g);
+  if (change?.previous) await addMorale(change.previous, -10, "Saída do comando");
+  if (change?.current) await addMorale(change.current, 10, "Comandante Geral");
 }
 
 // ===== Votação de BANIMENTO =====

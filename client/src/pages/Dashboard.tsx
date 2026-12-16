@@ -1598,6 +1598,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
           if(next) {
             raceRevision.current++;
             setView(next);
+            setNewsUnread(next.newsUnread ?? 0);
             setShipModel(""); setShipClasses([]); setQty({});
           }
           void refresh();

@@ -54,6 +54,11 @@ try {
     const confirm=dialog.getByRole("button",{name:"Confirmar reset"});
     await reset.click();
     assert(await confirm.isDisabled());
+    const warning=await dialog.innerText();
+    assert.match(warning,/notícias, missões e recompensas pendentes/i);
+    assert.match(warning,/Pesquisas, construções/);
+    assert.match(warning,/votos no sistema/);
+    assert.match(warning,/conversas, aliança e cargo/);
     assert(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth && el.getBoundingClientRect().right<=innerWidth));
     await dialog.getByRole("checkbox").check();
     await dialog.getByRole("button",{name:"Cancelar"}).click();

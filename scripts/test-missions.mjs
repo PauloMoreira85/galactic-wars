@@ -134,6 +134,9 @@ try {
     await page.locator(".next-mission").getByText("Explore a galáxia").waitFor();
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     rows=missions;
+    await update({...start,game:waiting,progressResetAt:"2026-12-16T19:30:00.000Z"});
+    await page.locator(".next-mission").getByText("Construa a Fundição de Metalium").waitFor();
+    assert.equal(await page.getByText(/Pagamento no tick 1/).count(),0);
     await update(building);
     await page.locator(".next-mission").getByText(/Pesquise Propulsores/).waitFor();
     await page.locator(".next-mission button").last().click();

@@ -247,6 +247,7 @@ async function planetView(userId: string) {
 
   return {
     commander: planet.user.username,
+    progressResetAt: planet.progressResetAt,
     memberRounds: planet.user._count.memberRounds,
     commanderAvatar: planet.user.avatar ?? null,
     commanderTitle: `${planet.user.username} ${planet.preposition} ${planet.name}`,
@@ -796,7 +797,10 @@ gameRouter.post("/spy", async (req: AuthedRequest, res) => {
 gameRouter.get("/spy-reports", async (req: AuthedRequest, res) => {
   const planet = await myPlanet(req.userId!);
   if (!planet) return res.status(404).json({ error: "Planeta nao encontrado" });
-  const reports = await prisma.spyReport.findMany({ where: { spyPlanetId: planet.id }, orderBy: { createdAt: "desc" }, take: 50 });
+  const reports = await prisma.spyReport.findMany({
+    where: { spyPlanetId: planet.id, createdAt: planet.progressResetAt ? { gt: planet.progressResetAt } : undefined },
+    orderBy: { createdAt: "desc" }, take: 50,
+  });
   res.json({ reports: reports.map((r) => ({ id: r.id, hash: r.hash, targetName: r.targetName, targetCoords: r.targetCoords, agent: r.agent, tick: r.tick, intel: readSpyIntel(r.data) })) });
 });
 
@@ -818,19 +822,20 @@ gameRouter.get("/news", async (req: AuthedRequest, res) => {
 gameRouter.post("/news/seen", async (req: AuthedRequest, res) => {
   const planet = await myPlanet(req.userId!);
   if (!planet) return res.status(404).json({ error: "Planeta nao encontrado" });
-  await prisma.planet.update({ where: { id: planet.id }, data: { newsSeenAt: new Date() } }).catch(() => {});
+  await prisma.planet.updateMany({ where: { id: planet.id, progressResetAt: planet.progressResetAt }, data: { newsSeenAt: new Date() } });
   res.json({ ok: true });
 });
 
-// Marca que o jogador abriu uma tela (missões tutorial): "tools" ou "galaxy".
+// Marca que o jogador abriu uma tela das missões de tutorial.
 gameRouter.post("/seen/:what", async (req: AuthedRequest, res) => {
   const planet = await myPlanet(req.userId!);
   if (!planet) return res.status(404).json({ error: "Planeta nao encontrado" });
-  const field = req.params.what === "tools" ? "toolsSeenAt" : req.params.what === "galaxy" ? "galaxySeenAt" : null;
+  const field = req.params.what === "tools" ? "toolsSeenAt" : req.params.what === "galaxy" ? "galaxySeenAt"
+    : req.params.what === "alliance" ? "allianceSeenAt" : null;
   if (!field) return res.status(400).json({ error: "Tela inválida" });
   // Só grava a 1ª vez (basta pra missão); evita update desnecessário todo refresh.
-  if ((planet as any)[field] == null) {
-    await prisma.planet.update({ where: { id: planet.id }, data: { [field]: new Date() } }).catch(() => {});
+  if (planet[field] == null) {
+    await prisma.planet.updateMany({ where: { id: planet.id, progressResetAt: planet.progressResetAt }, data: { [field]: new Date() } });
   }
   res.json({ ok: true });
 });
@@ -1424,6 +1429,7 @@ gameRouter.get("/combats", async (req: AuthedRequest, res) => {
   // Bug JJIM: a base via 1 relatório por defensor aliado, além do seu. (winner="ally-defense")
   const reports = await prisma.battleReport.findMany({
     where: {
+      createdAt: planet.progressResetAt ? { gt: planet.progressResetAt } : undefined,
       OR: [
         { defenderPlanetId: planet.id },
         { attackerPlanetId: planet.id, winner: { not: "ally-defense" } },
@@ -1482,7 +1488,8 @@ gameRouter.get("/combats/:id", async (req: AuthedRequest, res) => {
   const planet = await prisma.planet.findUnique({ where: { userId: req.userId! } });
   if (!planet) return res.status(404).json({ error: "Planeta nao encontrado" });
   const r = await prisma.battleReport.findUnique({ where: { id: req.params.id } });
-  if (!r || (r.attackerPlanetId !== planet.id && r.defenderPlanetId !== planet.id)) {
+  if (!r || (planet.progressResetAt && r.createdAt <= planet.progressResetAt) ||
+      (r.attackerPlanetId !== planet.id && r.defenderPlanetId !== planet.id)) {
     return res.status(404).json({ error: "Relatorio nao encontrado" });
   }
   // Comandantes dos dois lados, pra UI mostrar "Planeta (Comandante)" padronizado.

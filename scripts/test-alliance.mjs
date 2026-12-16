@@ -35,7 +35,8 @@ Object.assign(api,{
     if(!report)throw Error('Unexpected scan');
     return {...report,intel:{race:'Humana',ships:[{name:'Artemis',count:report.id==='0'?12:347}]}};
   },
-  markSeen:async()=>{},
+  markSeen:async what=>{if(what==='alliance')window.visits=(window.visits??0)+1},
+  ranking:async()=>({ranking:[],tick:101}),
   toolUnits:async()=>({units:[{name:'Artemis',race:'Humana',classe:'Caça',alvos:[]}]}),
 });
 document.body.className='gw-orbital-ui';
@@ -86,6 +87,7 @@ try {
       assert.equal(await page.evaluate(()=>window.calls),0);
     }
     if(role==='scanner'||role==='recruta')await checkReport(context,page);
+    assert.equal(await page.evaluate(()=>window.visits),1);
     assert.deepEqual(errors,[]);
     await context.close();
     console.log(role,'OK');

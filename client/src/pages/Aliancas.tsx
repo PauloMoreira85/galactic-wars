@@ -72,6 +72,7 @@ export function Aliancas({guide, myPlanetId, onChat, onMessage}: {
   const [loadError,setLoadError]=useState(false);
 
   async function load() { try { setA(await api.alliance()); setLoadError(false); } catch { setLoadError(true); } }
+  useEffect(() => { if (a?.inAlliance) void api.markSeen("alliance"); }, [a?.inAlliance]);
   useEffect(() => { load(); const t = setInterval(load, REFRESH_MS); return () => clearInterval(t); }, []);
   async function act(fn: () => Promise<AllianceView>) {
     setError("");

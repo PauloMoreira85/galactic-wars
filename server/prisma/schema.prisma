@@ -134,6 +134,9 @@ model Planet {
   // Primeira vez que abriu as Ferramentas/Calculadora e a Galáxia (missões tutorial).
   toolsSeenAt  DateTime?
   galaxySeenAt DateTime?
+  // A conta e a aliança sobrevivem ao reset individual, o progresso das missões não.
+  progressResetAt DateTime?
+  allianceSeenAt  DateTime?
 
   // Auto-exílios restantes (cai em galáxia aleatória não-privada). Máx 3 por planeta.
   autoExiles Int @default(3)
