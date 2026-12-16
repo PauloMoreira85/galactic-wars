@@ -42,16 +42,16 @@ G.MISSIONS_V2 = [
   // ===== PRINCIPAL — capítulos 1 a 10 (a corrente que termina na aba Guerra) =====
   // --- Capítulo 1: Primeiros passos ---
   { id: "m001", track: "principal", cap: 1, title: "Seu planeta", text: "Abra a aba Recursos e conheça seu planeta.", guide: { tab: "planeta" }, verify: "solo", story: true, check: () => G._f("visitTab_planeta"), reward: { metalium: 1000 } }, // já existe no jogo
-  { id: "p101", track: "principal", cap: 1, title: "Feche o tutorial", text: "Termine (ou pule) o tutorial de boas-vindas.", verify: "solo", story: true, check: (S) => !!S.tutorialDone, reward: { metalium: 1000 } },
+  { id: "p101", track: "principal", cap: 1, title: "Assuma o comando", text: "Conclua a introdução da sua carreira.", verify: "solo", story: true, check: (S) => !!S.tutorialDone, reward: { metalium: 1000 } },
   { id: "p102", track: "principal", cap: 1, title: "Conheça a aba Naves", text: "Abra a aba Naves. É lá que suas naves são construídas.", guide: { tab: "estaleiro" }, verify: "solo", story: true, check: () => G._f("visitTab_estaleiro"), reward: { metalium: 1000 } },
   { id: "m002", track: "principal", cap: 1, title: "Mais minério", text: "Produza roids até ter 5 de Metalium.", guide: { tab: "planeta" }, verify: "solo", story: true, check: (S) => S.roids.metalium >= 5, reward: { metalium: 1500, carbonum: 1000 } }, // já existe no jogo
   { id: "m003", track: "principal", cap: 1, title: "Primeira obra", text: "Inicie a Fundição de Metalium na aba Tecnologia.", guide: { tab: "pesquisa", tech: "centroMineracao" }, verify: "solo", story: true, check: () => G.techStarted("centroMineracao"), reward: { carbonum: 2000 } }, // já existe no jogo
   { id: "m004", track: "principal", cap: 1, title: "Primeiro estudo", text: "Inicie a pesquisa Propulsores de alta velocidade. Pesquisa e obra rodam ao mesmo tempo.", guide: { tab: "pesquisa", tech: "mecanicaQuantica" }, verify: "solo", story: true, check: () => G.techStarted("mecanicaQuantica"), reward: { metalium: 1500, carbonum: 1500 } }, // já existe no jogo
   { id: "p103", track: "principal", cap: 1, title: "Duas filas ao mesmo tempo", text: "Deixe uma pesquisa e uma obra rodando juntas. As duas filas andam em paralelo.", guide: { tab: "pesquisa" }, verify: "flag", story: true, check: () => G._f("bothQueues") || (G.techDone("mecanicaQuantica") && G.techDone("centroMineracao")), reward: { metalium: 1500, carbonum: 1500 } },
   { id: "p107", track: "principal", cap: 1, title: "Indústrias de Naves", text: "Construa as Indústrias de Naves (linha Naves, na aba Tecnologia). Sem elas você só fabrica o roider da sua raça.", guide: { tab: "pesquisa", tech: "fundicaoCacas" }, verify: "solo", story: true, check: () => G.techDone("fundicaoCacas"), reward: { metalium: 2000, carbonum: 1000 } },
-  { id: "m005", track: "principal", cap: 1, title: "Primeiros caças", text: "Coloque 3 Caças da sua raça na fila da aba Naves.", guide: { tab: "estaleiro" }, verify: "solo", story: true, check: () => G._totalShips("caca") >= 3, reward: { ships: { caca: 2 } } }, // já existe no jogo
+  { id: "m005", track: "principal", cap: 1, title: "Primeiros caças", text: "Tenha pelo menos três caças prontos. Veja a formação indicada para a primeira patrulha em Naves.", guide: { tab: "estaleiro" }, verify: "solo", story: true, check: () => G._totalShips("caca") >= 3, reward: { ships: { caca: 2 } } }, // já existe no jogo
   { id: "p108", track: "principal", cap: 1, title: "Monte uma frota", text: "Na aba Frotas, crie a Frota 1 e transfira naves do hangar para ela. Só frotas saem em missão.", guide: { tab: "frota" }, verify: "solo", story: true, check: (S) => (S.fleets || []).some((f) => G.umap.total(f.units) > 0), reward: { plutonium: 2000 } },
-  { id: "m006", track: "principal", cap: 1, title: "Batalha: Patrulha de Rotina", type: "batalha", text: "Vença a primeira missão do Cinturão.", guide: { tab: "missoes" }, verify: "solo", story: true, check: (S) => S.camp >= 1, reward: { metalium: 3000, carbonum: 2000 } }, // já existe no jogo
+  { id: "m006", track: "principal", cap: 1, title: "Batalha: Patrulha de Rotina", type: "batalha", text: "Elimine a patrulha. Com Daharan, paralise toda a defesa por uma rodada com uma roider ativa.", guide: { tab: "missoes" }, verify: "solo", story: true, check: (S) => S.camp >= 1, reward: { metalium: 3000, carbonum: 2000 } }, // já existe no jogo
   { id: "m007", track: "principal", cap: 1, title: "Leia o relatório", text: "Abra um relatório de batalha.", guide: { tab: "relatorios" }, verify: "solo", story: true, check: () => G._f("readReport"), reward: { xp: 50 } }, // já existe no jogo
   { id: "m008", track: "principal", cap: 1, title: "A obra ficou pronta", text: "Conclua a Fundição de Metalium (+3.000 Metalium/tick).", guide: { tab: "pesquisa", tech: "centroMineracao" }, verify: "solo", story: true, check: () => G.techDone("centroMineracao"), reward: { carbonum: 2000 } }, // já existe no jogo
   { id: "p104", track: "principal", cap: 1, title: "Mais roids", text: "Chegue a 10 roids no total (compre roids na aba Recursos ou ganhe em batalha).", guide: { tab: "planeta" }, verify: "solo", story: true, check: () => G.totalRoids() >= 10, reward: { carbonum: 1500 } },
@@ -107,7 +107,7 @@ G.MISSIONS_V2 = [
   { id: "p404", track: "principal", cap: 4, title: "Frotas em movimento", text: "Envie 5 frotas (campanha ou Alvos).", verify: "solo", story: true, check: (S) => ((S.stats && S.stats.fleetsSent) || 0) >= 5, reward: { metalium: 10000, carbonum: 8000 } },
   { id: "m041", track: "principal", cap: 4, title: "Batalha: Chuva de Vespas", type: "batalha", text: "Segure a onda de Vespas.", guide: { tab: "missoes" }, verify: "solo", story: true, check: (S) => S.camp >= 8, reward: {  } }, // já existe no jogo
   { id: "m042", track: "principal", cap: 4, title: "Batalha: Colmeia Mineral", type: "batalha", text: "Tome o campo de roids do enxame.", guide: { tab: "missoes" }, verify: "solo", story: true, check: (S) => S.camp >= 9, reward: {  } }, // já existe no jogo
-  { id: "m043", track: "principal", cap: 4, title: "200 abates", text: "Abata 200 naves inimigas no total.", verify: "solo", story: true, check: (S) => S.stats.killed >= 200, reward: { metalium: 30000 } }, // já existe no jogo
+  { id: "m043", track: "principal", cap: 4, title: "200 neutralizações", text: "Some 200 abates. Para Daharan também conta o maior número de naves paralisadas em uma única rodada de cada operação ofensiva.", verify: "solo", story: true, check: (S) => (S.stats.killed || 0) + (S.race === "daharan" ? S.stats.neutralized || 0 : 0) >= 200, reward: { metalium: 30000 } }, // já existe no jogo
   { id: "m044", track: "principal", cap: 4, title: "Chefe: A Rainha", type: "batalha", text: "Elimine a Rainha do enxame.", guide: { tab: "missoes" }, verify: "solo", story: true, check: (S) => S.camp >= 10, reward: {  } }, // já existe no jogo
   // --- Capítulo 5: Deslocamento ---
   { id: "m045", track: "principal", cap: 5, title: "Viagem de alta velocidade", text: "Construa a Viagem de alta velocidade (−1 tick de viagem).", guide: { tab: "pesquisa", tech: "geradorSubvacuo" }, verify: "solo", story: true, check: () => G.techDone("geradorSubvacuo"), reward: { carbonum: 10000 } }, // já existe no jogo
@@ -176,9 +176,9 @@ G.MISSIONS_V2 = [
   { id: "m087", track: "principal", cap: 10, title: "Lenda Galáctica", text: "Chegue ao nível 11.", verify: "solo", story: true, check: (S) => S.level >= 11, reward: {  } }, // já existe no jogo
 
   // ===== TRILHA SOCIAL — WhatsApp, chat, aliança, galáxia, ataque em dupla/grupo =====
-  { id: "m061", track: "social", cap: 7, title: "Entre no grupo do WhatsApp", type: "link", link: "whatsapp", text: "Entre no grupo do WhatsApp — é lá que a galera marca as partidas.", verify: "clique", story: true, check: () => G._f("clicked_whatsapp"), reward: { metalium: 20000, carbonum: 20000, plutonium: 10000 } }, // já existe no jogo
+  { id: "m061", track: "social", cap: 7, title: "Veja o convite do WhatsApp", type: "link", link: "whatsapp", text: "Entre no grupo do WhatsApp — é lá que a galera marca as partidas.", verify: "clique", check: () => G._f("clicked_whatsapp"), reward: { metalium: 20000, carbonum: 20000, plutonium: 10000 } }, // já existe no jogo
   { id: "s101", track: "social", cap: 7, title: "Diga que entrou no grupo", type: "honra", link: "whatsapp", text: "Entrou no grupo do WhatsApp? Toque em \"Já entrei\" pra confirmar. É lá que a galera marca as partidas do RUR e do clássico.", verify: "honra", check: () => G._f("honra_whatsapp"), reward: { metalium: 10000, carbonum: 10000, plutonium: 5000 } },
-  { id: "m062", track: "social", cap: 7, title: "Passe no fórum", type: "link", link: "forum", text: "Dê uma passada no fórum da comunidade.", verify: "clique", story: true, check: () => G._f("clicked_forum"), reward: { metalium: 10000 } }, // já existe no jogo
+  { id: "m062", track: "social", cap: 7, title: "Passe no fórum", type: "link", link: "forum", text: "Dê uma passada no fórum da comunidade.", verify: "clique", check: () => G._f("clicked_forum"), reward: { metalium: 10000 } }, // já existe no jogo
   { id: "s102", track: "social", cap: 7, title: "Siga o Instagram", type: "link", link: "instagram", text: "Siga o Galactic War no Instagram pra ver novidades e eventos.", verify: "clique", check: () => G._f("clicked_instagram"), reward: { metalium: 8000, carbonum: 5000 } },
   { id: "s201", track: "social", cap: 7, title: "Comandante online", text: "Crie sua conta online da Campanha (ou entre com a conta do Galactic War). Seu save vai pro servidor.", verify: "backend", online: true, check: (S, O) => !!O && (O.account), reward: { plutonium: 30000, badge: "Pioneiro" } },
   { id: "s202", track: "social", cap: 7, title: "Diga oi ao universo", text: "Mande 1 mensagem no chat do universo. Apresente-se pra galera.", guide: { tab: "chat" }, verify: "backend", online: true, check: (S, O) => !!O && ((O.chatUniverseMsgs || 0) >= 1), reward: { metalium: 20000 } },
@@ -300,9 +300,9 @@ G.MISSIONS_V2 = [
   { id: "x703", track: "exploracao", cap: 10, title: "Cinco raças", text: "Tenha carreiras com as 5 raças (Humanos, Daharan, Rakshasa, c-Mech e Insecta) nos espaços de save.", verify: "solo", check: () => G._racesPlayed() >= 5, reward: { badge: "Explorador de Raças", plutonium: 50000 } },
 
   // ===== TRILHA JOGO ORIGINAL (funil: RUR e round clássico) =====
-  { id: "m063", track: "funil", cap: 7, title: "Experimente o RUR", type: "link", link: "rur", text: "Jogue uma partida do RUR, o round rápido do multiplayer.", verify: "clique", story: true, check: () => G._f("clicked_rur"), reward: { ships: { fragata: 5 } } }, // já existe no jogo
+  { id: "m063", track: "funil", cap: 7, title: "Conheça o RUR", type: "link", link: "rur", text: "Abra a página da partida rápida para conhecer o multiplayer.", verify: "clique", check: () => G._f("clicked_rur"), reward: { ships: { fragata: 5 } } }, // já existe no jogo
   { id: "f104", track: "funil", cap: 7, title: "Conta criada no RUR", type: "honra", link: "rur", text: "Crie sua conta no RUR e toque em \"Já criei\". Fase 2: a conta vinculada confirma sozinha.", verify: "honra", check: () => G._f("honra_rur_conta"), reward: { ships: { fragata: 5 } } },
-  { id: "m067", track: "funil", cap: 7, title: "Conta no round clássico", type: "link", link: "round", text: "Crie sua conta no round clássico do Galactic War.", verify: "clique", story: true, check: () => G._f("clicked_round"), reward: { ships: { destroyer: 3 } } }, // já existe no jogo
+  { id: "m067", track: "funil", cap: 7, title: "Conheça o round clássico", type: "link", link: "round", text: "Consulte a página do round clássico.", verify: "clique", check: () => G._f("clicked_round"), reward: { ships: { destroyer: 3 } } }, // já existe no jogo
   { id: "f105", track: "funil", cap: 7, title: "Conta criada no clássico", type: "honra", link: "round", text: "Crie sua conta no round clássico e toque em \"Já criei\". Fase 2: a conta vinculada confirma sozinha.", verify: "honra", check: () => G._f("honra_round_conta"), reward: { ships: { destroyer: 2 } } },
   { id: "f201", track: "funil", cap: 7, title: "Vincule sua conta", text: "Vincule a Campanha à sua conta do Galactic War. Uma conta só pra tudo.", verify: "backend", online: true, check: (S, O) => !!O && (O.linkedClassic || O.linkedRur), reward: { plutonium: 40000, badge: "Veterano" } },
   { id: "f202", track: "funil", cap: 7, title: "Termine uma partida do RUR", text: "Jogue e termine 1 partida do RUR com a conta vinculada.", verify: "backend", online: true, check: (S, O) => !!O && ((O.rurGamesFinished || 0) >= 1), reward: { ships: { fragata: 10 }, badge: "RUR" } },
@@ -419,7 +419,7 @@ if (!G.LINKS.instagram) G.LINKS.instagram = "https://instagram.com/galacticwar_b
 G.visibleMissions = () => G.MISSIONS.filter((m) => !m.online || G.ONLINE_ENABLED);
 G.MISSION_BY_ID = Object.fromEntries(G.MISSIONS.map((m) => [m.id, m]));
 
-// Corrente principal = capítulos (inclui as 4 de comunidade/funil do cap. 7).
+// Links são opcionais. Os IDs e resgates antigos continuam nas trilhas extras.
 G.storyMissions = () => G.visibleMissions().filter((m) => m.story);
 G.chapterMissions = (cap) => G.storyMissions().filter((m) => m.cap === cap);
 G.CHAPTER_IDS = [...new Set(G.storyMissions().map((m) => m.cap))].sort((a, b) => a - b);
@@ -618,6 +618,9 @@ G.daysSinceLastSack = () => {
 const _migrateSaveV2 = G.migrateSave;
 G.migrateSave = (S) => {
   _migrateSaveV2(S);
+  if (S.missions && !G.CHAPTER_IDS.includes(S.missions.chapter)) {
+    S.missions.chapter = G.CHAPTER_IDS.find(cap => G.chapterMissions(cap).some(mi => !S.missions.claimed?.[mi.id])) || G.CHAPTER_IDS.at(-1);
+  }
   if (!S.stats) S.stats = {};
   if (!S.periods) S.periods = {};
   if (!S.badges) S.badges = [];

@@ -48,3 +48,14 @@
   .round-finale footer span { flex-basis:100%; }
   .round-finale footer button { flex:1; }
 }
+
+.round-finale .finale-next {
+  display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding:18px 0;
+  border-top:1px solid var(--deck-line);
+}
+.round-finale .finale-next div { flex:1 1 320px; }
+.round-finale .finale-next p { margin:4px 0 0; color:var(--deck-muted); }
+.round-finale .finale-next a {
+  background:var(--deck-ink); color:var(--deck-bg); padding:10px 14px;
+  border-radius:6px; text-decoration:none; font-weight:600;
+}

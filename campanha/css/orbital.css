@@ -1,0 +1,261 @@
+/* Abertura e painel da campanha. As imagens são as mesmas do universo principal. */
+:root {
+  --bg:#080d14; --panel:#101822; --panel2:#192432; --line:#283646;
+  --text:#f2f3f5; --muted:#a9b7c8; --accent:#efc688; --accent2:#dbac67;
+  --good:#80dfbd; --bad:#ff8580; --warn:#ffcf82;
+  --metalium:#97c1ff; --carbonum:#7cded8; --plutonium:#c2a0ff;
+  color-scheme:dark;
+}
+body {background:var(--bg);font:14px/1.5 "Segoe UI",system-ui,sans-serif}
+h1,h2,h3 {letter-spacing:-.025em}
+h1[tabindex],h2[tabindex] {outline:none}
+button,input,select {font:inherit;color:inherit}
+button {cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible {outline:2px solid var(--accent);outline-offset:3px}
+.btn,.btn-exit {background:var(--panel2);border:1px solid var(--line);border-radius:6px;color:var(--text);text-decoration:none}
+.btn.primary,.btn.primary:hover:not(:disabled) {background:var(--accent);color:#1a1711;border:1px solid transparent;font-weight:650}
+.btn.big {font-size:15px;padding:12px 23px}
+.btn.small {font-size:13px}
+.btn:disabled {cursor:default}
+.card,.modal,.panel {border-radius:9px;background:var(--panel);border-color:var(--line)}
+details.card summary {cursor:pointer;font-weight:600}
+body:is([data-screen="rescue"],[data-screen="careers"]) {
+  background:linear-gradient(180deg,#070e1980,#070e19eb 87%),url(../assets/orbital/backgrounds/orbital-field.webp) top center/cover,var(--bg);
+}
+.solo-shell {width:min(1100px,90%);margin:auto;padding-bottom:34px}
+.solo-head,.solo-brand,.solo-actions,.save-row,.save-controls,.solo-orders,.solo-choice,.debrief,.formation,.hangar-head,.mp-invite {
+  display:flex;align-items:center;gap:18px
+}
+.solo-head,.solo-orders,.debrief,.hangar-head,.mp-invite {justify-content:space-between}
+.solo-head {height:80px;border-bottom:1px solid var(--line)}
+.solo-brand {font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--text);text-decoration:none;gap:12px}
+.solo-brand img {width:39px;height:39px;object-fit:contain}
+.solo-actions {flex-wrap:wrap}
+.solo-actions a:not(.btn),.solo-actions button,.solo-skip button,.slot-delete {
+  color:var(--muted);border:0;background:transparent;text-decoration:none;padding:6px 0
+}
+.solo-actions :is(button,a:not(.btn)):hover,.solo-skip button,.solo-storage a:not(.btn) {color:var(--accent)}
+.solo-heading {margin:clamp(28px,6vh,75px) 0 26px}
+.eyebrow,.ns-kick {font-size:11px;text-transform:uppercase;letter-spacing:.16em;color:var(--accent);font-weight:650}
+.solo-heading h1,.planet-scene h1 {font:normal clamp(37px,4.4vw,58px)/1.06 Georgia,serif;letter-spacing:-.045em;margin:11px 0 10px;text-wrap:balance}
+.solo-heading p {font-size:16px;color:#bccadb}
+.solo-races {display:grid;gap:14px;grid-template-columns:repeat(5,1fr)}
+.solo-races button,.squadrons button,.save-row,.new-save {
+  border:1px solid #364556;background:#0c141e;border-radius:9px;overflow:hidden;text-align:left;transition:border-color .18s,background-color .18s
+}
+.solo-races button {position:relative;display:flex;flex-direction:column;padding:0;isolation:isolate}
+.solo-races img {width:100%;aspect-ratio:1.03;object-fit:cover;object-position:center top;mask-image:linear-gradient(black 64%,transparent 100%);filter:saturate(.75)}
+.solo-races span {padding:0 14px 17px;margin-top:-10px;z-index:1}
+.solo-races b,.squadrons b {display:block;font-size:18px;font-weight:650}
+.solo-races small,.squadrons small,.save-row small,.solo-skip,.solo-storage,.solo-orders label,.solo-choice p,.debrief p,.save-row p {font-size:13px;color:var(--muted)}
+.solo-races button:hover,.squadrons button:hover,.new-save:hover {border-color:var(--accent)}
+.solo-races button[aria-pressed=true] {border-color:var(--accent);background:#221f1a;box-shadow:0 0 0 1px var(--accent)}
+.solo-races button[aria-pressed=true] b {color:var(--accent)}
+.solo-races button[aria-pressed=true] img {filter:none}
+.solo-races button[aria-pressed=true]::after {content:"✓";position:absolute;right:10px;top:10px;border-radius:50%;width:24px;line-height:24px;text-align:center;background:var(--accent);color:#17130d;font-weight:bold}
+.solo-orders {margin-top:24px;border-block:1px solid var(--line);padding:18px 0}
+.solo-orders input,.order-line input {display:block;width:100%;border:1px solid #425162;background:#070d15;border-radius:6px;color:var(--text);padding:9px 12px}
+.solo-orders input {margin-top:4px;font-size:15px}
+.solo-orders label {width:25%}
+.solo-arrow,.save-list .new-save::before,.mp-invite .eyebrow::before {
+  content:"";display:inline-block;vertical-align:middle;background:currentColor;
+  width:18px;height:18px;margin-right:8px;mask:url(../assets/orbital/icons/dashboard.svg) center/contain no-repeat;
+}
+.solo-arrow {margin:0 0 0 20px;mask-image:url(../assets/orbital/icons/arrow.svg)}
+.mp-invite .eyebrow::before {mask-image:url(../assets/orbital/icons/galaxy.svg)}
+.solo-choice {flex:1}
+.solo-choice img,.formation img {width:96px;height:68px;object-fit:contain}
+.solo-choice p,.save-row p,.formation p {margin:2px 0}
+.solo-skip {display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:11px}
+.solo-skip button {flex:none}
+.solo-storage {margin-top:42px;gap:8px 26px;border-top:1px solid var(--line);padding-top:16px}
+.solo-storage a {margin-left:auto}
+.save-list,.sortie {max-width:850px;margin:auto}
+[data-screen=careers] .solo-heading {max-width:850px;margin-inline:auto}
+.save-row {margin-bottom:12px;padding:12px 20px 12px 12px}
+.save-row img {width:108px;aspect-ratio:1;object-fit:cover;object-position:top;border-radius:5px}
+.save-row h2 {margin:1px 0;overflow-wrap:anywhere}
+.save-controls {margin-left:auto}
+.slot-delete svg {stroke:currentColor;fill:none;stroke-width:1.5;width:20px;vertical-align:middle}
+.slot-delete:hover {color:var(--bad)}
+.new-save {text-align:center;padding:14px;width:100%;border-style:dashed;color:var(--accent)}
+/* Resgate, com as vistas superiores do simulador e sem contexto WebGL. */
+.battle-stage {height:clamp(190px,32vh,360px);position:relative;overflow:hidden;background:#07111c url(../assets/orbital/hero-bg.jpg) center/cover;border-radius:12px;isolation:isolate}
+.battle-stage:before {content:"";position:absolute;inset:0;background:linear-gradient(115deg,#05131d55,#000713bd);z-index:-1}
+.battle-stage img {position:absolute;object-fit:contain;width:12%;height:30%;filter:drop-shadow(0 4px 14px black)}
+.miner {top:35%;right:9%;transform:rotate(168deg)}
+.hostile {top:14%;right:35%;transform:rotate(160deg)}
+.hostile.wing {top:56%;transform:rotate(200deg)}
+.battle-stage::after {content:"";position:absolute;left:9%;width:72%;top:50%;border-top:1px dashed #ffdb8a7a;z-index:-1}
+.stage-label {position:absolute;bottom:12px;font-size:10px;text-transform:uppercase;font-weight:600;letter-spacing:.13em;color:#f4cb8a;background:#070e18aa;border-radius:4px;padding:4px 7px}
+.stage-label:first-child {left:12px}
+.stage-label:nth-child(2) {right:12px;color:#c8e4ed}
+.squad {position:absolute;inset:0;--center:2}
+.squad:has(img:nth-child(3):last-child) {--center:1}
+.squad img {left:calc(30% - var(--i)*5%);top:calc(40% + (var(--i) - var(--center))*16%);width:8%;height:20%;animation:deploy .7s ease-out both}
+.cleared .hostile {opacity:.16;transition:opacity .4s .48s}
+.cleared .miner {translate:-25% 0;transition:translate 1s .58s}
+.held .squad {opacity:.2;transition:opacity .35s .65s}
+@keyframes deploy {from{translate:-320% 0;opacity:0} to{translate:0 0;opacity:1}}
+.squadrons {display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:18px}
+.squadrons button {display:flex;align-items:center;gap:14px;padding:14px 18px 14px 8px}
+.squadrons img {width:35%;height:92px;object-fit:contain}
+.squadrons span:last-child {font-size:22px;color:var(--accent);margin-left:auto}
+.debrief {border-block:1px solid var(--line);margin-top:20px;padding:20px 0}
+.debrief h2 {margin:5px 0}
+.debrief p {max-width:480px;font-size:15px}
+.debrief.victory .eyebrow {color:var(--good)}
+/* Comando e navegação */
+.top {background:#0b1017;backdrop-filter:none;padding:12px max(calc((100vw - 1350px)/2),18px);gap:16px}
+.command-crest {width:42px;height:42px;object-fit:contain}
+.who {max-width:210px;overflow-wrap:anywhere}
+.who b {font-size:15px}
+.resbar {justify-content:space-evenly}
+.res {gap:10px}
+.res b {font-variant-numeric:tabular-nums}
+.tech-glyph,.resource-icon,.tabs .tab .nav-logo:empty {
+  display:inline-block;flex:none;background:currentColor;width:19px;height:19px;
+  mask:var(--symbol) center/contain no-repeat;
+}
+.resource-icon {width:24px;height:24px;color:var(--metalium)}
+.res:nth-child(2) .resource-icon {color:var(--carbonum)}
+.res:nth-child(3) .resource-icon {color:var(--plutonium)}
+.tick-prog i,.bar>div,.bar.xp>div {background:var(--accent)}
+.main {max-width:1390px;gap:24px}
+.tabs {width:185px;top:106px}
+.tab {padding:11px 13px;border-radius:6px;gap:13px}
+.tab.on,.mtrack.on {color:var(--accent);background:#211f1d;border-color:#564633}
+.planet-scene,.hangar-head {
+  border-radius:10px;border:1px solid var(--line);margin-bottom:15px;overflow:hidden;
+  background:linear-gradient(90deg,#0b141f 38%,#0b141fcf 46%,transparent 78%),var(--scene) right 50%/62% auto no-repeat,#101822;
+}
+.planet-scene {padding:26px 34px}
+.planet-scene h1 {overflow-wrap:anywhere;max-width:68%}
+.planet-scene dl {display:flex;gap:12px 30px;margin:20px 0 0;flex-wrap:wrap}
+.planet-scene dt {font-size:12px;color:#bbc6d3}
+.planet-scene dd {margin:0;font-size:19px;font-weight:600}
+.planet-scene p {color:var(--good);font-size:12px;margin:14px 0 0}
+.operation-goal h3,.mp-invite h3 {margin:8px 0}
+.operation-goal .btn {margin-top:7px}
+.mp-invite p {max-width:570px;color:var(--muted)}
+.mp-invite .solo-actions {flex-direction:column;align-items:stretch;gap:4px;flex:none;text-align:center}
+.nextstep,.nextstep.ready {border:1px solid var(--line);border-left:3px solid var(--accent);background:#141c26;padding:16px 20px}
+.nextstep.ready {border-left-color:var(--good);background:#112322}
+.nextstep .ns-kick {color:var(--accent)}
+.nextstep.ready .ns-kick {color:var(--good)}
+.nextstep h3 {font-size:19px}
+.nextstep p {color:#cbd5df}
+.nextstep .ns-row {gap:8px 16px}
+.nextstep .btn.big {font-size:14px;padding:9px 18px}
+.formation {margin:0 0 16px;gap:12px;padding:12px;border-block:1px solid var(--line)}
+.formation b {color:var(--accent)}
+.formation p {color:var(--muted);font-size:13px}
+.hangar-head {--scene:url(../assets/orbital/scenes/hangar-orbital.webp);padding:24px 18px}
+.hangar-head p {max-width:50%}
+.hangar-head .btn {background:var(--panel)}
+.ship-catalog {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,305px),1fr));gap:12px;margin:0 0 16px}
+.vessel {display:grid;grid-template-columns:35% 1fr;gap:10px;margin:0;padding:14px;align-items:center}
+.vessel-art img {width:100%;object-fit:contain;height:96px}
+.vessel-info p,.vessel-cost {font-size:13px;margin:3px 0}
+.vessel-info h3 {margin:0;font-size:18px}
+.vessel-info small,.vessel-cost span:last-child {color:var(--muted)}
+.vessel-cost,.order-line,.unlock {grid-column:1/-1}
+.vessel-cost {border-top:1px solid var(--line);padding-top:10px}
+.vessel-cost>span:last-child {float:right}
+.order-line {display:flex;align-items:stretch;gap:6px;min-width:0}
+.order-line .btn {padding:8px;white-space:nowrap}
+.order-line input {min-width:3.6em;padding:5px}
+.unlock {color:#d3dde8;text-wrap:balance;min-height:36px}
+@media(min-width:910px){
+  .nextstep {position:relative;padding-right:245px;min-height:104px}
+  .nextstep .ns-row .btn {position:absolute;right:20px;top:50%;transform:translateY(-50%);max-width:210px}
+}
+@media(max-width:1160px){
+  .top {gap:10px;padding:10px 14px}
+  .top .who {min-width:130px}
+  .resbar {order:3;flex-basis:100%;justify-content:space-around;gap:5px}
+  .tickbox {margin-left:auto}
+  .tabs {top:150px}
+  .main {gap:14px}
+  .planet-scene {background-size:auto,cover;padding:22px}
+  .planet-scene dl {gap:20px}
+}
+@media(max-width:850px){
+  .solo-orders {flex-wrap:wrap;gap:12px}
+  .solo-choice {flex-basis:100%}
+  .solo-orders label {flex:1}
+  .solo-races {gap:8px}
+  .solo-races span {padding-inline:8px}
+  .solo-races small {font-size:12px}
+  .squadrons button {gap:6px}
+}
+@media(max-width:760px){
+  .solo-shell {width:92%}
+  .solo-head {height:64px;gap:12px}
+  .solo-brand {font-size:12px;gap:7px;letter-spacing:.09em}
+  .solo-brand img {width:30px;height:30px}
+  .solo-heading {margin:24px 0 18px}
+  .solo-heading p {font-size:14px}
+  .solo-races {grid-template-columns:repeat(6,1fr)}
+  .solo-races button {grid-column:span 2}
+  .solo-races button:nth-child(4) {grid-column:2/span 2}
+  .solo-races span {width:100%;font-size:13px;text-align:center;padding:0 2px 8px}
+  .solo-races small,.solo-choice b {display:none}
+  .solo-races b,.squadrons b {font-size:15px}
+  .solo-races button[aria-pressed=true]::after {width:20px;line-height:20px;top:5px;right:5px}
+  .solo-orders {margin-top:14px;padding:9px 0 14px}
+  .solo-choice {gap:10px}
+  .solo-choice img {width:65px;height:44px}
+  .solo-orders label,.solo-orders .btn {width:100%;flex-basis:100%}
+  .solo-orders input {font-size:16px}
+  .solo-storage {margin-top:24px}
+  .solo-storage a {margin-left:0}
+  .solo-actions {gap:6px 14px;font-size:12px}
+  .solo-skip {font-size:12px;gap:6px}
+  .squadrons {grid-template-columns:1fr;gap:8px}
+  .squadrons button {padding:8px 14px 8px 5px}
+  .squadrons img {height:68px}
+  .debrief,.mp-invite {flex-direction:column;align-items:stretch}
+  .save-row {gap:10px;flex-wrap:wrap;padding:12px}
+  .save-row img {width:70px}
+  .save-row>div:first-of-type {flex:1;min-width:120px}
+  .save-controls {width:100%;justify-content:space-between}
+  .command-crest {width:32px;height:32px}
+  .top {position:static;gap:7px}
+  .tickbox {order:3;flex-basis:100%;gap:6px;justify-content:space-between;flex-wrap:wrap}
+  .top .tickclock {min-width:70px;align-items:start}
+  .tick-prog {width:84px}
+  .tickbox .btn.small {font-size:12px;padding:6px 8px}
+  .top .who {max-width:80%;flex:1}
+  .resbar {flex-wrap:nowrap;justify-content:space-between}
+  .resource-icon {width:16px;height:16px}
+  .res {gap:4px}
+  .res small {font-size:10px}
+  .res b {font-size:14px}
+  .tabs {width:100%;padding-bottom:6px}
+  .tab {gap:6px;padding:9px;font-size:13px}
+  .planet-scene {padding:18px;background:linear-gradient(90deg,#06101bad,transparent),linear-gradient(0deg,#09121d 1%,#09121de0 38%,transparent 92%),var(--scene) center 42%/cover}
+  .planet-scene h1 {max-width:none;text-shadow:0 1px 8px #000}
+  .planet-scene dl {gap:6px 14px}
+  .planet-scene dt {font-size:11px}
+  .planet-scene dd {font-size:16px}
+  .formation img {width:74px}
+  .hangar-head {background-size:auto,cover;padding:10px}
+  .hangar-head p {font-size:13px}
+  .nextstep {padding:13px}
+}
+@media(max-width:400px){.resource-icon{display:none}.solo-head .solo-actions{gap:0 8px;justify-content:flex-end}}
+@media(prefers-reduced-motion:reduce){
+  .battle-stage *,.solo-races * {animation:none!important;transition:none!important}
+}
+
+.tech-glyph {color:var(--accent);width:21px;height:21px}
+.tech-item-top .tech-name {flex-basis:100%}
+.tech-item-top .tech-badge.research {color:var(--good);border-color:#477568}
+.tech-item-top .tech-badge.build {color:var(--accent);border-color:#796440}
+.tech-tree .tech-item {border-radius:7px;background:#111b27;padding:14px}
+.tech-tree .tech-item.locked {opacity:.78}
+.tech-tree .tech-item.avail {border-color:#9f8155}
+.tech-tree .tech-cat-head {background:var(--panel);color:var(--text)}
+.tech-tree .tech-cat-body {grid-template-columns:repeat(auto-fill,minmax(min(248px,100%),1fr))}
+.tech-tree .tech-item.done {border-color:#426e67}

@@ -61,34 +61,33 @@ G.views.comando = () => {
   const next = G.missionFromCampaign(), cm = G.campaignMission(S.camp);
   const prot = G.NEWBIE_PROTECTION_TICKS - S.tick;
   return `
-  <h2>Planeta ${fesc(S.name)}</h2>
-  ${G.nextStepHtml()}
+  <section class="planet-scene" style="--scene:url(${G.landscape(S.race)})">
+    <div class="eyebrow">Campanha solo &nbsp; / &nbsp; ${G.RACES[S.race].name}</div>
+    <h1>${fesc(S.name)}</h1>
+    <dl>${[["Pontuação",G.fmt(G.score())],["Roids",G.totalRoids()],["Moral",S.morale+"%"],["Hangar",G.fmt(G.umap.total(S.home))],["Frotas",S.fleets.length+"/"+G.FLEET_SLOTS_MAX]].map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
+    ${prot > 0 ? `<p>Proteção inicial por mais ${prot} ticks</p>` : ""}
+  </section>
   ${G.radarHtml()}
-  <div class="grid2">
-    <div class="card"><h3>Resumo</h3>
-      <p>Raça: <b>${G.RACES[S.race].name}</b> · Pontuação: <b>${G.fmt(G.score())}</b></p>
-      <p>Roids: <b>${G.totalRoids()}</b> (${S.roids.metalium} M · ${S.roids.carbonum} C · ${S.roids.plutonium} P)</p>
-      <p>Moral: <b>${S.morale}</b> <small class="muted">(produção ×${G.moraleMult(S.morale).toFixed(2).replace(".", ",")})</small></p>
-      <p>${prot > 0 ? `Proteção de novato: <b>${prot} tick(s)</b>. Ninguém ataca seu planeta até lá.` : "Proteção de novato encerrada."}</p>
-      <p>Naves no hangar: <b>${G.fmt(G.umap.total(S.home))}</b> · Frotas: <b>${S.fleets.length}/${G.FLEET_SLOTS_MAX}</b></p>
-    </div>
-    <div class="card"><h3>Próximo alvo da Campanha</h3>
-      ${next ? `<p class="muted">${fesc(cm.sector.name)} · alvo ${cm.mIdx + 1}/${cm.sector.missions.length}${next.boss ? " · <b class='boss'>CHEFE</b>" : ""}</p>
-        <h4>${fesc(next.name)}</h4><p>${fesc(next.text)}</p><p>Recompensa: ${freward(next.reward)}</p>
-        ${G.campaignBusy() ? `<p class="muted">Uma frota sua já está nesta missão.</p>` : `<button class="btn primary" data-act="mission-camp">Preparar ataque</button>`}`
-        : `<p>Campanha concluída. Continue nos Alvos da aba Guerra.</p>`}
-    </div>
-  </div>
+  ${G.nextStepHtml()}
   ${G.allyHtml()}
+  <div class="grid2">
+    <div class="card operation-goal">
+      <div class="eyebrow">${next ? `${fesc(cm.sector.name)} · ${cm.mIdx+1}/${cm.sector.missions.length}${next.boss?" · Chefe":""}` : "Todos os setores"}</div>
+      ${next ? `<h3>${fesc(next.name)}</h3><p>${fesc(next.text)}</p><p>${freward(next.reward)}</p>
+          ${G.campaignBusy() ? `<p class="muted">Frota em missão.</p>` : `<button class="btn" data-act="mission-camp">Preparar operação</button>`}`
+        : `<h3>Campanha concluída</h3><p>Continue nos alvos da aba Guerra.</p>`}
+    </div>
   <div class="card"><h3>Em andamento</h3>
     <p>Pesquisa: ${r ? `${fesc(G.TECH_BY_KEY[r.key].name)}, ${r.left} tick(s)` + fbar(1 - r.left / r.total) : `<a data-act="tab" data-tab="pesquisa">nenhuma</a>`}</p>
     <p>Construção: ${b ? `${fesc(G.TECH_BY_KEY[b.key].name)}, ${b.left} tick(s)` + fbar(1 - b.left / b.total) : `<a data-act="tab" data-tab="pesquisa">nenhuma</a>`}</p>
     <p>Naves: ${S.build.length ? S.build.map((x) => `${x.n} ${fesc(x.name)} (${x.left} tick(s))`).join(" · ") : `<a data-act="tab" data-tab="estaleiro">nenhuma na fila</a>`}</p>
     <p>Frotas fora: ${G.fleetsOut().length ? G.fleetsOut().map((f) => `${fesc(f.name)}: ${G.FLEET_STATUS[f.status]}${f.status !== "defesa" ? ` (${f.left})` : ""}`).join(" · ") : "nenhuma"}</p>
   </div>
-  <div class="card"><h3>Diário de bordo</h3>
+  </div>
+  ${G.multiplayerPanel()}
+  <details class="card"><summary>Diário de bordo</summary>
     <ul class="log">${S.log.slice(0, 18).map((l) => `<li class="${l.type}"><span>T${l.tick}</span>${fesc(l.text)}</li>`).join("")}</ul>
-  </div>`;
+  </details>`;
 };
 
 // ---------- Recursos ----------
@@ -119,14 +118,16 @@ G.views.pesquisa = () => {
   const S = G.S;
   const jobOf = (t) => S[G.techQueueKey(t.key)];
   const cat = (c) => {
+    const tree = ({tec:"deslocamento",espionagem:"inteligencia"})[c.key] || c.key;
     const items = G.TECH.filter((t) => t.category === c.key);
-    const collapsed = !!(G.ui.techCollapsed && G.ui.techCollapsed[c.key]);
     const running = items.some((t) => { const j = jobOf(t); return j && j.key === t.key; });
     const canAct = items.some((t) => G.canResearchTech(t.key) && G.canPay(G.techCost(t.key)));
+    const collapsed = G.ui.techCollapsed[c.key] ?? !(running || (c.key === "mineracao" && canAct));
     const doneN = items.filter((t) => G.techDone(t.key)).length;
     return `<div class="panel tech-cat">
-      <button class="tech-cat-head" data-act="techcat" data-cat="${c.key}">
+      <button class="tech-cat-head" data-act="techcat" aria-expanded="${!collapsed}" data-cat="${c.key}">
         <span class="tech-cat-caret">${collapsed ? "+" : "-"}</span>
+        <i class="tech-glyph" aria-hidden="true" style="--symbol:url(${G.orbitalAsset("icons/trees/"+tree+".svg")})"></i>
         <span class="tech-cat-title">${c.label}</span>
         <span class="tech-cat-sum">${running ? `<span class="tech-cat-run">em andamento</span>` : canAct ? `<span class="tech-cat-act">disponível</span>` : ""}<span class="muted small">${doneN}/${items.length}</span></span>
       </button>
@@ -140,7 +141,7 @@ G.views.pesquisa = () => {
         else if (!reqMet) action = `<span class="tech-lock">requer ${fesc(G.TECH_BY_KEY[t.requires[0]].name)}</span>`;
         else action = `<button class="btn small ${isBuild ? "primary" : ""}" data-act="research" data-key="${t.key}" ${!can ? "disabled" : ""}>${isBuild ? "Construir" : "Pesquisar"}</button>`;
         return `<div class="tech-item ${done ? "done" : reqMet ? "avail" : "locked"} ${doing ? "doing" : ""}">
-          <div class="tech-item-top"><span class="tech-badge ${isBuild ? "build" : "research"}">${isBuild ? "Construção" : "Pesquisa"}</span><b class="tech-name" data-key="${t.key}">${fesc(t.name)}</b></div>
+          <div class="tech-item-top"><i class="tech-glyph" aria-hidden="true" data-tech-icon="${t.key}"></i><span class="tech-badge ${isBuild ? "build" : "research"}">${isBuild ? "Construção" : "Pesquisa"}</span><b class="tech-name" data-key="${t.key}">${fesc(t.name)}</b></div>
           <p class="muted small tech-desc">${fesc(t.desc)}</p>
           <div class="tech-foot"><span class="tech-meta">${fcost(cost)} · ${t.ticks} tick(s)</span>${action}</div></div>`;
       }).join("")}</div>`}
@@ -151,7 +152,7 @@ G.views.pesquisa = () => {
   return `
   <h2>Tecnologia</h2>
   ${andamento(S.research, "Pesquisando")}${andamento(S.building, "Construindo")}
-  <p class="muted">Árvore do Galactic War: 5 linhas sequenciais. Uma pesquisa e uma construção correm ao mesmo tempo. Custos só em Metalium e Carbonum. Tempos da Campanha = tempos do original ÷ 4.</p>
+  <p class="muted">Você pode manter uma pesquisa e uma construção em paralelo. Cada etapa libera a próxima na mesma linha.</p>
   <p class="muted small">Viagem: redução atual de <b>${red}</b> tick(s). Vale a maior construção de Deslocamento que você tem (−1, −2, −3 ou −4); não soma. Nível de Inteligência: <b>${G.espionageLevel()}</b>/5.</p>
   <div class="tech-tree">${G.TECH_CATS.map(cat).join("")}</div>`;
 };
@@ -159,26 +160,29 @@ G.views.pesquisa = () => {
 // ---------- Naves ----------
 G.views.estaleiro = () => {
   const S = G.S, red = G.travelReduction();
-  const units = G.raceUnits();
+  const units = G.raceUnits(), mine = G.allPlayerShips();
   return `
   <h2>Naves</h2>
-  <p class="muted">As 12 naves oficiais da raça ${G.RACES[S.race].name}. O roider básico (${fesc(G.nativeRoider(S.race))}) já vem liberado; as outras exigem a construção da classe na linha Naves. Custo só em Metalium e Carbonum; o pedido inteiro fica pronto junto. Cancelar devolve o proporcional ao tempo que falta.</p>
-  <div class="card ships-wrap"><table class="ships official">
-    <tr><th>Nave</th><th title="Quantas você tem: hangar + frotas">Tenho</th><th title="Classes que ela atinge, em ordem">Alvos</th><th title="Iniciativa: menor atira primeiro">Ini</th><th title="Agilidade">Agi</th><th title="Velocidade das armas">VArm</th><th title="Quantidade de armas">QArm</th><th title="Poder de fogo">PFog</th><th title="Fuselagem">Fus</th><th title="Resistência ao PEM (%)">RP</th><th>Custo</th><th title="Ticks de construção">Ticks</th><th title="Combustível (Plutonium) por viagem">Comb</th><th title="Tempo estimado de chegada com a sua tecnologia">TEC</th><th></th></tr>
-    ${(() => { G._mine = G.allPlayerShips(); return ""; })()}${units.map((u) => {
-      const ok = G.unitUnlocked(u);
-      const hq = S.home[u.nome] || 0, tot = G._mine[u.nome] || 0;
-      const fab = G.TECH_BY_KEY[G.CLS_FACTORY[u.classe]];
-      const id = "q-" + u.slug;
-      return `<tr class="${ok ? "" : "locked"}">
-        <td class="ship-cell">${fFoto(u.nome)}<span><b>${fesc(u.nome)}</b><small>${G.CLS_LABEL[u.classe]} · ${G.TIPO_LABEL[u.tipo]}</small></span></td>
-        <td class="have"><b>${G.fmt(tot)}</b>${tot ? `<small>hangar ${G.fmt(hq)} · frotas ${G.fmt(tot - hq)}</small>` : ""}</td>
-        <td>${u.alvos.length ? u.alvos.map((a) => (a === "Ro" ? "Roids" : G.CLS_LABEL[a])).join(", ") : "nenhum"}</td>
-        <td>${u.ini}</td><td>${u.agi}</td><td>${u.varm}</td><td>${u.qarm}</td><td>${u.pfog}</td><td>${u.fusel}</td><td>${u.rp}</td>
-        <td>${fcost(G.shipCost(u.nome))}</td><td>${u.ticks}</td><td>${u.comb}</td><td>${G.effectiveTec(u.classe, red)}</td>
-        <td>${ok ? `<div class="buy"><input type="number" min="1" value="1" id="${id}"><button class="btn small ghost" data-f="max" data-ship="${fesc(u.nome)}" data-in="${id}">cabe ${G.maxAffordable(u.nome)}</button><button class="btn small primary" data-f="build" data-ship="${fesc(u.nome)}" data-in="${id}">Construir</button></div>` : `<small>requer ${fesc(fab.name)}</small>`}</td></tr>`;
-    }).join("")}
-  </table></div>
+  <div class="hangar-head"><p>${G.RACES[S.race].name} · ${units.length} modelos. Desbloqueie novas classes na aba Tecnologia.</p>
+    <button class="btn small" data-act="tabela" data-race="${S.race}">Comparar atributos</button></div>
+  ${G.formationTip()}
+  <div class="ship-catalog">${units.map(u=>{
+    const ok=G.unitUnlocked(u), id="q-"+u.slug, name=fesc(u.nome);
+    const targets=u.alvos.map(a=>a==="Ro"?"Roids":G.CLS_LABEL[a]).join(", ");
+    const available=G.maxAffordable(u.nome);
+    const factory=G.CLS_FACTORY[u.classe];
+    return `<article class="card vessel ${ok?"":"pending-build"}">
+      <div class="vessel-art">${fFoto(u.nome,168,116)}</div>
+      <div class="vessel-info"><small>${G.CLS_LABEL[u.classe]} · ${G.TIPO_LABEL[u.tipo]}</small>
+        <h3>${name}</h3><p>Alvos · ${targets || "nenhum"}</p>
+        <p class="muted">Base ${G.fmt(S.home[u.nome]||0)} · Frotas ${G.fmt((mine[u.nome]||0)-(S.home[u.nome]||0))}</p></div>
+      <p class="vessel-cost">${fcost(G.shipCost(u.nome))} · ${u.ticks}t <span>TEC ${G.effectiveTec(u.classe,red)}</span></p>
+      ${ok ? `<div class="order-line"><input type="number" min="1" value="1" id="${id}" aria-label="Quantidade de ${name}">
+        <button class="btn small ghost" data-f="max" data-ship="${name}" data-in="${id}">Máx. ${available}</button>
+        <button class="btn small primary" data-f="build" data-ship="${name}" data-in="${id}" ${available?"":"disabled"}>Construir</button></div>` :
+        `<button class="btn small unlock" data-act="goto" data-tab="pesquisa" data-tech="${factory}">Requer ${fesc(G.TECH_BY_KEY[factory].name)} →</button>`}
+    </article>`;
+  }).join("")}</div>
   <div class="grid2">
     <div class="card"><h3>Em construção</h3>
       ${S.build.length ? `<ul class="queue">${S.build.map((b, i) => `<li class="active"><b>${b.n} ${fesc(b.name)}</b><span>pronto em ${b.left} tick(s)</span><button class="btn small ghost" data-act="cancel" data-i="${i}">cancelar</button></li>`).join("")}</ul>` : `<p class="muted">Nada na fila.</p>`}
@@ -186,9 +190,9 @@ G.views.estaleiro = () => {
     <div class="card"><h3>Hangar (base do planeta)</h3>${fUnits(S.home, "Hangar vazio.")}
       <p class="muted small">Naves no hangar defendem o planeta. Para atacar, transfira para uma frota na aba Frotas.</p></div>
   </div>
-  <div class="card"><h3>Como ler a tabela</h3>
+  <details class="card"><summary>Atributos e regras de combate</summary>
     <p class="muted small">No combate todos atiram em ordem de Iniciativa (menor primeiro; empate, a defesa atira antes). Cada nave mira as classes de Alvos na ordem. Chance de acerto = 25 + VArm do atacante − Agi do alvo (%). Dano = acertos × PFog; cada Fus de dano derruba uma nave. PEM (Daharan) paralisa por 1 tick em vez de destruir; RP é a chance de resistir. Invisível (Rakshasa) não aparece no radar. Assimiladora (c-Mech) captura o que abate, gastando assimiladoras de valor equivalente. Com uma Rainha viva, as naves Insecta ganham 30% de fogo. Roiders capturam roids: cada roider ativo leva QArm roids por tick, limitado de 5% a 15% dos roids do alvo.</p>
-  </div>`;
+  </details>`;
 };
 
 // ---------- Frotas ----------
@@ -223,6 +227,7 @@ G.views.frota = () => {
   const next = S.fleetSlots < G.FLEET_SLOTS_MAX ? G.fleetSlotCost(S.fleetSlots) : null;
   return `
   <h2>Frotas</h2>
+  ${G.formationTip()}
   ${G.radarHtml()}
   <p class="muted">Como no original: as naves ficam no hangar do planeta e você monta até ${G.FLEET_SLOTS_MAX} frotas. Só frotas saem em missão. Ao partir, cada nave gasta o combustível dela em Plutonium; cancelar no mesmo tick devolve tudo.</p>
   <div class="card"><h3>Hangar</h3>${fUnits(S.home, "Hangar vazio.")}</div>
@@ -283,7 +288,7 @@ G.openSend = (target, fid) => {
   let sim = "";
   if (n && n.intel && n.intel.M) {
     const b = G.combat(G.playerSide(f.units), G.npcSide(n, n.intel.M.data.units), { roids: n.roids, defScore: G.npcScore(n) });
-    const res = { atacante: ["Vitória prevista", "good"], defesa: ["Derrota prevista", "bad"], ambos_destruidos: ["Destruição mútua", "warn"], indefinido: ["Sem vencedor em 3 ticks", "warn"] }[b.official];
+    const res = b.official !== "atacante" && G.operationSuccess(S.race,b) ? ["Escolta concluída por paralisia", "good"] : { atacante: ["Vitória prevista", "good"], defesa: ["Derrota prevista", "bad"], ambos_destruidos: ["Destruição mútua", "warn"], indefinido: ["Sem vencedor em 3 ticks", "warn"] }[b.official];
     sim = `<p>Simulador (com o que o Agente Militar viu): <b class="${res[1]}">${res[0]}</b>. Você perderia ${G.fmt(G.killedOf(b, "A"))} nave(s) e abateria ${G.fmt(G.killedOf(b, "B"))}.${G.raidCapacity(f.units) ? ` Roids capturados: ${b.captured.metalium + b.captured.carbonum + b.captured.plutonium}.` : ""}</p>`;
   }
   const others = S.fleets.filter((x) => x.status === "base" && G.umap.total(x.units));
@@ -291,6 +296,7 @@ G.openSend = (target, fid) => {
   G.modal(`
     <h2>${fesc(target.name)} ${target.boss ? `<span class="boss">CHEFE</span>` : ""}</h2>
     <p>${fesc(target.text || "")}</p>
+    ${target.kind==="camp" ? G.formationTip() : ""}
     ${n ? `<p class="muted">Planeta de ${fesc(G.FACTIONS[n.faction].name)} · raça ${fesc(G.RACES[n.race].name)} · ${G.npcRoids(n)} roids · nível ${n.diff}</p>${G.intelBox(n)}` : ""}
     <p>Recompensa: ${freward(target.reward)}</p>
     ${others.length > 1 ? `<label class="field">Frota <select id="send-fleet">${others.map((x) => `<option value="${x.id}" ${x.id === f.id ? "selected" : ""}>${fesc(x.name)} (${G.fmt(G.umap.total(x.units))} naves)</option>`).join("")}</select></label>` : ""}
@@ -345,9 +351,9 @@ G.openReport = (id) => {
   const lootLine = G.RES.some((k) => loot[k]) || loot.roids
     ? G.RES.filter((k) => loot[k]).map((k) => `<span class="cost ${loot[k] < 0 ? "short" : ""}"><i class="res-dot ${k}"></i>${loot[k] > 0 ? "+" : ""}${G.fmt(loot[k])}</span>`).join(" ") + (loot.roids ? ` <span class="cost roid">${loot.roids > 0 ? "+" : ""}${loot.roids} roid(s)</span>` : "")
     : "nenhuma";
-  const ctaLine = r.win && !s.defense && s.cta && firstView ? `<div class="cta-line"><span class="cta-ic">${G.ICON_RUR || ""}</span>
-    <span class="cta-txt">Seu planeta já domina a máquina. Que tal medir forças com comandantes de verdade?</span>
-    <a class="btn small primary" href="${fesc(G.utm(G.LINKS.rur, "pos-vitoria"))}" target="_blank" rel="noopener">Jogar o RUR</a></div>` : "";
+  const ctaLine = r.win && !s.defense && (s.cta || (G.S.camp===1 && s.kind==="ataque")) && firstView ? `<div class="cta-line"><span class="cta-ic">${G.ICON_RUR || ""}</span>
+    <span class="cta-txt">No RUR, você pode coordenar frotas com outros jogadores em uma partida rápida.</span>
+    <a class="btn small primary" data-act="misslink" data-link="rur" href="${fesc(G.utm(G.LINKS.rur, "pos-vitoria"))}" target="_blank" rel="noopener">Jogar o RUR</a></div>` : "";
   const m = G.modal(`
     <h2 id="rep-title" class="pending">Combate em andamento</h2>
     <canvas id="bcv" width="900" height="420"></canvas>
@@ -357,6 +363,7 @@ G.openReport = (id) => {
       <p class="muted small">Resultado oficial: ${{ atacante: "vitória do atacante (defesa destruída)", defesa: "vitória da defesa (atacante destruído)", ambos_destruidos: "os dois lados destruídos", indefinido: "sem vencedor após 3 ticks" }[b.official]}. Cap de roids por tick: ${b.rounds.map((x) => x.ratePct + "%").join(", ")}.</p>
       ${s.defense ? "" : `<p>Recompensa: ${lootLine}${r.win ? ` <small class="muted">(entregue quando a frota voltar)</small>` : ""}</p>`}
       ${(s.lines || []).map((l) => `<p>${fesc(l)}</p>`).join("")}
+      ${!r.win && !s.defense ? G.formationTip() : ""}
       ${ctaLine}
     </div>
     <div class="row right"><button class="btn primary" data-act="close">Fechar</button></div>`, "wide");
@@ -444,6 +451,9 @@ G.openHowTo = () => {
   G.modal(`
     <h2>Como jogar</h2>
     <div class="howto">
+      <p><b>Resgate em Órion</b> · Selecione uma escolta que atinja caças. Você pode repetir o treino sem custo. A vitória rende um asteroide de Metalium ao criar a carreira.</p>
+      <p><b>Campanha</b> · Siga o objetivo destacado no Planeta e colete as recompensas. Os convites para a comunidade e o multijogador são opcionais.</p>
+      <p><b>Escolta Daharan</b> · Na campanha e nos contratos, você também avança se paralisar toda a defesa que sobrou em uma rodada, com uma roider ativa e pelo menos uma nave sobrevivente ao fim da batalha.</p>
       <p><b>O tempo corre sozinho:</b> 1 tick a cada 30 segundos, mesmo com o jogo fechado (até 8 horas de ausência). No multiplayer o RUR tem tick de 5 segundos e o round clássico, de 1 hora.</p>
       <p><b>Saindo do jogo:</b> clique em <b>Sair</b> no topo e escolha. <b>Sair e deixar rodando</b>: seu planeta continua produzindo por até 8 horas fora (os ticks entram quando você clica em Continuar; o que passar de 8h não conta). <b>Sair pausado</b>: nada acontece até você voltar, nem produção nem ataque. Dá para pausar e retomar a qualquer hora pelo botão <b>Pausar</b>, ao lado do relógio.</p>
       <ol>
@@ -455,9 +465,9 @@ G.openHowTo = () => {
         <li><b>Defesa:</b> após a proteção de novato (72 ticks), planetas inimigos atacam sozinhos. O radar avisa 4 ticks antes (2 minutos). Naves no hangar e frotas paradas no planeta defendem; o aliado manda guarnição. Ninguém rouba seus recursos: o atacante só captura roids, com os roiders dele.</li>
         <li><b>Inteligência:</b> espione antes de atacar e sabote os planetas da Campanha.</li>
       </ol>
-      <div class="card howto-cta"><b>Cansou de jogar contra a máquina?</b>
-        <p class="muted">No multiplayer as mesmas regras valem contra comandantes de verdade.</p>
-        <div class="row"><a class="btn primary" href="${G.LINKS.rur}" target="_blank" rel="noopener">Jogar o RUR</a><a class="btn" href="${G.LINKS.round}" target="_blank" rel="noopener">Round clássico</a></div>
+      <div class="card howto-cta"><b>Pronto para jogar com outros comandantes?</b>
+        <p class="muted">Experimente uma partida rápida no RUR ou planeje a temporada no round normal. Cada modo tem seu próprio progresso.</p>
+        <div class="row"><a class="btn primary" href="${G.LINKS.rur}" target="_blank" rel="noopener">Jogar o RUR</a><a class="btn" href="${G.LINKS.round}" target="_blank" rel="noopener">Round normal</a></div>
       </div>
     </div>
     <div class="row right"><button class="btn primary" data-act="close">Entendi</button></div>`, "wide");
@@ -467,20 +477,6 @@ G.TUTORIAL = [
   { icon: "", title: "2. Indústrias e naves", text: "Na aba <b>Tecnologia</b>, construa as <b>Indústrias de Naves</b> (linha Naves). Depois fabrique Caças na aba <b>Naves</b>. O roider da sua raça já vem liberado: ele captura roids." },
   { icon: "", title: "3. Frotas e ataque", text: "Na aba <b>Frotas</b>, crie a Frota 1, transfira as naves do hangar e envie para o alvo da Campanha. A viagem gasta Plutonium de combustível. Depois veja o resultado em <b>Combates</b>." },
 ];
-
-// ---------- nova carreira: naves oficiais por raça ----------
-const _showNewGameV1 = G.showNewGame;
-G.showNewGame = (slot) => {
-  _showNewGameV1(slot);
-  const fix = () => document.querySelectorAll(".race").forEach((el) => {
-    const k = el.dataset.race, sm = el.querySelector("small");
-    if (sm && k) sm.textContent = "Naves: " + G.unitsOfRace(k).map((u) => u.nome).join(" · ");
-  });
-  fix();
-  const mo = new MutationObserver(fix);
-  const app = document.getElementById("app");
-  if (app) { mo.observe(app, { childList: true }); setTimeout(() => mo.disconnect(), 120000); }
-};
 
 // ---------- ações ----------
 document.addEventListener("change", (e) => {

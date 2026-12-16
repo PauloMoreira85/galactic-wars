@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api, type PlanetView } from "../api";
+import { api, IS_RUR, MAIN_URL, type PlanetView } from "../api";
 import { useRegistration } from "../useRegistration";
 import "./round-finale.css";
 
@@ -85,6 +85,11 @@ export function RoundFinale({game,planetId,next,onMuseum}:{
         {results ? <FinalScores results={results}/> : failed ?
           <p role="alert">Não foi possível carregar os resultados. <button onClick={()=>{setFailed(false);retry(n=>n+1);}}>Tentar novamente</button></p>
           : <p role="status">Carregando resultados…</p>}
+        {IS_RUR && <section className="finale-next" aria-label="Round normal">
+          <div><strong>Quer jogar uma temporada?</strong>
+            <p>No round normal, você tem mais tempo para desenvolver o planeta e combinar estratégias com a sua aliança.</p></div>
+          <a href={MAIN_URL + "/?utm_source=rur&utm_medium=jogo&utm_campaign=fim_de_partida"} target="_blank" rel="noopener noreferrer">Conhecer o round normal ↗</a>
+        </section>}
         <footer>
           <span>Classificação por pontos, sem bots. A partida está em modo de consulta.</span>
           <button onClick={()=>{close();onMuseum();}}>Ver Museu</button>

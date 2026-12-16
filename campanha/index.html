@@ -16,10 +16,7 @@
 <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Orbitron:wght@500;700;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="preload" as="image" href="assets/img/ship-amon-ra.webp" type="image/webp">
+<link rel="preload" as="image" href="assets/orbital/aurora.webp" type="image/webp">
 <style>
 :root{
   --bg:#050813; --bg2:#080d20; --ink:#eaf0ff; --mut:#9aa8cc; --dim:#6f7ea6;
@@ -345,6 +342,42 @@ footer li a{color:#b4c0e2;transition:.2s}footer li a:hover{color:#fff;padding-le
   *,*::before,*::after{animation:none!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
   .js .rv{opacity:1;transform:none}
 }
+/* Identidade do round normal */
+:root{--bg:#080d14;--glass:#111c29;--line:#273545;--cy:#9cd4df;--go:#efc688;--grad:linear-gradient(110deg,#ffdfa8,#eabe7b);--body:"Segoe UI",system-ui,sans-serif;--disp:var(--body);--head:var(--body)}
+.nav-links a{font-size:14px;font-weight:500;text-transform:none;letter-spacing:0;color:#cfdae4}
+.nav,.nav.solid{background:#080e18ee;backdrop-filter:none;border-bottom:1px solid #ffffff1c}
+.logo img{filter:none}.logo small,.logo span small{color:var(--go)}
+.btn,.btn-main,.btn-main:hover{border-radius:6px;box-shadow:none;letter-spacing:normal;text-transform:none}
+.btn-main,.btn-main:hover{background:#efc688;color:#14110d;transform:none}
+.btn-main:hover{background:#ffda99}
+.btn-main::before,.funnel-panel::before,.ring,.stage-glow,.corner{display:none}
+[hidden]{display:none!important}
+.hero{min-height:clamp(600px,91svh,960px);background:linear-gradient(0deg,var(--bg),transparent 21%),linear-gradient(90deg,#040a14ed,rgba(4,10,19,.56) 35%,transparent 70%),url(assets/orbital/aurora.webp) center/cover}
+.hero-copy{max-width:610px}
+.distress{display:flex;gap:14px;align-items:center;text-transform:uppercase;font-size:12px;font-weight:600;letter-spacing:.16em;color:var(--go)}
+.distress:before{content:"";width:38px;height:1px;background:currentColor}
+h1{font:normal clamp(56px,6.4vw,94px)/.99 Georgia,serif;letter-spacing:-.055em;color:#fff;margin:24px 0 26px}
+.sub{color:#c5cfdd;font:normal clamp(16px,1.35vw,20px)/1.6 var(--body);max-width:460px}
+.cta-row{align-items:center;gap:26px;margin-top:34px}
+.look{color:#f2ede2;font-size:15px;font-weight:500}
+.note{font:14px var(--body);text-transform:none;letter-spacing:0;color:#a8b9c9;margin-top:20px}
+.armada{padding:48px 0 64px}
+.armada h2{font:normal clamp(34px,4vw,54px)/1.08 Georgia,serif;letter-spacing:-.04em;margin-top:14px}
+#enable-3d{margin-top:12px}
+.sv,.stage .poster,.stats,.step,.sec-card,.funnel-panel,.act,.frame,.dock{animation:none;box-shadow:none;border-radius:12px}
+.funnel-panel,.step,.sec-card,.act{background:#0f1924;border:1px solid var(--line)}
+h2 em{background:none;color:var(--go);-webkit-text-fill-color:currentColor}
+@media(max-width:900px){
+  .hero{min-height:680px;align-items:end;padding:245px 0 52px;background:linear-gradient(0deg,var(--bg) 10%,#050d17ed 48%,transparent 87%),url(assets/orbital/aurora.webp) 82% 0/auto 72% no-repeat}
+  .hero-copy,.armada{text-align:left}
+  .hero .cta-row{justify-content:start;gap:22px;flex-direction:row;flex-wrap:wrap}
+  .hero .btn{width:auto;padding:14px 19px}
+  .hero .sub,.armada .sub{margin-left:0}
+  .distress,.note{font-size:11px}
+  .hero h1{font-size:clamp(42px,11vw,66px);margin:18px 0}
+  .armada{padding:32px 0}
+  .armada .hero-grid{grid-template-columns:1fr}
+}
 </style>
 </head>
 <body>
@@ -374,9 +407,6 @@ footer li a{color:#b4c0e2;transition:.2s}footer li a:hover{color:#fff;padding-le
  </defs>
 </svg>
 
-<div class="nebula" aria-hidden="true"></div>
-<canvas id="stars" aria-hidden="true"></canvas>
-
 <header class="nav" id="nav">
   <div class="wrap nav-in">
     <a class="logo" href="#topo" aria-label="Galactic War: Campanha">
@@ -384,7 +414,7 @@ footer li a{color:#b4c0e2;transition:.2s}footer li a:hover{color:#fff;padding-le
       <span>Galactic War<small>Campanha</small></span>
     </a>
     <nav class="nav-links" aria-label="Seções">
-      <a href="#como-jogar">Como se joga</a><a href="#video-racas">Vídeo das raças</a><a href="#campanha">Campanha</a><a href="#multiplayer">Multiplayer</a>
+      <a href="#como-jogar">Como jogar</a><a href="#video-racas">Raças</a><a href="#campanha">Setores</a><a href="#multiplayer">Multijogador</a>
     </nav>
     <a class="btn btn-main btn-sm" href="jogar.html"><svg class="ico"><use href="#i-play"/></svg>Jogar agora</a>
   </div>
@@ -393,28 +423,34 @@ footer li a{color:#b4c0e2;transition:.2s}footer li a:hover{color:#fff;padding-le
 <main id="topo">
 <!-- 1. HERO -->
 <section class="hero">
-  <div class="wrap hero-grid">
+  <div class="wrap">
     <div class="hero-copy">
-      <div class="hero-logo rv">
-        <img src="assets/img/logo-oficial.webp" srcset="assets/img/logo-oficial.webp 900w, assets/img/logo-oficial@2x.webp 1800w" sizes="(max-width: 900px) 92vw, 540px" width="900" height="383" alt="Galactic War — The Universe at War" fetchpriority="high" decoding="async">
-        <span class="hero-logo-sub">Campanha</span>
+      <p class="distress">Campanha solo &nbsp; / &nbsp; Cinturão de Órion</p>
+      <h1>Uma nave pede<br>socorro.</h1>
+      <p class="sub">Dois caças bloqueiam a passagem de uma mineradora. Escolha sua raça e envie a primeira frota para resgatá-la.</p>
+      <div class="cta-row">
+        <a class="btn btn-main" id="cta-play" href="jogar.html">Iniciar resgate <svg class="ico"><use href="#i-arrow"/></svg></a>
+        <a href="#frotas" class="look">Ver as cinco raças ↓</a>
       </div>
-      <span class="pill rv"><i></i>Grátis · no navegador · sem instalar</span>
-      <h1 class="rv" style="--d:.08s"><span class="l1">Comande seu <br class="br-m">planeta.</span><span class="l2">Sozinho, no seu ritmo.</span></h1>
-      <p class="sub rv" style="--d:.16s">Minere, pesquise, construa sua frota e vença 20 missões contra piratas, enxames e a Armada do Vazio. Grátis, no navegador, sem instalar.</p>
-      <div class="cta-row rv" style="--d:.24s">
-        <a class="btn btn-main" id="cta-play" href="jogar.html"><svg class="ico"><use href="#i-play"/></svg>Jogar a Campanha</a>
-        <a class="btn btn-ghost" id="cta-rur" href="https://rur.galacticwar.com.br/jogar?tab=cadastro"><svg class="ico"><use href="#i-bolt"/></svg>Quero o multiplayer (RUR)</a>
-      </div>
-      <p class="note rv" style="--d:.32s"><b>Grátis</b> · no navegador · salva sozinho · jogue, saia e volte quando quiser</p>
+      <p class="note">Grátis no navegador · Progresso salvo neste dispositivo</p>
     </div>
+  </div>
+</section>
 
+<section id="frotas" class="armada">
+  <div class="wrap hero-grid">
+    <div>
+      <p class="distress">Hangar &nbsp; / &nbsp; Frota de treino</p>
+      <h2>Cinco raças. Cinco maneiras de vencer.</h2>
+      <p class="sub">Explore as naves e escolha como vai jogar. No resgate, a frota é emprestada. Você pode tentar de novo sem gastar recursos do planeta.</p>
+      <button class="btn btn-ghost" id="enable-3d" type="button">Ver nave em 3D</button>
+    </div>
     <div class="stage rv" id="stage" style="--d:.2s" aria-label="Nave 3D da raça selecionada">
       <div class="sv">
       <div class="stage-glow" aria-hidden="true"></div>
       <div class="ring" aria-hidden="true"></div><div class="ring r2" aria-hidden="true"></div>
       <span class="corner tl" aria-hidden="true"></span><span class="corner tr" aria-hidden="true"></span>
-      <img class="poster" id="poster" src="assets/img/ship-amon-ra.webp" alt="Nave da raça Daharan" width="720" height="350" fetchpriority="high">
+      <img class="poster" id="poster" src="assets/img/ship-amon-ra.webp" alt="Nave da raça Daharan" width="720" height="350" loading="lazy">
       <canvas id="ship-cv" role="img" aria-label="Nave em 3D girando"></canvas>
       </div>
       <div class="hud">
@@ -435,7 +471,7 @@ footer li a{color:#b4c0e2;transition:.2s}footer li a:hover{color:#fff;padding-le
 <div class="stats">
   <div class="wrap stats-grid rv">
     <div class="stat"><b data-n="5">5</b><span>Raças jogáveis</span></div>
-    <div class="stat"><b data-n="20">20</b><span>Missões + 4 chefes</span></div>
+    <div class="stat"><b data-n="20">20</b><span>Batalhas, incluindo 4 chefes</span></div>
     <div class="stat"><b data-n="60">60</b><span>Naves oficiais</span></div>
     <div class="stat"><b>Grátis</b><span>No navegador</span></div>
   </div>
@@ -489,9 +525,9 @@ footer li a{color:#b4c0e2;transition:.2s}footer li a:hover{color:#fff;padding-le
       <div class="frame-bar"><i></i><i></i><i></i><span>campanha.galacticwar.com.br</span></div>
       <div class="track" id="track" tabindex="0" aria-label="Capturas do jogo">
         <figure class="slide" style="margin:0"><img style="object-fit:contain" src="assets/img/shot-batalha.webp" alt="Batalha 2D animada entre a frota do jogador e piratas" width="914" height="429" loading="lazy"><figcaption>Batalha animada<small>Lasers, explosões e barra de casco. Assista em 1×, 2×, 4× ou pule.</small></figcaption></figure>
-        <figure class="slide" style="margin:0"><img src="assets/img/shot-raca.webp" alt="Tela de escolha de raça" width="1400" height="854" loading="lazy"><figcaption>Escolha sua raça<small>Cada uma com uma habilidade de combate única.</small></figcaption></figure>
-        <figure class="slide" style="margin:0"><img src="assets/img/shot-pesquisa.webp" alt="Árvore de pesquisa e construção" width="1400" height="903" loading="lazy"><figcaption>Pesquisa e construção<small>Uma pesquisa e uma construção ao mesmo tempo, cada item libera o próximo.</small></figcaption></figure>
-        <figure class="slide" style="margin:0"><img style="object-fit:contain" src="assets/img/shot-estaleiro.webp" alt="Naves oficiais da raça" width="1022" height="565" loading="lazy"><figcaption>Estaleiro<small>As naves oficiais da sua raça, em ordens paralelas.</small></figcaption></figure>
+        <figure class="slide" style="margin:0"><img src="assets/orbital/preview-raca.jpg" alt="Tela de escolha de raça" width="1360" height="840" loading="lazy"><figcaption>Escolha sua raça<small>Cada uma com uma habilidade de combate única.</small></figcaption></figure>
+        <figure class="slide" style="margin:0"><img src="assets/orbital/preview-pesquisa.jpg" alt="Árvore de pesquisa e construção" width="1360" height="840" loading="lazy"><figcaption>Pesquisa e construção<small>Uma pesquisa e uma construção ao mesmo tempo, cada item libera o próximo.</small></figcaption></figure>
+        <figure class="slide" style="margin:0"><img style="object-fit:contain" src="assets/orbital/preview-estaleiro.jpg" alt="Naves oficiais da raça" width="1360" height="840" loading="lazy"><figcaption>Estaleiro<small>As naves oficiais da sua raça, em ordens paralelas.</small></figcaption></figure>
       </div>
     </div>
     <div class="shot-ctl rv">
@@ -558,20 +594,20 @@ footer li a{color:#b4c0e2;transition:.2s}footer li a:hover{color:#fff;padding-le
   <div class="wrap">
     <div class="funnel-panel rv">
       <p class="kicker" style="justify-content:center">O próximo passo</p>
-      <h2>Pronto pra valer? O verdadeiro GW é <em>multiplayer</em></h2>
-      <p class="quote">Aqui você treina contra a máquina. <b>O verdadeiro Galactic War é contra comandantes de verdade.</b></p>
+      <h2>Da campanha para o <em>multijogador</em></h2>
+      <p class="quote">Pratique no solo, teste sua frota no RUR e entre em uma aliança no round normal.</p>
       <div class="act-cards">
         <a class="act rur" id="act-rur" href="https://rur.galacticwar.com.br/jogar?tab=cadastro">
           <span class="badge">Comece por aqui</span>
           <div class="i"><svg class="ico"><use href="#i-bolt"/></svg></div>
-          <h3>RUR: Round Ultra-Rápido</h3>
-          <p>Partida multiplayer de ~100 min. O caminho mais rápido pra jogar contra gente de verdade.</p>
+          <h3>RUR · Partida rápida</h3>
+          <p>Enfrente outros comandantes em uma partida de cerca de 100 minutos.</p>
           <span class="go">Criar conta no RUR <svg class="ico"><use href="#i-arrow"/></svg></span>
         </a>
         <a class="act cl" id="act-cl" href="https://galacticwar.com.br/">
           <div class="i"><svg class="ico"><use href="#i-globe"/></svg></div>
-          <h3>Round clássico</h3>
-          <p>Multiplayer longo, 100 dias. O Galactic War original, no seu próprio tempo.</p>
+          <h3>Round normal</h3>
+          <p>Desenvolva seu planeta e planeje operações com aliados ao longo da temporada.</p>
           <span class="go">Conhecer o round <svg class="ico"><use href="#i-arrow"/></svg></span>
         </a>
       </div>
@@ -594,7 +630,7 @@ footer li a{color:#b4c0e2;transition:.2s}footer li a:hover{color:#fff;padding-le
         <p>Aqui você treina contra a máquina. O verdadeiro Galactic War é contra comandantes de verdade.</p>
       </div>
       <div><h4>O jogo</h4><ul><li><a href="jogar.html">Jogar a Campanha</a></li><li><a href="#como-jogar">Como jogar</a></li></ul></div>
-      <div><h4>Multiplayer</h4><ul><li><a href="https://rur.galacticwar.com.br/jogar?tab=cadastro">RUR</a></li><li><a href="https://galacticwar.com.br/">Round clássico</a></li></ul></div>
+      <div><h4>Multiplayer</h4><ul><li><a href="https://rur.galacticwar.com.br/jogar?tab=cadastro">RUR</a></li><li><a href="https://galacticwar.com.br/">Round normal</a></li></ul></div>
       <div><h4>Comunidade</h4><ul><li><a href="https://chat.whatsapp.com/Jsk9vvRbLHs41oSG8YWSkT">WhatsApp</a></li><li><a href="https://forum.galacticwar.com.br/">Fórum</a></li><li><a href="https://galacticwar.com.br/">Site principal</a></li></ul></div>
     </div>
     <div class="foot-bottom"><span>Galactic War: Campanha</span><span>Grátis · no navegador · single-player</span></div>
@@ -615,21 +651,11 @@ var nav=$('#nav'), dock=$('#dock');
 function onScroll(){ var y=scrollY; nav.classList.toggle('solid', y>20); dock.classList.toggle('show', y>innerHeight*.7); }
 addEventListener('scroll', onScroll, {passive:true}); onScroll();
 
-/* ---- campo de estrelas ---- */
-var cv=$('#stars'), cx=cv.getContext('2d'), W,H,dpr,stars=[],shoot=null,raf,vis=true;
-function mk(){ var n=Math.min(230, Math.round(W*H/8500)); stars=[]; for(var i=0;i<n;i++){ var z=Math.random(); stars.push({x:Math.random()*W,y:Math.random()*H,z:z,r:.35+z*1.25,p:Math.random()*6.28,s:.4+Math.random()*1.4,c:Math.random()<.14?'255,214,140':Math.random()<.3?'160,225,255':'235,240,255'}); } }
-function size(){ dpr=Math.min(devicePixelRatio||1,2); W=innerWidth; H=innerHeight; cv.width=W*dpr; cv.height=H*dpr; cx.setTransform(dpr,0,0,dpr,0,0); mk(); }
-function draw(t){
-  cx.clearRect(0,0,W,H); var sy=scrollY;
-  for(var i=0;i<stars.length;i++){ var s=stars[i]; var y=((s.y - sy*s.z*.22 - t*.004*s.z)%H+H)%H; var a=.35+.65*(.5+.5*Math.sin(t*.001*s.s+s.p)); if(RM)a=.7;
-    cx.fillStyle='rgba('+s.c+','+(a*(.35+s.z*.65)).toFixed(3)+')'; cx.beginPath(); cx.arc(s.x,y,s.r,0,6.283); cx.fill(); }
-  if(!RM){ if(!shoot && Math.random()<.004){ shoot={x:Math.random()*W*.8+W*.2,y:Math.random()*H*.4,l:0}; }
-    if(shoot){ shoot.l+=14; var g=cx.createLinearGradient(shoot.x,shoot.y,shoot.x+shoot.l*.8,shoot.y-shoot.l*.45); g.addColorStop(0,'rgba(255,255,255,0)'); g.addColorStop(1,'rgba(255,255,255,.9)'); cx.strokeStyle=g; cx.lineWidth=1.6; cx.beginPath(); cx.moveTo(shoot.x,shoot.y); cx.lineTo(shoot.x+shoot.l*.8,shoot.y-shoot.l*.45); cx.stroke(); shoot.x-=10; shoot.y+=5.5; if(shoot.l>260||shoot.x<-50)shoot=null; } }
-}
-function loop(t){ if(vis) draw(t); raf=requestAnimationFrame(loop); }
-size(); addEventListener('resize', size);
-if(RM){ draw(0); addEventListener('scroll', function(){draw(0)}, {passive:true}); } else raf=requestAnimationFrame(loop);
-document.addEventListener('visibilitychange', function(){ vis=!document.hidden; });
+try {
+  if([1,2,3].some(function(n){return localStorage.getItem("gwsolo_slot_"+n);})) {
+    $('#cta-play').textContent="Continuar campanha →";
+  }
+} catch { /* a página também funciona sem acesso ao armazenamento */ }
 
 /* ---- revelar ao rolar ---- */
 var io = 'IntersectionObserver' in window ? new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } }); },{threshold:.12, rootMargin:'0px 0px -6% 0px'}) : null;
@@ -641,16 +667,16 @@ $$('[data-n]').forEach(function(el){ var to=+el.dataset.n; if(RM||!io){el.textCo
   var co=new IntersectionObserver(function(es){ if(!es[0].isIntersecting) return; co.disconnect(); var t0=performance.now(); (function step(t){ var p=Math.min(1,(t-t0)/1100); el.textContent=Math.round(to*(1-Math.pow(1-p,3))); if(p<1) requestAnimationFrame(step); })(t0); },{threshold:.6}); co.observe(el); });
 
 /* ---- trailer ---- */
-var vd=$('#trailer'), ph=$('#phone'), pp=$('#pp'), ppi=$('#pp-i'), userPaused=false, fading=false;
+var vd=$('#trailer'), ph=$('#phone'), pp=$('#pp'), ppi=$('#pp-i'), userPaused=true;
 function setIcon(p){ ppi.firstElementChild.setAttribute('href', p?'#i-pause':'#i-play'); pp.setAttribute('aria-label', p?'Pausar vídeo':'Reproduzir vídeo'); }
 if(vd){
   vd.loop=false; // o loop é feito com fade para não "pular" no corte final
   vd.addEventListener('playing', function(){ ph.classList.add('on'); setIcon(true); });
-  vd.addEventListener('ended', function(){ ph.classList.remove('on'); setTimeout(function(){ vd.currentTime=0; if(!userPaused && vis) vd.play().catch(function(){}); }, 700); });
+  vd.addEventListener('ended', function(){ ph.classList.remove('on'); setTimeout(function(){ vd.currentTime=0; if(!userPaused && !document.hidden) vd.play().catch(function(){}); }, 700); });
   var vo=new IntersectionObserver(function(es){ var on=es[0].isIntersecting; if(on && !userPaused && !RM){ vd.play().catch(function(){}); } else if(!on){ vd.pause(); } },{threshold:.35});
   vo.observe(ph);
   pp.addEventListener('click', function(){ if(vd.paused){ userPaused=false; vd.play().catch(function(){}); setIcon(true);} else { userPaused=true; vd.pause(); setIcon(false);} });
-  if(RM) setIcon(false);
+  setIcon(false);
 }
 
 
@@ -685,7 +711,7 @@ function load(r){
   v.poster='assets/img/raca-'+r+'-poster.webp';
   v.src=VID+r+'.mp4';
   v.setAttribute('aria-label','Vídeo da raça '+names[r]);
-  v.load(); loaded=true; renderSound();
+  v.preload="metadata"; v.load(); loaded=true; renderSound();
 }
 function select(r, byUser){
   cur=r;
@@ -702,7 +728,7 @@ if(sb) sb.addEventListener('click', function(){
   if(soundOn && v.paused){ if(!loaded) load(cur); userPaused=false; v.play().catch(function(){}); }
 });
 v.addEventListener('loadeddata', function(){ v.style.opacity=1; switching=false; });
-v.addEventListener('error', function(){ switching=false; });
+v.addEventListener('error', function(){ switching=false; v.style.opacity=1; });
 v.addEventListener('pause', function(){ if(!v.ended && inView && !switching) userPaused=true; });
 v.addEventListener('play', function(){
   userPaused=false;
@@ -714,7 +740,7 @@ v.addEventListener('timeupdate', function(){ var t=tabs.filter(function(x){retur
 v.addEventListener('ended', function(){ var n=order[(order.indexOf(cur)+1)%order.length]; select(n, false); }); // mantém o estado do som
 var io2=new IntersectionObserver(function(es){
   inView=es[0].isIntersecting;
-  if(inView){ if(!loaded) load(cur); if(!RM && !userPaused) safePlay(); } // autoplay sempre mudo no início
+  if(inView){ if(!loaded) load(cur); }
   else v.pause();
 },{threshold:.45});
 io2.observe(wrap);
@@ -756,30 +782,34 @@ function swap(k, first){
 }
 chips.forEach(function(c){
   c.addEventListener('click', function(){ userPick=true; clearTimeout(auto); swap(c.dataset.k); });
-  c.addEventListener('pointerenter', function(){ fetch('assets/models/'+SH[c.dataset.k].glb+'.glb').catch(function(){}); }, {once:true});
 });
 function laterAuto(){ clearTimeout(auto); auto=setTimeout(function(){ if(!userPick && heroVis && !document.hidden){ var ks=Object.keys(SH); swap(ks[(ks.indexOf(cur3)+1)%ks.length]); } if(!userPick) laterAuto(); }, 9000); }
 function boot3d(){
-  if(!webgl()) return;
-  var s=document.createElement('script'); s.src='assets/js/ship3d.js'; s.async=true;
+  var button=$('#enable-3d');
+  button.disabled=true;
+  button.textContent="Carregando nave…";
+  function fallback(){ button.textContent="3D indisponível · Modo imagem"; busy=false; st=null; }
+  if(!webgl()) return fallback();
+  var s=document.createElement('script'); s.src='assets/js/ship3d.js'; s.async=true; s.onerror=fallback;
   s.onload=function(){
     try{
+      busy=true;
       st=GW3D.createStage(scv,{static:RM, maxDpr:innerWidth<700?1.5:1.75, dist:2.4, elev:.3});
       var cfg=Object.assign({rotY:0},SH[cur3].cfg);
       st.load('assets/models/'+SH[cur3].glb+'.glb', cfg).then(function(){
         st.state.yaw = RM ? .9 : Math.PI/2; if(!RM) st.intro(1.9,-2.8); st.render(0); stage.classList.add('ready'); scv.style.opacity=1; window.__shipReady=true;
-        if(!RM){ st.start(); }
+        busy=false; button.hidden=true;
+        if(!RM && heroVis){ st.start(); }
         if(!RM && !(navigator.connection && navigator.connection.saveData)) laterAuto();
-      });
+      }).catch(fallback);
       addEventListener('resize', function(){ st.resize(); st.frame(); st.render(0); });
       if(!RM && matchMedia('(pointer:fine)').matches){ stage.addEventListener('pointermove', function(e){ var r=stage.getBoundingClientRect(); st.state.tiltX=((e.clientY-r.top)/r.height-.5)*2; st.state.tiltY=((e.clientX-r.left)/r.width-.5)*2; }); }
       var so=new IntersectionObserver(function(es){ heroVis=es[0].isIntersecting; if(!RM){ heroVis? st.start(): st.stop(); } },{threshold:.25}); so.observe(stage);
-    }catch(err){ /* mantém o poster */ }
+    }catch(err){ fallback(); }
   };
   document.head.appendChild(s);
 }
-function later(f){ if('requestIdleCallback' in window) requestIdleCallback(f,{timeout:1500}); else setTimeout(f,400); }
-if(document.readyState==='complete') later(boot3d); else addEventListener('load', function(){ later(boot3d); });
+$('#enable-3d').addEventListener('click',boot3d,{once:true});
 setHud(cur3);
 })();
 </script>

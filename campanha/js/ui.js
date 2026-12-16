@@ -54,7 +54,7 @@ G.footerHtml = () => `
         <h4>O jogo</h4>
         <a data-act="howto">Como jogar</a>
         <a href="${G.LINKS.rur}" target="_blank" rel="noopener">Jogar o RUR — round rápido</a>
-        <a href="${G.LINKS.round}" target="_blank" rel="noopener">Round clássico (multiplayer)</a>
+        <a href="${G.LINKS.round}" target="_blank" rel="noopener">Round normal</a>
       </div>
       <div class="foot-col">
         <h4>Comunidade</h4>
@@ -96,7 +96,8 @@ G.openHowTo = () => {
 // ---------- tela inicial (menu de carreiras) ----------
 // Lê um espaço direto do localStorage, sem carregar (nem migrar) o save.
 G.slotInfo = (slot) => {
-  const raw = localStorage.getItem(G.SAVE_PREFIX + slot);
+  let raw;
+  try { raw = localStorage.getItem(G.SAVE_PREFIX + slot); } catch { return null; }
   if (!raw) return null;
   try {
     const s = JSON.parse(raw);
@@ -121,117 +122,13 @@ G.fmtDur = (ms) => {
   if (!h) return `${r}min`;
   return r ? `${h}h ${String(r).padStart(2, "0")}min` : `${h}h`;
 };
-G.OFFLINE_HINT = "Sua base continua produzindo enquanto você está fora, por até 8 horas. Os ticks entram quando você clica em Continuar.";
-G.PAUSED_HINT = "Carreira pausada: nada acontece enquanto você está fora. O relógio volta a contar quando você retomar.";
-G.menuShipImg = (race, cls, clsAttr) => {
-  const a = G.ShipArt && G.ShipArt.info(race, cls); // sprite de cima (fundo transparente)
-  return a ? `<img class="${clsAttr}" src="${G.ShipArt.base}top/${a[0]}.webp" alt="" loading="lazy" onerror="this.remove()">` : "";
-};
 G.menuIco = {
   trash: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
-  play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>',
-  plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
-  down: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
-  up: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M5 20h14"/></svg>',
-  wa: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 0 1-11.8 7L4 20l1.1-4A8 8 0 1 1 20 12z"/><path d="M9 9.5c.3 2.4 2.1 4.2 4.5 4.5l1-1.3 1.8.8-.4 1.4c-3.6.6-7.4-2.6-7.3-6.4l1.4-.4.8 1.8z"/></svg>',
-};
-// Fundo vivo (mesma nebulosa + campo de estrelas da landing), só na tela inicial.
-G.menuBgStart = () => {
-  const cv = document.getElementById("menu-stars");
-  if (!cv) return;
-  const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const cx = cv.getContext("2d"); let W, H, stars = [], shoot = null;
-  const mk = () => { const n = Math.min(230, Math.round(W * H / 8500)); stars = []; for (let i = 0; i < n; i++) { const z = Math.random(); stars.push({ x: Math.random() * W, y: Math.random() * H, z, r: .35 + z * 1.25, p: Math.random() * 6.28, s: .4 + Math.random() * 1.4, c: Math.random() < .14 ? "255,214,140" : Math.random() < .3 ? "160,225,255" : "235,240,255" }); } };
-  const size = () => { const dpr = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0); mk(); };
-  const draw = (t) => {
-    cx.clearRect(0, 0, W, H);
-    for (const s of stars) { const y = ((s.y - t * .004 * s.z) % H + H) % H; let a = .35 + .65 * (.5 + .5 * Math.sin(t * .001 * s.s + s.p)); if (RM) a = .7;
-      cx.fillStyle = "rgba(" + s.c + "," + (a * (.35 + s.z * .65)).toFixed(3) + ")"; cx.beginPath(); cx.arc(s.x, y, s.r, 0, 6.283); cx.fill(); }
-    if (!RM) { if (!shoot && Math.random() < .004) shoot = { x: Math.random() * W * .8 + W * .2, y: Math.random() * H * .4, l: 0 };
-      if (shoot) { shoot.l += 14; const g = cx.createLinearGradient(shoot.x, shoot.y, shoot.x + shoot.l * .8, shoot.y - shoot.l * .45); g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(1, "rgba(255,255,255,.9)"); cx.strokeStyle = g; cx.lineWidth = 1.6; cx.beginPath(); cx.moveTo(shoot.x, shoot.y); cx.lineTo(shoot.x + shoot.l * .8, shoot.y - shoot.l * .45); cx.stroke(); shoot.x -= 10; shoot.y += 5.5; if (shoot.l > 260 || shoot.x < -50) shoot = null; } }
-  };
-  size(); addEventListener("resize", size);
-  const loop = (t) => { if (!cv.isConnected) { removeEventListener("resize", size); return; } if (!document.hidden) draw(t); requestAnimationFrame(loop); };
-  if (RM) draw(0); else requestAnimationFrame(loop);
 };
 G.showTitle = () => {
   G.stopClock();
   G.S = null;
-  const infos = [1, 2, 3].map((n) => G.slotInfo(n));
-  // "Continuar" em destaque no save jogado mais recentemente
-  let recent = -1; infos.forEach((i, k) => { if (i && (recent < 0 || i.savedAt > infos[recent].savedAt)) recent = k; });
-  const total = G.campaignTotal();
-  const slotHtml = (n, k) => {
-    const i = infos[k];
-    if (!i) return `<div class="slot empty" style="--i:${k}">
-        <span class="slot-n">Espaço ${n}</span>
-        <div class="slot-sil" aria-hidden="true">${G.menuShipImg("humanos", "cruzador", "")}<span class="slot-plus">${G.menuIco.plus}</span></div>
-        <h3>Nova carreira</h3>
-        <p class="muted small">Escolha sua raça e comece a comandar seu planeta.</p>
-        <button class="btn slot-new" data-act="new" data-slot="${n}">${G.menuIco.plus}Nova carreira</button>
-      </div>`;
-    const race = G.RACES[i.race] || G.RACES.humanos;
-    const camp = Math.min(i.camp, total);
-    const pct = i.missTotal ? Math.round(100 * i.missDone / i.missTotal) : 0;
-    return `<div class="slot filled ${k === recent ? "recent" : ""}" style="--rc:${race.color};--i:${k}">
-        <div class="slot-art">${G.menuShipImg(i.race, "navemae", "")}<span class="slot-n">Espaço ${n}</span>${k === recent ? `<span class="slot-recent">Último jogado</span>` : ""}</div>
-        <div class="slot-body">
-          <h3>${esc(i.name)}</h3>
-          <p class="slot-race"><i></i>${race.name} · ${G.rankName(i.level)} <span class="muted">(nv ${i.level})</span></p>
-          <div class="slot-stats">
-            <div><b>${G.fmt(i.tick)}</b><span>Tick</span></div>
-            <div><b>${camp}/${total}</b><span>Batalhas</span></div>
-            <div><b>${i.missDone}/${i.missTotal}</b><span>Missões</span></div>
-          </div>
-          ${i.paused
-            ? `<p class="slot-offline paused" title="${G.PAUSED_HINT}"><b>Tick ${G.fmt(i.tick)}</b> · <span class="slot-paused">Pausado</span></p><p class="slot-offline-hint muted">${G.PAUSED_HINT}</p>`
-            : `<p class="slot-offline" title="${G.OFFLINE_HINT}"><b>Tick ${G.fmt(i.tick)}</b> · <span class="slot-pend">+${G.fmt(i.pending)}${i.capped ? " (máx. 8h)" : " te esperando"}</span></p><p class="slot-offline-hint muted">${G.OFFLINE_HINT}</p>`}
-          <div class="slot-prog" title="Missões coletadas: ${i.missDone} de ${i.missTotal}"><i style="width:${Math.max(pct, i.missDone ? 2 : 0)}%"></i></div>
-          <div class="slot-actions">
-            <button class="btn primary slot-go" data-act="load" data-slot="${n}">${G.menuIco.play}Continuar</button>
-            <button class="btn slot-del" data-act="del" data-slot="${n}" title="Apagar carreira" aria-label="Apagar carreira">${G.menuIco.trash}</button>
-          </div>
-        </div>
-      </div>`;
-  };
-  const anySave = infos.some(Boolean);
-  $("#app").innerHTML = `
-  <div class="menu-bg" aria-hidden="true"><div class="menu-nebula"></div><canvas id="menu-stars"></canvas></div>
-  <div class="title-screen menu">
-    <div class="menu-logo">
-      <img class="menu-logo-img" src="assets/img/logo-oficial.webp" srcset="assets/img/logo-oficial.webp 900w, assets/img/logo-oficial@2x.webp 1800w" sizes="(max-width: 640px) 90vw, 520px" width="900" height="383" alt="Galactic War — The Universe at War" decoding="async">
-      <div class="menu-logo-sub">Campanha</div>
-    </div>
-    <p class="subtitle">Comande seu planeta, monte sua frota e conquiste a galáxia — no seu ritmo. Seu progresso fica salvo neste navegador.</p>
-    <div class="menu-news" aria-label="Novidades">
-      <b>Novidades</b><span>300+ missões</span><span>naves reais em 2D</span><span>tick automático (30 s)</span><span>diárias e conquistas</span>
-    </div>
-    <div class="slots menu-slots">
-      ${[1, 2, 3].map((n, k) => slotHtml(n, k)).join("")}
-    </div>
-    <div class="menu-save">
-      <button class="btn ghost" data-act="import">${G.menuIco.up}Importar save</button>
-      ${anySave ? `<button class="btn ghost" data-act="export-menu">${G.menuIco.down}Exportar save</button>` : ""}
-      ${G.cloud && G.cloud.isLogged()
-        ? `<button class="btn ghost" data-act="cloud-pull" title="Baixar o progresso salvo na nuvem">Nuvem: ${G.cloud.getUser() || "conta"} ⟳</button>`
-        : `<button class="btn ghost" data-act="acct-login">Entrar / salvar na nuvem</button>`}
-    </div>
-    <div class="menu-funnel">
-      <div class="mf-art" aria-hidden="true">${G.menuShipImg("daharan", "navemae", "")}</div>
-      <div class="mf-txt">
-        <span class="mf-kick">O próximo nível</span>
-        <h3>Aqui você treina. O Galactic War de verdade é contra outros comandantes.</h3>
-        <p class="muted">Alianças, espionagem e guerra em tempo real no multiplayer, grátis no navegador.</p>
-      </div>
-      <div class="mf-btns">
-        <a class="btn primary" href="${G.utm(G.LINKS.rur, "menu-inicio")}" target="_blank" rel="noopener">Jogar o RUR (round rápido)</a>
-        <a class="btn" href="${G.utm(G.LINKS.round, "menu-inicio")}" target="_blank" rel="noopener">Round clássico</a>
-        <a class="btn mf-wa" href="${G.LINKS.whatsapp}" target="_blank" rel="noopener">${G.menuIco.wa}Grupo do WhatsApp</a>
-      </div>
-    </div>
-  </div>
-  ${G.footerHtml()}`;
-  G.menuBgStart();
+  G.startScreen();
 };
 
 // Exportar pela tela inicial: escolhe o espaço (vai direto se só houver um).
@@ -253,34 +150,12 @@ G.openExportMenu = () => {
   m.querySelectorAll("[data-exp]").forEach((b) => b.onclick = () => show(+b.dataset.exp));
 };
 
-G.showNewGame = (slot) => {
-  let race = "humanos";
-  const render = () => {
-    $("#app").innerHTML = `
-    <div class="title-screen">
-      <div class="logo small"><span>Nova carreira</span></div>
-      <label class="field">Nome do comandante / planeta
-        <input id="cname" maxlength="24" placeholder="Ex.: Nova Esperança" value="${esc($("#cname")?.value || "")}"></label>
-      <div class="races">
-        ${G.RACE_KEYS.map((k) => {
-          const r = G.RACES[k];
-          return `<div class="race ${k === race ? "sel" : ""}" data-act="race" data-race="${k}" style="--rc:${r.color}">
-            <h3>${r.name}</h3><b>${r.tagline}</b><p>${r.lore}</p>
-            <small>Naves: ${G.CLASSES.map((c) => G.shipName(k, c)).join(" · ")}</small></div>`;
-        }).join("")}
-      </div>
-      <div class="row center"><button class="btn ghost" data-act="title">Voltar</button>
-      <button class="btn primary big" data-act="start">Começar</button></div>
-    </div>`;
-  };
-  render();
-  G.ui.newGame = { slot, setRace: (k) => { race = k; render(); }, get race() { return race; } };
-};
+G.showNewGame = slot => G.rescue(slot);
 
-// ---------- jogo ----------
 G.showGame = () => {
+  document.body.dataset.screen = "game";
   $("#app").innerHTML = `
-  <header class="top">
+  <header class="top"><img class="command-crest" src="assets/img/brasao.webp" alt="Galactic War">
     <div class="who"><b id="t-name"></b><span id="t-rank"></span><div id="t-xp"></div></div>
     <div class="resbar" id="t-res"></div>
     <div class="tickbox">
@@ -500,7 +375,7 @@ G.render = () => {
   $("#t-rank").textContent = `${G.RACES[S.race].name} · ${G.rankName(S.level)} nv ${S.level}`;
   $("#t-xp").innerHTML = bar(S.xp / G.xpNext(S.level), "xp");
   const prod = G.production();
-  $("#t-res").innerHTML = G.RES.map((r) => `<div class="res"><i class="res-dot ${r}"></i><div><b>${G.fmt(S.res[r])}</b><small>${G.RES_NAME[r]} +${G.fmt(prod[r])}</small></div></div>`).join("");
+  $("#t-res").innerHTML = G.RES.map((r) => `<div class="res"><i class="resource-icon" style="--symbol:url(${G.orbitalAsset("icons/resources/"+r+".svg")})"></i><div><b>${G.fmt(S.res[r])}</b><small>${G.RES_NAME[r]} +${G.fmt(prod[r])}</small></div></div>`).join("");
   $("#t-tick").textContent = `Tick ${S.tick}`;
   const unseen = S.reports.filter((r) => !r.seen).length;
   const ready = G.missionsReadyCount();
@@ -508,8 +383,11 @@ G.render = () => {
   const keys = G.tabsNow().map((t) => t[0]);
   if (!keys.includes(G.ui.tab)) G.ui.tab = G.ui.tab === "missoes" ? "guerra" : G.ui.tab === "guerra" ? "missoes" : "comando";
   $("#tabs").innerHTML = G.tabsNow().map(([k, ic, name]) => `<button class="tab ${G.ui.tab === k ? "on" : ""}" data-act="tab" data-tab="${k}">
-    <span>${ic}</span>${name}${k === "relatorios" && unseen ? `<em>${unseen}</em>` : ""}${k === "missoes" && ready ? `<em class="good">${ready}</em>` : ""}${k === "comando" && S.raid ? `<em class="warn">!</em>` : ""}</button>`).join("");
-  $("#content").innerHTML = (S.raid && G.ui.tab !== "comando" ? G.raidBarHtml() : "") + (G.views[G.ui.tab] || G.views.comando)();
+    <span class="nav-logo" style="--symbol:url(${G.orbitalAsset("icons/"+G.soloIcons[k]+".svg")})"></span>${name}${k === "relatorios" && unseen ? `<em>${unseen}</em>` : ""}${k === "missoes" && ready ? `<em class="good">${ready}</em>` : ""}${k === "comando" && S.raid ? `<em class="warn">!</em>` : ""}</button>`).join("");
+  $("#content").dataset.page = G.ui.tab;
+  const current = G.nextStepMission();
+  const hint = !["comando","missoes","guerra"].includes(G.ui.tab) && current && (current.cap===1 || G.missionReady(current.id));
+  $("#content").innerHTML = (S.raid && G.ui.tab !== "comando" ? G.raidBarHtml() : "") + (hint ? G.nextStepHtml() : "") + (G.views[G.ui.tab] || G.views.comando)();
 };
 // Faixa de radar em qualquer aba (menos Comando, que já tem o card).
 G.raidBarHtml = () => {
@@ -535,11 +413,12 @@ G.nextStepHtml = () => {
   let btn;
   if (ready) btn = `<button class="btn primary big" data-act="claim" data-id="${mi.id}">🎁 Coletar recompensa</button>`;
   else if (mi.type === "link") btn = `<a class="btn primary big" data-act="misslink" data-link="${mi.link}" href="${esc(G.utm(G.LINKS[mi.link], "missao-" + mi.id))}" target="_blank" rel="noopener">Abrir ${mi.link === "whatsapp" ? "WhatsApp" : mi.link === "rur" ? "o RUR" : mi.link === "round" ? "o round clássico" : "o fórum"}</a>`;
-  else if (mi.type === "batalha") btn = G.campaignBusy() ? `<span class="muted">Frota a caminho…</span>` : `<button class="btn primary big" data-act="goto" data-tab="missoes">Ir pras Missões</button>`;
-  else btn = `<button class="btn primary big" data-act="goto" data-tab="${(mi.guide && mi.guide.tab) || "missoes"}"${mi.guide && mi.guide.tech ? ` data-tech="${mi.guide.tech}"` : ""}>Ir fazer</button>`;
+  else if (mi.type === "batalha") btn = G.campaignBusy() ? `<span class="muted">Frota a caminho…</span>` : `<button class="btn primary big" data-act="mission-camp">Preparar operação</button>`;
+  else btn = `<button class="btn primary big" data-act="goto" data-tab="${(mi.guide && mi.guide.tab) || "missoes"}"${mi.guide && mi.guide.tech ? ` data-tech="${mi.guide.tech}"` : ""}>${esc(G.tabsNow().find(item=>item[0]===mi.guide?.tab)?.[2] || "Ver missão")}</button>`;
+  if (!ready && (mi.guide?.tab || "missoes")===G.ui.tab && mi.type!=="batalha" && !mi.guide?.tech) btn="";
   return `<div class="card nextstep ${ready ? "ready" : ""}">
     <div class="ns-kick">${esc(cap ? cap.name : "Capítulo " + mi.cap)} · ${doneN}/${caps.length}</div>
-    <h3>Próximo passo: ${esc(mi.title)}</h3>
+    <h3>${esc(mi.title)}</h3>
     <p>${esc(mi.text || "")}</p>
     ${ready ? "" : G.missExtra(mi)}
     <div class="ns-row">${btn}<span class="ns-reward">${G.rewardEmpty(mi.reward) ? "" : "Recompensa: " + rewardHtml(mi.reward)}</span></div>
@@ -809,7 +688,7 @@ G.chapterCard = (cap, open) => {
   return `<div class="card chapter ${cleared ? "cleared" : ""}">
     <button class="chapter-head" data-act="chaptertoggle" data-cap="${cap}">
       <span class="chapter-caret">${open ? "▾" : "▸"}</span>
-      <b>${cleared ? "🏆 " : ""}Capítulo ${cap} — ${esc(ch ? ch.name : "")}</b>
+      <b>${cleared ? "🏆 " : ""}Capítulo ${G.CHAPTER_IDS.indexOf(cap)+1} · ${esc(ch ? ch.name : "")}</b>
       <span class="chapter-sum">${readyN ? `<span class="good">● ${readyN} pra coletar</span>` : ""}<span class="muted small">${claimedN}/${items.length}</span></span>
     </button>
     ${open ? `<ol class="mlist">${items.map((mi) => G.missLi(mi)).join("")}</ol>` : ""}
@@ -832,8 +711,8 @@ G.views.missoes = () => {
     const curCap = m.chapter;
     const caps = G.CHAPTER_IDS.filter((cap) => cap <= curCap);
     const open = G.ui.chapterOpen || {};
-    body = `<p class="muted">Cumpra os objetivos do capítulo em ordem. Quando a missão fica pronta, aparece <b>Coletar</b>. Ao fechar todos os capítulos, esta aba vira <b>Guerra</b>.</p>
-      ${caps.map((cap) => G.chapterCard(cap, cap in open ? open[cap] : cap === curCap)).join("")}
+    body = `${G.nextStepHtml()}
+      ${caps.map((cap) => G.chapterCard(cap, open[cap] ?? false)).join("")}
       <h3 id="missoes-camp">Campanha (batalhas)</h3>
       ${G.campaignListHtml()}
       ${G.alvosHtml()}`;
@@ -984,8 +863,7 @@ G.closeModal = (replacing) => {
   if (G.ui.viewer) { G.ui.viewer.stop(); G.ui.viewer = null; }
   document.querySelectorAll(".modal-bg").forEach((m) => m.remove());
   G.render();
-  // [CTA RUR] se há um convite esperando (setor/patente), mostra assim que o jogador fecha o relatório
-  if (replacing !== true && G.S) setTimeout(G.showPendingCta, 250);
+
 };
 
 G.openSend = (mission) => {
@@ -1145,46 +1023,15 @@ const CTA_SVG = (inner) => `<svg viewBox="0 0 24 24" width="1em" height="1em" fi
 // ícone: foguete/flecha em direção a outros jogadores
 G.ICON_RUR = CTA_SVG('<path d="M12 2c3 2.4 4.6 5.6 4.6 9.2 0 2-.4 3.8-1.2 5.3H8.6c-.8-1.5-1.2-3.3-1.2-5.3C7.4 7.6 9 4.4 12 2z"/><circle cx="12" cy="9.5" r="1.6"/><path d="M8.6 16.5 5.5 19.5l.8-4.2M15.4 16.5l3.1 3-.8-4.2M12 18.5V22"/>');
 
-// Decide se há convite grande pra mostrar agora (ou depois que o modal aberto for fechado).
+// Mostra conquistas sem abrir convites sobre outra tela.
 G.queueCta = () => {
   const c = G.ctaState();
   if (!c.q.length) return;
-  // no máximo 1 modal por vez: setor tem prioridade sobre patente; os demais pendentes são descartados
-  const item = c.q.find((x) => x.k === "setor") || c.q[0];
+  for (const item of c.q) {
+    G.toast(item.k==="setor" ? "Setor conquistado · "+item.sector : "Nova patente · "+item.rank, "good");
+  }
   c.q = [];
   G.save();
-  G.ui.pendingCta = item;
-  if (!document.querySelector(".modal-bg")) setTimeout(G.showPendingCta, 450);
-};
-G.showPendingCta = () => {
-  const it = G.ui.pendingCta;
-  if (!it || document.querySelector(".modal-bg")) return;
-  G.ui.pendingCta = null;
-  G.openRurCta(it);
-};
-
-// Modal grande de convite ao RUR. it = {k:"setor", sector, last} | {k:"patente", rank}
-G.openRurCta = (it) => {
-  const setor = it.k === "setor";
-  const kicker = setor ? "Setor conquistado" : "Nova patente";
-  const title = setor ? `Setor "${esc(it.sector)}" sob seu controle` : `Promoção: você agora é ${esc(it.rank)}`;
-  const extra = setor && it.last ? `<p class="muted">Você zerou a campanha. A Zona de Guerra Infinita continua aberta nos Contratos.</p>` : "";
-  G.modal(`
-    <div class="cta-modal">
-      <div class="cta-big-ic">${G.ICON_RUR}</div>
-      <div class="cta-kicker">${kicker}</div>
-      <h2>${title}</h2>
-      <p class="cta-lead">Aqui você treina contra a máquina. O verdadeiro Galactic War é contra comandantes de verdade.</p>
-      <p class="muted">O <b>RUR</b> é o round rápido do multiplayer (~100 min): alianças, espionagem e guerra em tempo real, grátis no navegador. Seu planeta merece rivais à altura.</p>
-      ${extra}
-      <div class="row center">
-        <a class="btn primary big" href="${esc(G.utm(G.LINKS.rur, setor ? "setor" : "patente"))}" target="_blank" rel="noopener">Jogar o RUR (multiplayer ~100 min)</a>
-      </div>
-      <div class="row center">
-        <a class="btn" href="${esc(G.utm(G.LINKS.round, setor ? "setor" : "patente"))}" target="_blank" rel="noopener">Round clássico</a>
-        <button class="btn ghost" data-act="close">Continuar a campanha</button>
-      </div>
-    </div>`);
 };
 
 // ---------- eventos ----------
@@ -1195,7 +1042,12 @@ document.addEventListener("click", (e) => {
   const S = G.S;
   switch (a) {
     case "new": G.showNewGame(+el.dataset.slot); break;
-    case "load": if (G.loadSlot(+el.dataset.slot)) G.showGame(); break;
+    case "load":
+      if (G.loadSlot(+el.dataset.slot)) {
+        G.ui.tab="comando"; G.ui.chapterOpen={}; G.ui.missTrack="principal";
+        G.showGame();
+      }
+      break;
     case "del":
       if (confirm("Apagar esta carreira para sempre? Isso não pode ser desfeito.")) { G.deleteSlot(+el.dataset.slot); G.showTitle(); }
       break;
@@ -1227,14 +1079,6 @@ document.addEventListener("click", (e) => {
     case "exit-run": G.exitGame(false); break;
     case "exit-pause": G.exitGame(true); break;
     case "title": G.closeModal(); G.showTitle(); break;
-    case "race": G.ui.newGame.setRace(el.dataset.race); break;
-    case "start": {
-      const name = ($("#cname").value || "").trim() || "Comandante";
-      G.newGame(name, G.ui.newGame.race, G.ui.newGame.slot);
-      G.ui.tab = "comando";
-      G.showGame();
-      break;
-    }
     case "tab": G.goTab(el.dataset.tab); break;
     case "goto": {
       const tab = el.dataset.tab;
@@ -1291,7 +1135,7 @@ document.addEventListener("click", (e) => {
     }
     case "techcat": {
       const k = el.dataset.cat;
-      G.ui.techCollapsed[k] = !G.ui.techCollapsed[k];
+      G.ui.techCollapsed[k] = el.getAttribute("aria-expanded") === "true";
       G.render();
       break;
     }

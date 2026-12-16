@@ -8,12 +8,12 @@
   <!-- BUMP ao mudar QUALQUER js/css da campanha: invalida o cache do navegador de
        TODOS os arquivos de uma vez. Senão o jogador fica com build antiga em cache
        (ex.: combat.js com o bug de arredondamento já corrigido no disco). -->
-  <script>window.GW_BUILD = "20261211b";</script>
+  <script>window.GW_BUILD = "20261216-resgate1";</script>
   <script>
   (function(){
     var v = "?v=" + window.GW_BUILD;
     // CSS
-    ["css/style.css","css/fiel.css","css/narrado.css"].forEach(function(href){
+    ["css/style.css","css/fiel.css","css/narrado.css","css/orbital.css","css/tecnologias.css"].forEach(function(href){
       document.write('<link rel="stylesheet" href="'+href+v+'">');
     });
   })();
@@ -64,7 +64,7 @@
     // document.write mantém o carregamento SÍNCRONO e na ordem declarada.
     ["js/data.js","js/units.js","js/combat.js","js/agents.js","js/engine.js",
      "js/nucleo.js","js/missoes.js","js/viewer.js","js/ui.js","js/ui-fiel.js",
-     "js/narrado.js","js/nuvem.js"].forEach(function(src){
+     "js/narrado.js","js/nuvem.js","js/resgate.js"].forEach(function(src){
       document.write('<script src="'+src+v+'"><\/script>');
     });
   })();

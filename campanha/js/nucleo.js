@@ -306,6 +306,19 @@ G.npcSide = (n, units) => ({ label: `${(G.FACTIONS[n.faction] || {}).name || "In
 G.killedOf = (b, side) => G.umap.total(b.totals[side].lost);
 
 // Chegada no alvo: combate oficial de até 3 ticks.
+// O resultado do combate fica no relatório. Só a Campanha tem objetivos de escolta.
+G.operationSuccess = (race, battle) => {
+  if (battle.official === "atacante") return true;
+  if (race !== "daharan" || !G.umap.total(battle.finalA)) return false;
+  return battle.rounds.some(r => {
+    const ships = G.umap.total(r.after.B);
+    if (!ships || G.umap.total(r.pem.B) !== ships) return false;
+    // Mesmo um planeta esgotado pode ser conquistado. A roider precisa estar
+    // operacional na rodada de bloqueio, independentemente do limite de captura.
+    return Object.keys(r.after.A).some(k => G.UNIT[k]?.roider && r.after.A[k] > (r.pem.A[k] || 0));
+  });
+};
+
 G.resolveMission = (f) => {
   const S = G.S, m = f.mission;
   const n = G.npcFor(m);
@@ -321,14 +334,19 @@ G.resolveMission = (f) => {
     }
   }
   const b = G.combat(G.playerSide(f.units), G.npcSide(n, defUnits), { roids: n.roids, defScore: G.npcScore(n) });
-  const win = b.official === "atacante";
+  const win = G.operationSuccess(S.race, b);
+  const secured = win && b.official !== "atacante";
+  if (S.race === "daharan") {
+    const peak = Math.max(0, ...b.rounds.map(r => G.umap.total(r.pem.B)));
+    S.stats.neutralized = (S.stats.neutralized || 0) + peak;
+  }
   // naves do NPC: sobreviventes (a ajuda dos vizinhos volta pra casa sem contar perdas extras)
   const survDef = b.finalB;
   const newShips = {};
   for (const k in n.ships) newShips[k] = Math.min(n.ships[k], survDef[k] || 0);
   n.ships = G.umap.clean(newShips);
   n.roids = b.roidsLeft;
-  G.npcNews(n, `Atacado por ${S.name}: ${win ? "defesa destruída" : "defesa resistiu"}.`);
+  G.npcNews(n, `Atacado por ${S.name}: ${secured ? "defesa paralisada" : win ? "defesa destruída" : "defesa resistiu"}.`);
   // roids capturados entram na hora
   const got = b.captured, gotN = got.metalium + got.carbonum + got.plutonium;
   for (const r of G.RES) S.roids[r] += got[r];
@@ -336,8 +354,10 @@ G.resolveMission = (f) => {
   const lost = G.killedOf(b, "A"), killed = G.killedOf(b, "B");
   S.stats.lost += lost; S.stats.killed += killed;
   const lines = [];
+  if (secured) lines.push("Objetivo cumprido. A defesa inteira foi paralisada com uma roider em ação.");
+  else if (!win && S.race === "daharan") lines.push("Para cumprir o objetivo, paralise toda a defesa em uma rodada com uma roider ativa. Leve escoltas que atinjam as classes da defesa.");
   if (allyNote) lines.push(allyNote);
-  if (gotN) lines.push(`Seus roiders capturaron ${gotN} roid(s): ${G.RES.filter((r) => got[r]).map((r) => `${got[r]} de ${G.RES_NAME[r]}`).join(", ")}.`.replace("capturaron", "capturaram"));
+  if (gotN) lines.push(`Seus roiders capturaram ${gotN} roid(s): ${G.RES.filter((r) => got[r]).map((r) => `${got[r]} de ${G.RES_NAME[r]}`).join(", ")}.`);
   const assim = G.umap.total(b.totals.A.assim);
   if (assim) lines.push(`Assimiladas: ${G.umap.list(b.totals.A.assim)}.`);
   const loot = { metalium: 0, carbonum: 0, plutonium: 0, roids: 0 };
@@ -361,9 +381,9 @@ G.resolveMission = (f) => {
   } else {
     S.stats.losses++;
     G.addXp(m.diff * 3);
-    if (G.umap.total(n.ships)) lines.push(`O planeta ainda tem ${G.fmt(G.umap.total(n.ships))} nave(s). As perdas dele ficam: mande outra onda antes que ele reconstrua.`);
+    if (S.race !== "daharan" && G.umap.total(n.ships)) lines.push(`O planeta ainda tem ${G.fmt(G.umap.total(n.ships))} nave(s). As perdas dele ficam: mande outra onda antes que ele reconstrua.`);
   }
-  const title = `${win ? "Vitória" : b.official === "defesa" ? "Derrota" : "Combate sem vencedor"}: ${m.name}`;
+  const title = `${secured ? "Escolta concluída" : win ? "Vitória" : b.official === "defesa" ? "Derrota" : "Combate sem vencedor"}: ${m.name}`;
   const rep = G.addReport(title, b, win, { kind: "ataque", lost, killed, loot, captured: got, lines, enemy: b.start.B, mine: b.start.A, back: b.finalA, target: n.key });
   if (win) { const c = G.ctaState(); c.wins++; if (c.q.length) c.last = c.wins; else if (c.wins - c.last >= 3) { c.last = c.wins; rep.summary.cta = true; } }
   f.units = b.finalA;
