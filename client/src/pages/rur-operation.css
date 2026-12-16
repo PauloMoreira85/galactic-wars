@@ -1,0 +1,80 @@
+.command-ui .rur-coach {
+  --lyra-line:color-mix(in srgb,var(--deck-gold) 30%,var(--deck-line));
+  background:linear-gradient(105deg,color-mix(in srgb,var(--deck-gold) 6%,transparent),transparent 45%),var(--deck-panel);
+  color:var(--deck-ink); font:13px/1.45 system-ui,sans-serif; border:1px solid var(--lyra-line);
+  border-radius:10px; margin:0 0 15px; overflow-wrap:anywhere; container-type:inline-size;
+}
+.command-ui dialog .rur-coach {margin:12px}
+.rur-message {display:flex;align-items:center;gap:14px;padding:14px 16px}
+.command-ui .rur-coach img,.rur-debrief img {border:1px solid var(--deck-line);border-radius:6px;object-fit:cover;object-position:50% 25%;flex:none}
+.command-ui[data-mode="classic"] :is(.rur-coach,.rur-debrief) img {display:none}
+.rur-advice {flex:1;min-width:0}
+.rur-byline {color:var(--deck-gold);font-size:11px;font-weight:650;text-transform:uppercase;letter-spacing:.095em}
+.rur-byline span {color:var(--deck-muted)}
+.command-ui .rur-coach strong {display:block;font:650 16px/1.3 system-ui,sans-serif;color:var(--deck-ink);margin:4px 0}
+.command-ui .rur-coach p,.command-ui .rur-summary p,.command-ui p.rur-empty {color:var(--deck-muted);font-size:13px;line-height:1.48;margin:0}
+.command-ui .content .rur-coach button,.command-ui .gw-welcome .rur-coach button,.command-ui .content button.rur-open {
+  color:var(--deck-ink);background:transparent;border:1px solid var(--deck-line);border-radius:6px;
+  padding:7px 10px;margin:0;min-height:34px;width:auto;box-shadow:none;
+  font:600 13px/1.3 system-ui,sans-serif;text-shadow:none;text-transform:none;letter-spacing:normal;
+}
+.command-ui .content .rur-coach .rur-next,.command-ui .gw-welcome .rur-coach .rur-next {
+  background:var(--deck-ink);color:var(--deck-bg);padding:10px 14px;
+}
+.command-ui .content .rur-coach .rur-fold {align-self:flex-start;padding:0;width:32px;min-height:32px;font-size:18px}
+.command-ui .content button.rur-open {font-size:12px;margin:0 0 12px}
+.rur-open span {color:var(--deck-accent);margin-left:12px}
+.command-ui .rur-coach :is(summary,button):hover,.command-ui .content button.rur-open:hover {text-decoration:underline}
+.command-ui .rur-coach :focus-visible,.command-ui .rur-open:focus-visible {outline:2px solid var(--deck-accent);outline-offset:2px}
+.rur-progress {display:flex;align-items:baseline;gap:8px 22px;flex-wrap:wrap;border-top:1px solid var(--deck-line);padding:9px 16px}
+.rur-progress ol {flex:auto;display:flex;align-items:center;padding:0;margin:0;list-style:none;gap:9px}
+.rur-progress li {display:flex;align-items:center;gap:6px;color:var(--deck-muted);font-size:12px}
+.rur-progress li+li:before {content:"";width:clamp(12px,4cqw,60px);height:1px;background:var(--deck-line)}
+.rur-progress li span {display:grid;place-items:center;width:19px;height:19px;border:1px solid var(--deck-line);border-radius:50%;font-size:11px;font-weight:700}
+.rur-progress li[data-ok="true"],.rur-progress details span {color:var(--deck-accent)}
+.rur-progress li[data-ok="true"] span {background:var(--deck-accent);color:var(--deck-bg)}
+.command-ui .rur-progress details {padding:0;border:0;background:none;margin:0}
+.command-ui .rur-progress summary {color:var(--deck-ink);font:600 12px/1.45 system-ui,sans-serif;cursor:pointer;padding:4px 0}
+.rur-progress details div {display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding:8px 0 3px}
+.rur-progress details[open] {flex-basis:100%}
+.command-ui .content .rur-targets {display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;margin:12px 0;font-size:13px;color:var(--deck-ink)}
+.command-ui .content .rur-targets select {width:min(100%,335px);min-width:0;margin:0;font-size:13px;padding:8px;background:var(--deck-panel);color:var(--deck-ink);border:1px solid var(--deck-line);border-radius:6px}
+.command-ui .rur-targets small {color:var(--deck-muted);font-size:12px}
+.command-ui p.rur-empty {margin:10px 0}
+.rur-summary {border-top:1px solid var(--deck-line);padding-top:16px;margin-top:14px}
+.rur-summary dl {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:10px 0}
+.rur-summary dt {color:var(--deck-muted);font-size:12px}
+.rur-summary dd {margin:0;color:var(--deck-ink);font-size:17px;font-weight:650}
+.rur-debrief {display:flex;align-items:center;gap:12px;margin:14px 0;padding:10px 12px;background:var(--deck-panel);border-radius:7px}
+.rur-debrief strong {color:var(--deck-gold)}
+.command-ui .round-finale .finale-next a.rur-group {display:inline-block;background:transparent;color:var(--deck-accent);padding:6px 0 0;font-size:13px}
+.command-ui .round-finale .finale-next a:hover {text-decoration:underline}
+@container (max-width:690px) {
+  .rur-message {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;padding:12px;align-items:start}
+  .rur-message img {width:42px;height:54px}
+  .rur-advice {grid-column:2}
+  .rur-coach[data-welcome=true] .rur-advice {grid-column:2/-1}
+  .command-ui[data-mode="classic"] .rur-advice {grid-column-start:1}
+  .rur-message .rur-next {grid-column:1/-1;grid-row:2}
+  .rur-message .rur-fold {grid-column:3;grid-row:1}
+  .rur-progress {padding:8px 12px;gap:6px}
+  .rur-progress ol {gap:6px}
+  .rur-progress li {gap:4px}
+}
+@container (max-width:315px) {
+  .rur-progress li+li:before {display:none}
+  .rur-progress ol {justify-content:space-between;flex-wrap:wrap}
+  .rur-progress li {font-size:11px}
+  .rur-byline span {display:none}
+}
+@media (max-width:700px) {
+  .rur-summary dl {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+@media (max-width:560px) {
+  .command-ui[data-rur="true"] .action-tabs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}
+  .command-ui[data-rur="true"] .action-tabs .action-tab {flex-direction:row;justify-content:center;min-height:36px;line-height:1.25;padding:4px 2px;gap:4px;overflow-wrap:normal;font-size:11px}
+  .command-ui[data-rur="true"] .action-tabs .action-tab .command-icon {width:13px;height:13px}
+  .command-ui .round-finale .finale-next {gap:6px;padding:12px 0 0}
+  .command-ui .round-finale .finale-next > a {text-align:center;width:100%}
+}

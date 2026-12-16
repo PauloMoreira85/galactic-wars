@@ -142,7 +142,15 @@ export interface CampaignOverview {
   rurClick:number; mainClick:number; rur:number; normal:number; viaRur:number;
 }
 
+export interface RurReport {
+  initialScore:number; initialRoids:number; firstAttackTick:number|null; targets:number; captured:number;
+}
+
 export interface PlanetView {
+  rur?: {
+    firstAttackTick:number|null; docked:number; loaded:boolean;
+    arrivalTick:number|null; launchTick:number|null;
+  };
   commander: string;
   memberRounds?: number;
   commanderAvatar: string | null;
@@ -297,6 +305,7 @@ export const api = {
 
   hall: () => request<{ rounds: HallRound[] }>("/auth/hall"),
   roundResults: () => request<{
+    rur?:RurReport|null;
     total:number;
     personal:Pick<HallChampion,"position"|"planet"|"score"|"roids"> | null;
     top:HallChampion[]; alliances:HallGroup[]; galaxies:HallGroup[];

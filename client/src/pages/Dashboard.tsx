@@ -34,6 +34,8 @@ import { ScoreDialog, ScoreValue } from "../components/ScoreDialog";
 import { Museu } from "./Museu";
 import { recordCampaignEntry } from "../campaignEntry";
 import { RoundFinale } from "./RoundFinale";
+import { RurCoach } from "./RurOperation";
+import { starterShip, type RurPage, type RurStep } from "./rurPlan";
 import { Forum } from "./Forum";
 import { Chat, chatRooms } from "./Chat";
 import { Mensagens } from "./Mensagens";
@@ -273,6 +275,8 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
   const guideTarget = guide?.section === section ? guide.target : undefined;
   const miningGoal = guideTarget === "roids15" ? 15 : guideTarget === "roids" ? 11 : 0;
   const shipOrder = useRef<HTMLDivElement>(null);
+  const [fleetFocus,setFleetFocus]=useState<string>();
+  useEffect(()=>{ if(section!=="frotas") setFleetFocus(undefined); },[section]);
   useEffect(() => {
     if (guide && section !== guide.section) setGuide(undefined);
   }, [section, guide]);
@@ -628,6 +632,28 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
   const { planet, game } = view;
   const protectionTicks=planet.protection.active ? planet.protection.ticksLeft : 0;
   const showMissions=()=>go({key:"missoes",label:TITLES.missoes});
+  const hasRurGuide=IS_RUR && !!view.rur && !game.roundEnded && !game.preparing;
+  const openOperation=(key:RurPage,focus?:RurStep["focus"])=>{
+    if(welcome) onDismissWelcome();
+    setBriefing(null);
+    setGuide(undefined);
+    if(focus==="ship"){
+      setShipClasses([]); setShipModel(""); setShipFilter("all");
+    }
+    go({key,label:TITLES[key]});
+    if(key==="galaxia") setGalaxyGoto(planet.coords+"#"+Date.now());
+    if(key==="frotas"){
+      setFleetFocus(focus ?? "rur-fleets");
+      return;
+    }
+    if(key==="naves") requestAnimationFrame(()=>{
+      const target=focus==="ship"?shipOrder.current:document.getElementById("rur-production");
+      target?.scrollIntoView({block:"center",inline:"nearest"});
+      if(focus==="ship") target?.querySelector("input")?.focus({preventScroll:true});
+    });
+  };
+  const coach=(first=false)=><RurCoach view={view} missions={missions.plan} section={section} welcome={first}
+    standings={rankFailed?undefined:standings} navigate={openOperation}/>;
   const guideActions = {
     onBack: () => go({ key:"missoes", label:TITLES.missoes }),
     onDismiss: () => setGuide(undefined),
@@ -792,7 +818,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
   return (
     <CoordNavContext.Provider value={(c, focus3D) => { setGalaxyGoto(c + (focus3D && !listFirst ? "#3d#" : "#") + Date.now()); setSection("galaxia"); }}>
     <DisplayContext.Provider value={display}>
-    <div className="layout gw-dash-orbital command-ui planet-overview" data-wide={wide}
+    <div className="layout gw-dash-orbital command-ui planet-overview" data-wide={wide} data-rur={IS_RUR||undefined}
       style={paletteStyle} data-mode={display.settings.mode} data-custom-nav={!!display.settings.colors.navigation} data-custom-accent={!!display.settings.colors.accent} data-size={display.settings.size} data-spacing={display.settings.spacing}>
       {center.panel}
       <ScoreDialog dialogRef={scoreDialog} breakdown={planet.scoreBreakdown}/>
@@ -805,7 +831,8 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
           <p>Os custos são descontados agora. As filas, a produção e os prazos começam a contar no tick 1, em {opening} (Brasília).</p>
           <button onClick={()=>{onDismissWelcome();showMissions();}}>Abrir missões</button>
         </section>}
-        {!opening && !game.roundEnded && <NextMission welcome key={planet.id} feed={missions}
+        {hasRurGuide && coach(true)}
+        {!hasRurGuide && !opening && !game.roundEnded && <NextMission welcome key={planet.id} feed={missions}
           onOpen={(key,target)=>{ onDismissWelcome(); openMission(key,target); }}
           onList={()=>{ onDismissWelcome(); showMissions(); }}/>}
       </Welcome>}
@@ -901,7 +928,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
             <button onClick={()=>go({key:"associados",label:TITLES.associados})}>Personalizar planeta</button>
           </>}
         </div>}
-        {game.roundEnded && <RoundFinale game={game} planetId={planet.id} key={game.roundStartAt ?? planet.id}
+        {game.roundEnded && <RoundFinale game={game} planetId={planet.id} groupUrl={WHATSAPP_GROUP_URL} key={game.roundStartAt ?? planet.id}
           next={roundStatus?.at ? {at:roundStatus.at,time:roundStatus.time} : undefined}
           onMuseum={()=>go({key:"museu",label:TITLES.museu})}/>}
 
@@ -1024,9 +1051,10 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
         </header>}
 
         <PageBoundary key={section} section={section} title={TITLES[section]} renderPage={()=><>
+        {hasRurGuide && !welcome && !guideTarget && ["planeta","naves","frotas"].includes(section) && coach()}
         {section === "planeta" && (
           <>
-            {!welcome && !game.roundEnded && briefing && briefing===game.roundStartAt &&
+            {!hasRurGuide && !welcome && !game.roundEnded && briefing && briefing===game.roundStartAt &&
               <RoundBriefing view={view} status={roundStatus} groupUrl={WHATSAPP_GROUP_URL}
                 onDismiss={()=>setBriefing(null)}
                 onOpen={()=>{
@@ -1089,7 +1117,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                 <SymbolIcon name="traffic"/>{alerts.underAttack?"Ataque ao planeta":alerts.galaxyUnderAttack?"Ataque no sistema":alerts.incomingDefense?"Reforços a caminho":"Ver tráfego"}
               </button>
             </div>
-            {showIntro && !welcome && !game.roundEnded && <NextMission key={planet.id} feed={missions}
+            {showIntro && !hasRurGuide && !welcome && !game.roundEnded && <NextMission key={planet.id} feed={missions}
               onOpen={openMission} onList={showMissions}/>}
             <div className="command-queues">
               <button onClick={()=>setSection("frotas")}>
@@ -1390,7 +1418,8 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
           const orders = view.queue.filter(q=>q.kind==="ship").sort((a,b)=>a.ticksRemaining-b.ticksRemaining);
           const nextDelivery = orders[0]?.ticksRemaining;
           const shipCount = (n:number) => fmt(n)+(n===1?" nave":" naves");
-          const suggested = guideTarget === "ship" ? firstShip(view) : undefined;
+          const suggested = guideTarget === "ship" ? firstShip(view)
+            : hasRurGuide && !guideTarget && !orders.length && !view.units.some(u=>u.total>0) ? starterShip(view) : undefined;
           return (
           <>
             {guideTarget === "ship" && <ShipGuide {...guideActions} view={view} unit={suggested}
@@ -1420,7 +1449,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
             {orders.length > 0 && (
               <div className="panel" style={{ borderColor: freeze ? "var(--danger)" : "var(--accent)" }}>
                 <h2>Em produção · {shipCount(orders.reduce((sum,q)=>sum+q.quantity,0))}</h2>
-                <div className="hangar-next">Próxima entrega · Tick #{view.game.tickNumber+nextDelivery}
+                <div id="rur-production" className="hangar-next">Próxima entrega · Tick #{view.game.tickNumber+nextDelivery}
                   <b>{shipCount(orders.filter(q=>q.ticksRemaining===nextDelivery).reduce((sum,q)=>sum+q.quantity,0))}</b>
                 </div>
                 <details className="hangar-timeline"><summary>Linha do tempo · {orders.length} {orders.length===1?"lote":"lotes"}</summary>
@@ -1571,7 +1600,8 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
 
         {section === "galaxia" && <Galaxy view={view} standings={rankFailed ? undefined : standings} guide={guideTarget === "galaxy" ? guideActions : undefined} gotoCoords={galaxyGoto} onChanged={refresh} onMessage={openMessage} />}
 
-        {section === "frotas" && <Frotas view={view} standings={rankFailed ? undefined : standings} guide={activeGuide} onChanged={refresh} />}
+        {section === "frotas" && <Frotas view={view} standings={rankFailed ? undefined : standings} guide={activeGuide}
+          focusPanel={fleetFocus} onLocated={()=>setFleetFocus(undefined)} onChanged={refresh} />}
 
         {section === "trafego" && <Trafego systemCoord={planet.coords.split(":").slice(0,2).join(":")} onGoto={(c) => { setGalaxyGoto(c + "#" + Date.now()); setSection("galaxia"); }} />}
 

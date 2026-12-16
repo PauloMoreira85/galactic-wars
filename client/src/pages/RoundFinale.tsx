@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { api, IS_RUR, MAIN_URL, type PlanetView } from "../api";
 import { useRegistration } from "../useRegistration";
+import { RurSummary } from "./RurOperation";
 import "./round-finale.css";
 
 type Results = Awaited<ReturnType<typeof api.roundResults>>;
@@ -19,7 +20,7 @@ function Podium({title,rows}:{title:string;rows:Place[]}) {
   </section>;
 }
 
-function FinalScores({results}:{results:Results}) {
+function FinalScores({results,children}:{results:Results;children:ReactNode}) {
   const {personal,top,alliances,galaxies}=results;
   return <>
     {personal ? <div className="finale-personal">
@@ -28,6 +29,8 @@ function FinalScores({results}:{results:Results}) {
       <div><small>Pontuação</small><strong>{format(personal.score)}</strong></div>
       <div><small>Asteroides</small><strong>{format(personal.roids)}</strong></div>
     </div> : <p>Seu planeta ficou fora da classificação deste round.</p>}
+    {IS_RUR && results.rur && personal && <RurSummary report={results.rur} personal={personal}/>}
+    {children}
     <div className="finale-podiums">
       <Podium title="Planetas" rows={top.map(p=>({...p,title:p.planet,caption:p.commander+" · "+p.coords}))}/>
       <Podium title="Alianças" rows={alliances.map(g=>({...g,title:g.name,caption:"["+g.code+"] · "+g.members+(g.members===1?" membro":" membros")}))}/>
@@ -36,7 +39,8 @@ function FinalScores({results}:{results:Results}) {
   </>;
 }
 
-export function RoundFinale({game,planetId,next,onMuseum}:{
+export function RoundFinale({game,planetId,next,onMuseum,groupUrl}:{
+  groupUrl?:string;
   game:PlanetView["game"]; planetId:string; next?:{at:string;time:string}; onMuseum:()=>void;
 }) {
   const key="gw-finale-"+planetId;
@@ -67,6 +71,12 @@ export function RoundFinale({game,planetId,next,onMuseum}:{
     setOpen(false);
     try { sessionStorage.setItem(key,round); } catch { /* sessão privada */ }
   }
+  const invitation=IS_RUR && <section className="finale-next" aria-label="Round normal">
+    <div><strong>Leve sua estratégia para o round normal</strong>
+      <p>Comece com um novo planeta. Cada tick dura uma hora e você tem tempo para planejar as operações com sua aliança.</p>
+      {groupUrl && <a className="rur-group" href={groupUrl} target="_blank" rel="noopener noreferrer">Encontrar aliados no WhatsApp do GW ↗</a>}</div>
+    <a href={MAIN_URL + "/?utm_source=rur&utm_medium=jogo&utm_campaign=fim_de_partida"} target="_blank" rel="noopener noreferrer">Conhecer o round normal ↗</a>
+  </section>;
   return <>
     <div className="finale-bar">
       <strong>Round encerrado</strong>
@@ -82,14 +92,10 @@ export function RoundFinale({game,planetId,next,onMuseum}:{
           : <p>{upcoming ?? "O horário do próximo round ainda não está disponível."}</p>}
       </header>
       <div className="finale-body">
-        {results ? <FinalScores results={results}/> : failed ?
+        {results ? <FinalScores results={results}>{invitation}</FinalScores> : failed ?
           <p role="alert">Não foi possível carregar os resultados. <button onClick={()=>{setFailed(false);retry(n=>n+1);}}>Tentar novamente</button></p>
           : <p role="status">Carregando resultados…</p>}
-        {IS_RUR && <section className="finale-next" aria-label="Round normal">
-          <div><strong>Quer jogar uma temporada?</strong>
-            <p>No round normal, você tem mais tempo para desenvolver o planeta e combinar estratégias com a sua aliança.</p></div>
-          <a href={MAIN_URL + "/?utm_source=rur&utm_medium=jogo&utm_campaign=fim_de_partida"} target="_blank" rel="noopener noreferrer">Conhecer o round normal ↗</a>
-        </section>}
+        {!results && invitation}
         <footer>
           <span>Classificação por pontos, sem bots. A partida está em modo de consulta.</span>
           <button onClick={()=>{close();onMuseum();}}>Ver Museu</button>

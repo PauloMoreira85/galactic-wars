@@ -46,10 +46,12 @@ import { RUR_PREFILL, RUR_BOTS_PER_GALAXY } from "../game/constants.js";
 import { nextScheduledStart } from "../game/tick.js";
 import { pendingBeta2Start } from "../game/beta2.js";
 import { roundResults } from "../game/hall.js";
+import { rurOperation, rurReport } from "../game/rurOperation.js";
 import { allianceTotals, fleetFields, onMap, scoreFields, scorePlanets, systemTotals, teamFields } from "../game/standings.js";
 import { clientIp, trackIp, isLinked, InteractionBlocked, MULTI_ACCOUNT_ALLOWED, MULTI_BLOCK_MSG } from "../game/ipguard.js";
 import bcrypt from "bcryptjs";
 
+const quickRound=RUR_PREFILL || RUR_BOTS_PER_GALAXY>0;
 export const gameRouter = Router();
 gameRouter.use(requireAuth);
 
@@ -247,6 +249,8 @@ async function planetView(userId: string) {
 
   return {
     commander: planet.user.username,
+    rur: quickRound && !mustChooseRace && tick < config.roundTicks
+      ? await rurOperation(prisma,planet,myFleets) : undefined,
     progressResetAt: planet.progressResetAt,
     memberRounds: planet.user._count.memberRounds,
     commanderAvatar: planet.user.avatar ?? null,
@@ -334,7 +338,9 @@ gameRouter.get("/round-results", async (req: AuthedRequest, res, next) => {
     const results = await prisma.$transaction(async tx => {
       const state = await tx.gameState.findUnique({where:{id:1}});
       if (!state || state.tickNumber < config.roundTicks) return null;
-      return roundResults(tx, req.userId);
+      const board=await roundResults(tx, req.userId);
+      if (!quickRound || !req.userId || !board.personal) return board;
+      return {...board,rur:await rurReport(tx,req.userId)};
     }, TX_OPTS);
     if (!results) return res.status(409).json({error:"O round não está encerrado."});
     res.set("Cache-Control","private, no-store").json(results);

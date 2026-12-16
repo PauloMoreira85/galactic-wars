@@ -1,7 +1,8 @@
 import { AttackLimit, targetStatus, type Standings } from "../components/AttackRange";
 import { progress } from "../components/liveRoutes";
 import { useEffect, useState, Fragment, lazy, Suspense } from "react";
-import { api, REFRESH_MS, type PlanetView } from "../api";
+import { api, IS_RUR, REFRESH_MS, type PlanetView } from "../api";
+import { RurTargets } from "./RurOperation";
 import { ShipIcon } from "../components/ShipIcon";
 import { FleetGuide, Guide, type GuideActions } from "./MissionGuide";
 import { CoordLink } from "../components/CoordLink";
@@ -37,12 +38,22 @@ function missionInfo(f: Awaited<ReturnType<typeof api.fleets>>["fleets"][number]
 
 // Gerenciamento de frotas (estilo "Frotas sob o seu comando"): Base + frotas
 // persistentes nomeadas. Move naves entre a Base e cada frota idle.
-export function Frotas({ view, onChanged, guide, standings }: { view: PlanetView; standings?: Standings; onChanged: () => void; guide?: GuideActions & {target:string} }) {
+export function Frotas({ view, onChanged, guide, standings, focusPanel, onLocated }: {
+  view: PlanetView; standings?: Standings; onChanged: () => void; guide?: GuideActions & {target:string};
+  focusPanel?:string; onLocated?:()=>void;
+}) {
   const [fleets, setFleets] = useState<Awaited<ReturnType<typeof api.fleets>>["fleets"]>([]);
   const [busy, setBusy] = useState(false);
   const [tracking, track] = useState("");
   const [stale, setStale] = useState(false);
   const [unloadNotice,setUnloadNotice] = useState("");
+  // A transferência só existe depois que a consulta de frotas termina.
+  useEffect(()=>{
+    if(!focusPanel) return;
+    if(!stale && (focusPanel==="fg-transferir" || focusPanel==="fg-enviar") && !fleets.length) return;
+    document.getElementById(stale?"rur-fleets":focusPanel)?.scrollIntoView({block:"center",inline:"nearest"});
+    onLocated?.();
+  },[focusPanel,onLocated,fleets,stale]);
   const tracked = fleets.find(f=>f.id===tracking && !f.idle);
   function showMap(id:string) {
     track(id);
@@ -342,7 +353,7 @@ export function Frotas({ view, onChanged, guide, standings }: { view: PlanetView
       {guide && createGuide && <FleetGuide {...guide} view={view}/>}
       {guide && movement && <Guide {...guide} title={battle ? "Primeiro combate" : "Mova uma frota"}
         hint={movementHint} restore={highlight ? () => jumpTo(highlight) : undefined}/>}
-      <div className="ops-head fleet-navigation">
+      <div id="rur-fleets" className="ops-head fleet-navigation">
         <span>{view.planet.fleetSlots} de 5 frotas</span>
         <div className="ops-switch">
           {fleets.length>0 && <button onClick={()=>jumpTo("fg-transferir")}>Transferir</button>}
@@ -649,6 +660,10 @@ export function Frotas({ view, onChanged, guide, standings }: { view: PlanetView
           Digite as coordenadas do alvo, escolha a ação e a frota (carregada e na base).
           No mesmo sistema, só é possível defender. Em outro sistema, você pode atacar ou defender conforme as regras de alcance.
         </div>
+        {IS_RUR && view.rur && !view.game.roundEnded && !view.planet.protection.active && loaded && !stale && dMission==="attack" && !dFake &&
+          <RurTargets standings={standings} home={view.planet.coords} selection={destination.join(":")} pick={([g,s,n])=>{
+            setDGalaxy(g); setDSystem(s); setDSlot(n);
+          }}/>}
         {fleets.filter((f) => f.idle && f.totalShips > 0).length === 0 ? (
           <div className="roid-count">Nenhuma frota carregada na base. Transfira naves pra uma frota acima.</div>
         ) : (
