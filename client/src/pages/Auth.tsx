@@ -27,7 +27,7 @@ export function Auth({ onAuthed }: { onAuthed: (registered: boolean) => void }) 
   const [returning, setReturning] = useState<{login:string; commander:string} | null>(null);
   const registering = screen==="account" || screen==="planet";
   const {info,loading,failed,retry}=useRegistration();
-  const blocked = !!info && info.phase!=="open";
+  const blocked = !!info && !(info.canRegister ?? info.phase==="open");
   const selected = races.find(r=>r.key===race);
 
   function show(next: Screen) {

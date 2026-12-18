@@ -25,7 +25,7 @@ execFileSync(process.execPath,[fileURLToPath(import.meta.resolve("prisma/build/i
 const {prisma:db}=await import("../server/src/db.ts");
 const {gameRouter}=await import("../server/src/routes/game.ts");
 const {adsRouter}=await import("../server/src/routes/ads.ts");
-const {BETA2_OPEN,BETA2_CLOSE,BETA2_START}=await import("../server/src/game/beta2.ts");
+const {BETA2_OPEN,BETA2_START}=await import("../server/src/game/beta2.ts");
 const {adminRound}=await import("../server/src/game/adminRound.ts");
 const {RACE_KEYS}=await import("../server/src/game/races.ts");
 const {signToken}=await import("../server/src/auth.ts");
@@ -93,8 +93,10 @@ try {
   assert.equal(empty.systems.length,30);
   assert.equal(empty.races.length,5);
   assert.equal(empty.startsAt,BETA2_START);
-  for (const [time,phase] of [[BETA2_OPEN-1,"scheduled"],[BETA2_OPEN,"open"],[BETA2_CLOSE,"closed"],[BETA2_START,"live"]]) {
-    assert.equal((await adminRound(false,time)).beta.phase,phase);
+  for (const [time,phase] of [[BETA2_OPEN,"open"],[BETA2_START-1,"open"],[BETA2_START,"live"]]) {
+    const {beta}=await adminRound(false,time);
+    assert.equal(beta.phase,phase);
+    assert.equal(beta.canRegister,true);
   }
   await db.galaxyState.create({data:{galaxy:2,isPrivate:true}});
   await db.user.createMany({data:[user(0,299999),user(1,300000),user(2),user(3),user(4),

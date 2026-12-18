@@ -31,14 +31,15 @@ async function refreshRegistration() {
     classic.href = "/jogar?tab=cadastro";
     return;
   }
-  const login = info.phase==="live" || info.phase==="closed";
+  const canRegister = info.canRegister ?? info.phase==="open";
+  const login = !canRegister && (info.phase==="live" || info.phase==="closed");
   classic.href = note.href = login ? "/jogar?tab=entrar" : "/jogar?tab=cadastro";
-  note.querySelector("span").textContent = info.title;
+  note.querySelector("span").textContent = canRegister ? "Inscrições abertas" : info.title;
   classic.querySelector("b").textContent = "Clássico · Round Beta 2";
   classic.querySelector("span").textContent = info.title + ". " + info.detail;
   const action = classic.querySelector("small");
   action.hidden = false;
-  action.textContent = login ? "Entrar no jogo →" : info.phase==="open" ? "Inscrever-se →" : "Ver inscrições →";
+  action.textContent = login ? "Entrar no jogo →" : canRegister ? "Inscrever-se →" : "Ver inscrições →";
 }
 if (quick) classic.href = "https://galacticwar.com.br/jogar?tab=cadastro";
 else {

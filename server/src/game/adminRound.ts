@@ -69,7 +69,7 @@ export async function adminRound(includeContacts: boolean, now = Date.now()) {
   return {
     now, beta:withPublicSlots(beta,available!==0), title:rur?"Partida rápida":beta || start===BETA2_START?"Round Beta 2":"Round atual",
     startsAt:beta?.startsAt ?? start, tick:preparing ? 0 : state?.tickNumber ?? 0,
-    ended:!beta && !!state && state.tickNumber>=config.roundTicks,
+    ended:(!beta || beta.phase==="closed") && !!state && state.tickNumber>=config.roundTicks,
     enrolled, online, active, systems, races, slots:SLOTS_PER_SYSTEM, available,
     ...(includeContacts ? {contacts} : {}),
   };

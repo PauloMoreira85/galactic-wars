@@ -30,7 +30,8 @@ const {gameRouter}=await import("../server/src/routes/game.ts");
 const {adsRouter}=await import("../server/src/routes/ads.ts");
 const {campaignRouter}=await import("../server/src/routes/campaign.ts");
 const {backupBeforeEnrollment,checkEnrollmentSchema}=await import("../server/src/game/enrollmentBackup.ts");
-const {registrationError,beta2Registration,BETA1_FINAL_TICK,BETA2_START,BETA2_OPEN,BETA2_CLOSE}=await import("../server/src/game/beta2.ts");
+const {beta2Registration,BETA1_FINAL_TICK,BETA2_START,BETA2_OPEN}=await import("../server/src/game/beta2.ts");
+const oldDeadline=Date.parse("2026-12-22T14:00:00-03:00");
 const {adminRound}=await import("../server/src/game/adminRound.ts");
 const {changeName}=await import("../server/src/game/associados.ts");
 const {signToken}=await import("../server/src/auth.ts");
@@ -126,21 +127,30 @@ async function lastSlot() {
     const full=await status();
     assert.equal(full.phase,"full");
     assert.match(full.title,/Sem vagas/);
-    assert.deepEqual(Object.keys(full).sort(),["closesAt","detail","opensAt","phase","startsAt","title"]);
+    assert.deepEqual(Object.keys(full).sort(),["canRegister","closesAt","detail","opensAt","phase","startsAt","title"]);
+    assert.equal(full.canRegister,false);
+    assert.doesNotMatch(full.detail,/até|14h/);
     const admin=await adminRound(false);
     assert.equal(admin.available,0);
     assert.deepEqual(admin.beta,full);
     await call("/game/me",200,null,winners[0].data.token);
-    Date.now=()=>BETA2_CLOSE;
-    assert.equal((await status()).phase,"closed");
-    await call("/auth/register",403,form(19));
-    Date.now=()=>originalNow()+offset;
+    Date.now=()=>oldDeadline;
+    assert.equal((await status()).phase,"full");
+    await call("/auth/register",409,form(19));
+    Date.now=()=>BETA2_START+99*3600000;
+    await db.gameState.update({where:{id:1},data:{tickNumber:100}});
+    assert.equal((await status()).phase,"full");
+    assert.equal((await adminRound(false)).beta.canRegister,false);
+    await call("/auth/register",409,form(19));
     await db.galaxyState.delete({where:{galaxy:30}});
-    assert.equal((await status()).phase,"open");
+    assert.equal((await status()).phase,"live");
+    assert.equal((await status()).canRegister,true);
     assert.equal((await adminRound(false)).available,7);
     const pair=await Promise.all([request("/auth/register",form(20)),request("/auth/register",form(20))]);
     assert.deepEqual(pair.map(r=>r.status).sort(),[200,409]);
     assert.equal(await db.planet.count(),204);
+    assert.equal((await db.planet.findFirstOrThrow({where:{user:{username:form(20).username}}})).createdTick,100);
+    await db.gameState.update({where:{id:1},data:{tickNumber:0}});
     await db.user.deleteMany({where:{OR:[{id:{in:ids}},{username:{in:[winners[0].data.username,form(20).username]}}]}});
     assert.equal(await db.planet.count(),0);
   } finally {
@@ -156,23 +166,20 @@ try {
   assert.equal(beta2Registration(frozen,BETA1_FINAL_TICK,BETA2_OPEN-1).phase,"scheduled");
   assert.equal(beta2Registration(frozen,BETA1_FINAL_TICK,BETA2_OPEN).phase,"preparing");
   assert.equal(beta2Registration(ready,BETA1_FINAL_TICK,BETA2_OPEN).phase,"preparing");
-  for (const [time,phase] of [[BETA2_OPEN-1,"scheduled"],[BETA2_OPEN,"open"],[BETA2_CLOSE-1,"open"],
-    [BETA2_CLOSE,"closed"],[BETA2_START-1,"closed"],[BETA2_START,"live"]]){
+  for (const [time,phase] of [[BETA2_OPEN-1,"open"],[BETA2_OPEN,"open"],[oldDeadline-1,"open"],
+    [oldDeadline,"open"],[BETA2_START-1,"open"],[BETA2_START,"live"],[BETA2_START+86400000,"live"]]){
     const result=beta2Registration(ready,2400,time);
     assert.equal(result.phase,phase);
-    assert.equal(result.phase==="open",registrationError(actualStart,time)===null);
+    assert.equal(result.canRegister,true);
+    assert.equal(result.closesAt,null);
   }
-  assert.match(beta2Registration(ready,2400,BETA2_OPEN).title,/22\/12 às 14h/);
+  assert.equal(beta2Registration(ready,2400,BETA2_OPEN).title,"Inscrições abertas");
   assert.match(beta2Registration(ready,2400,BETA2_OPEN).detail,/22\/12 às 22h de Brasília/);
-  assert.equal(beta2Registration({...ready,tickNumber:2400},2400,BETA2_START),null);
-  assert(registrationError(actualStart,BETA2_OPEN-1));
-  assert.equal(registrationError(actualStart,BETA2_OPEN),null);
-  assert.equal(registrationError(actualStart,BETA2_CLOSE-1),null);
-  assert(registrationError(actualStart,BETA2_CLOSE));
-  assert.equal(registrationError(new Date(BETA2_START+86400000),BETA2_CLOSE),null);
+  assert.equal(beta2Registration({...ready,tickNumber:2399},2400,BETA2_START).canRegister,true);
+  assert.equal(beta2Registration({...ready,tickNumber:2400},2400,BETA2_START).canRegister,false);
   await db.gameState.create({data:{id:1,...ready}});
   const status=await call("/auth/registration",200);
-  assert.deepEqual(Object.keys(status.registration).sort(),["closesAt","detail","opensAt","phase","startsAt","title"]);
+  assert.deepEqual(Object.keys(status.registration).sort(),["canRegister","closesAt","detail","opensAt","phase","startsAt","title"]);
   assert.equal(status.registration.startsAt,BETA2_START);
   await balanceSystems();
   await lastSlot();

@@ -14,7 +14,7 @@ import { RACE_KEYS, publicRaces, type RaceKey } from "../game/races.js";
 import { unitsOfRace, CLASS_LABEL } from "../game/catalog.js";
 import { fullNameOf, mobileOf, mobileHint, nameHint } from "../contact.js";
 import { config } from "../config.js";
-import { beta2Registration, registrationError, withPublicSlots } from "../game/beta2.js";
+import { beta2Registration, withPublicSlots } from "../game/beta2.js";
 
 export const authRouter = Router();
 
@@ -58,7 +58,7 @@ authRouter.get("/registration", async (_req, res) => {
       where:{id:1},select:{tickNumber:true,roundStartAt:true},
     });
     const info = beta2Registration(state,config.roundTicks);
-    const hasSlot = info?.phase === "open" && (await allocateSlot()) !== null;
+    const hasSlot = !!info?.canRegister && (await allocateSlot()) !== null;
     res.json({registration:withPublicSlots(info,hasSlot)});
   } catch {
     res.status(503).json({error:"Não foi possível consultar as inscrições."});
@@ -158,10 +158,9 @@ authRouter.post("/register", async (req, res) => {
     const result = await withWrite(async () => {
       const gs = await prisma.gameState.findUnique({where:{id:1}});
       if (race && !quickGame && !config.dailySchedule && gs) {
-        const error = gs.tickNumber >= config.roundTicks
-          ? "Round encerrado. Aguarde a abertura das inscrições."
-          : registrationError(gs.roundStartAt);
-        if (error) return {status:403, error};
+        if (gs.tickNumber >= config.roundTicks) return {status:403, error:"Round encerrado. Aguarde a abertura das inscrições."};
+        const info = beta2Registration(gs,config.roundTicks);
+        if (info && !info.canRegister) return {status:403, error:info.detail};
       }
       // Nova consulta dentro da fila protege inscrições simultâneas e mudanças
       // de senha ocorridas durante o bcrypt.

@@ -22,7 +22,7 @@ const fixture=await launchFixture(`
     return {coord:(Math.floor(i/6)+1)+":"+(i%6+1),private:i===2,players,occupied:players};
   });
   const info={title:"Round Beta 2", now, startsAt, tick:0,ended:false, enrolled:12,online:1,active:5,available:192,slots:7,races,systems,
-    beta:{phase:"open",title:"Inscrições até 22/12 às 14h",startsAt}};
+    beta:{phase:"open",canRegister:true,title:"Inscrições abertas",startsAt}};
   const contacts=Array.from({length:13},(_,i)=>{
     const race=races[[0,0,0,0,0,1,1,1,2,2,3,4,0][i]];
     return {fullName:i===11?"José D’Ávila & Sá":"Pessoa "+i,username:"Lider"+i,planet:i===11?"=2+2":"Terra"+i,

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import {fileURLToPath} from "node:url";
 import {launchFixture} from "./browser-fixture.mjs";
-import {beta2Registration,withPublicSlots,BETA2_OPEN,BETA2_START,BETA2_CLOSE,BETA1_FINAL_TICK} from "../server/src/game/beta2.ts";
+import {beta2Registration,withPublicSlots,BETA2_OPEN,BETA2_START,BETA1_FINAL_TICK} from "../server/src/game/beta2.ts";
 import {CLASS_LABEL,slug,unitsOfRace} from "../server/src/game/catalog.ts";
 import {RACE_KEYS} from "../server/src/game/races.ts";
 
@@ -41,7 +41,7 @@ try {
     registration=beta2Registration(ready,2400,BETA2_OPEN+1);
     await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
     await page.locator("#classic").getByText("Inscrever-se →").waitFor();
-    assert.match(await note.innerText(),/22\/12 às 14h/);
+    assert.match(await note.innerText(),/Inscrições abertas/);
     assert.equal(await note.getAttribute("href"),"/jogar?tab=cadastro");
     assert.match(await page.locator("#classic").innerText(),/22\/12 às 22h/);
     registration=withPublicSlots(registration,false);
@@ -67,9 +67,20 @@ try {
         await art.evaluate(img=>img.decode());
       }
     }
-    registration=beta2Registration(ready,2400,BETA2_CLOSE);
+    registration=beta2Registration({...ready,tickNumber:72},2400,BETA2_START+71*3600000);
+    await page.goto(home+"#comecar");
+    await page.locator("#classic").getByText("Inscrever-se →").waitFor();
+    assert.match(await page.locator("#classic").innerText(),/Round em andamento/);
+    for (const link of [note,page.locator("#classic")])
+      assert.equal(await link.getAttribute("href"),"/jogar?tab=cadastro");
+    registration=withPublicSlots(registration,false);
+    await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+    await page.locator("#classic").getByText("Ver inscrições →").waitFor();
+    assert.match(await note.innerText(),/Sem vagas/);
+    registration=beta2Registration({...ready,tickNumber:2400},2400,BETA2_START+2400*3600000);
     await page.goto(home);
-    await note.getByText("Inscrições encerradas").waitFor();
+    await page.reload();
+    await note.getByText("Round encerrado").waitFor();
     assert.equal(await note.getAttribute("href"),"/jogar?tab=entrar");
     registration=beta2Registration(frozen,BETA1_FINAL_TICK,BETA2_OPEN-1);
     await page.goto("http://localhost/");

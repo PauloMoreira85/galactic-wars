@@ -24,7 +24,7 @@ writeFileSync(dbFile,"");
 execFileSync(process.execPath,[fileURLToPath(import.meta.resolve("prisma/build/index.js")),
   "db","push","--schema",schema,"--skip-generate"],{cwd:dir});
 const {prisma:db}=await import("../server/src/db.ts");
-const {BETA2_OPEN,BETA2_CLOSE,BETA2_START}=await import("../server/src/game/beta2.ts");
+const {BETA2_OPEN,BETA2_START}=await import("../server/src/game/beta2.ts");
 const {startTickEngine,stopTickEngine}=await import("../server/src/game/tick.ts");
 const {authRouter}=await import("../server/src/routes/auth.ts");
 const {gameRouter}=await import("../server/src/routes/game.ts");
@@ -71,7 +71,7 @@ try {
   // Mesmo relógio armado pela inscrição. Nenhum reset, e nenhum banco externo ao teste.
   await db.gameState.create({data:{id:1,tickNumber:0,roundStartAt:new Date(start),lastTickAt:new Date(start)}});
   for (const [i,race] of races.entries()) {
-    now=BETA2_OPEN+Math.floor((BETA2_CLOSE-BETA2_OPEN-1)*i/(races.length-1));
+    now=BETA2_OPEN+Math.floor((start-8*hour-BETA2_OPEN)*i/(races.length-1));
     const form={race,username:"Piloto"+i,email:"sim"+i+"@example.invalid",password:"teste-local",
       fullName:"Teste Simulado "+race,whatsapp:"1191234567"+i,planetName:"Orbe"+i};
     const result=await call("/auth/register",null,form);
@@ -272,8 +272,8 @@ try {
   assert.deepEqual(pre.planet.roids,{...resources(4,2,1),total:7});
   assert.deepEqual(pre.queue.map(o=>o.key).sort(),techs);
   assert(pre.queue.every(o=>o.ticksRemaining===12));
-  await advance(BETA2_CLOSE,0);
-  assert.equal((await call("/auth/registration")).registration.phase,"closed");
+  await advance(start-8*hour,0);
+  assert.equal((await call("/auth/registration")).registration.canRegister,true);
   await call("/game/news/seen",early,{});
   await advance(start-1,0);
   const lastChoice={race:early.race,preparation:approval(pre)};
@@ -390,7 +390,19 @@ try {
     }
     console.log("OK · tick",t,expected,"· moral",morale,"· proteção",protection(t).ticksLeft);
   }
+  const lateForm={race:"humanos",username:"Tardio",email:"tardio@example.invalid",password:"teste-local",
+    fullName:"Piloto Tardio",whatsapp:"11912345689",planetName:"Nova"};
+  const late=await call("/auth/register",null,lateForm);
+  const newcomer=await me(late);
+  assert.equal(newcomer.game.tickNumber,72);
+  assert.equal(newcomer.game.preparing,false);
+  assert.deepEqual(newcomer.planet.resources,stock);
+  assert.deepEqual(newcomer.planet.protection,protection(0));
+  assert.equal((await adminRound(false)).enrolled,6);
   await db.gameState.update({where:{id:1},data:{tickNumber:2400}});
+  assert.equal((await call("/auth/registration")).registration.canRegister,false);
+  assert.equal((await adminRound(false)).ended,true);
+  await call("/auth/register",null,{...lateForm,username:"Final",email:"fim@example.invalid"},403);
   await call("/game/roids/build",early,{resource:"metalium"},403);
   await call("/game/associado/rename-planet",early,{name:"Bloqueado"},403);
   console.log("OK · Beta 2",catchUp?"com retomada":"hora a hora","· 5 raças, 72 ticks.");

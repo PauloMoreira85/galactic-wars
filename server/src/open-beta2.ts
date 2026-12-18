@@ -4,7 +4,7 @@ import { prisma, TX_OPTS } from "./db.js";
 import { config } from "./config.js";
 import { accountLogin, isAdminAccount } from "./identity.js";
 import { RUR_BOTS_PER_GALAXY, RUR_PREFILL } from "./game/constants.js";
-import { BETA1_FINAL_TICK, BETA2_START, registrationError } from "./game/beta2.js";
+import { BETA1_FINAL_TICK, BETA2_OPEN, BETA2_START } from "./game/beta2.js";
 import { clearForRegistration } from "./game/round.js";
 import { backupBeforeEnrollment, checkEnrollmentSchema } from "./game/enrollmentBackup.js";
 
@@ -32,8 +32,11 @@ async function main() {
     console.log("Prévia concluída. Nenhum cadastro alterado.");
     return;
   }
-  const error = registrationError(start);
-  if (error) throw new Error(error);
+  // A janela da migração destrutiva do Beta 1 é independente das inscrições de jogadores.
+  const now = Date.now();
+  if (now < BETA2_OPEN || now >= Date.parse("2026-12-22T14:00:00-03:00")) {
+    throw new Error("Fora do período da migração manual do Beta 1.");
+  }
   const backup = await backupBeforeEnrollment(prisma,"/data");
   console.log("Backup verificado em",backup);
   const result = await prisma.$transaction(async tx=>{
