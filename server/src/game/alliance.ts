@@ -105,14 +105,16 @@ export async function requestJoin(planetId:string,tagOrName:string,listingId?:st
     const tick = (await db.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;
     if (leaders.length && applicant) {
       const coord = `${applicant.galaxy}:${applicant.system}:${applicant.slot}`;
-      await db.news.createMany({ data: leaders.map((l) => ({ planetId: l.planetId, tick, message: `🤝 ${applicant.user.username} (${coord}) pediu pra entrar na aliança — aceite ou recuse em Alianças.` })) });
+      const message = `🤝 ${applicant.user.username} (${coord}) pediu para entrar em [${alliance.tag}]. Veja os pedidos pendentes em Alianças.`;
+      await db.news.createMany({ data: leaders.map((l) => ({ planetId: l.planetId, tick, message })) });
     }
   },TX_OPTS));
 }
 
-// Jogador cancela o próprio pedido.
-export async function cancelJoinRequest(planetId: string) {
-  await prisma.allianceInvite.deleteMany({ where: { planetId } });
+// O id da solicitação também evita que um clique antigo cancele um novo pedido à mesma aliança.
+export async function cancelJoinRequest(planetId: string, requestId: string) {
+  if (!requestId) throw new Error("Escolha o pedido que deseja cancelar.");
+  await withWrite(() => prisma.allianceInvite.deleteMany({ where: { id: requestId, planetId } }));
 }
 
 // TL/HC aceita um pedido pendente (applicant vira recruta).
@@ -202,7 +204,9 @@ export async function allianceView(planetId: string) {
     const openings=boards.filter(b=>b._count.members<MAX_MEMBERS).map(b=>({
       id:b.id,name:b.name,tag:b.tag,message:b.recruitment??"",vacancies:MAX_MEMBERS-b._count.members,
     }));
-    return { inAlliance: false, openings:listingsEnabled?openings:undefined, myRequests: reqs.map((i) => ({ allianceId: i.allianceId, name: i.alliance.name, tag: i.alliance.tag })) };
+    return { inAlliance: false, openings:listingsEnabled?openings:undefined, myRequests: reqs.map((i) => ({
+      requestId: i.id, allianceId: i.allianceId, name: i.alliance.name, tag: i.alliance.tag,
+    })) };
   }
   const alliance = await prisma.alliance.findUnique({ where: { id: mem.allianceId } });
   const members = await prisma.allianceMember.findMany({ where: { allianceId: mem.allianceId } });

@@ -264,7 +264,7 @@ export interface AllianceView {
   recruitment?:string|null;
   openings?:{id:string;name:string;tag:string;message:string;vacancies:number}[];
   inAlliance: boolean;
-  myRequests?: { allianceId: string; name: string; tag: string }[]; // pedidos pendentes DELE (sem aliança)
+  myRequests?: { requestId: string; allianceId: string; name: string; tag: string }[]; // pedidos pendentes DELE (sem aliança)
   id?: string; name?: string; tag?: string; maxMembers?: number;
   myRole?: string; canInvite?: boolean; isLeader?: boolean; canManage?: boolean;
   orders?: string | null; ordersBy?: string | null; ordersAt?: string | null;
@@ -497,8 +497,8 @@ export const api = {
     request<AllianceView>("/game/alliance/rename", { method: "POST", body: JSON.stringify({ name, tag }) }),
   allianceRequest: (tag: string,listingId?:string) =>
     request<AllianceView>("/game/alliance/request", { method: "POST", body: JSON.stringify({ tag,listingId }) }),
-  allianceRequestCancel: () =>
-    request<AllianceView>("/game/alliance/request/cancel", { method: "POST" }),
+  allianceRequestCancel: (requestId: string) =>
+    request<AllianceView>("/game/alliance/request/cancel", { method: "POST", body: JSON.stringify({ requestId }) }),
   allianceRequestAccept: (planetId: string) =>
     request<AllianceView>("/game/alliance/request/accept", { method: "POST", body: JSON.stringify({ planetId }) }),
   allianceRequestReject: (planetId: string) =>

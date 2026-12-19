@@ -22,7 +22,15 @@ const intel=['Vega','Orion'].map((targetName,i)=>({
   spyHash:'TEST000'+i,sharedBy:'Luna',at:'2026-01-01T12:00:00Z'
 }));
 Object.assign(api,{
-  alliance:async()=>({inAlliance:true,id:'gw',name:'Grupo GW',tag:'GW',myRole:window.role,members:[]}),
+  alliance:async()=>{
+    if(window.role!=='solo')return {inAlliance:true,id:'gw',name:'Grupo GW',tag:'GW',myRole:window.role,members:[],
+      canInvite:['lider','alto_comando'].includes(window.role),pending:window.applicants??[]};
+    if(window.holdRefresh)await new Promise(resolve=>{window.releaseRefresh=resolve});
+    return {inAlliance:false,myRequests:[
+      {requestId:'r1',allianceId:'a',name:'Grupo Alfa',tag:'GA'},
+      {requestId:'r2',allianceId:'b',name:'Grupo Beta',tag:'GB'},
+    ]};
+  },
   allianceFleets:async()=>{
     window.calls++;
     return {attacks:[{target:'3:1:2',ships:35,ticksLeft:1,attacker:'Atlas',attackerCoords:'4:3:2'}],
@@ -65,12 +73,44 @@ async function checkReport(context,page){
 
 const fixture=await launchFixture(source);
 try {
+  for(const [width,height] of [[1366,768],[390,844]]){
+    const {context,page,errors}=await fixture.open(width,height);
+    await page.clock.install();
+    await page.goto('http://localhost/?solo');
+    let selection;
+    await page.route('**/api/game/alliance/request/cancel',route=>{
+      selection=route.request().postDataJSON();
+      return route.fulfill({json:{inAlliance:false,myRequests:[
+        {requestId:'r1',allianceId:'a',name:'Grupo Alfa',tag:'GA'},
+      ]}});
+    });
+    const cancel=tag=>page.getByRole('button',{name:'Cancelar pedido para '+tag});
+    await cancel('GB').waitFor();
+    await page.evaluate(()=>window.holdRefresh=true);
+    await page.clock.fastForward(await page.evaluate(()=>window.refresh+50));
+    await cancel('GB').click();
+    await cancel('GB').waitFor({state:'detached'});
+    assert.deepEqual(selection,{requestId:'r2'});
+    await page.evaluate(()=>window.releaseRefresh());
+    await page.clock.fastForward(100);
+    assert.equal(await cancel('GB').count(),0);
+    assert(await cancel('GA').isVisible());
+    assert.deepEqual(errors,[]);
+    await context.close();
+    console.log('Cancelamento individual OK',width);
+  }
   for(const role of ['lider','alto_comando','dc','ac','scanner','porta_voz','recruta']){
     const mobile=['dc','recruta'].includes(role);
     const {context,page,errors}=await fixture.open(mobile?390:1366,mobile?844:768);
     await page.clock.install();
     await page.goto('http://localhost/?'+role);
     await page.locator('.alliance-nav').waitFor();
+    if(['lider','alto_comando'].includes(role)){
+      await page.evaluate(()=>window.applicants=[{planetId:'p2',name:'Solar',commander:'Lua'}]);
+      await page.getByRole('button',{name:'Pedidos (0)'}).click();
+      await page.getByRole('button',{name:'Pedidos (1)'}).waitFor();
+      assert(await page.getByText('Lua',{exact:true}).isVisible());
+    }
     const movement=page.getByRole('button',{name:'Movimentação',exact:true});
     if(['lider','alto_comando','dc','ac'].includes(role)){
       await page.locator('.alliance-alert').waitFor();

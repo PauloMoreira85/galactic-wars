@@ -1078,7 +1078,11 @@ gameRouter.post("/alliance/request", async (req: AuthedRequest, res) => {
   return allianceAction(req, res, (id) => requestJoin(id, p.data.tag, p.data.listingId));
 });
 // Jogador cancela o próprio pedido.
-gameRouter.post("/alliance/request/cancel", (req: AuthedRequest, res) => allianceAction(req, res, (id) => cancelJoinRequest(id)));
+gameRouter.post("/alliance/request/cancel", (req: AuthedRequest, res) => {
+  const p = z.object({ requestId: z.string().trim().min(1).max(100) }).safeParse(req.body);
+  if (!p.success) return res.status(400).json({ error: "Atualize a página e escolha o pedido que deseja cancelar." });
+  return allianceAction(req, res, (id) => cancelJoinRequest(id, p.data.requestId));
+});
 // TL/HC aceita um pedido pendente.
 gameRouter.post("/alliance/request/accept", (req: AuthedRequest, res) => {
   const p = z.object({ planetId: z.string() }).safeParse(req.body);

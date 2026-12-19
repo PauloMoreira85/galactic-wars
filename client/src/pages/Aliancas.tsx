@@ -73,12 +73,25 @@ export function Aliancas({guide, myPlanetId, onChat, onMessage,recruitment}: {
   const [search,setSearch]=useState("");
   const [loadError,setLoadError]=useState(false);
 
-  async function load() { try { setA(await api.alliance()); setLoadError(false); } catch { setLoadError(true); } }
+  const refreshId = useRef(0);
+  const displayedId = useRef(0);
+  function update(view: AllianceView, id = ++refreshId.current) {
+    // Uma leitura anterior à ação não deve sobrescrever a lista já atualizada.
+    if (id < displayedId.current) return;
+    displayedId.current = id;
+    setA(view);
+    setLoadError(false);
+  }
+  async function load() {
+    const id = ++refreshId.current;
+    try { update(await api.alliance(), id); }
+    catch { if (id === refreshId.current) setLoadError(true); }
+  }
   useEffect(() => { if (a?.inAlliance) void api.markSeen("alliance"); }, [a?.inAlliance]);
   useEffect(() => { load(); const t = setInterval(load, REFRESH_MS); return () => clearInterval(t); }, []);
   async function act(fn: () => Promise<AllianceView>) {
     setError("");
-    try { setA(await fn()); } catch (e: any) { setError(e.message ?? "Falha"); }
+    try { update(await fn()); } catch (e: any) { setError(e.message ?? "Falha"); }
   }
 
   const warning=loadError && <p role="alert">Falha ao atualizar a aliança. <button onClick={load}>Tentar novamente</button></p>;
@@ -91,7 +104,7 @@ export function Aliancas({guide, myPlanetId, onChat, onMessage,recruitment}: {
           "Seu pedido está pendente. A missão conta quando a aliança aceitar sua entrada." :
           "Peça entrada usando a tag ou o nome da aliança. Você também pode criar a sua. A missão exige fazer parte de uma aliança."}/>}
         {warning}
-        {recruitment && <Recruitment alliance={a} update={setA}/>}
+        {recruitment && <Recruitment alliance={a} update={update}/>}
         <div className="panel" data-guide-action={!!guide && !a.myRequests?.length}>
           <h2>Entrar em uma aliança</h2>
           <div className="cost">Digite a <b>tag</b> (ou o nome) da aliança. Os líderes recebem seu pedido e aceitam ou recusam.</div>
@@ -105,7 +118,8 @@ export function Aliancas({guide, myPlanetId, onChat, onMessage,recruitment}: {
               {a.myRequests!.map((i) => (
                 <div className="roid-row" key={i.allianceId}>
                   <div><b>{i.name}</b> <span className="roid-count">[{i.tag}]</span> <span className="roid-count">· aguardando aprovação</span></div>
-                  <button className="link" onClick={() => act(() => api.allianceRequestCancel())}>cancelar</button>
+                  <button className="link" aria-label={`Cancelar pedido para ${i.tag}`}
+                    onClick={() => act(() => api.allianceRequestCancel(i.requestId))}>cancelar</button>
                 </div>
               ))}
             </div>
@@ -174,7 +188,10 @@ export function Aliancas({guide, myPlanetId, onChat, onMessage,recruitment}: {
         </div>}
         {error && <div className="error" role="alert">{error}</div>}
         <div className="alliance-nav" role="group" aria-label="Seções da aliança">
-          {tabs.map(([key,label])=><button key={key} aria-pressed={current===key} onClick={()=>setTab(key)}>{label}</button>)}
+          {tabs.map(([key,label])=><button key={key} aria-pressed={current===key} onClick={()=>{
+            setTab(key);
+            if(key==="requests") void load();
+          }}>{label}</button>)}
         </div>
       </div>
       {command && !loadError && <PainelMovimentacao expanded={current==="movement"} onOpen={()=>setTab("movement")}/>}
@@ -197,12 +214,12 @@ export function Aliancas({guide, myPlanetId, onChat, onMessage,recruitment}: {
 
       <div hidden={current!=="intel"}><IntelDaTag active={current==="intel"}/></div>
 
-      {recruitment && current==="requests" && a.canInvite && <Recruitment key={a.id} alliance={a} update={setA}/>}
+      {recruitment && current==="requests" && a.canInvite && <Recruitment key={a.id} alliance={a} update={update}/>}
       {current==="requests" && a.canInvite && (
         <div className="panel" style={(a.pending?.length ?? 0) > 0 ? { borderColor: "var(--accent)" } : undefined}>
           <h2>Pedidos de entrada</h2>
           {(a.pending?.length ?? 0) === 0 ? (
-            <div className="roid-count">Nenhum pedido no momento. Quem quiser entrar pede pela tag <b>[{a.tag}]</b>.</div>
+            <div className="roid-count">Nenhum pedido pendente para <b>[{a.tag}]</b>. Se o jogador cancelar ou entrar em outra aliança, o pedido sai da lista.</div>
           ) : (
             a.pending!.map((p) => (
               <div className="roid-row" key={p.planetId}>

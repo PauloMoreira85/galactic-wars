@@ -77,6 +77,7 @@ async function main(){
     console.log("RUR OK · sem guia normal, mural ou medição do round");return;
   }
   assert.deepEqual(zero.orientation,{elapsed:0,until:72,requests:0});
+  await checkAllianceRequests(a,b,d);
   await call(null,"community/retention",null,401);
   await call(b,"community/retention",null,403);
   await mentors(a,{action:"offer",focus:"incorreto"},400);
@@ -165,6 +166,43 @@ async function main(){
   console.log("Round normal OK · tick 0/1/25/72, apadrinhamento, vagas, privacidade, retenção e virada de round");
 }
 try{await main();}finally{server.close();await db.$disconnect();rmSync(dir,{recursive:true,force:true});}
+
+async function checkAllianceRequests(a,b,d){
+  // Dois pedidos simultâneos no tick 0. O IP compartilhado impede mensagens,
+  // mas os pedidos podem ser vistos e aceitos pela liderança.
+  const applicant=await player("Solar"), peer={...applicant,ip:a.ip};
+  const first=await call(a,"alliance/create",{tag:"GA",name:"Grupo Alfa"});
+  await call(b,"alliance/create",{tag:"GB",name:"Grupo Beta"});
+  await call(peer,"alliance/request",{tag:"GA"});
+  const both=await call(peer,"alliance/request",{tag:"GB"});
+  assert.equal(both.myRequests.length,2);
+  assert.equal(await db.news.count({where:{planetId:a.id,message:{contains:"pediu para entrar em [GA]"}}}),1);
+  assert.match((await call(peer,"pm",{to:"Vega",body:"Teste"},400)).error,/Interação bloqueada/);
+  const pending=async leader=>(await call(leader,"alliance")).pending.map(p=>p.planetId);
+  assert.deepEqual(await pending(a),[peer.id]);
+  assert.deepEqual(await pending(b),[peer.id]);
+  const cancel="alliance/request/cancel";
+  await call(peer,cancel,{},400);
+  const {requestId}=both.myRequests.find(r=>r.tag==="GB");
+  assert(requestId);
+  await call(d,cancel,{requestId});
+  assert.deepEqual(await pending(b),[peer.id]);
+  const remaining=await call(peer,cancel,{requestId});
+  assert.deepEqual(remaining.myRequests.map(r=>r.allianceId),[first.id]);
+  assert.deepEqual(await pending(b),[]);
+  assert.deepEqual(await pending(a),[peer.id]);
+  assert.equal(await db.news.count({where:{planetId:b.id,message:{contains:"pediu para entrar em [GB]"}}}),1);
+  await call(peer,"alliance/request",{tag:"GB"});
+  await call(peer,cancel,{requestId}); // um clique antigo não desfaz o novo pedido
+  assert.deepEqual(await pending(b),[peer.id]);
+  await call(a,"alliance/request/accept",{planetId:peer.id});
+  assert.deepEqual(await pending(b),[]);
+  assert.equal((await call(peer,"alliance")).id,first.id);
+  await call(peer,"alliance/leave",{});
+  await call(a,"alliance/leave",{});
+  await call(b,"alliance/leave",{});
+  console.log("Pedidos OK · mesmo IP, cancelamento individual, novo pedido e aceitação");
+}
 
 async function screens(student,admin){
   const {chromium}=await import("playwright");
