@@ -2,13 +2,15 @@ import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { randomBytes } from "node:crypto";
-import { prisma, withWrite } from "../db.js";
+import type { Prisma } from "@prisma/client";
+import { prisma, TX_OPTS, withWrite } from "../db.js";
 import { signToken, requireAuth, type AuthedRequest } from "../auth.js";
 import { accountLogin, contactConflict, contactInUse, identifierInUse, reservedName } from "../identity.js";
 import { sendMail } from "../email.js";
 import { confirmPlanet } from "../game/marketing.js";
 import { clientIp, recordIp } from "../game/ipguard.js";
-import { RUR_BOTS_PER_GALAXY, RUR_PREFILL, SLOTS_PER_SYSTEM, GALAXIES } from "../game/constants.js";
+import { RUR_BOTS_PER_GALAXY, RUR_PREFILL, GALAXIES } from "../game/constants.js";
+import { mixedSystems, humanSlots, ensureClassicBots } from "../game/classicSystems.js";
 import { allocateRurSlot, startingPlanet } from "../game/round.js";
 import { galaxyId, NUM_SETORES, NUM_PARALELOS } from "../game/geo.js";
 import { RACE_KEYS, publicRaces, type RaceKey } from "../game/races.js";
@@ -85,8 +87,10 @@ const registerSchema = z.object({
 
 // Consulta sem reserva. Na inscrição, a fila de escrita repete a escolha antes de criar o planeta.
 export async function allocateSlot() {
+  const mixed = mixedSystems(await prisma.gameState.findUnique({where:{id:1}}));
+  const limit = humanSlots(mixed);
   const planets = await prisma.planet.findMany({
-    where: { galaxy: { lte: NUM_SETORES } },
+    where: { galaxy: { lte: NUM_SETORES }, ...(mixed ? {isBot:false} : {}) },
     select: { galaxy: true, system: true, slot: true },
   });
   // Galáxias PRIVADAS: não há setor reservado — uma privada pode ser qualquer
@@ -115,7 +119,7 @@ export async function allocateSlot() {
     }
   }
   const comGente = todas.filter((g) => g.count > 0);
-  const comVaga = todas.filter((g) => g.count < SLOTS_PER_SYSTEM);
+  const comVaga = todas.filter((g) => g.count < limit);
   if (comVaga.length === 0) return null;
 
   // Equilibra as novas inscrições nos sistemas já abertos. Em empate, a menor
@@ -126,7 +130,7 @@ export async function allocateSlot() {
   const alvo = comGente.length < MIN_OPEN ? vazio ?? menosOcupado : menosOcupado ?? vazio;
   if (!alvo) return null;
 
-  for (let slot = 1; slot <= SLOTS_PER_SYSTEM; slot++) {
+  for (let slot = 1; slot <= limit; slot++) {
     if (!taken.has(`${alvo.setor}:${alvo.paralelo}:${slot}`)) return { galaxy: alvo.setor, system: alvo.paralelo, slot };
   }
   return null;
@@ -198,11 +202,18 @@ authRouter.post("/register", async (req, res) => {
       };
       // O login vem da conta autenticada. O formulário só escolhe o nome público.
       const withPlanet={...select,planet:{select:{id:true}}};
-      const user = returning
-        ? await prisma.user.update({where:{id:returning.id},data:{
+      const createPlayer = (tx:Prisma.TransactionClient) => returning
+        ? tx.user.update({where:{id:returning.id},data:{
             loginName:accountLogin(returning), username, fullName, whatsapp, ...entry,
           },select:withPlanet})
-        : await prisma.user.create({data:{...identity,...entry},select:withPlanet});
+        : tx.user.create({data:{...identity,...entry},select:withPlanet});
+      const user = quickGame ? await createPlayer(prisma) : await prisma.$transaction(async tx => {
+        const state = await tx.gameState.findUnique({where:{id:1}});
+        if (mixedSystems(gs) !== mixedSystems(state)) throw new Error("Mapa em atualização");
+        const player = await createPlayer(tx);
+        if (mixedSystems(state)) await ensureClassicBots(tx,galaxyId(coords.galaxy,coords.system),state.tickNumber);
+        return player;
+      },TX_OPTS);
       if (user.planet) await confirmPlanet(req.body.marketing,gs?.roundStartAt,user.planet.id);
       return {user};
     });

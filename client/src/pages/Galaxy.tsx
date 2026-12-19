@@ -371,7 +371,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide, standing
               {["Slot","Planeta e líder","Atividade","Roids","Pontuação","Rank","Alcance","Agentes","Ações"].map(label=><small key={label}>{label}</small>)}
             </div>
             {data.slots.map(sl => {
-              if (!sl.occupied) return <div className="stellar-line stellar-vacant" key={sl.slot}><span>{sl.slot}</span>Slot livre</div>;
+              if (!sl.occupied) return <div className="stellar-line stellar-vacant" key={sl.slot}><span>{sl.slot}</span>{sl.reservedBot ? "Reservado para bot" : "Slot livre"}</div>;
               const coord = [galaxy,system,sl.slot].join(":");
               const self = coord === myCoords;
               const range = targetStatus(standings, coord);
@@ -388,7 +388,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide, standing
                   </span>
                 </button>
                 <span className="stellar-presence" data-on={sl.online ?? false}>
-                  {sl.online == null ? "—" : sl.online ? "Online" : "Offline"}
+                  {sl.isBot ? "Bot" : sl.online == null ? "—" : sl.online ? "Online" : "Offline"}
                   {sl.idleMs != null && <span title="Tempo inativo">{idle(sl.idleMs)}</span>}
                 </span>
                 <span className="stellar-rocks"><small>Roids</small>{fmt(sl.roids ?? 0)}</span>
@@ -404,9 +404,9 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide, standing
                 <div className="stellar-actions">
                   {!self && <>
                     <button onClick={()=>pickTarget(sl.slot,sl.name!)}>Frota</button>
-                    <button title="Mensagem privada" aria-label={"Mensagem para "+sl.commander} onClick={()=>onMessage?.(coord)}>
+                    {!sl.isBot && <button title="Mensagem privada" aria-label={"Mensagem para "+sl.commander} onClick={()=>onMessage?.(coord)}>
                       <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><rect x="2" y="4" width="16" height="12" rx="2"/><path d="m3 5 7 6 7-6"/></svg>
-                    </button>
+                    </button>}
                   </>}
                 </div>
               </article>;

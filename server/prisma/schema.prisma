@@ -856,6 +856,8 @@ model Advertiser {
 // Estado global do universo (linha unica) - controla o relogio de ticks
 model GameState {
   id           Int       @id @default(1)
+  // Ativado na mesma transação que redistribui o Clássico. Deploy não move ninguém.
+  classicBots  Boolean   @default(false)
   tickNumber   Int       @default(0)
   lastTickAt   DateTime  @default(now())
   // Início (08:00) do round atualmente carregado. O motor de ticks deriva o

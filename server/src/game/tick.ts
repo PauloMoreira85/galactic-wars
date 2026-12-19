@@ -10,6 +10,8 @@ import { recoverOperations, decayAndClampMorale, MORALE_DECAY_EVERY } from "./mo
 import { softResetRound } from "./round.js";
 import { payOpeningMissions } from "./missions.js";
 import { runBotsTick, runBotCombat } from "./bots.js";
+import { runClassicBots } from "./classicBots.js";
+import { mixedSystems } from "./classicSystems.js";
 import { finalizePendingDeletes } from "./deleteplanet.js";
 import { NEWBIE_PROTECTION_TICKS } from "./constants.js";
 import { pushToUser } from "./push.js";
@@ -206,6 +208,7 @@ async function advanceFree() {
     if (opening && tickNumber === 1) await payOpeningMissions(new Date(BETA2_START));
   }
   console.log(`[tick] +${due} tick(s) -> tick #${state.tickNumber + due}`);
+  if (mixedSystems(state)) return state.tickNumber + due;
 }
 
 // Avanca o relogio conforme o modo configurado.
@@ -215,7 +218,11 @@ async function advance() {
   try {
     // Na MESMA fila de escrita das ações do jogador: o tick e os cliques nunca
     // disputam o lock do SQLite (sem espera de busy_timeout).
-    await withWrite(() => (config.dailySchedule ? advanceScheduled() : advanceFree()));
+    const classicTick = await withWrite(async () => {
+      if (config.dailySchedule) { await advanceScheduled(); return; }
+      return advanceFree();
+    });
+    if (classicTick) await runClassicBots(classicTick).catch(e=>console.error("[bots clássico]",e));
     // Combate dos bots: FORA do withWrite acima (createFleet/dispatchFleet fazem o
     // próprio withWrite — aninhar travaria a fila). Best-effort, nunca derruba o tick.
     const st = await prisma.gameState.findUnique({ where: { id: 1 } });

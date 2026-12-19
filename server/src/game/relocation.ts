@@ -1,22 +1,23 @@
 import type { Planet, Prisma } from "@prisma/client";
 import { prisma, TX_OPTS, withWrite } from "../db.js";
-import { GALAXIES, SLOTS_PER_SYSTEM, MAX_AUTO_EXILES } from "./constants.js";
+import { GALAXIES, MAX_AUTO_EXILES } from "./constants.js";
+import { ensureClassicBots, humanSlots, mixedSystems } from "./classicSystems.js";
 import { galaxyId, galaxyWhere, type Coords } from "./geo.js";
 
 // Acha o primeiro slot livre numa galáxia (= par setor:sistema, pelo id).
-async function findFreeSlot(tx: Prisma.TransactionClient, galId: number): Promise<{ system: number; slot: number } | null> {
+async function findFreeSlot(tx: Prisma.TransactionClient, galId: number, limit: number): Promise<{ system: number; slot: number } | null> {
   const where = galaxyWhere(galId); // { galaxy: setor, system: sistema }
   const taken = new Set(
     (await tx.planet.findMany({ where, select: { slot: true } })).map((p) => p.slot)
   );
-  for (let slot = 1; slot <= SLOTS_PER_SYSTEM; slot++) {
+  for (let slot = 1; slot <= limit; slot++) {
     if (!taken.has(slot)) return { system: where.system, slot };
   }
   return null;
 }
 
 // Limpa cargos/votos do planeta na galáxia que ele está deixando.
-async function leaveGalaxy(tx: Prisma.TransactionClient, planetId: string, oldGalaxy: number) {
+export async function leaveGalaxy(tx: Prisma.TransactionClient, planetId: string, oldGalaxy: number) {
   const st = await tx.galaxyState.findUnique({ where: { galaxy: oldGalaxy } });
   if (st) {
     const data: any = {};
@@ -47,6 +48,8 @@ export async function fixFleetsAfterMove(planetId: string, from: Coords, to: Coo
 }
 
 async function move(tx: Prisma.TransactionClient, p: Planet, to: Coords, voluntary: boolean) {
+  const state = await tx.gameState.findUnique({where:{id:1}});
+  if (mixedSystems(state) && p.isBot) throw new Error("Bots têm posição fixa no sistema.");
   if (p.pendingDeleteTick) throw new Error("O planeta está aguardando exclusão.");
   await leaveGalaxy(tx, p.id, galaxyId(p.galaxy, p.system));
   await tx.planet.update({
@@ -54,6 +57,7 @@ async function move(tx: Prisma.TransactionClient, p: Planet, to: Coords, volunta
     data: { ...to, ...(voluntary ? { autoExiles: { decrement: 1 } } : {}) },
   });
   await fixFleetsAfterMove(p.id, p, to, tx);
+  if (mixedSystems(state)) await ensureClassicBots(tx,galaxyId(to.galaxy,to.system),state.tickNumber);
   if (voluntary) {
     const tick = (await tx.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;
     await tx.news.create({ data: { planetId: p.id, tick, message:
@@ -66,7 +70,8 @@ export function relocate(planetId: string, galId: number) {
     const p = await tx.planet.findUnique({ where: { id: planetId } });
     if (!p) throw new Error("Planeta não encontrado");
     if (galaxyId(p.galaxy, p.system) === galId) throw new Error("Você já está nesse sistema");
-    const free = await findFreeSlot(tx, galId);
+    const limit = humanSlots(mixedSystems(await tx.gameState.findUnique({where:{id:1}})));
+    const free = await findFreeSlot(tx, galId, limit);
     if (!free) throw new Error("Esse sistema está cheio");
     const to = { galaxy: galaxyWhere(galId).galaxy, ...free };
     await move(tx, p, to, false);
@@ -85,9 +90,10 @@ function randomPublic(planetId: string, voluntary: boolean) {
     excluded.add(galaxyId(p.galaxy, p.system));
     const candidates = [];
     for (let id = 1; id <= GALAXIES; id++) if (!excluded.has(id)) candidates.push(id);
+    const limit = humanSlots(mixedSystems(await tx.gameState.findUnique({where:{id:1}})));
     while (candidates.length) {
       const [id] = candidates.splice(Math.floor(Math.random() * candidates.length), 1);
-      const free = await findFreeSlot(tx, id);
+      const free = await findFreeSlot(tx, id, limit);
       if (!free) continue;
       const to = { galaxy: galaxyWhere(id).galaxy, ...free };
       await move(tx, p, to, voluntary);

@@ -43,6 +43,7 @@ import {
 import { config } from "../config.js";
 import { mobileOf, mobileHint } from "../contact.js";
 import { RUR_PREFILL, RUR_BOTS_PER_GALAXY } from "../game/constants.js";
+import { mixedSystems } from "../game/classicSystems.js";
 import { nextScheduledStart } from "../game/tick.js";
 import { pendingBeta2Start } from "../game/beta2.js";
 import { roundResults } from "../game/hall.js";
@@ -2136,7 +2137,8 @@ gameRouter.get("/tools/planets", async (_req, res) => {
       protected: nowTick < p.createdTick + 72,
     };
   }).sort((a, b) => b.score - a.score);
-  res.json({ planets: list, totalUsers: await prisma.user.count() });
+  const totalUsers = mixedSystems(state) ? planets.filter(p=>!p.isBot).length : await prisma.user.count();
+  res.json({ planets: list, totalUsers });
 });
 
 // ===== Enquetes (votação) =====

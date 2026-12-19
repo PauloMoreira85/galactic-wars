@@ -6,6 +6,7 @@ import { recordPodium } from "./hall.js";
 import { clearPlanetVotes } from "./governance.js";
 import { prefillTechPenultimate } from "./tech.js";
 import { seedBots } from "./bots.js";
+import { ensureClassicBots, humanSlots, mixedSystems } from "./classicSystems.js";
 import { config } from "../config.js";
 import { isAdminAccount } from "../identity.js";
 import { randomUUID } from "node:crypto";
@@ -170,15 +171,19 @@ async function resetPlanets(tx: Prisma.TransactionClient, start: Date) {
   });
   await tx.user.updateMany({ where: { planet: { isBot: false } }, data: { raceRound: null } });
   const bots = RUR_BOTS_PER_GALAXY > 0;
-  const open = Math.min(GALAXIES, Math.max(2, Math.ceil(all.length / SLOTS_PER_SYSTEM)));
+  const mixed = mixedSystems(await tx.gameState.findUnique({where:{id:1}}));
+  const limit = humanSlots(mixed);
+  if (mixed && all.length > GALAXIES * limit) throw new Error("Há mais jogadores do que vagas no formato 3 + 2.");
+  const open = Math.min(GALAXIES, Math.max(2, Math.ceil(all.length / limit)));
   for (let i = 0; i < all.length; i++) {
     const { setor, paralelo } = galaxyDecompose((i % open) + 1);
-    const waiting = bots || i >= GALAXIES * SLOTS_PER_SYSTEM;
+    const waiting = bots || i >= GALAXIES * limit;
     const coords = waiting ? { galaxy: 1000 + i, system: 1, slot: 1 }
       : { galaxy: setor, system: paralelo, slot: Math.floor(i / open) + 1 };
     await tx.planet.update({ where: { id: all[i].id }, data: coords, select: { id: true } });
   }
   if (bots) await seedBots(tx);
+  if (mixed) for (let id = 1; id <= open; id++) await ensureClassicBots(tx,id,0);
   const clock = { tickNumber: 0, lastTickAt: start, roundStartAt: start };
   await tx.gameState.upsert({ where: { id: 1 }, update: clock, create: { id: 1, ...clock } });
   return all.length;

@@ -1,0 +1,1 @@
+ALTER TABLE "GameState" ADD COLUMN "classicBots" BOOLEAN NOT NULL DEFAULT false;

@@ -312,7 +312,7 @@ export type AdminContact = {
 export type AdminRoundData = {
   title:string; now:number; startsAt:number|null; tick:number; ended:boolean;
   beta:import("../../server/src/game/beta2").BetaRegistration|null;
-  enrolled:number; online:number; active:number; slots:number; available:number|null;
+  enrolled:number; online:number; active:number; slots:number; available:number|null; mixed?:boolean;
   races:{key:string;name:string;players:number}[];
   systems:{coord:string;private:boolean;players:number;occupied:number}[];
 };
@@ -394,6 +394,8 @@ export const api = {
       slots: {
         slot: number;
         occupied: boolean;
+        isBot?: boolean;
+        reservedBot?: boolean;
         planetId?: string;
         name?: string;
         preposition?: string;

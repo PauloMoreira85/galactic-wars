@@ -70,8 +70,8 @@ function Overview({data, open}: {data:Snapshot; open:(filter?:Partial<Filters>)=
             </button>;
           })}
         </div>
-        <p>{data.slots} vagas por sistema. {reserved>0 && "* Sistema privado. "}
-          Vagas públicas excluem sistemas privados e posições ocupadas, inclusive por bots e planetas em exclusão.</p>
+        <p>{data.mixed ? "3 vagas para jogadores e 2 posições reservadas para bots por sistema. Os bots ficam fora da contagem de inscritos e vagas." : data.slots+" vagas por sistema."} {reserved>0 && "* Sistema privado. "}
+          Vagas públicas excluem sistemas privados e posições ocupadas, inclusive por planetas em exclusão.</p>
       </section>
     </div>
     <p>Selecione uma raça ou um sistema para ver os cadastros. Os ativos das últimas 24 horas incluem quem está online.</p>

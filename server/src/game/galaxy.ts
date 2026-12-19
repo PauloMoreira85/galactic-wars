@@ -14,7 +14,8 @@ import { attackRange } from "./attackRange.js";
 import { fleetFields, onMap, scorePlanets, systemTotals } from "./standings.js";
 import { allianceTagsForViewer, allianceMateIds } from "./alliance.js";
 import { addNews } from "./news.js";
-import { nextFleetSlotCost, SLOTS_PER_SYSTEM, isProtected } from "./constants.js";
+import { nextFleetSlotCost, isProtected } from "./constants.js";
+import { mixedSystems, totalSlots, HUMAN_SLOTS } from "./classicSystems.js";
 
 export type { Coords } from "./geo.js";
 export type ShipCounts = UnitMap;
@@ -131,7 +132,7 @@ export async function transferUnits(planetId: string, fromId: string, toId: stri
 // Envia uma frota IDLE (já carregada) para um destino.
 export const MAX_LAUNCH_DELAY = 6; // envio agendado: no máx. 6 ticks pra frente
 
-export async function dispatchFleet(planetId: string, fleetId: string, target: Coords, mission: "attack" | "transport", ticks = 3, fake = false, launchDelay = 0) {
+export async function dispatchFleet(planetId: string, fleetId: string, target: Coords, mission: "attack" | "transport", ticks = 3, fake = false, launchDelay = 0, expectedTargetId?: string) {
   // Ataque engaja no máx. 3 ticks; defesa (transport) pode guarnecer até 6 ticks.
   const maxTicks = mission === "transport" ? 6 : 3;
   const engageTicks = Math.max(1, Math.min(maxTicks, Math.floor(ticks)));
@@ -151,6 +152,7 @@ export async function dispatchFleet(planetId: string, fleetId: string, target: C
     const tick = (await tx.gameState.findUnique({ where: { id: 1 }, select: { tickNumber: true } }))?.tickNumber ?? 0;
     const origin: Coords = { galaxy: planet.galaxy, system: planet.system, slot: planet.slot };
     const tgt = await tx.planet.findUnique({ where: { galaxy_system_slot: { galaxy: target.galaxy, system: target.system, slot: target.slot } } });
+    if (expectedTargetId && tgt?.id!==expectedTargetId) throw new Error("O alvo mudou de posição.");
     if (await fleetConflict(tx, planet.userId, target, tgt?.userId)) throw new InteractionBlocked();
     const targetLabel = (tgt?.name ? tgt.name + " " : "") + "(" + [target.galaxy,target.system,target.slot].join(":") + ")";
     if (mission === "attack") {
@@ -591,7 +593,9 @@ export async function viewSystem(galaxy: number, system: number, viewer: { id: s
   const systemIndex = systems.findIndex(r => r.galaxy === thisGalId);
 
   const gst = await prisma.galaxyState.findUnique({ where: { galaxy: thisGalId } });
-  const nowTick = (await prisma.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;
+  const state = await prisma.gameState.findUnique({ where: { id: 1 } });
+  const nowTick = state?.tickNumber ?? 0;
+  const mixed = mixedSystems(state);
   const inSystem = all.filter((p) => p.galaxy === galaxy && p.system === system);
   const byslot = new Map(inSystem.map((p) => [p.slot, p]));
   // Tag de aliança só aparece pros planetas da MESMA aliança do viewer.
@@ -624,9 +628,9 @@ export async function viewSystem(galaxy: number, system: number, viewer: { id: s
   }
 
   const slots = [];
-  for (let slot = 1; slot <= SLOTS_PER_SYSTEM; slot++) {
+  for (let slot = 1; slot <= totalSlots(mixed); slot++) {
     const p: any = byslot.get(slot);
-    if (!p) { slots.push({ slot, occupied: false }); continue; }
+    if (!p) { slots.push({ slot, occupied: false, reservedBot: mixed && slot > HUMAN_SLOTS }); continue; }
     const idleMs = nowMs - new Date(p.user.lastSeen).getTime();
     // Online/inatividade só visível na própria galáxia; fora dela vem null.
     const sameGalaxy = viewerGalId == null || thisGalId === viewerGalId;
@@ -642,8 +646,9 @@ export async function viewSystem(galaxy: number, system: number, viewer: { id: s
       allianceTag: tags[p.id] ?? null,
       roids: p.roidMetalium + p.roidCarbonum + p.roidPlutonium,
       ...byId.get(p.id)!,
-      online: sameGalaxy ? idleMs < ONLINE_MS : null,
-      idleMs: sameGalaxy ? idleMs : null,
+      isBot: mixed && p.isBot,
+      online: sameGalaxy && !(mixed && p.isBot) ? idleMs < ONLINE_MS : null,
+      idleMs: sameGalaxy && !(mixed && p.isBot) ? idleMs : null,
       protected: isProtected(p, nowTick),
     });
   }

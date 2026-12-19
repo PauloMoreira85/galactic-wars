@@ -11,6 +11,7 @@ import { RACES, type RaceKey } from "./races.js";
 import { exileToRandomPublic } from "./relocation.js";
 import { config } from "../config.js";
 import { checkPlanetPair } from "./ipguard.js";
+import { isClassic } from "./classicSystems.js";
 
 // Converte um instante (ISO/Date) para o número de tick correspondente, ancorado
 // no início do round. Usado pela diplomacia pra o MD escolher data/hora de início
@@ -48,12 +49,13 @@ async function ensureGalaxy(galaxy: number) {
 
 // Retorna o ID da galáxia (= par setor:sistema, via galaxyId) do planeta.
 async function planetGalaxy(planetId: string): Promise<number | null> {
-  const p = await prisma.planet.findUnique({ where: { id: planetId }, select: { galaxy: true, system: true } });
+  const p = await prisma.planet.findUnique({ where: { id: planetId }, select: { galaxy: true, system: true, isBot:true } });
+  if (isClassic && p?.isBot) throw new Error("Bots não participam do governo do sistema.");
   return p ? galaxyId(p.galaxy, p.system) : null;
 }
 
 // A mesma contagem serve para o voto e para sua retirada no reset.
-async function recomputeCG(db: Prisma.TransactionClient, galaxy: number) {
+export async function recomputeCG(db: Prisma.TransactionClient, galaxy: number) {
   const votes = await db.galaxyVote.findMany({ where: { galaxy } });
   const tally: Record<string, number> = {};
   for (const v of votes) tally[v.candidatePlanetId] = (tally[v.candidatePlanetId] || 0) + 1;
@@ -122,7 +124,7 @@ export async function banUnvote(voterPlanetId: string) {
 
 // Apura a votação: se algum alvo tem > metade dos membros (excluindo ele), exila.
 async function checkBan(galaxy: number) {
-  const members = await prisma.planet.findMany({ where: galaxyWhere(galaxy), select: { id: true, name: true } });
+  const members = await prisma.planet.findMany({ where: { ...galaxyWhere(galaxy), isBot:isClassic ? false : undefined }, select: { id: true, name: true } });
   if (members.length < BAN_MIN_MEMBERS) return;
   const votes = await prisma.galaxyBanVote.findMany({ where: { galaxy } });
   const tally: Record<string, number> = {};
@@ -414,7 +416,7 @@ export async function govView(planetId: string) {
   const g = await planetGalaxy(planetId);
   if (g == null) return null;
   const st = await ensureGalaxy(g);
-  const planets = await prisma.planet.findMany({ where: galaxyWhere(g), include: { user: { select: { username: true } } } });
+  const planets = await prisma.planet.findMany({ where: { ...galaxyWhere(g), isBot:isClassic ? false : undefined }, include: { user: { select: { username: true } } } });
   const votes = await prisma.galaxyVote.findMany({ where: { galaxy: g } });
   const tally: Record<string, number> = {};
   for (const v of votes) tally[v.candidatePlanetId] = (tally[v.candidatePlanetId] || 0) + 1;

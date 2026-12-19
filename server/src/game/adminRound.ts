@@ -1,13 +1,14 @@
 import { prisma } from "../db.js";
 import { config } from "../config.js";
 import { beta2Registration, BETA2_START, withPublicSlots } from "./beta2.js";
-import { SLOTS_PER_SYSTEM, RUR_PREFILL, RUR_BOTS_PER_GALAXY } from "./constants.js";
+import { RUR_PREFILL, RUR_BOTS_PER_GALAXY } from "./constants.js";
+import { mixedSystems, humanSlots } from "./classicSystems.js";
 import { galaxyDecompose, galaxyId, NUM_SETORES, NUM_PARALELOS, PUBLIC_GALAXIES } from "./geo.js";
 import { RACES, RACE_KEYS, isRaceKey } from "./races.js";
 
 export async function adminRound(includeContacts: boolean, now = Date.now()) {
   const [state, privateSystems, users] = await prisma.$transaction(async db => {
-    const state = await db.gameState.findUnique({where:{id:1}, select:{roundStartAt:true,tickNumber:true}});
+    const state = await db.gameState.findUnique({where:{id:1}, select:{roundStartAt:true,tickNumber:true,classicBots:true}});
     const privateSystems = await db.galaxyState.findMany({where:{isPrivate:true},select:{galaxy:true}});
     // O resumo não precisa carregar nomes, celulares ou endereços de e-mail.
     const users = await db.user.findMany({
@@ -25,6 +26,8 @@ export async function adminRound(includeContacts: boolean, now = Date.now()) {
     return [state, privateSystems, users] as const;
   });
   const rur = RUR_PREFILL || RUR_BOTS_PER_GALAXY > 0;
+  const mixed = mixedSystems(state);
+  const slots = humanSlots(mixed);
   const start = state?.roundStartAt?.getTime() ?? null;
   const beta = rur || config.dailySchedule ? null : beta2Registration(state,config.roundTicks,now);
   const preparing = !!beta && start !== BETA2_START;
@@ -40,8 +43,8 @@ export async function adminRound(includeContacts: boolean, now = Date.now()) {
     const p=user.planet;
     const system=p && p.galaxy>=1 && p.galaxy<=NUM_SETORES && p.system>=1 && p.system<=NUM_PARALELOS
       ? systems[galaxyId(p.galaxy,p.system)-1] : undefined;
-    // Bots e planetas aguardando exclusão ainda ocupam espaço até a liberação do slot.
-    if (system && !preparing) system.occupied++;
+    // No Clássico misto as vagas 4 e 5 nunca são oferecidas no cadastro.
+    if (system && !preparing && !(mixed && p?.isBot)) system.occupied++;
     if (p?.isBot) continue;
     const registered=!!(system && p && !p.pendingDeleteTick && !preparing &&
       (start==null || user.raceRound?.getTime()===start));
@@ -65,12 +68,12 @@ export async function adminRound(includeContacts: boolean, now = Date.now()) {
       });
     }
   }
-  const available=preparing ? null : systems.reduce((sum,s)=>sum+(s.private?0:Math.max(0,SLOTS_PER_SYSTEM-s.occupied)),0);
+  const available=preparing ? null : systems.reduce((sum,s)=>sum+(s.private?0:Math.max(0,slots-s.occupied)),0);
   return {
     now, beta:withPublicSlots(beta,available!==0), title:rur?"Partida rápida":beta || start===BETA2_START?"Round Beta 2":"Round atual",
     startsAt:beta?.startsAt ?? start, tick:preparing ? 0 : state?.tickNumber ?? 0,
     ended:(!beta || beta.phase==="closed") && !!state && state.tickNumber>=config.roundTicks,
-    enrolled, online, active, systems, races, slots:SLOTS_PER_SYSTEM, available,
+    enrolled, online, active, systems, races, slots, available, mixed,
     ...(includeContacts ? {contacts} : {}),
   };
 }
