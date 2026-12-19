@@ -132,7 +132,7 @@ export async function transferUnits(planetId: string, fromId: string, toId: stri
 // Envia uma frota IDLE (já carregada) para um destino.
 export const MAX_LAUNCH_DELAY = 6; // envio agendado: no máx. 6 ticks pra frente
 
-export async function dispatchFleet(planetId: string, fleetId: string, target: Coords, mission: "attack" | "transport", ticks = 3, fake = false, launchDelay = 0, expectedTargetId?: string) {
+export async function dispatchFleet(planetId: string, fleetId: string, target: Coords, mission: "attack" | "transport", ticks = 3, fake = false, launchDelay = 0, expectedTargetId?: string, expectedTick?:number) {
   // Ataque engaja no máx. 3 ticks; defesa (transport) pode guarnecer até 6 ticks.
   const maxTicks = mission === "transport" ? 6 : 3;
   const engageTicks = Math.max(1, Math.min(maxTicks, Math.floor(ticks)));
@@ -153,6 +153,9 @@ export async function dispatchFleet(planetId: string, fleetId: string, target: C
     const origin: Coords = { galaxy: planet.galaxy, system: planet.system, slot: planet.slot };
     const tgt = await tx.planet.findUnique({ where: { galaxy_system_slot: { galaxy: target.galaxy, system: target.system, slot: target.slot } } });
     if (expectedTargetId && tgt?.id!==expectedTargetId) throw new Error("O alvo mudou de posição.");
+    if (expectedTick!==undefined && tick!==expectedTick) throw new Error("O tick mudou durante a decisão.");
+    if (planet.isBot && expectedTargetId && mission==="transport" &&
+        (origin.galaxy!==target.galaxy || origin.system!==target.system)) throw new Error("O reforço deve ficar no próprio sistema.");
     if (await fleetConflict(tx, planet.userId, target, tgt?.userId)) throw new InteractionBlocked();
     const targetLabel = (tgt?.name ? tgt.name + " " : "") + "(" + [target.galaxy,target.system,target.slot].join(":") + ")";
     if (mission === "attack") {

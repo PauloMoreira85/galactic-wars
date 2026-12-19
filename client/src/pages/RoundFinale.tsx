@@ -73,7 +73,7 @@ export function RoundFinale({game,planetId,next,onMuseum,groupUrl}:{
   }
   const invitation=IS_RUR && <section className="finale-next" aria-label="Round normal">
     <div><strong>Leve sua estratégia para o round normal</strong>
-      <p>Comece com um novo planeta. Cada tick dura uma hora e você tem tempo para planejar as operações com sua aliança.</p>
+      <p>Comece com um novo planeta no Clássico e planeje as operações com sua aliança. No Beta 2, cada tick dura 30 minutos.</p>
       {groupUrl && <a className="rur-group" href={groupUrl} target="_blank" rel="noopener noreferrer">Encontrar aliados no WhatsApp do GW ↗</a>}</div>
     <a href={MAIN_URL + "/?utm_source=rur&utm_medium=jogo&utm_campaign=fim_de_partida"} target="_blank" rel="noopener noreferrer">Conhecer o round normal ↗</a>
   </section>;

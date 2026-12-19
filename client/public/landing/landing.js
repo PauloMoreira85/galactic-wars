@@ -24,6 +24,7 @@ async function refreshRegistration() {
   finally { refreshing = false; }
   note.hidden = !info;
   byId("browser-note").hidden = !!info;
+  if (!info) byId("browser-note").textContent = "Clássico · Ticks de 30 minutos";
   if (!info) {
     classic.querySelector("b").textContent = "Clássico";
     classic.querySelector("span").textContent = defaultDescription;

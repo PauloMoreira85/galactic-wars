@@ -44,7 +44,7 @@ function fmt(n: number) {
 const ROLE_TAG: Record<string, string> = { cg: "(CG)", mg: "(MG)", me: "(ME)", md: "(MD)" };
 const ROLE_LABEL: Record<string, string> = { cg: "Comandante Geral", mg: "Ministro da Guerra", me: "Ministro da Economia", md: "Ministro da Diplomacia" };
 
-export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide, standings }: { view: PlanetView; standings?: Standings; onChanged: () => void; onMessage?: (coords: string) => void; gotoCoords?: string; guide?: GuideActions }) {
+export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide, standings }: { view: PlanetView; standings?: Standings; onChanged: () => void; onMessage?: (coords: string, defense?:boolean) => void; gotoCoords?: string; guide?: GuideActions }) {
   // Coordenadas do proprio planeta como ponto de partida da navegacao.
   const [g, s] = view.planet.coords.split(":").map(Number);
   const [initialSector,initialParallel] = (gotoCoords ?? "").split("#")[0].split(":").map(Number);
@@ -401,9 +401,10 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide, standing
                   {!self && (["P","M","T","D"] as const).map(a=>
                     <button key={a} disabled={!agentsIHave[a]} title={agentsIHave[a] ? "Espionar com agente "+a : "Sem agentes "+a+" treinados"} onClick={()=>doSpy(sl.slot,a)}>{a}</button>)}
                 </div>
-                <div className="stellar-actions">
+                <div className="stellar-actions" data-support={sl.isBot && sameGalaxy || undefined}>
                   {!self && <>
                     <button onClick={()=>pickTarget(sl.slot,sl.name!)}>Frota</button>
+                    {sl.isBot && sameGalaxy && <button title="Peça reforço ou defesa anti-cruzador por mensagem" aria-label={"Pedir defesa a "+sl.commander} onClick={()=>onMessage?.(coord,true)}>Defesa</button>}
                     {!sl.isBot && <button title="Mensagem privada" aria-label={"Mensagem para "+sl.commander} onClick={()=>onMessage?.(coord)}>
                       <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><rect x="2" y="4" width="16" height="12" rx="2"/><path d="m3 5 7 6 7-6"/></svg>
                     </button>}

@@ -7,6 +7,9 @@
 .command-ui .content .pm-thread label:has(input[type=checkbox]) { display:flex; align-items:center; margin:0; }
 .pm-grid { display:grid; grid-template-columns:minmax(215px,26%) minmax(0,1fr); gap:16px; }
 .pm-list,.pm-thread { min-width:0; display:flex; flex-direction:column; gap:8px; }
+.command-ui .content .pm-thread .pm-defense { display:grid; gap:6px; margin:0; min-width:0; }
+.pm-defense select { width:100%; min-width:0; }
+.pm-defense small { color:var(--deck-muted); font-size:12px; line-height:1.4; }
 .pm-thread header { display:flex; align-items:center; gap:6px; min-height:32px; }
 .pm-thread>p[role=status] { margin:auto; padding:40px 12px; text-align:center; color:var(--deck-muted); }
 .command-ui .pm-grid :is(button,input:not([type=checkbox]),textarea) {

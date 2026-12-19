@@ -16,7 +16,7 @@ Object.assign(process.env,{
   DATABASE_URL:"file:"+dbFile.replaceAll("\\","/"), DOTENV_CONFIG_PATH:join(dir,"unused.env"),
   NODE_ENV:"test", JWT_SECRET:"beta2-local-only", ADMIN_USERS:"Diretoria",
   VAPID_PUBLIC:"", VAPID_PRIVATE:"", SMTP_HOST:"", DAILY_SCHEDULE:"false",
-  TICK_INTERVAL_SECONDS:"3600", ROUND_TICKS:"1500", SLOTS_PER_SYSTEM:"7",
+  TICK_INTERVAL_SECONDS:"1800", ROUND_TICKS:"1500", SLOTS_PER_SYSTEM:"7",
   RUR_BOTS_PER_GALAXY:"0", RUR_PREFILL:"false", UNIT_TABLE:"2010", SHIP_COST_REBALANCE_F:"0.5",
 });
 copyFileSync(fileURLToPath(new URL("../server/prisma/schema.prisma",import.meta.url)),schema);
@@ -32,6 +32,7 @@ const {adminRound}=await import("../server/src/game/adminRound.ts");
 const server=express().use(express.json()).use("/auth",authRouter).use("/game",gameRouter).listen(0,"127.0.0.1");
 await once(server,"listening");
 const hour=3600000;
+const tickMs=1800000;
 const start=Date.parse("2026-12-22T22:00:00-03:00");
 const races=["humanos","daharan","rakshasa","mech","insecta"];
 const catchUp=process.argv.includes("--retomada");
@@ -56,7 +57,7 @@ async function advance(time,tick) {
   stopTickEngine();
   const state=await db.gameState.findUniqueOrThrow({where:{id:1}});
   assert.equal(state.tickNumber,tick);
-  assert.equal(state.lastTickAt.getTime(),start+Math.max(0,tick-1)*hour);
+  assert.equal(state.lastTickAt.getTime(),start+Math.max(0,tick-1)*tickMs);
 }
 const me=p=>call("/game/me",p);
 const missions=async p=>(await call("/game/missions",p)).missions.filter(m=>m.done).map(m=>m.key).sort();
@@ -353,7 +354,7 @@ try {
     assert(queued.queue.every(o=>o.ticksRemaining===12));
     assert.deepEqual(queued.planet.resources,resources(5750,5500,10250));
   }
-  await advance(start+hour-1,1);
+  await advance(start+tickMs-1,1);
   assert.deepEqual((await me(players[0])).planet.resources,resources(5750,5500,10250));
   console.log("OK · 22h, tick 1 pago uma vez, uma construção e uma pesquisa simultâneas por raça.");
 
@@ -368,7 +369,7 @@ try {
     if(t===13){morale=100;expected.metalium+=25000;}
     if(t%5===0) morale--;
     if(catchUp && (t===12 || t===13 || (t>14 && t<71))) continue;
-    await advance(start+(t-1)*hour,t);
+    await advance(start+(t-1)*tickMs,t);
     if(![2,5,6,11,12,13,14,71,72].includes(t)) continue;
     if(t===11 || t===12) {
       const v=await me(early);
@@ -390,7 +391,7 @@ try {
       const {ranking}=await call("/game/ranking",players[0]);
       const other=ranking.find(r=>!r.sameGalaxy && r.coords!==pre.planet.coords);
       assert.equal(other.inRange,t===72,other.attackBlock);
-      assert.equal(now,Date.parse(t===72?"2026-12-25T21:00:00-03:00":"2026-12-25T20:00:00-03:00"));
+      assert.equal(now,Date.parse(t===72?"2026-12-24T09:30:00-03:00":"2026-12-24T09:00:00-03:00"));
     }
     console.log("OK · tick",t,expected,"· moral",morale,"· proteção",protection(t).ticksLeft);
   }
@@ -404,32 +405,32 @@ try {
   assert.deepEqual(newcomer.planet.protection,protection(0));
   assert.equal((await adminRound(false)).enrolled,6);
   // Retomada perto do fim. Ainda há inscrições no penúltimo tick.
-  const finish=Date.parse("2027-02-23T09:00:00-03:00");
-  assert.equal(finish,start+1499*hour);
-  await db.gameState.update({where:{id:1},data:{tickNumber:1498,lastTickAt:new Date(finish-2*hour)}});
-  await advance(finish-hour,1499);
-  // O token emitido durante as inscrições já expirou em fevereiro.
+  const finish=Date.parse("2027-01-23T03:30:00-03:00");
+  assert.equal(finish,start+1499*tickMs);
+  await db.gameState.update({where:{id:1},data:{tickNumber:1498,lastTickAt:new Date(finish-2*tickMs)}});
+  await advance(finish-tickMs,1499);
+  // O token emitido durante as inscrições já expirou no fim do round.
   early.token=(await call("/auth/login",null,{login:early.login,password:early.password})).token;
   const beforeEnd=await me(early);
   assert.equal(beforeEnd.game.roundTicks,1500);
   assert.equal(beforeEnd.game.roundEnded,false);
   assert.equal((await call("/auth/registration")).registration.canRegister,true);
-  await advance(finish+(catchUp?3*hour:0),1500);
+  await advance(finish+(catchUp?3*tickMs:0),1500);
   const ended=await me(early);
   assert.equal(ended.game.roundEnded,true);
-  now=finish+4*hour;
+  now=finish+4*tickMs;
   await startTickEngine();
   stopTickEngine();
   const frozen=await me(early);
   assert.equal(frozen.game.tickNumber,1500);
   assert.deepEqual(frozen.planet.resources,ended.planet.resources);
-  console.log("OK · Beta 2 encerra no tick 1.500 em 23/02/2027 às 9h de Brasília.");
+  console.log("OK · Beta 2 encerra no tick 1.500 em 23/01/2027 às 3h30 de Brasília.");
   assert.equal((await call("/auth/registration")).registration.canRegister,false);
   assert.equal((await adminRound(false)).ended,true);
   await call("/auth/register",null,{...lateForm,username:"Final",email:"fim@example.invalid"},403);
   await call("/game/roids/build",early,{resource:"metalium"},403);
   await call("/game/associado/rename-planet",early,{name:"Bloqueado"},403);
-  console.log("OK · Beta 2",catchUp?"com retomada":"hora a hora","· 5 raças, 72 ticks.");
+  console.log("OK · Beta 2",catchUp?"com retomada":"a cada 30 minutos","· 5 raças, 72 ticks.");
 } finally {
   stopTickEngine();
   Date.now=realNow;

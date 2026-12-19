@@ -12,7 +12,7 @@ type Convs = Awaited<ReturnType<typeof api.pmConversations>>["conversations"];
 type Msgs = Awaited<ReturnType<typeof api.pmConversation>>["messages"];
 
 // Mensagens privadas em modo CHAT (conversas por jogador, estilo WhatsApp).
-export function Mensagens({ initialTo, guide }: { initialTo?: string; guide?: GuideActions }) {
+export function Mensagens({ initialTo, botDefense=false, guide }: { initialTo?: string; botDefense?:boolean; guide?: GuideActions }) {
   const [sent,setSent] = useState(false);
   const [convs, setConvs] = useState<Convs>([]);
   const offices=useSystemOffices();
@@ -28,6 +28,7 @@ export function Mensagens({ initialTo, guide }: { initialTo?: string; guide?: Gu
   const [drafts,setDrafts]=useState<Record<string,string>>({});
   const [enterToSend,setEnterToSend]=useEnterToSend();
   const selected=convs.find(c=>c.otherId===openId);
+  const support=botDefense && initialTo && (newMode ? newTo.trim() : selected?.coords)===initialTo;
   const draftKey=openId ?? "new";
   const text=drafts[draftKey] ?? "";
   const setText=(value:string)=>setDrafts(prev=>({...prev,[draftKey]:value}));
@@ -111,6 +112,15 @@ export function Mensagens({ initialTo, guide }: { initialTo?: string; guide?: Gu
           <History key={openId} id={openId} refresh={refresh}/>
         </> : <p role="status">{sent ? "Mensagem enviada." : "Abra uma conversa ou escreva para outro comandante."}</p>}
         {(newMode || openId) && <>
+          {support && <label className="pm-defense">Reforço para o seu planeta
+            <select disabled={busy} value="" onChange={e=>setText(e.target.value)}>
+              <option value="" disabled>Escolha o tipo de defesa</option>
+              <option value="Preciso de reforço.">Defesa geral</option>
+              {["caça","corveta","fragata","destroyer","cruzador","nave-mãe"].map(type=>
+                <option key={type} value={"Preciso de defesa anti-"+type+"."}>Contra {type}</option>)}
+            </select>
+            <small>O bot verifica o radar, as naves disponíveis e o tempo de chegada. Confira o pedido e toque em Enviar.</small>
+          </label>}
           <div className="pm-compose">
             <textarea aria-label="Mensagem privada" value={text} rows={2} maxLength={1000} placeholder="Mensagem…"
               data-guide-focus="Localizar mensagem" data-guide-action={!!guide && !sent && !text.trim() && (!newMode || !!newTo.trim())}

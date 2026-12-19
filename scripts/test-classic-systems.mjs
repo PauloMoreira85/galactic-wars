@@ -14,7 +14,7 @@ const schema=join(dir,"schema.prisma");
 Object.assign(process.env,{
   NODE_ENV:"test",DATABASE_URL:"file:"+file.replaceAll("\\","/"),DOTENV_CONFIG_PATH:join(dir,"empty.env"),
   JWT_SECRET:"isolated-test",RUR_BOTS_PER_GALAXY:"0",RUR_PREFILL:"false",DAILY_SCHEDULE:"false",
-  TICK_INTERVAL_SECONDS:"3600",ROUND_TICKS:"1500",SLOTS_PER_SYSTEM:"7",UNIT_TABLE:"2010",
+  TICK_INTERVAL_SECONDS:"1800",ROUND_TICKS:"1500",SLOTS_PER_SYSTEM:"7",UNIT_TABLE:"2010",
   VAPID_PUBLIC:"",VAPID_PRIVATE:"",SMTP_HOST:"",
 });
 writeFileSync(file,"");
@@ -26,7 +26,10 @@ const {drawSystems,previewClassicDraw,applyClassicDraw}=await import("../server/
 const {BETA2_START}=await import("../server/src/game/beta2.ts");
 const {startingPlanet}=await import("../server/src/game/round.ts");
 const {runClassicBots}=await import("../server/src/game/classicBots.ts");
-const {viewSystem,createFleet}=await import("../server/src/game/galaxy.ts");
+const {viewSystem,createFleet,setFleetComposition}=await import("../server/src/game/galaxy.ts");
+const {sendPM,conversation}=await import("../server/src/game/pm.ts");
+const {supportRequest,formation,threatsOf,productionChoice}=await import("../server/src/game/botTactics.ts");
+const {unitsOfRace}=await import("../server/src/game/catalog.ts");
 const {govView,vote,appoint,banVote}=await import("../server/src/game/governance.ts");
 const {authRouter,allocateSlot}=await import("../server/src/routes/auth.ts");
 const {adminRound}=await import("../server/src/game/adminRound.ts");
@@ -157,6 +160,77 @@ try {
   assert.equal(await db.planet.count({where:{isBot:true,createdTick:114}}),2);
   assert.equal(await db.planet.count({where:{isBot:false,slot:{gt:3}}}),0);
   console.log("OK · 23º e 24º preenchem vagas humanas, 25º abre outro sistema com dois bots.");
+
+  for (const [text,key] of [["anti caça","Ca"],["defesa anti-corveta","Co"],["contra fragatas","Fr"],
+    ["reforço anti-destroyer","De"],["me manda naves anti cruzador","Cr"],["defesa anti-nave-mãe","Na"],
+    ["Estou sofrendo um ataque, manda naves anti-cruzador","Cr"],
+    ["Preciso de reforço.","any"],["não envie reforço",null],["ataque 1:2:3",null],["anti caça e anti cruzador",null]]) {
+    assert.equal(supportRequest(text),key,text);
+  }
+  const player=await slot(3,1), defender=await slot(3,5), outsider=await slot(4,1);
+  const pm=(who=player,body="Me manda naves anti-cruzador",anonymous=false)=>
+    sendPM(who.userId,who.name,"1:3:5","",body,anonymous);
+  const lastReply=async()=> (await conversation(player.userId,defender.userId)).at(-1).body;
+  await assert.rejects(pm(outsider),/mesmo sistema/);
+  await assert.rejects(pm(player,"reforço",true),/Identifique/);
+  await pm();
+  assert.match(await lastReply(),/proteção/);
+  await db.planet.updateMany({where:{id:{in:[player.id,defender.id]}},data:{shieldUntilTick:0,tech:"{}",metalium:100000,carbonum:100000,plutonium:100000}});
+  await db.planet.update({where:{id:defender.id},data:{units:JSON.stringify({Artemis:100,Vulcano:100})}});
+  const idle=await createFleet(defender.id);
+  await setFleetComposition(defender.id,idle.id,{Artemis:50});
+  const incoming=await db.fleet.create({data:{
+    ownerPlanetId:outsider.id,originGalaxy:1,originSystem:4,originSlot:1,targetGalaxy:1,targetSystem:3,targetSlot:1,
+    mission:"attack",status:"outbound",units:'{"Thor":80}',departTick:114,arriveTick:124,
+  }});
+  assert.equal(threatsOf([incoming]).length,0);
+  await pm();
+  assert.match(await lastReply(),/Não há ataque visível/);
+  assert.equal((await db.fleet.findUniqueOrThrow({where:{id:idle.id}})).status,"idle");
+  await db.fleet.update({where:{id:incoming.id},data:{units:'{"Hermes":50}'}});
+  assert.equal(threatsOf([{...incoming,units:'{"Hermes":50}',battleStartTick:90}])[0].arrival,124);
+  // Outra onda chega cedo demais. A defesa ainda deve atender a de tick 124.
+  await db.fleet.create({data:{
+    ownerPlanetId:outsider.id,originGalaxy:1,originSystem:4,originSlot:1,targetGalaxy:1,targetSystem:3,targetSlot:1,
+    mission:"attack",status:"outbound",units:'{"Artemis":10}',departTick:107,arriveTick:115,
+  }});
+  await pm(player,"Não envie reforço");
+  assert.match(await lastReply(),/Para pedir ajuda/);
+  await Promise.all([pm(),pm()]);
+  const reinforcement=await db.fleet.findUniqueOrThrow({where:{id:idle.id}});
+  assert.equal(reinforcement.status,"outbound");
+  assert.deepEqual(JSON.parse(reinforcement.units),{Vulcano:65});
+  assert.deepEqual(JSON.parse((await find(defender.id)).units),{Vulcano:35,Artemis:100});
+  assert.equal(reinforcement.arriveTick,122);
+  assert.equal(await db.fleet.count({where:{ownerPlanetId:defender.id}}),1);
+  assert.match(await lastReply(),/65 Vulcano/);
+  assert.match(await lastReply(),/122/);
+  assert.equal(formation({Vulcano:100},defender,player,0,100000,0.6,{against:"Cr",inTicks:2}),null);
+  assert.equal(formation({Artemis:100},defender,player,0,100000,0.6,{against:"Cr",inTicks:10}),null);
+  assert.equal(formation({Vulcano:100},defender,player,0,0,0.6,{against:"Cr",inTicks:10}),null);
+  console.log("OK · pedido privado anti-cruzador, reserva, prazo, combustível, pedido repetido, origem, escudo e invisibilidade.");
+
+  const choices=unitsOfRace("humanos").filter(u=>["Vulcano","Artemis","Hera"].includes(u.nome));
+  assert.equal(productionChoice(choices,{Artemis:100},false).nome,"Vulcano");
+  assert.equal(productionChoice(choices,{Artemis:100},true).nome,"Hera");
+  // Sem mensagens e sem ameaças locais, os dois perfis também tomam a iniciativa.
+  const raider=await slot(4,4), bastion=await slot(4,5);
+  const rich=await slot(1,2), other=await slot(2,2);
+  await db.planet.updateMany({data:{shieldUntilTick:200}});
+  await db.planet.updateMany({where:{isBot:true},data:{botActive:false}});
+  await db.planet.updateMany({where:{id:{in:[raider.id,bastion.id]}},data:{botActive:true,shieldUntilTick:0,
+    metalium:100000,carbonum:100000,plutonium:100000,units:'{"Artemis":100}',tech:'{"centralInteligencia":1}',agents:"{}"}});
+  await db.planet.updateMany({where:{id:{in:[rich.id,other.id]}},data:{shieldUntilTick:0,roidMetalium:80}});
+  await db.planet.update({where:{id:rich.id},data:{roidMetalium:160}});
+  await tick(116);
+  const raid=await db.fleet.findFirstOrThrow({where:{ownerPlanetId:raider.id,mission:"attack",status:"outbound"}});
+  assert.deepEqual([raid.targetSystem,raid.targetSlot,JSON.parse(raid.units).Artemis],[1,2,55]);
+  await tick(117);
+  assert.ok(await db.buildOrder.count({where:{planetId:raider.id,kind:"agent",shipClass:"CE",quantity:{gt:0}}}));
+  await tick(136);
+  const patrol=await db.fleet.findFirstOrThrow({where:{ownerPlanetId:bastion.id,mission:"attack",status:"outbound"}});
+  assert.deepEqual([patrol.targetSystem,patrol.targetSlot,JSON.parse(patrol.units).Artemis],[2,2,25]);
+  console.log("OK · ofensivas autônomas dos dois perfis, alvos distintos, reservas, roiders e contraespionagem.");
 } finally {
   app.close();
   await db.$disconnect();

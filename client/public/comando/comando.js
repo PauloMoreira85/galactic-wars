@@ -32,7 +32,7 @@ async function refresh(){
     const {registration:info}=await r.json();
     title.textContent=info ? "Clássico · "+info.title : "Modo Clássico";
     const closed=info && !info.canRegister;
-    description.textContent=info && (closed || info.phase==="open")?info.detail+" Cada turno dura uma hora.":defaultText;
+    description.textContent=info && (closed || info.phase==="open")?info.detail+" Cada tick dura 30 minutos.":defaultText;
     start.firstChild.textContent=closed?"Consultar inscrições ":"Criar meu planeta ";
     start.toggleAttribute("data-enroll",!closed);
   } catch { /* O cadastro também consulta a disponibilidade. */ }

@@ -14,6 +14,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.1.0",
+    date: "2026-12-19",
+    title: "Beta 2 · Ticks de 30 minutos e reforços dos bots",
+    changes: [
+      "O Clássico avança a cada 30 minutos. O tick 1 continua em 22/12 às 22h e o tick 1.500 está previsto para 23/01 às 3h30, no horário de Brasília. O RUR mantém os ticks de 5 segundos.",
+      "Para quem está inscrito na abertura, a proteção inicial termina no tick 72, em 24/12 às 9h30. Quem entra depois tem 72 ticks de proteção a partir da criação do planeta.",
+      "Os bots avaliam oportunidades de ataque, diversificam as naves que produzem e treinam contraespionagem. Os dois podem defender vizinhos do sistema por iniciativa própria.",
+      "Quando houver um ataque visível contra você, abra Galáxia, localize um bot do seu sistema e toque em Defesa. Escolha a classe ou envie uma mensagem como “Preciso de defesa anti-cruzador”.",
+      "O bot confere as naves, o combustível e o prazo. Ele responde por mensagem privada com o reforço e o tick de chegada ou avisa se não puder ajudar.",
+    ],
+  },
+  {
     version: "2.0.0",
     date: "2026-12-19",
     title: "Beta 2 · Preparação do planeta, sistemas e combate",

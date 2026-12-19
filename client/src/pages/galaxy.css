@@ -84,6 +84,8 @@
 .stellar-agents { gap:4px; }
 .stellar-page .stellar-agents button { width:30px; min-height:32px; padding:0; color:var(--aqua); }
 .stellar-page .stellar-actions button { padding:0 8px; }
+.stellar-page .stellar-actions[data-support] { gap:4px; flex-wrap:wrap; }
+.stellar-page .stellar-actions[data-support] button { padding-inline:4px; }
 .stellar-page :is(.stellar-toolbar,.stellar-summary,.stellar-line) button:enabled:hover { border-color:var(--aqua); color:var(--aqua); background:#173847; cursor:pointer; }
 .stellar-page .stellar-line .stellar-world:hover b { text-decoration:underline; }
 .stellar-line > span small, .stellar-line > b small { display:none; }

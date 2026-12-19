@@ -1,4 +1,6 @@
-import { prisma } from "../db.js";
+import { prisma, withWrite } from "../db.js";
+import { isClassic } from "./classicSystems.js";
+import { requestBotSupport } from "./classicBots.js";
 import { addNews } from "./news.js";
 import { isLinked, MULTI_BLOCK_MSG } from "./ipguard.js";
 import { pushToUser } from "./push.js";
@@ -10,12 +12,12 @@ export async function sendPM(fromUserId: string, fromName: string, to: string, s
   body = body.trim();
   if (!body) throw new Error("Escreva uma mensagem");
 
-  let target: { id: string; planet: { id: string } | null } | null = null;
+  let target: { id: string; planet: { id: string; isBot:boolean } | null } | null = null;
   const t = to.trim();
   const coord = t.match(/^(\d+):(\d+):(\d+)$/);
   if (t.startsWith("uid:")) {
     // Resposta direta numa conversa (userId do interlocutor).
-    target = await prisma.user.findUnique({ where: { id: t.slice(4) }, include: { planet: { select: { id: true } } } });
+    target = await prisma.user.findUnique({ where: { id: t.slice(4) }, include: { planet: { select: { id: true,isBot:true } } } });
     if (!target) throw new Error("Jogador nao encontrado");
   } else if (coord) {
     const planet = await prisma.planet.findUnique({
@@ -23,14 +25,26 @@ export async function sendPM(fromUserId: string, fromName: string, to: string, s
       include: { user: { select: { id: true } } },
     });
     if (!planet) throw new Error(`Coordenada ${to.trim()} vazia — não há planeta nesse slot`);
-    target = { id: planet.user.id, planet: { id: planet.id } };
+    target = { id: planet.user.id, planet: { id: planet.id, isBot:planet.isBot } };
   } else {
-    target = await prisma.user.findUnique({ where: { username: to.trim() }, include: { planet: { select: { id: true } } } });
+    target = await prisma.user.findUnique({ where: { username: to.trim() }, include: { planet: { select: { id: true,isBot:true } } } });
     if (!target) throw new Error("Jogador nao encontrado (use a coordenada g:s:slot)");
   }
   if (target.id === fromUserId) throw new Error("Você não pode mandar mensagem pra si mesmo");
   // Anti multi-conta: não pode mandar PM pra conta do mesmo IP.
   if (await isLinked(fromUserId, target.id)) throw new Error(MULTI_BLOCK_MSG);
+  if (isClassic && target.planet?.isBot) {
+    if (anonymous) throw new Error("Identifique-se para pedir reforços ao bot.");
+    const botId=target.id;
+    const reply=await requestBotSupport(fromUserId,botId,body);
+    const bot=await prisma.user.findUniqueOrThrow({where:{id:botId},select:{username:true}});
+    const at=Date.now();
+    await withWrite(()=>prisma.$transaction([
+      prisma.privateMessage.create({data:{fromUserId,fromName,toUserId:botId,subject,body,read:true,createdAt:new Date(at)}}),
+      prisma.privateMessage.create({data:{fromUserId:botId,fromName:bot.username,toUserId:fromUserId,subject:"Defesa do sistema",body:reply,createdAt:new Date(at+1)}}),
+    ]));
+    return;
+  }
   await prisma.privateMessage.create({ data: { fromUserId, fromName, toUserId: target.id, subject, body, anonymous } });
   if (target.planet) {
     const tick = (await prisma.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;

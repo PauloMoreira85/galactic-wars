@@ -9,8 +9,8 @@ services:
       NODE_ENV: production
       PORT: "3001"
       DATABASE_URL: "file:/data/prod.db"
-      # ===== ROUND OFICIAL (tick de 1 HORA, canônico) =====
-      TICK_INTERVAL_SECONDS: "3600"  # 1 hora por tick (produção real)
+      # ===== Round Beta 2 · Clássico =====
+      TICK_INTERVAL_SECONDS: "1800"  # 30 minutos por tick
       ROUND_TICKS: "1500"            # Beta 2, com o tick 1 na abertura
       DAILY_SCHEDULE: "false"        # modo livre: roda contínuo e CONGELA ao fim; reset manual
       SLOTS_PER_SYSTEM: "7"          # galáxias de 7 planetas (rebalanceamento: cabe 6-7 por galáxia)

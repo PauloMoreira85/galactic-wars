@@ -12,7 +12,7 @@ async function main() {
   const args = process.argv.slice(2);
   if (args.length && (args.length!==1 || args[0]!=="--abrir-beta2")) throw new Error("Opção inválida.");
   if (process.env.DATABASE_URL!=="file:/data/prod.db" || config.dailySchedule || RUR_PREFILL ||
-      RUR_BOTS_PER_GALAXY || config.tickIntervalSeconds!==3600 || config.roundTicks!==BETA1_FINAL_TICK) {
+      RUR_BOTS_PER_GALAXY || config.tickIntervalSeconds!==1800 || config.roundTicks!==BETA1_FINAL_TICK) {
     throw new Error("Esperado o universo principal encerrado no tick 1525.");
   }
   await checkEnrollmentSchema(prisma);

@@ -42,6 +42,9 @@ try {
     await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
     await page.locator("#classic").getByText("Inscrever-se →").waitFor();
     assert.match(await note.innerText(),/Inscrições abertas/);
+    assert.match(await note.innerText(),/30 minutos/);
+    assert.match(await page.locator("#classic").innerText(),/a cada 30 minutos/);
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     assert.equal(await note.getAttribute("href"),"/jogar?tab=cadastro");
     assert.match(await page.locator("#classic").innerText(),/22\/12 às 22h/);
     registration=withPublicSlots(registration,false);

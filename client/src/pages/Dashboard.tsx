@@ -387,8 +387,10 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
     }
   },[view?.planet.id,view?.game.roundEnded]);
   const [pmTo, setPmTo] = useState(""); // coordenada pré-preenchida ao mandar msg pela Galáxia
+  const [defenseTo,setDefenseTo]=useState("");
   useEffect(()=>{ if(section!=="mensagens") setPmTo(""); },[section]);
-  function openMessage(coords:string) {
+  function openMessage(coords:string,defense=false) {
+    setDefenseTo(defense?coords:"");
     setPmTo(coords);
     go({key:"mensagens",label:TITLES.mensagens});
   }
@@ -1669,7 +1671,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
         {activeRoom && <Chat myName={view.commander} active={activeRoom} rooms={availableRooms}
           onOpen={key=>go({key,label:TITLES[key]})}/>}
 
-        {section === "mensagens" && <Mensagens initialTo={pmTo} guide={activeGuide} />}
+        {section === "mensagens" && <Mensagens initialTo={pmTo} botDefense={!!pmTo && pmTo===defenseTo} guide={activeGuide} />}
 
         {section === "sabotagem" && <Sabotagem view={view} guide={activeGuide} onChanged={refresh} />}
 
