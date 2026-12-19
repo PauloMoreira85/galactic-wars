@@ -46,6 +46,10 @@ try {
   const me=()=>db.planet.findUniqueOrThrow({where:{id:'me'}});
   const send=()=>executeSabotage('me',target,'forjar_ordem');
   const order=()=>db.sabotageOrder.findFirstOrThrow();
+  const catalog=await request('/sabotage');
+  assert.equal(catalog.all.length,11);
+  assert.equal(new Set(catalog.all.map(s=>s.building)).size,10);
+  assert.deepEqual(catalog.available.sort(),['forjar_ordem','virus']);
   assert.equal(sabotageCatalog().find(x=>x.key==='forjar_ordem').ticks,5);
   assert.equal(sabotageOdds({key:'forjar_ordem',morale:100,stealth:100,targetRace:'humanos',targetMorale:100,targetReadiness:50},'humanos').ticks,5);
   const sent=await Promise.allSettled([send(),send()]);
@@ -166,6 +170,58 @@ try {
       assert.equal((await other()).morale,alertBonus ? 100 : 95);
       await tick(current.resolveTick);
     }
+
+    // Força a infiltração. A cópia depende da árvore e da fila no tick final.
+    Math.random=()=>0.01;
+    const {startUpgrade,processBuildOrders}=await import('../server/src/game/fleet.ts');
+    const ships={producaoCorvetas:1,pesqMultiplosPropulsores:1,fundicaoCacas:1};
+    const steal=async (theirs,mine,expected,prepare=async()=>{})=>{
+      const initial={sabAssimiladora:1,...mine};
+      await db.planet.update({where:{id:'me'},data:{tech:JSON.stringify(initial),stealth:100,plutonium:150000}});
+      await db.planet.update({where:{id:'other'},data:{tech:JSON.stringify(theirs)}});
+      await executeSabotage('me',target,'roubo_tecnologia');
+      const {launchTick,resolveTick}=await order();
+      assert.equal(resolveTick-launchTick,16);
+      await prepare(launchTick);
+      await tick(resolveTick);
+      await processBuildOrders(resolveTick);
+      const before=JSON.parse((await me()).tech);
+      const queue=await db.buildOrder.findMany({where:{planetId:'me'}});
+      await resolveSabotages(resolveTick,'rest');
+      const after=await me();
+      assert.equal(after.plutonium,0);
+      assert.equal(after.stealth,75);
+      assert.deepEqual(JSON.parse(after.tech),expected?{...before,[expected]:1}:before);
+      assert.deepEqual(JSON.parse((await other()).tech),theirs);
+      assert.deepEqual(await db.buildOrder.findMany({where:{planetId:'me'}}),queue);
+      const log=(await request('/sabotage')).history[0];
+      assert.equal(log.tick,resolveTick);
+      assert.equal(log.success,!!expected);
+      if(!expected){
+        assert.match(log.detail,/Nenhuma tecnologia.*custo.*mantido/);
+        const notice=await db.news.findFirstOrThrow({where:{planetId:'me',tick:resolveTick,message:{contains:'Roubo de Tecnologia'}}});
+        assert.match(notice.message,/sem cópia/);
+        assert.doesNotMatch(notice.message,/surtiu efeito/);
+      }
+    };
+    await steal({},{},null);
+    await steal(ships,ships,null);
+    await steal(ships,{},'fundicaoCacas');
+    await steal(ships,{fundicaoCacas:1},'pesqMultiplosPropulsores');
+    await steal(ships,{fundicaoCacas:1,pesqMultiplosPropulsores:1},'producaoCorvetas');
+    // A entrega no mesmo tick conta como requisito concluído.
+    await steal(ships,{},'pesqMultiplosPropulsores',async t=>{
+      await tick(t+4);
+      await startUpgrade('me','fundicaoCacas');
+    });
+    // A pesquisa e a construção escolhidas no meio do preparo ficam intactas.
+    await steal({...ships,mecanicaQuantica:1},{},null,async t=>{
+      await tick(t+8);
+      await startUpgrade('me','fundicaoCacas');
+      await startUpgrade('me','mecanicaQuantica');
+    });
+    assert.equal(await db.buildOrder.count({where:{planetId:'me'}}),2);
+    console.log('OK · roubo sem repetição, salto de etapa ou alteração da fila, com custo mantido.');
   } finally {Math.random=random}
   console.log('OK: Forjar Ordem em 5 ticks, cobrança, cancelamentos, recuo e relatórios');
 } finally {

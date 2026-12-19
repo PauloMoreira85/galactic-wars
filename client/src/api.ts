@@ -106,6 +106,7 @@ export interface TechItem {
   key: string;
   name: string;
   category: TechCategory;
+  unlocksSabotages?: string[];
   kind: "research" | "building";
   desc: string;
   level: number;

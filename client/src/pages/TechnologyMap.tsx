@@ -26,7 +26,12 @@ export function TechnologyMap({view,labels,branches,available,busy,upgrade,guide
   },[guide?.target]);
   const {tech,queue,planet}=view;
   const running=(t:TechItem)=>queue.find(q=>q.kind==="tech" && q.key===t.key);
-  const matches=(t:TechItem)=>normalize(t.name+" "+labels[t.category]+" "+kinds[t.kind]+" "+(t.kind==="building"?"construção ":"pesquisa ")+t.desc).includes(normalize(query.trim()));
+  const terms=normalize(query.trim()).split(/\s+/);
+  const matches=(t:TechItem)=>{
+    const text=normalize([t.name,labels[t.category],kinds[t.kind],t.kind==="building"?"construção":"pesquisa",
+      t.desc,...(t.unlocksSabotages??[])].join(" "));
+    return terms.every(term=>text.includes(term));
+  };
   const results=tech.filter(matches);
   const current=results.find(t=>t.key===selected) ?? results.find(available) ??
     results.find(running) ?? results.find(t=>!t.maxed) ?? results[0];
@@ -86,18 +91,24 @@ export function TechnologyMap({view,labels,branches,available,busy,upgrade,guide
             {(["research","building"] as const).map(kind=>{
               const group=items.filter(t=>t.kind===kind);
               if(!group.some(matches)) return null;
+              const operations=group.flatMap(t=>t.unlocksSabotages??[]);
+              const shared=group.filter(t=>(t.unlocksSabotages?.length??0)>1 && matches(t));
               return <div key={kind} className="study-group" role="group" aria-label={labels[cat]+" · "+kinds[kind]}>
-                <div className="study-kind">{kinds[kind]} <span>{group.filter(t=>t.maxed).length}/{group.length}</span></div>
+                <div className="study-kind">{kinds[kind]} <span>{group.filter(t=>t.maxed).length}/{group.length}
+                  {operations.length>0 && " · "+operations.length+" operações"}</span></div>
                 <div className="study-nodes">
                   {group.map(t=>{
                     const step=items.indexOf(t)+1;
-                    const label=kinds[kind]+" · Etapa "+step+" · "+t.name+" · "+status[stage(t)];
+                    const label=[kinds[kind],"Etapa "+step,t.name,...(t.unlocksSabotages??[]),status[stage(t)]].join(" · ");
                     return <button key={t.key} data-step={stage(t)} aria-label={label} title={label}
                       aria-pressed={current?.key===t.key} disabled={!matches(t)} onClick={()=>select(t.key)}>
                       {TECH_ICON[t.key]?<i style={{maskImage:"url("+TECH_ICON[t.key]+")"}}/>:step}
                     </button>;
                   })}
                 </div>
+                {shared.map(t=><div className="study-unlocks" key={t.key}>
+                  <button onClick={()=>select(t.key)}>{t.name} libera {t.unlocksSabotages?.join(" e ")}</button>
+                </div>)}
               </div>;
             })}
           </div>

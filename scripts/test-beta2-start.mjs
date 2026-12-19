@@ -16,7 +16,7 @@ Object.assign(process.env,{
   DATABASE_URL:"file:"+dbFile.replaceAll("\\","/"), DOTENV_CONFIG_PATH:join(dir,"unused.env"),
   NODE_ENV:"test", JWT_SECRET:"beta2-local-only", ADMIN_USERS:"Diretoria",
   VAPID_PUBLIC:"", VAPID_PRIVATE:"", SMTP_HOST:"", DAILY_SCHEDULE:"false",
-  TICK_INTERVAL_SECONDS:"3600", ROUND_TICKS:"2400", SLOTS_PER_SYSTEM:"7",
+  TICK_INTERVAL_SECONDS:"3600", ROUND_TICKS:"1500", SLOTS_PER_SYSTEM:"7",
   RUR_BOTS_PER_GALAXY:"0", RUR_PREFILL:"false", UNIT_TABLE:"2010", SHIP_COST_REBALANCE_F:"0.5",
 });
 copyFileSync(fileURLToPath(new URL("../server/prisma/schema.prisma",import.meta.url)),schema);
@@ -75,7 +75,7 @@ try {
     const form={race,username:"Piloto"+i,email:"sim"+i+"@example.invalid",password:"teste-local",
       fullName:"Teste Simulado "+race,whatsapp:"1191234567"+i,planetName:"Orbe"+i};
     const result=await call("/auth/register",null,form);
-    players.push({race,token:result.token});
+    players.push({race,token:result.token,login:form.email,password:form.password});
     assert.deepEqual(await call("/game/ranking/races",players[0]),{total:0,dist:[]});
   }
   assert.equal((await call("/game/ranking",players[0])).ranking.length,5);
@@ -111,6 +111,10 @@ try {
   const resetPath="/game/account/reset-planet";
   const neighbor=await call("/game/upgrade",players[0],{key:techs[0]});
   const original=await me(early);
+  const buildings=original.tech.filter(t=>t.category==="sabotagem" && t.kind==="building");
+  assert.equal(buildings.length,10);
+  assert.equal(buildings.flatMap(t=>t.unlocksSabotages).length,11);
+  assert.deepEqual(buildings[4].unlocksSabotages,["Vírus Industrial","Forjar Ordem"]);
   const resetRequest={confirm:true,planetId:original.planet.id,roundStartAt:original.game.roundStartAt};
   const owner=await db.planet.findUniqueOrThrow({where:{id:original.planet.id}});
   const otherPlanet=await db.planet.findUniqueOrThrow({where:{id:neighbor.planet.id}});
@@ -399,7 +403,27 @@ try {
   assert.deepEqual(newcomer.planet.resources,stock);
   assert.deepEqual(newcomer.planet.protection,protection(0));
   assert.equal((await adminRound(false)).enrolled,6);
-  await db.gameState.update({where:{id:1},data:{tickNumber:2400}});
+  // Retomada perto do fim. Ainda há inscrições no penúltimo tick.
+  const finish=Date.parse("2027-02-23T09:00:00-03:00");
+  assert.equal(finish,start+1499*hour);
+  await db.gameState.update({where:{id:1},data:{tickNumber:1498,lastTickAt:new Date(finish-2*hour)}});
+  await advance(finish-hour,1499);
+  // O token emitido durante as inscrições já expirou em fevereiro.
+  early.token=(await call("/auth/login",null,{login:early.login,password:early.password})).token;
+  const beforeEnd=await me(early);
+  assert.equal(beforeEnd.game.roundTicks,1500);
+  assert.equal(beforeEnd.game.roundEnded,false);
+  assert.equal((await call("/auth/registration")).registration.canRegister,true);
+  await advance(finish+(catchUp?3*hour:0),1500);
+  const ended=await me(early);
+  assert.equal(ended.game.roundEnded,true);
+  now=finish+4*hour;
+  await startTickEngine();
+  stopTickEngine();
+  const frozen=await me(early);
+  assert.equal(frozen.game.tickNumber,1500);
+  assert.deepEqual(frozen.planet.resources,ended.planet.resources);
+  console.log("OK · Beta 2 encerra no tick 1.500 em 23/02/2027 às 9h de Brasília.");
   assert.equal((await call("/auth/registration")).registration.canRegister,false);
   assert.equal((await adminRound(false)).ended,true);
   await call("/auth/register",null,{...lateForm,username:"Final",email:"fim@example.invalid"},403);

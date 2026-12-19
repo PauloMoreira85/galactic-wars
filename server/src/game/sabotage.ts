@@ -1,7 +1,7 @@
 import { prisma, TX_OPTS, withWrite } from "../db.js";
 import { ROID_PRODUCTION_PER_TICK, ATTACK_RANGE_MIN_PCT, isProtected } from "./constants.js";
 import { parseTech } from "./fleet.js";
-import { espionageLevel, levelOf, TECH_BY_KEY, miningBonus } from "./tech.js";
+import { espionageLevel, levelOf, TECHS, reqsMet, miningBonus } from "./tech.js";
 import { isRaceKey } from "./races.js";
 import { parseUnits, addUnits } from "./unitmap.js";
 import { planetScore } from "./score.js";
@@ -83,7 +83,7 @@ export const SABOTAGES: SabotageDef[] = [
   { key: "vazamento", base: 55, stealthCost: 20, name: "Vazamento Radioativo", building: "sabEquipeMineracao", ticks: 10, plut: 90000, desc: "Reduz a produção do alvo em 75% por 6 ticks.", category: "economica" },
   { key: "virus", base: 50, stealthCost: 20, name: "Vírus Industrial", building: "sabProducaoAvancada", ticks: 12, plut: 70000, desc: "Paralisa a produção de naves do alvo por 10 ticks.", category: "tech" },
   { key: "forjar_ordem", base: 45, stealthCost: 25, name: "Forjar Ordem", building: "sabProducaoAvancada", ticks: 5, plut: 180000, desc: "Faz TODAS as frotas do alvo recuarem (até as que já estão defendendo).", category: "informacao" },
-  { key: "roubo_tecnologia", base: 40, stealthCost: 25, name: "Roubo de Tecnologia", building: "sabAssimiladora", ticks: 16, plut: 150000, desc: "Copia uma tecnologia do alvo (ele NÃO perde a dele).", category: "tech" },
+  { key: "roubo_tecnologia", base: 40, stealthCost: 25, name: "Roubo de Tecnologia", building: "sabAssimiladora", ticks: 16, plut: 150000, desc: "Copia uma tecnologia concluída pelo alvo, com pré-requisitos que você já cumpriu. Exclui as suas concluídas ou em andamento. Sem opção válida, a tentativa continua custando o mesmo.", category: "tech" },
   { key: "boatos", base: 80, stealthCost: 5, name: "Boatos", building: "sabRedeBoatos", ticks: 8, plut: 40000, desc: "Espalha rumores e derruba a moral do alvo em 5.", category: "informacao" },
   { key: "intrigas", base: 60, stealthCost: 15, name: "Intrigas Internas", building: "sabIntrigas", ticks: 10, plut: 70000, desc: "Instala conflito interno: derruba a moral do alvo em 10.", category: "informacao" },
   { key: "suborno", base: 50, stealthCost: 20, name: "Suborno de Agentes", building: "sabSuborno", ticks: 12, plut: 380000, desc: "Reduz pela metade a contra-espionagem (CE) do alvo por 8 ticks (depois os agentes voltam).", category: "inteligencia" },
@@ -223,7 +223,7 @@ async function applySabotageEffect(saboteurPlanetId: string, target: { galaxy: n
   const tgt = await prisma.planet.findUnique({ where: { galaxy_system_slot: target }, include: { user: { select: { race: true } } } });
   if (!tgt) return ""; // alvo sumiu (reset/exílio) — efeito perdido
   // Identificação do sabotador pra notícia da vítima (quem fez + coordenada).
-  const saboteur = await prisma.planet.findUnique({ where: { id: saboteurPlanetId }, select: { name: true, galaxy: true, system: true, slot: true, userId: true, morale: true, user: { select: { race: true } } } });
+  const saboteur = await prisma.planet.findUnique({ where: { id: saboteurPlanetId }, select: { name: true, galaxy: true, system: true, slot: true, userId: true, morale: true, tech: true, user: { select: { race: true } } } });
   const sabCoord = saboteur ? `${saboteur.galaxy}:${saboteur.system}:${saboteur.slot}` : "?";
   const sabNome = saboteur ? `${saboteur.name} (${sabCoord})` : "um inimigo desconhecido";
   const coordStr = `${target.galaxy}:${target.system}:${target.slot}`;
@@ -247,6 +247,7 @@ async function applySabotageEffect(saboteurPlanetId: string, target: { galaxy: n
   await prisma.planet.update({ where: { id: tgt.id }, data: { alertBonus: 15 } });
 
   let detail = "";
+  let noCopy = false;
   switch (key) {
     case "explosao_mina":
       await prisma.planetEffect.create({ data: { planetId: tgt.id, kind: "proddebuff", pct: 50, expiresTick: tick + 4 } });
@@ -287,22 +288,24 @@ async function applySabotageEffect(saboteurPlanetId: string, target: { galaxy: n
       detail = `${fleets.length} frota(s) forçada(s) a recuar`; break;
     }
     case "roubo_tecnologia": {
-      // Fase 1 (bgnweb, princípio 7): COPIAR não APAGA. O alvo NÃO perde a tech dele —
-      // o sabotador só ganha o conhecimento (um nível, se ainda não tiver tudo).
-      const tl = parseTech(tgt.tech);
-      const owned = Object.keys(tl).filter((k) => tl[k] >= 1 && TECH_BY_KEY[k]);
-      if (owned.length === 0) { detail = "alvo não tinha tecnologia para copiar"; break; }
-      const me = await prisma.planet.findUnique({ where: { id: saboteurPlanetId } });
-      if (!me) { detail = "sabotador sumiu"; break; }
-      const myTl = parseTech(me.tech);
-      // Prioriza copiar uma tech em que o sabotador está ATRÁS do alvo (ganho real);
-      // se já tem tudo igual/maior, pega qualquer uma que o alvo tenha (sem efeito prático).
-      const behind = owned.filter((k) => (myTl[k] ?? 0) < tl[k]);
-      const pool = behind.length > 0 ? behind : owned;
+      // As entregas deste tick já ocorreram. Uma ordem em andamento só exclui
+      // a própria tecnologia. A cópia não consome uma vaga da fila.
+      const theirs = parseTech(tgt.tech);
+      const mine = parseTech(saboteur.tech);
+      const queue = await prisma.buildOrder.findMany({
+        where: { planetId: saboteurPlanetId, kind: "tech" }, select: { techKey: true },
+      });
+      const pool = TECHS.filter(t => levelOf(theirs, t.key) >= 1 && levelOf(mine, t.key) === 0
+        && reqsMet(t, mine) && !queue.some(order => order.techKey === t.key));
+      if (!pool.length) {
+        noCopy = true;
+        detail = "Nenhuma tecnologia disponível para copiar. O custo da tentativa foi mantido.";
+        break;
+      }
       const stolen = pool[Math.floor(Math.random() * pool.length)];
-      myTl[stolen] = Math.min(TECH_BY_KEY[stolen].max, (myTl[stolen] ?? 0) + 1);
-      await prisma.planet.update({ where: { id: saboteurPlanetId }, data: { tech: JSON.stringify(myTl) } });
-      detail = `copiou a tecnologia: ${TECH_BY_KEY[stolen].name} (o alvo mantém a dele)`; break;
+      mine[stolen.key] = 1;
+      await prisma.planet.update({ where: { id: saboteurPlanetId }, data: { tech: JSON.stringify(mine) } });
+      detail = `copiou a tecnologia: ${stolen.name} (o alvo mantém a dele)`; break;
     }
     case "suborno": {
       const ag = parseAgents(tgt.agents);
@@ -332,20 +335,22 @@ async function applySabotageEffect(saboteurPlanetId: string, target: { galaxy: n
       detail = `isolado militarmente: não recebe defesa de aliados por ${dur} ticks (${reforcos.length} reforço(s) repelido(s))`; break;
     }
   }
-  const sd = SAB_BY_KEY[key];
-  const coord = `${target.galaxy}:${target.system}:${target.slot}`;
-  await addNews(tgt.id, tick, `💥 Você sofreu sabotagem de ${sabNome}: ${sd?.name ?? key} (${detail})`);
-  // Push (categoria "Notícias"): sofrer sabotagem é importante e não tinha aviso.
-  pushToUser(tgt.userId, { title: "💥 Você foi sabotado!", body: `${sabNome} — ${sd?.name ?? key}: ${detail}`, tag: "noticia", url: "/" }).catch(() => {});
+  const victimMessage = noCopy
+    ? `${sabNome} tentou roubar tecnologia. Nenhuma tecnologia foi copiada.`
+    : `💥 Você sofreu sabotagem de ${sabNome}: ${def.name} (${detail})`;
+  await addNews(tgt.id, tick, victimMessage);
+  pushToUser(tgt.userId, { title: noCopy ? "Tentativa de roubo de tecnologia" : "💥 Você foi sabotado!",
+    body: noCopy ? victimMessage : `${sabNome} — ${def.name}: ${detail}`, tag: "noticia", url: "/" }).catch(() => {});
 
   // Log + notícia pro SABOTEUR (pedido do lythorf): histórico de quem você sabotou.
   await prisma.sabotageLog.create({ data: {
     saboteurPlanetId, targetGalaxy: target.galaxy, targetSystem: target.system, targetSlot: target.slot,
-    targetName: tgt.name, key, success: true, detail, tick,
+    targetName: tgt.name, key, success: !noCopy, detail, tick,
   } }).catch(() => {});
-  const me = await prisma.planet.findUnique({ where: { id: saboteurPlanetId }, select: { userId: true } });
-  await addNews(saboteurPlanetId, tick, `🕵️ Sua sabotagem em ${tgt.name} (${coord}) surtiu efeito: ${sd?.name ?? key} — ${detail}`);
-  if (me) pushToUser(me.userId, { title: "🕵️ Sabotagem concluída", body: `${tgt.name} (${coord}) — ${sd?.name ?? key}: ${detail}`, tag: "noticia", url: "/" }).catch(() => {});
+  const result = noCopy ? "terminou sem cópia" : "surtiu efeito";
+  await addNews(saboteurPlanetId, tick, `🕵️ Sua sabotagem em ${tgt.name} (${coordStr}) ${result}: ${def.name} — ${detail}`);
+  pushToUser(saboteur.userId, { title: noCopy ? "Roubo sem cópia" : "🕵️ Sabotagem concluída",
+    body: `${tgt.name} (${coordStr}) — ${def.name}: ${detail}`, tag: "noticia", url: "/" }).catch(() => {});
   return detail;
 }
 

@@ -52,6 +52,8 @@ Regras da árvore:
 | 10 | Agentes Duplos | Construção | Revelam todas as frotas do alvo (composição/missão). Enxergam até Rakshasa. | 250.000 | 96 |
 
 ## Categoria: Sabotagem (20 itens, em ordem)
+As 10 pesquisas e 10 construções liberam 11 operações. A quinta construção, Equipe Avançada de Produção, libera duas delas.
+
 | # | Item | Tipo | O que faz | Custo (M = C) | Ticks |
 |---|---|---|---|---|---|
 | 1 | Táticas de Sabotagem | Pesquisa | Táticas básicas para sabotagens em planetas inimigos. | 2.500 | 12 |
@@ -63,9 +65,9 @@ Regras da árvore:
 | 7 | Novas táticas de mineração | Pesquisa | Métodos mais eficazes para prejudicar a mineração. | 40.000 | 24 |
 | 8 | Equipe de Mineração | Construção | Vazamento Radioativo: −75% de produção por 6 ticks. | 60.000 | 24 |
 | 9 | Novas táticas de Produção | Pesquisa | Métodos mais eficazes para prejudicar a produção. | 100.000 | 24 |
-| 10 | Equipe Avançada de Produção | Construção | Vírus Industrial e Forjar Ordem (faz TODAS as frotas do alvo recuarem). | 125.000 | 36 |
+| 10 | Equipe Avançada de Produção | Construção | Libera Vírus Industrial e Forjar Ordem. Forjar Ordem leva 5 ticks para forçar o recuo das frotas do alvo. | 125.000 | 36 |
 | 11 | Roubo tecnológico | Pesquisa | Infiltra um cientista nos laboratórios do alvo. | 150.000 | 36 |
-| 12 | Equipe Assimiladora | Construção | Roubo de Tecnologia: copia uma tecnologia do alvo (ele mantém a dele). | 250.000 | 48 |
+| 12 | Equipe Assimiladora | Construção | Libera Roubo de Tecnologia. Copia uma etapa que o alvo concluiu e você ainda não iniciou, respeitando os pré-requisitos. | 250.000 | 48 |
 | 13 | Guerra Psicológica | Pesquisa | Técnicas para minar a moral de uma população inimiga. | 180.000 | 48 |
 | 14 | Rede de Boatos | Construção | Boatos: espalha rumores e derruba a moral do alvo (−5). | 300.000 | 48 |
 | 15 | Agitação Social | Pesquisa | Métodos para fomentar conflitos internos no alvo. | 240.000 | 48 |

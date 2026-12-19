@@ -142,11 +142,12 @@
 .study-copy small { color:var(--deck-gold); font:600 11px system-ui; letter-spacing:.08em; text-transform:uppercase; }
 .command-ui .study-copy h3 { margin:4px 0; color:var(--deck-ink); font:600 18px system-ui; }
 .study-copy p { margin:5px 0; }
-.command-ui .study-links button {
+.command-ui .study-links button,.command-ui .study-unlocks button {
   text-align:left; padding:3px 0; margin:0; border:0; background:transparent; box-shadow:none;
   color:var(--deck-accent); font:500 13px system-ui; letter-spacing:0; text-transform:none;
 }
-.study-links button:hover { text-decoration:underline; }
+.study-links button:hover,.study-unlocks button:hover { text-decoration:underline; }
+.command-ui .study-unlocks button { margin-top:6px; max-width:100%; white-space:normal; font-size:12px; }
 .study-order { width:210px; display:grid; gap:5px; }
 .study-order>div { display:flex; justify-content:space-between; flex-wrap:wrap; text-transform:capitalize; }
 .study-order :is(strong,b) { color:var(--deck-ink); }

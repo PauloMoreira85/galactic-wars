@@ -42,11 +42,11 @@ docker compose exec -T app node --input-type=module -e '
     try {meta=await (await fetch("http://127.0.0.1:3001/api/meta",{signal:AbortSignal.timeout(2000)})).json(); break;}
     catch {await new Promise(resolve=>setTimeout(resolve,1000));}
   }
-  assert(meta?.roundTicks===2400 && !meta.dailySchedule && meta.tickIntervalSeconds===3600);
+  assert(meta?.roundTicks===1500 && !meta.dailySchedule && meta.tickIntervalSeconds===3600);
   const db=new PrismaClient();
   const state=await db.gameState.findUniqueOrThrow({where:{id:1}});
   await db.$disconnect();
   assert.equal(state.tickNumber,0);
   assert.equal(state.roundStartAt?.getTime(),BETA2_START);
-  console.log("Conferido. Inscrições abertas, tick zero e limite de 2400 ticks.");
+  console.log("Conferido. Inscrições abertas, tick zero e limite de 1500 ticks.");
 '

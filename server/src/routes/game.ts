@@ -179,6 +179,9 @@ async function planetView(userId: string) {
     const ok = reqsMet(def, levels);
     return {
       key: def.key, name: def.name, category: def.category, kind: def.kind, desc: def.desc,
+      ...(def.category === "sabotagem" && def.kind === "building" && {
+        unlocksSabotages: SABOTAGES.filter(s => s.building === def.key).map(s => s.name),
+      }),
       level, max: def.max, maxed, cost, ticks: maxed ? null : upgradeTicks(def, level),
       reqsMet: ok, requires: def.requires.map((r) => ({ name: TECH_BY_KEY[r.key]?.name ?? r.key, level: r.level })),
       affordable: !!cost && afford(cost),

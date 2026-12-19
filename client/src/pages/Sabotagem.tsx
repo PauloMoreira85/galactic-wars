@@ -89,7 +89,7 @@ export function Sabotagem({view,onChanged,guide}:{view:PlanetView;onChanged:()=>
             setChosen(s.key);clear();
             e.currentTarget.closest(".op-room")?.scrollIntoView({block:"start"});
           }}>{chosen===s.key?"Selecionada":"Selecionar"}</button> :
-            <small>{occupied(s.key)?"Em andamento":"Bloqueada · Requer tecnologia"}</small>}
+            <small>{occupied(s.key)?"Em andamento":"Requer "+(view.tech.find(t=>t.key===s.building)?.name??"tecnologia")}</small>}
         </article>)}
       </div>
     </>}

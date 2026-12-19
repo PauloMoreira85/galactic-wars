@@ -8,7 +8,7 @@ import { type UnitMap } from "./unitmap.js";
 import { parseAgents } from "./agents.js";
 
 // Durante o encerramento, o ranking e o pódio ainda valem os preços do Beta 1.
-// O limite configurado volta a 2400 na abertura, inclusive ao passar pelo tick 1525.
+// O limite temporário do Beta 1 sai na abertura do Beta 2.
 const beta1Encerrado = !RUR_PREFILL && Number(process.env.ROUND_TICKS) === BETA1_FINAL_TICK;
 
 // As vagas são permanentes no round. O custo de cada uma é o mesmo da compra,

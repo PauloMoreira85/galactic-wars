@@ -9,6 +9,10 @@ const mode=process.argv[2];
 if(!mode){
   const compose=readFileSync(new URL('../docker-compose.yml',import.meta.url),'utf8');
   const [main,rur]=compose.split('  app-rur:');
+  assert.match(main,/^ +ROUND_TICKS: "1500"/m);
+  assert.match(main,/^ +TICK_INTERVAL_SECONDS: "3600"/m);
+  assert.match(rur,/^ +ROUND_TICKS: "1200"/m);
+  assert.match(rur,/^ +TICK_INTERVAL_SECONDS: "5"/m);
   for(const service of [main,rur]) assert.match(service,/^ +UNIT_TABLE: "2010"/m);
   assert.doesNotMatch(main,/RUR_PREFILL: "true"/);
   assert.match(rur,/RUR_PREFILL: "true"/);
@@ -16,7 +20,7 @@ if(!mode){
     execFileSync(process.execPath,['--import','tsx',fileURLToPath(import.meta.url),variant],{
       stdio:'inherit',env:{...process.env,RUR_PREFILL:String(variant==='rur'),
         UNIT_TABLE:variant==='default'?'':variant==='2007'?'2007':'2010',
-        ROUND_TICKS:variant==='beta1'?'1525':variant==='rur'?'1200':'2400',
+        ROUND_TICKS:variant==='beta1'?'1525':variant==='rur'?'1200':'1500',
         SHIP_COST_REBALANCE_F:variant==='rur'?'0':'0.5'}
     });
   }

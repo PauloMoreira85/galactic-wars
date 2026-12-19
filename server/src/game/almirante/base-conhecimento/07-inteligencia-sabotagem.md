@@ -30,8 +30,8 @@ Use a chance-base da operação, mais 0,2 vezes a diferença de moral entre auto
   - Roubo de Recursos: rouba 10% dos recursos do alvo e destrói outros 10%. 8 ticks, 18.000 P.
   - Vazamento Radioativo: reduz a produção do alvo em 75% por 6 ticks. 10 ticks, 90.000 P.
   - Vírus Industrial: paralisa a produção de naves por 10 ticks. 12 ticks, 70.000 P.
-  - Forjar Ordem: faz TODAS as frotas do alvo recuarem (até as que já estão defendendo). 5 ticks, 180.000 P.
-  - Roubo de Tecnologia: copia uma tecnologia do alvo (ele não perde a dele). 16 ticks, 150.000 P.
+  - **Forjar Ordem** força o recuo das frotas do alvo, inclusive as que já estão defendendo. A Equipe Avançada de Produção libera Forjar Ordem e Vírus Industrial juntas. O preparo de Forjar Ordem leva 5 ticks e custa 180.000 P.
+  - **Roubo de Tecnologia** leva 16 ticks e custa 150.000 P. Se a infiltração passar, o jogo sorteia uma tecnologia concluída pelo alvo. Só entram no sorteio etapas cujos pré-requisitos você cumpriu e que ainda não concluiu nem tem na fila. A verificação ocorre na conclusão da operação. O alvo mantém a tecnologia. Se nenhuma etapa atender às condições, você recebe o aviso de que não houve cópia e paga o custo da tentativa.
   - Boatos: derruba a moral do alvo em 5. 8 ticks, 40.000 P.
   - Intrigas Internas: derruba a moral do alvo em 10. 10 ticks, 70.000 P.
   - Suborno de Agentes: reduz pela metade a CE do alvo por 8 ticks. 12 ticks, 380.000 P.
