@@ -1,6 +1,6 @@
 // ===== Histórico de versões do Galactic War =====
-// FONTE ÚNICA da versão e do changelog. Pra lançar uma atualização: adicione uma nova
-// entrada NO TOPO do array (a primeira é sempre a "atual") e descreva o que mudou.
+// A cada atualização, inclua no topo a versão, a data e as mudanças para o jogador.
+// Sincronize a versão nos package.json da raiz, do client e do server e no package-lock.json.
 //
 // Versão: MAJOR.MINOR.PATCH
 //   PATCH = correção/ajuste pequeno · MINOR = feature nova · MAJOR = mudança grande/round.
@@ -13,6 +13,32 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: "2.0.0",
+    date: "2026-12-19",
+    title: "Beta 2 · Preparação do planeta, sistemas e combate",
+    changes: [
+      "O Beta 2 do Clássico dura 1.500 ticks. O tick 1 começa em 22/12/2026 às 22h de Brasília. Você pode entrar mesmo com o round em andamento, enquanto houver vagas públicas.",
+      "Cada sistema do Clássico agora tem três vagas para jogadores e dois bots identificados como IA. O sorteio do tick 0 preservou o progresso e as alianças. Quem mudou de sistema deixou os cargos e votos do sistema anterior.",
+      "Um bot ataca e o outro envia reforços. Ambos respeitam a proteção de cada planeta. Eles aparecem no ranking ao vivo, ficam fora do Museu e não votam nem ocupam cargos.",
+      "No tick 0, você já pode iniciar roids e preparar as filas. A produção, o avanço das filas e o pagamento das recompensas de missões começam no tick 1.",
+      "Em Preferências → Planeta, você pode trocar a raça sem perder o preparo ou reiniciar o planeta antes da partida. O reset preserva posição, aliança e auto-exílios já usados.",
+      "O nome do comandante pode ser diferente do login. A distribuição das raças no ranking fica oculta até o tick 1.",
+      "Tecnologia permite uma pesquisa e uma construção ao mesmo tempo, respeitando os pré-requisitos. Para pesquisar corvetas, conclua primeiro as Indústrias de Naves.",
+      "A tela de Sabotagem explica como a moral dos dois planetas, a furtividade de quem envia e a prontidão do alvo influenciam a chance de sucesso.",
+      "Roubo de Tecnologia só copia uma etapa concluída pelo alvo que você já pode desenvolver e ainda não iniciou. Se não houver opção válida, você recebe um aviso e o custo é mantido.",
+      "A Equipe Avançada de Produção libera Vírus Industrial e Forjar Ordem. Forjar Ordem leva 5 ticks para preparar e força o recuo das frotas do alvo.",
+      "O Clássico e o RUR usam a tabela de 2010. Consulte as 60 unidades em Ferramentas e compare os modelos no Hangar.",
+      "No mesmo sistema, a frota gasta 50% do combustível. Em outro sistema do mesmo setor ou paralelo, gasta 75% e leva 2 ticks a mais. Se ambos mudarem, gasta 100% e leva 4 ticks a mais.",
+      "A tela de Frotas voltou a mostrar as setas de transferência e o resumo de viagem, espólio e ações. No celular, ficou mais fácil comparar quantidades e conferir perdas de combate.",
+      "O estaleiro preserva o progresso das naves durante a sabotagem. As filas mostram a previsão de entrega e o valor do reembolso antes do cancelamento.",
+      "Em Alianças, cancelar um pedido de entrada preserva os demais. Nos scans compartilhados, use Ver para ler o relatório ou Calculadora para simular o combate.",
+      "O ranking detalha os pontos das vagas de frota. Ranking, Galáxia e Frotas mostram os mesmos motivos de bloqueio de ataque.",
+      "O brasão ao lado do nome do comandante mostra quantos rounds ele jogou como associado. Os pódios do Museu usam a pontuação de planetas, sistemas e alianças.",
+      "Em Aparência, escolha o visual clássico ou moderno e personalize as cores. A Galáxia pode abrir em lista e os mapas têm modo leve para aparelhos sem WebGL.",
+      "A Campanha Solo ganhou diário, eventos e ranking semanal. Lyra orienta a primeira frota no RUR e os primeiros 72 ticks do Clássico, onde também é possível pedir um padrinho.",
+    ],
+  },
   {
     version: "1.9.0",
     date: "2026-12-13",
