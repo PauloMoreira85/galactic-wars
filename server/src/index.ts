@@ -8,6 +8,7 @@ import { authRouter } from "./routes/auth.js";
 import { gameRouter } from "./routes/game.js";
 import { adsRouter } from "./routes/ads.js";
 import { campaignRouter } from "./routes/campaign.js";
+import { marketingRouter } from "./routes/marketing.js";
 import { startTickEngine } from "./game/tick.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -51,6 +52,7 @@ app.use("/api/auth", authRouter);
 app.use("/api/game", gameRouter);
 app.use("/api/ads", adsRouter);
 app.use("/api/campaign", campaignRouter);
+app.use("/api/marketing", marketingRouter);
 
 // Em produção, o mesmo processo serve o client buildado (client/dist).
 // server/dist/index.js -> ../../client/dist

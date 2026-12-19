@@ -6,6 +6,7 @@ import { prisma, withWrite } from "../db.js";
 import { signToken, requireAuth, type AuthedRequest } from "../auth.js";
 import { accountLogin, contactConflict, contactInUse, identifierInUse, reservedName } from "../identity.js";
 import { sendMail } from "../email.js";
+import { confirmPlanet } from "../game/marketing.js";
 import { clientIp, recordIp } from "../game/ipguard.js";
 import { RUR_BOTS_PER_GALAXY, RUR_PREFILL, SLOTS_PER_SYSTEM, GALAXIES } from "../game/constants.js";
 import { allocateRurSlot, startingPlanet } from "../game/round.js";
@@ -196,11 +197,13 @@ authRouter.post("/register", async (req, res) => {
         }},
       };
       // O login vem da conta autenticada. O formulário só escolhe o nome público.
+      const withPlanet={...select,planet:{select:{id:true}}};
       const user = returning
         ? await prisma.user.update({where:{id:returning.id},data:{
             loginName:accountLogin(returning), username, fullName, whatsapp, ...entry,
-          },select})
-        : await prisma.user.create({data:{...identity,...entry},select});
+          },select:withPlanet})
+        : await prisma.user.create({data:{...identity,...entry},select:withPlanet});
+      if (user.planet) await confirmPlanet(req.body.marketing,gs?.roundStartAt,user.planet.id);
       return {user};
     });
     if (!result.user) return res.status(result.status).json({error:result.error});

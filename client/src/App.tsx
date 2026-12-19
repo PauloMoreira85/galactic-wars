@@ -58,7 +58,16 @@ function AppBody() {
     const p = window.location.pathname.replace(/\/+$/, "");
     // /jogar (e /reset acima) abrem o login/cadastro real. A raiz "/" mostra a
     // landing estática (client/public/landing) — vitrine pra quem ainda não tem conta.
-    if (p === "" ) { window.location.replace("/landing/index.html"); return null; }
+    if (p === "" ) {
+      const landing = new URL("/landing/index.html",location.origin);
+      const query = new URLSearchParams(location.search);
+      for(const key of ["utm_source","utm_medium","utm_campaign","utm_content"]){
+        const value=query.get(key);
+        if(value && /^[a-z0-9_-]{1,48}$/i.test(value)) landing.searchParams.set(key,value);
+      }
+      window.location.replace(landing.href);
+      return null;
+    }
     return <Auth onAuthed={registered => { setWelcome(registered); setAuthed(true); }} />;
   }
   // Painel de admin (anunciantes) — aba separada. O componente valida se é admin.

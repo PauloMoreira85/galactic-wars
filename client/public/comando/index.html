@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#030912">
+  <title>Galactic War · Quem você vai defender?</title>
+  <meta name="description" content="Escolha uma raça, crie seu planeta e lidere frotas ao lado de outros jogadores. Estratégia espacial gratuita no navegador.">
+  <meta property="og:title" content="Dois planetas sob ataque. Uma só frota.">
+  <meta property="og:description" content="Quem você vai defender? Assuma o comando no Galactic War.">
+  <meta property="og:image" content="https://galacticwar.com.br/landing/assets/aurora.webp">
+  <link rel="icon" href="/landing/assets/brasao.jpg">
+  <link rel="stylesheet" href="/landing/medicao.css">
+  <link rel="stylesheet" href="comando.css">
+  <script defer src="/landing/medicao.js"></script>
+  <script defer src="comando.js"></script>
+</head>
+<body>
+  <main>
+    <img class="scene" src="/landing/assets/aurora.webp" alt="" fetchpriority="high">
+    <header>
+      <a class="brand" href="/landing/index.html" aria-label="Galactic War, página inicial">
+        <svg viewBox="0 0 52 52" aria-hidden="true">
+          <path d="M21 7 7 15v20l9 5M31 7l14 8v20l-9 5M19 43l7 4 7-4" fill="none" stroke="currentColor" stroke-width="1.6"/>
+          <path fill="currentColor" d="M26 1 12 36l14-10 14 10-14-35Zm0 13 4 11-4-3-4 3Zm0 16 6 7-6 5-6-5Z" fill-rule="evenodd"/>
+        </svg>Galactic War
+      </a>
+      <a class="signin" href="/jogar?tab=entrar">Entrar <span aria-hidden="true">↗</span></a>
+    </header>
+    <section>
+      <div class="eyebrow">Estratégia espacial online</div>
+      <h1>Dois planetas<br>sob ataque.<br><em>Uma só frota.</em></h1>
+      <p>Seu líder pediu reforços. O aliado que salvou seu planeta também. <strong>Quem você vai defender?</strong></p>
+      <div class="actions">
+        <a id="start" href="/jogar?tab=cadastro" data-enroll>Criar meu planeta <span aria-hidden="true">→</span></a>
+        <button id="watch" hidden><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" stroke="currentColor" fill="none"/><path d="M16 13L27 20 16 27Z" fill="currentColor"/></svg>Ver trailer <small>0:22</small></button>
+      </div>
+      <div class="free">Grátis no navegador <span>·</span> Sem instalar</div>
+    </section>
+    <aside aria-label="Como funciona o Clássico">
+      <img src="/landing/assets/planet-terra.webp" alt="" width="70" height="70">
+      <div><b id="status">Modo Clássico</b>
+        <p id="description">Escolha entre cinco raças, construa suas naves e forme alianças com outros jogadores. Cada turno dura uma hora.</p>
+      </div>
+    </aside>
+  </main>
+  <div data-measure-entry="comando"></div>
+  <dialog aria-label="Trailer de Galactic War">
+    <form method="dialog"><button>Fechar <span aria-hidden="true">×</span></button></form>
+    <video controls muted playsinline preload="none" aria-label="Dois planetas pedem defesa e uma única frota pode ajudar. Quem você vai salvar?"></video>
+    <p id="failure" hidden>O trailer está indisponível. Feche esta janela para continuar.</p>
+  </dialog>
+</body>
+</html>

@@ -4,6 +4,17 @@ import { fullNameOf, mobileOf, mobileHint, nameHint } from "../../../server/src/
 import { AuthShell, AccessButton, PasswordField } from "./AuthShell";
 import { useRegistration } from "../useRegistration";
 
+declare global {
+  interface Window {
+    gwMarketing?: {
+      mount: (el:HTMLDivElement|null)=>void;
+      event: (stage:"start"|"profile")=>void;
+      payload: ()=>{id:string;channel:string;stage:string;clicked:boolean}|undefined;
+    };
+  }
+}
+const showMeasurement=(el:HTMLDivElement|null)=>window.gwMarketing?.mount(el);
+
 type Screen = "login" | "account" | "planet" | "forgot";
 const titles = { login:"Entrar", account:"Criar conta", planet:"Seu planeta", forgot:"Recuperar senha" };
 
@@ -66,6 +77,7 @@ export function Auth({ onAuthed }: { onAuthed: (registered: boolean) => void }) 
       if (IS_RUR ? fullName.trim().length<2 : !fullNameOf(fullName)) return setError(nameHint);
       if (IS_RUR ? whatsapp.replace(/\D/g,"").length<8 : !mobileOf(whatsapp)) return setError(IS_RUR ? "Informe um telefone válido com DDD." : mobileHint);
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError("Informe um e-mail válido.");
+      window.gwMarketing?.event("profile");
       show("planet");
       return;
     }
@@ -95,7 +107,8 @@ export function Auth({ onAuthed }: { onAuthed: (registered: boolean) => void }) 
         }
         setToken(res.token);
       } else {
-        const res = await api.register({ email, username:username.trim(), password, planetName, preposition, race, whatsapp, fullName });
+        const res = await api.register({ email, username:username.trim(), password, planetName, preposition, race, whatsapp, fullName,
+          marketing: IS_RUR ? undefined : window.gwMarketing?.payload() });
         try { (window as any).fbq?.("track", "CompleteRegistration"); } catch { /* pixel opcional */ }
         setToken(res.token);
       }
@@ -127,7 +140,7 @@ export function Auth({ onAuthed }: { onAuthed: (registered: boolean) => void }) 
       <span aria-current={screen==="account"?"step":undefined}>1 · Conta</span>
       <span aria-current={screen==="planet"?"step":undefined}>2 · Planeta</span>
     </div>}
-    <form key={screen} onSubmit={submit}>
+    <form key={screen} onSubmit={submit} onInput={screen==="account"?()=>window.gwMarketing?.event("start"):undefined}>
       {returning && screen==="account" && <p role="status">Olá, {returning.login}. Complete a inscrição para criar seu novo planeta. O progresso salvo da Campanha será mantido.</p>}
       {screen==="forgot" && <p role="status">{sent
         ? "Se a conta existir, você receberá um link no e-mail cadastrado."
@@ -191,5 +204,6 @@ export function Auth({ onAuthed }: { onAuthed: (registered: boolean) => void }) 
         : screen==="planet" ? <button onClick={()=>show("account")}>← Voltar aos dados da conta</button>
         : <>{registering && "Já tem conta? "}<button onClick={()=>show("login")}>{registering?"Entrar":"Voltar ao login"}</button></>}
     </div>
+    {registering && !IS_RUR && <div className="gw-in-form" ref={showMeasurement}/>}
   </AuthShell>;
 }

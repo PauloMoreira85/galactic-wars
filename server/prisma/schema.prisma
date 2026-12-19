@@ -204,6 +204,7 @@ model Planet {
   mentorOffer MentorOffer?
   apprenticeship Apprenticeship?
   roundVisit RoundVisit?
+  marketingVisits MarketingVisit[]
 
   createdAt DateTime @default(now())
 
@@ -237,6 +238,31 @@ model RoundVisit {
   day1 Boolean @default(false)
   day3 Boolean @default(false)
   day7 Boolean @default(false)
+}
+
+// Primeiro acesso medido por navegador e round. Só o servidor confirma a conversão.
+model MarketingVisit {
+  round       String
+  id          String
+  channel     String
+  firstAt     DateTime @default(now())
+  clicked     Boolean @default(false)
+  started     Boolean @default(false)
+  profile     Boolean @default(false)
+  convertedAt DateTime?
+  planetId    String?
+  planet      Planet? @relation(fields:[planetId], references:[id], onDelete:SetNull)
+  @@id([round,id])
+  @@unique([round,planetId])
+  @@index([planetId])
+}
+
+// Gasto acumulado informado pela administração. Não dispara cobranças.
+model MarketingSpend {
+  round     String
+  channel   String
+  cents     Int
+  @@id([round,channel])
 }
 
 // Uma frota em movimento (ou voltando). As naves saem do hangar e ficam aqui

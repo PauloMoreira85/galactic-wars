@@ -48,6 +48,11 @@ export const MAIN_URL = "https://galacticwar.com.br";
 export const RUR_URL = "https://rur.galacticwar.com.br";
 // Campanha Solo (single-player, estática): chamariz pra treinar sozinho.
 export const CAMPANHA_URL = "https://campanha.galacticwar.com.br";
+export interface MarketingRow {
+  channel:string; visits:number; clicks:number; starts:number; profiles:number; planets:number; players:number;
+  cents:number|null; returns:{day:number;eligible:number;returned:number}[];
+}
+export type MarketingReport={round:string;now:string;rows:MarketingRow[]};
 // Link de convite do Discord da comunidade. Deixe "" pra esconder os botões.
 // Quando criar o servidor, cole aqui o link (ex.: "https://discord.gg/abc123").
 export const DISCORD_URL = "";
@@ -329,6 +334,7 @@ export const api = {
   }>("/game/round-results"),
 
   register: (body: {
+    marketing?: {id:string;channel:string;stage:string;clicked:boolean};
     email: string;
     username: string;
     password: string;
@@ -779,6 +785,9 @@ export const api = {
     method:"POST",body:JSON.stringify({visit}),
   }),
   adminRound: () => request<AdminRoundData>("/ads/admin/round",{cache:"no-store"}),
+  marketing: () => request<MarketingReport>("/marketing/report",{cache:"no-store"}),
+  marketingSpend: (body:{channel:string;round:string;cents:number|null;previous:number|null}) =>
+    request<{ok:true}>("/marketing/spend",{method:"POST",body:JSON.stringify(body)}),
   adminPairs: (filter:PairFilter,search:string,page:number) =>
     request<{rows:AccountPair[];counts:Record<PairFilter,number>;page:number;pages:number}>(
       "/ads/admin/pairs?"+new URLSearchParams({filter,search,page:String(page)}),{cache:"no-store"}),

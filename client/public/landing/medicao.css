@@ -1,0 +1,5 @@
+.gw-measure{display:flex;align-items:baseline;justify-content:center;flex-wrap:wrap;gap:5px 14px;font:12px/1.55 "Segoe UI",Arial,sans-serif;text-align:center;padding:10px 6vw 16px;color:#b2c3d6}
+.gw-measure:empty{display:none}
+.gw-measure button,.gw-measure button:hover{padding:3px 0;margin:0;font:inherit;font-weight:600;letter-spacing:normal;text-transform:none;background:none;border:0;border-radius:0;color:inherit;width:auto;min-height:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px;box-shadow:none}
+.gw-measure button:hover{color:#fff}
+.gw-measure.gw-in-form{padding:12px 0 0;color:inherit;opacity:.85}
