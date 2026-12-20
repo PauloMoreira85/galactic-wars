@@ -210,14 +210,22 @@ g.newGame("Carreira antiga","daharan",1);
 assert(!g.storyMissions().some(m=>m.type==="link"));
 assert(g.trackMissions("social").some(m=>m.id==="m061"));
 assert(g.trackMissions("funil").some(m=>m.id==="m063"));
+assert.equal(g.trackMissions("funil")[0].id,"m067");
+assert.equal(new URL(g.LINKS.round).searchParams.get("tab"),"cadastro");
+g.cloud={isLogged:()=>true};
+assert.equal(new URL(g.LINKS.round).searchParams.get("tab"),"entrar");
+delete g.cloud;
 const m=g.S.missions;
 m.chapter=7;
 m.claimed.m061=true;
+m.claimed.m063=true;
 for(const mi of g.storyMissions().filter(x=>x.cap<7)) m.claimed[mi.id]=true;
 g.save();
 assert(g.loadSlot(1));
 assert.equal(g.S.missions.chapter,9);
 assert(g.S.missions.claimed.m061);
+assert(g.S.missions.claimed.m063);
+assert(!g.S.missions.claimed.m067);
 assert(!g.allMissionsDone());
 for(const mi of g.storyMissions()) g.S.missions.claimed[mi.id]=true;
 assert(g.allMissionsDone());
@@ -247,8 +255,22 @@ async function testUI(){
     });
     const click=selector=>page.locator(selector).first().click();
     const fits=async()=>assert(await page.evaluate(()=>document.body.scrollWidth<=innerWidth));
+    const classic=async(selector,source,tab="cadastro")=>{
+      const url=new URL(await page.locator(selector).getAttribute("href"));
+      assert.equal(url.origin+url.pathname,"https://galacticwar.com.br/jogar");
+      assert.equal(url.searchParams.get("tab"),tab);
+      assert.equal(url.searchParams.get("utm_source"),"campanha");
+      assert.equal(url.searchParams.get("utm_campaign"),source);
+    };
     await page.goto("https://solo.test/");
     await fits();
+    assert.deepEqual(await page.locator(".act-cards a").evaluateAll(items=>items.map(a=>a.id)),["act-cl","act-rur"]);
+    await classic("#act-cl","multijogador");
+    assert.match(await page.locator("#act-rur").innerText(),/5 segundos/);
+    await page.evaluate(()=>localStorage.setItem("gw_conta_token","fake-local"));
+    await page.reload();
+    await classic("#act-cl","multijogador","entrar");
+    await page.evaluate(()=>localStorage.removeItem("gw_conta_token"));
     assert(!requests.some(p=>p.endsWith(".glb") || p.endsWith("/ship3d.js")));
     await click("#enable-3d");
     assert.match(await page.locator("#enable-3d").innerText(),/indisponível/);
@@ -293,9 +315,15 @@ async function testUI(){
         G.resolveMission({mission:G.missionFromCampaign(),units:Object.fromEntries(G.raceUnits().map(u=>[u.nome,300]))});
         G.render();
       });
-      const link=await page.locator(".mp-invite a[data-link=rur]").getAttribute("href");
-      assert.equal(new URL(link).hostname,"rur.galacticwar.com.br");
-      assert.equal(new URL(link).searchParams.get("tab"),"cadastro");
+      await classic(".mp-invite a[data-link=round]","aurora");
+      assert.equal(await page.locator(".mp-invite a[data-link=rur]").count(),0);
+      const advanced=await page.evaluate(()=>{
+        const div=document.createElement("div");
+        div.innerHTML=G.trackList("funil");
+        return [div.querySelector("a").dataset.link,div.querySelector("details").open,
+          div.querySelector("details a").dataset.link];
+      });
+      assert.deepEqual(advanced,["round",false,"rur"]);
       assert.equal(await page.locator("[data-act=tutorial-next]").count(),0);
       const snapshot=()=>page.evaluate(()=>JSON.stringify([G.S.tick,G.S.res,G.S.home,G.S.fleets,G.S.npc,G.S.camp]));
       const before=await snapshot();
@@ -310,9 +338,11 @@ async function testUI(){
       await click('[data-plan="2"]');
       await click('[data-continue]');
       await click('[data-plan="0"]');
-      await page.locator('.drill-result a[data-link=rur]').waitFor();
+      await classic('.drill-result a[data-link=round]',"aurora-concluida");
       await click(".drill-result button");
       assert(await page.evaluate(()=>G.academyComplete() && G.S.badges.includes("Insígnia da Aurora")));
+      await classic(".mp-invite a.primary","planeta");
+      assert.equal(await page.locator(".mp-invite a[data-link=rur]").count(),0);
       await click('#tabs [data-tab=mapa]');
       assert.equal(await page.locator('.orbit-stop.taken').count(),1);
       for (const sector of [1,2,3,0]){
@@ -327,8 +357,16 @@ async function testUI(){
       await click('[data-review]');
       await click('[data-v=skip]');
       await page.locator(".victory-record").waitFor();
+      await classic(".cta-line a[data-link=round]","pos-vitoria");
       await click(".victory-record [data-locate]");
       await page.locator('.orbit-stop.current[aria-pressed=true]').waitFor();
+      const links=await page.evaluate(()=>{
+        G.S.camp=G.campaignTotal();
+        const div=document.createElement("div");
+        div.innerHTML=G.multiplayerPanel();
+        return Array.from(div.querySelectorAll("a"),a=>[a.dataset.link,a.classList.contains("primary")]);
+      });
+      assert.deepEqual(links,[["round",true],["rur",false]]);
       await page.evaluate(()=>{G.stopClock();localStorage.clear()});
       await page.reload();
     }
@@ -354,7 +392,7 @@ async function testUI(){
     await click("[data-skip]");
     assert.deepEqual(await page.evaluate(()=>[G.slotInfo(1).race,G.slotInfo(2).race]),["humanos","insecta"]);
     assert.deepEqual(errors,[]);
-    console.log("Interface OK · navegação, repetição, economia, gravação, retomada e convite para o RUR");
+    console.log("Interface OK · navegação, repetição, economia, gravação, retomada, Clássico e RUR avançado");
   }finally{
     await browser.close();
   }

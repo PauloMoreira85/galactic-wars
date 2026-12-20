@@ -14,6 +14,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.1.1",
+    date: "2026-12-20",
+    title: "Da Campanha Solo para o Clássico",
+    changes: [
+      "A página inicial explica por onde começar. Aprenda na Campanha Solo e jogue em equipe no Clássico, com 30 minutos por tick no Beta 2.",
+      "A primeira vitória, a Estação Aurora e as missões de multijogador agora levam ao round normal. Se você usa a nuvem, entre com a mesma conta. A carreira solo fica salva separadamente.",
+      "O RUR continua disponível como desafio avançado, com 5 segundos por tick. As missões e recompensas já conquistadas foram mantidas.",
+    ],
+  },
+  {
     version: "2.1.0",
     date: "2026-12-19",
     title: "Beta 2 · Ticks de 30 minutos e reforços dos bots",

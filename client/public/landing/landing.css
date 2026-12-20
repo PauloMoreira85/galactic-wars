@@ -53,6 +53,10 @@ h2{margin:0 25px 24px 0;font-size:clamp(22px,4vw,29px);line-height:1.25}
 .choice,li,dialog p{color:#becee2;font-size:16px}
 .choice{display:block;border:1px solid var(--line);border-radius:6px;margin:12px 0;padding:16px 20px;background:#0c1b2b}
 .choice:hover{border-color:var(--gold);background:#16283b;color:#fff}
+#solo{border-color:var(--gold);background:linear-gradient(110deg,#252324,#0c1b2b)}
+#solo b,#solo small{color:var(--gold)}
+#solo small{font-weight:600}
+#classic span{display:block;margin-top:6px}
 dialog b{display:block;color:white;font-size:19px;margin-bottom:4px}
 ol{padding-left:22px}
 li{padding-left:6px;margin-bottom:24px}
@@ -84,6 +88,9 @@ dialog p{margin:6px 0 18px}
  .intro{width:48vw}
 }
 @media(max-width:700px),(max-aspect-ratio:3/4){
+ #comecar .choice{font-size:15px;line-height:1.4;padding:12px 14px;margin:10px 0}
+ #comecar b{font-size:17px}
+ #comecar small{margin-top:6px}
  header{height:66px;gap:6px;font-size:14px}
  .brand{font-size:12px;letter-spacing:.11em;gap:6px}
  .brand svg{width:32px;height:34px}

@@ -20,4 +20,4 @@ Fonte: textos do site do jogo original (galacticwar.com.br), bundle público `in
 ## Campanha Solo
 - A Campanha é single-player e salva no navegador (localStorage).
 - Tem muitas missões em capítulos; quando a corrente principal acaba, a aba Missões vira Guerra (só ataque e defesa).
-- Serve pra aprender o jogo antes de enfrentar outros comandantes no RUR e no clássico.
+- Recomende a Campanha Solo para aprender e o Clássico como primeira experiência em equipe. O RUR é uma opção avançada para quem já sabe montar frotas, ler o radar e coordenar defesas.

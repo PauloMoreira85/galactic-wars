@@ -894,10 +894,10 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
               <div id={id} hidden={!open} className="nav-children">
                 {links.map(menuLink)}
                 {title==="Conta e extras" && <>
+                  <a className="menu-link" href={CAMPANHA_URL} target="_blank" rel="noopener noreferrer">Campanha Solo ↗</a>
                   <a className="menu-link" href={IS_RUR?MAIN_URL:RUR_URL} target="_blank" rel="noopener noreferrer">
-                    {IS_RUR?"Universo principal":"Partida rápida (RUR)"} ↗
+                    {IS_RUR?"Clássico · Round normal":"RUR · Avançado"} ↗
                   </a>
-                  <a className="menu-link" href={CAMPANHA_URL} target="_blank" rel="noopener noreferrer">Campanha solo ↗</a>
                   {view.admin && <a className="menu-link" href="/admin" target="_blank" rel="noopener noreferrer">Administração ↗</a>}
                 </>}
               </div>

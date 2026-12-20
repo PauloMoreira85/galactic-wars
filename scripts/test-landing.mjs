@@ -38,6 +38,12 @@ try {
     registration=beta2Registration(frozen,BETA1_FINAL_TICK,BETA2_OPEN+1);
     await page.locator(".action .primary").click();
     await page.locator("#classic").getByText(/Abertura em preparação/).waitFor();
+    const choices=page.locator("#comecar .choice");
+    assert.deepEqual(await choices.locator("b").allTextContents(),
+      ["Campanha Solo","Clássico · Round normal","RUR · Avançado"]);
+    assert.match(await choices.first().innerText(),/sem cadastro/);
+    assert.match(await choices.last().innerText(),/5 segundos por tick/);
+    assert.equal(new URL(await choices.last().getAttribute("href")).hostname,"rur.galacticwar.com.br");
     registration=beta2Registration(ready,2400,BETA2_OPEN+1);
     await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
     await page.locator("#classic").getByText("Inscrever-se →").waitFor();

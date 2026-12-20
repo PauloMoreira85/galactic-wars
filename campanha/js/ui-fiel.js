@@ -354,9 +354,7 @@ G.openReport = (id) => {
   const lootLine = G.RES.some((k) => loot[k]) || loot.roids
     ? G.RES.filter((k) => loot[k]).map((k) => `<span class="cost ${loot[k] < 0 ? "short" : ""}"><i class="res-dot ${k}"></i>${loot[k] > 0 ? "+" : ""}${G.fmt(loot[k])}</span>`).join(" ") + (loot.roids ? ` <span class="cost roid">${loot.roids > 0 ? "+" : ""}${loot.roids} roid(s)</span>` : "")
     : "nenhuma";
-  const ctaLine = r.win && !s.defense && (s.cta || (G.S.camp===1 && s.kind==="ataque")) && firstView ? `<div class="cta-line"><span class="cta-ic">${G.ICON_RUR || ""}</span>
-    <span class="cta-txt">No RUR, você pode coordenar frotas com outros jogadores em uma partida rápida.</span>
-    <a class="btn small primary" data-act="misslink" data-link="rur" href="${fesc(G.utm(G.LINKS.rur, "pos-vitoria"))}" target="_blank" rel="noopener">Jogar o RUR</a></div>` : "";
+  const ctaLine = r.win && !s.defense && (s.cta || (G.S.camp===1 && s.kind==="ataque")) && firstView ? G.victoryInvite() : "";
   const m = G.modal(`
     <h2 id="rep-title" class="pending">Combate em andamento</h2>
     <canvas id="bcv" width="900" height="420"></canvas>
@@ -472,10 +470,10 @@ G.openHowTo = () => {
     <div class="howto">
       <p><b>Resgate em Órion</b> · Selecione uma escolta que atinja caças. Você pode repetir o treino sem custo. A vitória rende um asteroide de Metalium ao criar a carreira.</p>
       <p><b>Avançar</b> · Até a volta da primeira patrulha, avance até o próximo evento da fila. Cada tick adiantado também consome proteção inicial. O atalho termina no tick 72, mesmo que a patrulha ainda não tenha voltado.</p>
-      <p><b>Mapa de conquista</b> · Selecione um planeta para conferir sua missão. Vença o chefe para dominar o setor. Depois da primeira vitória, treine com a Estação Aurora para o RUR sem gastar recursos.</p>
+      <p><b>Mapa de conquista</b> · Selecione um planeta para conferir sua missão. Vença o chefe para dominar o setor. Depois da primeira vitória, pratique a defesa de aliados na Estação Aurora sem gastar recursos.</p>
       <p><b>Campanha</b> · Siga o objetivo destacado no Planeta e colete as recompensas. Os convites para a comunidade e o multijogador são opcionais.</p>
       <p><b>Escolta Daharan</b> · Na campanha e nos contratos, você também avança se paralisar toda a defesa que sobrou em uma rodada, com uma roider ativa e pelo menos uma nave sobrevivente ao fim da batalha.</p>
-      <p><b>O tempo corre sozinho:</b> 1 tick a cada 30 segundos, mesmo com o jogo fechado (até 8 horas de ausência). No multiplayer o RUR tem tick de 5 segundos e o round clássico, de 1 hora.</p>
+      <p>Na <b>Campanha Solo</b>, cada tick dura 30 segundos. Se sair sem pausar, o jogo avança por até 8 horas.</p>
       <p><b>Saindo do jogo:</b> clique em <b>Sair</b> no topo e escolha. <b>Sair e deixar rodando</b>: seu planeta continua produzindo por até 8 horas fora (os ticks entram quando você clica em Continuar; o que passar de 8h não conta). <b>Sair pausado</b>: nada acontece até você voltar, nem produção nem ataque. Dá para pausar e retomar a qualquer hora pelo botão <b>Pausar</b>, ao lado do relógio.</p>
       <ol>
         <li><b>Recursos:</b> cada roid produz 250 por tick. Na aba Recursos, minere asteroides (cada um é pago no próprio recurso dele). Plutonium é combustível das frotas, paga agentes e sabotagens.</li>
@@ -486,10 +484,7 @@ G.openHowTo = () => {
         <li><b>Defesa:</b> após a proteção de novato (72 ticks), planetas inimigos atacam sozinhos. O radar avisa 4 ticks antes (2 minutos). Naves no hangar e frotas paradas no planeta defendem; o aliado manda guarnição. Ninguém rouba seus recursos: o atacante só captura roids, com os roiders dele.</li>
         <li><b>Inteligência:</b> espione antes de atacar e sabote os planetas da Campanha.</li>
       </ol>
-      <div class="card howto-cta"><b>Pronto para jogar com outros comandantes?</b>
-        <p class="muted">Experimente uma partida rápida no RUR ou planeje a temporada no round normal. Cada modo tem seu próprio progresso.</p>
-        <div class="row"><a class="btn primary" href="${G.LINKS.rur}" target="_blank" rel="noopener">Jogar o RUR</a><a class="btn" href="${G.LINKS.round}" target="_blank" rel="noopener">Round normal</a></div>
-      </div>
+      ${G.roundHelp()}
     </div>
     <div class="row right"><button class="btn primary" data-act="close">Entendi</button></div>`, "wide");
 };

@@ -299,17 +299,17 @@ G.MISSIONS_V2 = [
   { id: "x702", track: "exploracao", cap: 5, title: "Outra raça, outra carreira", text: "Comece uma carreira com outra raça em outro espaço de save.", verify: "solo", check: () => G._racesPlayed() >= 2, reward: { metalium: 15000, carbonum: 10000 } },
   { id: "x703", track: "exploracao", cap: 10, title: "Cinco raças", text: "Tenha carreiras com as 5 raças (Humanos, Daharan, Rakshasa, c-Mech e Insecta) nos espaços de save.", verify: "solo", check: () => G._racesPlayed() >= 5, reward: { badge: "Explorador de Raças", plutonium: 50000 } },
 
-  // ===== TRILHA JOGO ORIGINAL (funil: RUR e round clássico) =====
-  { id: "m063", track: "funil", cap: 7, title: "Conheça o RUR", type: "link", link: "rur", text: "Abra a página da partida rápida para conhecer o multiplayer.", verify: "clique", check: () => G._f("clicked_rur"), reward: { ships: { fragata: 5 } } }, // já existe no jogo
-  { id: "f104", track: "funil", cap: 7, title: "Conta criada no RUR", type: "honra", link: "rur", text: "Crie sua conta no RUR e toque em \"Já criei\". Fase 2: a conta vinculada confirma sozinha.", verify: "honra", check: () => G._f("honra_rur_conta"), reward: { ships: { fragata: 5 } } },
-  { id: "m067", track: "funil", cap: 7, title: "Conheça o round clássico", type: "link", link: "round", text: "Consulte a página do round clássico.", verify: "clique", check: () => G._f("clicked_round"), reward: { ships: { destroyer: 3 } } }, // já existe no jogo
-  { id: "f105", track: "funil", cap: 7, title: "Conta criada no clássico", type: "honra", link: "round", text: "Crie sua conta no round clássico e toque em \"Já criei\". Fase 2: a conta vinculada confirma sozinha.", verify: "honra", check: () => G._f("honra_round_conta"), reward: { ships: { destroyer: 2 } } },
+  // Multijogador. Mantemos os IDs das missões e das recompensas já coletadas.
+  { id: "m067", track: "funil", cap: 7, title: "Conheça o round normal", type: "link", link: "round", text: "Abra a página do Clássico. Você tem 30 minutos por tick para planejar com seus aliados.", verify: "clique", check: () => G._f("clicked_round"), reward: { ships: { destroyer: 3 } } }, // já existe no jogo
+  { id: "f105", track: "funil", cap: 7, title: "Sua conta no Clássico", type: "honra", link: "round", text: "Crie sua conta ou use a que já salva sua campanha. Depois, confirme em “Já fiz”.", verify: "honra", check: () => G._f("honra_round_conta"), reward: { ships: { destroyer: 2 } } },
   { id: "f201", track: "funil", cap: 7, title: "Vincule sua conta", text: "Vincule a Campanha à sua conta do Galactic War. Uma conta só pra tudo.", verify: "backend", online: true, check: (S, O) => !!O && (O.linkedClassic || O.linkedRur), reward: { plutonium: 40000, badge: "Veterano" } },
-  { id: "f202", track: "funil", cap: 7, title: "Termine uma partida do RUR", text: "Jogue e termine 1 partida do RUR com a conta vinculada.", verify: "backend", online: true, check: (S, O) => !!O && ((O.rurGamesFinished || 0) >= 1), reward: { ships: { fragata: 10 }, badge: "RUR" } },
-  { id: "f203", track: "funil", cap: 9, title: "RUR veterano", text: "Termine 5 partidas do RUR.", verify: "backend", online: true, check: (S, O) => !!O && ((O.rurGamesFinished || 0) >= 5), reward: { ships: { destroyer: 5 }, roids: 3 } },
   { id: "f204", track: "funil", cap: 9, title: "Entre num round clássico", text: "Entre num round do clássico com a conta vinculada.", verify: "backend", online: true, check: (S, O) => !!O && ((O.classicRoundsJoined || 0) >= 1), reward: { ships: { cruzador: 1 } } },
   { id: "f205", track: "funil", cap: 9, title: "Aliança no clássico", text: "Entre numa aliança no round clássico.", verify: "backend", online: true, check: (S, O) => !!O && (O.classicAlliance), reward: { metalium: 80000, carbonum: 80000, plutonium: 30000 } },
-  { id: "f301", track: "funil", cap: 10, title: "Próximo nível", type: "link", link: "round", text: "Você zerou a Campanha. O próximo nível é o round clássico, contra comandantes de verdade.", verify: "clique", check: (S) => G._f("clicked_round") && G.storyMissions().every((m) => G.mState().claimed[m.id]), reward: { badge: "Pronto pro Clássico" } },
+  { id: "f301", track: "funil", cap: 10, title: "Pronto para o Clássico", type: "link", link: "round", text: "Conclua a história da Campanha e visite o round normal para receber a insígnia.", verify: "clique", check: (S) => G._f("clicked_round") && G.storyMissions().every((m) => G.mState().claimed[m.id]), reward: { badge: "Pronto pro Clássico" } },
+  { id: "m063", track: "funil", cap: 7, title: "Conheça o RUR avançado", type: "link", link: "rur", text: "Já domina as frotas? Abra a partida rápida, com ticks de 5 segundos.", verify: "clique", check: () => G._f("clicked_rur"), reward: { ships: { fragata: 5 } } }, // já existe no jogo
+  { id: "f104", track: "funil", cap: 7, title: "Primeiro acesso ao RUR", type: "honra", link: "rur", text: "Entre no RUR e confirme em “Já fiz”.", verify: "honra", check: () => G._f("honra_rur_conta"), reward: { ships: { fragata: 5 } } },
+  { id: "f202", track: "funil", link: "rur", cap: 7, title: "Termine uma partida do RUR", text: "Jogue e termine 1 partida do RUR com a conta vinculada.", verify: "backend", online: true, check: (S, O) => !!O && ((O.rurGamesFinished || 0) >= 1), reward: { ships: { fragata: 10 }, badge: "RUR" } },
+  { id: "f203", track: "funil", link: "rur", cap: 9, title: "RUR veterano", text: "Termine 5 partidas do RUR.", verify: "backend", online: true, check: (S, O) => !!O && ((O.rurGamesFinished || 0) >= 5), reward: { ships: { destroyer: 5 }, roids: 3 } },
 
   // ===== DIÁRIAS (repetíveis, 3 sorteadas por dia) =====
   { id: "t01", track: "diaria", title: "Presença", period: "daily", text: "Abra o jogo hoje.", verify: "solo", check: S => S.stats.lastLoginDay === G.localDayKey(), reward: { metalium: 3000, carbonum: 2000 } },
@@ -383,7 +383,7 @@ G.CHAPTERS = [
   { id: 4,  name: "Cinturão e Nebulosa", reward: { metalium: 50000, carbonum: 30000, plutonium: 20000 } },
   { id: 5,  name: "Deslocamento",      reward: { plutonium: 30000, roids: 3 } },
   { id: 6,  name: "Inteligência e Sabotagem", reward: { metalium: 50000, carbonum: 50000 } },
-  { id: 7,  name: "Comunidade e funil", reward: { metalium: 50000, roids: 5 } },
+  { id: 7,  name: "Comunidade e alianças", reward: { metalium: 50000, roids: 5 } },
   { id: 8,  name: "Aliança e galáxia", online: true, reward: { ships: { cruzador: 2 }, badge: "Aliado" } },
   { id: 9,  name: "Fronteira e Vazio", reward: { metalium: 60000, ships: { cruzador: 1 } } },
   { id: 10, name: "Lenda",             reward: { metalium: 100000, plutonium: 50000, badge: "Lenda da Campanha" } },
@@ -396,7 +396,7 @@ G.TRACKS = [
   { key: "defesa",     name: "Defesa",         desc: "Segure os ataques ao seu planeta e ajude aliados." },
   { key: "economia",   name: "Economia",       desc: "Roids, produção e cofre." },
   { key: "exploracao", name: "Exploração",     desc: "Alvos, relatórios, facções e raças." },
-  { key: "funil",      name: "Jogo original",  desc: "RUR e round clássico." },
+  { key: "funil",      name: "Multijogador", desc: "Comece no Clássico. Crie seu planeta e encontre aliados." },
   { key: "diaria",     name: "Diárias",        desc: "3 por dia, renovam à meia-noite." },
   { key: "semanal",    name: "Semanais",       desc: "Renovam toda segunda-feira." },
   { key: "conquista",  name: "Conquistas",     desc: "Emblemas permanentes no perfil." },

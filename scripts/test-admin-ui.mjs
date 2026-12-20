@@ -32,6 +32,8 @@ const fixture=await launchFixture(`
   });
   window.reads=0;
   api.adminRound=async()=>info;
+  api.adminCampaign=async days=>({days,now,steps:[],total:10,existing:1,returned:1,eligible:3,inactive:1,
+    mainClick:7,normal:5,rurClick:4,rur:3,viaRur:days===7?2:0});
   api.adminContacts=async()=>{window.reads++;return {...info,contacts}};
   let exception=null;
   const history=[];
@@ -132,6 +134,14 @@ try {
     await page.getByLabel("Justificativa").fill("Revogação por revisão");
     await button("Revogar exceção").click();
     await page.getByText("Exceção revogada.").waitFor();
+    await button("Campanha Solo").click();
+    const direct=page.locator(".sa-metrics > div").filter({hasText:"Solo → Clássico direto"});
+    await direct.getByText("3",{exact:true}).waitFor();
+    assert.match(await direct.innerText(),/30%/);
+    assert.equal(await overflow(),0);
+    await button("30 dias").click();
+    await direct.getByText("5",{exact:true}).waitFor();
+    assert.match(await direct.innerText(),/50%/);
     await button("Anúncios").click();
     await page.getByRole("heading",{name:"Novo anúncio"}).waitFor();
     assert.deepEqual(errors,[]);

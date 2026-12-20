@@ -25,6 +25,8 @@ try{
  });
  await page.goto('http://localhost/?tab=cadastro');
  await page.getByText('Abertura em preparação').waitFor();
+ assert.match(await page.locator('.access-mode').innerText(),/round normal/i);
+ assert.equal(await page.locator('footer a').first().getAttribute('href'),'https://campanha.galacticwar.com.br');
  assert.equal(await page.getByLabel('Nome completo').count(),0);
  await page.getByRole('button',{name:'Entrar com minha conta'}).click();
  await page.getByLabel('E-mail ou usuário').waitFor();
@@ -104,6 +106,7 @@ try{
  await page.getByText('Round encerrado').waitFor();
  assert.equal(await page.getByLabel('Nome completo').count(),0);
  await page.goto('http://rur.localhost/?tab=cadastro');
+ assert.match(await page.locator('.access-mode').innerText(),/avançado.*5 s por tick/i);
  await page.getByLabel('Nome completo').waitFor();
  assert.equal(await page.locator('.access-round').count(),0);
  assert.deepEqual(errors,[]);console.log(width,'Cadastro e recadastro em 2 etapas OK');await context.close();

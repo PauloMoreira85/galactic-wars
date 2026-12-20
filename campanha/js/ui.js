@@ -40,21 +40,34 @@ G.toast = (text, type = "info") => {
   setTimeout(() => el.remove(), 3200);
 };
 
+// A ajuda também abre no menu, antes de carregar uma carreira.
+G.roundLink = (source, style="btn primary") =>
+  `<a class="${style}" ${G.S ? 'data-act="misslink"' : ""} data-link="round" href="${esc(G.utm(G.LINKS.round,source))}" target="_blank" rel="noopener">Jogar o Clássico ↗</a>`;
+G.roundHelp = () => `<div class="card howto-cta">
+  <b>Primeira vez com outros jogadores?</b>
+  <p class="muted">No Clássico, o round normal, você tem 30 minutos por tick para ler o radar, pedir reforços e combinar ataques. Sua campanha continua salva.</p>
+  <div class="row">${G.roundLink("como-jogar")}</div>
+  <p class="muted small">Já domina as frotas? No RUR, o desafio avançado, cada tick dura 5 segundos.</p>
+</div>`;
+G.victoryInvite = () => `<div class="cta-line">
+  <span class="cta-ic">${G.ICON_ROUND}</span>
+  <span class="cta-txt">Sua próxima frota pode defender um aliado. No Clássico, cada tick dura 30 minutos.</span>
+  ${G.roundLink("pos-vitoria","btn small primary")}
+</div>`;
+
 // ---------- rodapé (comum à tela inicial e ao jogo) ----------
-// Chamariz: puxa o jogador do single-player pro multiplayer (RUR → round clássico),
-// + Como jogar, comunidade e fórum. Estilo do rodapé do Brasileirinho.
 G.footerHtml = () => `
   <footer class="site-footer">
     <div class="foot-cols">
       <div class="foot-brand">
         <div class="logo tiny foot-logo-oficial"><img class="foot-brasao" src="assets/img/brasao.webp" width="256" height="256" alt="" loading="lazy"><span>GALACTIC WAR</span></div>
-        <p class="muted">Campanha single-player 2D do universo Galactic War. Grátis, roda no navegador, salva sozinho. Quando quiser enfrentar gente de verdade, o round rápido te espera.</p>
+        <p class="muted">Aprenda a comandar sua frota na Campanha Solo. Depois, crie seu planeta no Clássico e encontre uma aliança.</p>
       </div>
       <div class="foot-col">
         <h4>O jogo</h4>
         <a data-act="howto">Como jogar</a>
-        <a href="${G.LINKS.rur}" target="_blank" rel="noopener">Jogar o RUR — round rápido</a>
-        <a href="${G.LINKS.round}" target="_blank" rel="noopener">Round normal</a>
+        ${G.roundLink("rodape","foot-round")}
+        <a href="${G.LINKS.rur}" target="_blank" rel="noopener">RUR · Avançado</a>
       </div>
       <div class="foot-col">
         <h4>Comunidade</h4>
@@ -81,14 +94,7 @@ G.openHowTo = () => {
         <li><b>Defesa:</b> ataques ao seu planeta chegam sozinhos, sem aviso de hora (depois do escudo de novato de 2 dias). O radar avisa 3 ticks antes (1 min e meio). Quem defende são as naves <b>em casa</b> (aba Frota): deixe parte da frota parada pra segurar.</li>
         <li><b>Patente:</b> cada vitória dá XP e sobe sua patente (Cadete → Lenda Galáctica), aumentando a produção.</li>
       </ol>
-      <div class="card howto-cta">
-        <b>Cansou de jogar sozinho?</b>
-        <p class="muted">Aqui você treina contra a máquina. O desafio de verdade é contra outros comandantes:</p>
-        <div class="row">
-          <a class="btn primary" href="${G.LINKS.rur}" target="_blank" rel="noopener">Jogar o RUR</a>
-          <a class="btn" href="${G.LINKS.round}" target="_blank" rel="noopener">Round clássico</a>
-        </div>
-      </div>
+      ${G.roundHelp()}
     </div>
     <div class="row right"><button class="btn primary" data-act="close">Entendi</button></div>`, "wide");
 };
@@ -652,6 +658,21 @@ G.missLi = (mi, right) => {
     <div class="mi-act">${right != null ? right : G.missRight(mi)}</div></li>`;
 };
 
+G.trackList = (key) => {
+  const track = G.TRACKS.find(t => t.key===key);
+  const list = G.trackMissions(key);
+  const rows = items => `<ol class="mlist">${items.map(mi=>G.missLi(mi)).join("")}</ol>`;
+  let body = `<p class="muted">${esc(track?.desc || "")}</p>`;
+  if (key!=="funil") return body + rows(list);
+  const advanced = list.filter(mi=>mi.link==="rur");
+  body += rows(list.filter(mi=>mi.link!=="rur"));
+  if (!advanced.length) return body;
+  const open = G.S.camp>=G.campaignTotal() || advanced.some(mi=>G.missionReady(mi.id));
+  return body + `<details ${open?"open":""}><summary>RUR · Desafios avançados opcionais</summary>
+    <p class="muted">Experimente depois de aprender a montar frotas e defender seu planeta. Cada tick dura 5 segundos.</p>
+    ${rows(advanced)}</details>`;
+};
+
 // Trilhas visíveis (só as que têm missão visível agora).
 G.visibleTracks = () => {
   const counts = {};
@@ -734,10 +755,7 @@ G.views.missoes = () => {
           <div class="mi-act">${right}</div></li>`;
       }).join("")}</ol>`;
   } else {
-    const t = (G.TRACKS || []).find((x) => x.key === cur);
-    const list = G.trackMissions(cur);
-    body = `<p class="muted">${esc(t ? t.desc : "")}</p>
-      <ol class="mlist">${list.map((mi) => G.missLi(mi)).join("")}</ol>`;
+    body = G.trackList(cur);
   }
 
   return `<h2>Missões</h2>${tabsBar}<div class="mtrack-body">${body}</div>`;
@@ -772,9 +790,9 @@ G.views.guerra = () => {
   <div class="card">
     <h3>Zona de Guerra Infinita</h3>
     <p>Vitórias: <b>${S.endlessWins}</b> · Abates totais: <b>${G.fmt(S.stats.killed)}</b> · Defesas: <b>${S.stats.raidsHeld}</b></p>
-    <p class="muted small">No <b>round clássico</b> e no <b>RUR</b>, essa guerra é contra comandantes de verdade.</p>
-    <div class="row"><a class="btn small primary" data-act="misslink" data-link="rur" href="${esc(G.utm(G.LINKS.rur, "guerra"))}" target="_blank" rel="noopener">Jogar o RUR</a>
-      <a class="btn small" data-act="misslink" data-link="round" href="${esc(G.utm(G.LINKS.round, "guerra"))}" target="_blank" rel="noopener">Round clássico</a></div>
+    <p class="muted small">Planeje ataques em equipe no Clássico, com 30 minutos por tick. Para comandantes experientes, o RUR avança a cada 5 segundos.</p>
+    <div class="row">${G.roundLink("guerra","btn small primary")}
+      <a class="btn small" data-act="misslink" data-link="rur" href="${esc(G.utm(G.LINKS.rur, "guerra"))}" target="_blank" rel="noopener">RUR · Avançado</a></div>
   </div>
   ${G.alvosHtml()}
   ${G.guerraExtrasHtml()}`;
@@ -808,8 +826,7 @@ G.guerraExtrasHtml = () => {
       return G.missLi(mi, right);
     }).join("")}</ol>`;
   } else {
-    const t = (G.TRACKS || []).find((x) => x.key === cur);
-    body = `<p class="muted">${esc(t ? t.desc : "")}</p><ol class="mlist">${G.trackMissions(cur).map((mi) => G.missLi(mi)).join("")}</ol>`;
+    body = G.trackList(cur);
   }
   return `<div class="card extras"><h3>Extras</h3>${bar}<div class="mtrack-body">${body}</div></div>`;
 };
@@ -929,13 +946,7 @@ G.openReport = (id) => {
   const lootLine = s.loot && G.RES.some((k) => s.loot[k]) || (s.loot && s.loot.roids)
     ? G.RES.filter((k) => s.loot[k]).map((k) => `<span class="cost ${s.loot[k] < 0 ? "short" : ""}"><i class="res-dot ${k}"></i>${s.loot[k] > 0 ? "+" : ""}${G.fmt(s.loot[k])}</span>`).join(" ") + (s.loot.roids ? ` <span class="cost roid">${s.loot.roids > 0 ? "+" : ""}${s.loot.roids} roid(s)</span>` : "")
     : "—";
-  // [CTA RUR] linha pós-vitória (só na 1ª vez que o relatório é aberto; o throttle é decidido no motor)
-  const ctaLine = r.win && !s.defense && s.cta && firstView ? `
-    <div class="cta-line">
-      <span class="cta-ic">${G.ICON_RUR}</span>
-      <span class="cta-txt">Seu planeta já domina a máquina. Que tal medir forças com comandantes de verdade?</span>
-      <a class="btn small primary" href="${esc(G.utm(G.LINKS.rur, "pos-vitoria"))}" target="_blank" rel="noopener">Jogar o RUR (multiplayer ~100 min)</a>
-    </div>` : "";
+  const ctaLine = r.win && !s.defense && s.cta && firstView ? G.victoryInvite() : "";
   // O título e o resultado só aparecem quando a batalha termina (onEnd).
   const m = G.modal(`
     <h2 id="rep-title" class="pending">Batalha em andamento…</h2>
@@ -1015,7 +1026,7 @@ G.afterAdvanceCta = () => {
 
 const CTA_SVG = (inner) => `<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
 // ícone: foguete/flecha em direção a outros jogadores
-G.ICON_RUR = CTA_SVG('<path d="M12 2c3 2.4 4.6 5.6 4.6 9.2 0 2-.4 3.8-1.2 5.3H8.6c-.8-1.5-1.2-3.3-1.2-5.3C7.4 7.6 9 4.4 12 2z"/><circle cx="12" cy="9.5" r="1.6"/><path d="M8.6 16.5 5.5 19.5l.8-4.2M15.4 16.5l3.1 3-.8-4.2M12 18.5V22"/>');
+G.ICON_ROUND = CTA_SVG('<path d="M12 2c3 2.4 4.6 5.6 4.6 9.2 0 2-.4 3.8-1.2 5.3H8.6c-.8-1.5-1.2-3.3-1.2-5.3C7.4 7.6 9 4.4 12 2z"/><circle cx="12" cy="9.5" r="1.6"/><path d="M8.6 16.5 5.5 19.5l.8-4.2M15.4 16.5l3.1 3-.8-4.2M12 18.5V22"/>');
 
 // Mostra conquistas sem abrir convites sobre outra tela.
 G.queueCta = () => {

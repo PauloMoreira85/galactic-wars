@@ -184,10 +184,10 @@
     if(G.S.camp < 1) return "";
     const done=G.S.camp>=G.campaignTotal();
     if(!done && !G.academyComplete()) return G.academyPanel();
-    return `<section class="card mp-invite"><div><div class="eyebrow">Multijogador · Próxima etapa</div>
-      <h3>${done?"Leve sua estratégia para o round normal":"Experimente a partida rápida"}</h3>
-      <p>${done?"No round normal, planeje com a sua aliança entre os ticks e dispute o ranking da galáxia.":"No RUR, você enfrenta outros jogadores em ritmo acelerado. Depois, jogue o round normal com uma aliança."} Sua carreira solo continua salva aqui.</p></div>
-      <div class="solo-actions"><a class="btn primary" data-act="misslink" data-link="${done?"round":"rur"}" href="${esc(G.utm(G.LINKS[done?"round":"rur"],"planeta"))}" target="_blank" rel="noopener">${done?"Ver round normal":"Jogar RUR"} ↗</a>
-      <a data-act="misslink" data-link="${done?"rur":"round"}" href="${esc(G.utm(G.LINKS[done?"rur":"round"],"planeta"))}" target="_blank" rel="noopener">${done?"Jogar RUR":"Ver round normal"} ↗</a></div></section>`;
+    return `<section class="card mp-invite"><div><div class="eyebrow">Próximo passo · Round normal</div>
+      <h3>Defenda seu sistema com outros jogadores</h3>
+      <p>No Clássico, crie seu planeta e combine a chegada das frotas com seus aliados. Cada tick dura 30 minutos. Sua carreira solo continua salva aqui.</p></div>
+      <div class="solo-actions">${G.roundLink("planeta")}
+      ${done?`<a data-act="misslink" data-link="rur" href="${esc(G.utm(G.LINKS.rur,"planeta"))}" target="_blank" rel="noopener">RUR avançado · 5 s por tick ↗</a>`:""}</div></section>`;
   };
 })();

@@ -1,11 +1,13 @@
 // ===== Dados estáticos do jogo (universo Galactic War) =====
 window.G = window.G || {};
 
-// Afunilamento: a Campanha Solo é o chamariz. Estes links puxam o jogador pro
-// multiplayer — primeiro o RUR (round rápido), depois o round clássico.
+// O Clássico é a primeira experiência em equipe. Quem já usa a nuvem
+// reutiliza a conta no outro domínio, sem enviar credenciais pelo link.
 G.LINKS = {
+  get round() {
+    return "https://galacticwar.com.br/jogar?tab=" + (G.cloud?.isLogged() ? "entrar" : "cadastro");
+  },
   rur: "https://rur.galacticwar.com.br/jogar?tab=cadastro",
-  round: "https://galacticwar.com.br/",
   site: "https://galacticwar.com.br/",
   forum: "https://forum.galacticwar.com.br/",
   whatsapp: "https://chat.whatsapp.com/Jsk9vvRbLHs41oSG8YWSkT",
@@ -317,7 +319,7 @@ G.CHAPTERS = [
   { id: 4,  name: "Cinturão e Nebulosa", reward: { metalium: 50000, carbonum: 30000, plutonium: 20000 } },
   { id: 5,  name: "Deslocamento",      reward: { plutonium: 30000, roids: 3 } },
   { id: 6,  name: "Inteligência e Sabotagem", reward: { metalium: 50000, carbonum: 50000 } },
-  { id: 7,  name: "Comunidade e funil", reward: { metalium: 50000, roids: 5 } },
+  { id: 7,  name: "Comunidade e alianças", reward: { metalium: 50000, roids: 5 } },
   { id: 9,  name: "Fronteira e Vazio", reward: { metalium: 60000, ships: { cruzador: 1 } } },
   { id: 10, name: "Lenda",             reward: { metalium: 100000, plutonium: 50000 } },
 ];
@@ -412,8 +414,8 @@ G.MISSIONS = [
   // --- Capítulo 7: Comunidade e funil (só as de clique entram na Fase 1) ---
   { id: "m061", cap: 7, title: "Entre no grupo do WhatsApp", type: "link", link: "whatsapp", text: "Entre no grupo do WhatsApp — é lá que a galera marca as partidas.", check: () => G._f("clicked_whatsapp"), reward: { metalium: 20000, carbonum: 20000, plutonium: 10000 } },
   { id: "m062", cap: 7, title: "Passe no fórum", type: "link", link: "forum", text: "Dê uma passada no fórum da comunidade.", check: () => G._f("clicked_forum"), reward: { metalium: 10000 } },
-  { id: "m063", cap: 7, title: "Experimente o RUR", type: "link", link: "rur", text: "Jogue uma partida do RUR, o round rápido do multiplayer.", check: () => G._f("clicked_rur"), reward: { ships: { fragata: 5 } } },
-  { id: "m067", cap: 7, title: "Conta no round clássico", type: "link", link: "round", text: "Crie sua conta no round clássico do Galactic War.", check: () => G._f("clicked_round"), reward: { ships: { destroyer: 3 } } },
+  { id: "m067", cap: 7, title: "Conheça o round normal", type: "link", link: "round", text: "Abra o Clássico para conhecer o jogo em equipe.", check: () => G._f("clicked_round"), reward: { ships: { destroyer: 3 } } },
+  { id: "m063", cap: 7, title: "RUR avançado", type: "link", link: "rur", text: "Quando dominar as frotas, conheça o modo de 5 segundos por tick.", check: () => G._f("clicked_rur"), reward: { ships: { fragata: 5 } } },
 
   // --- Capítulo 9: Fronteira de Ferro e O Vazio ---
   { id: "m079", cap: 9, title: "Armas de alto impacto", text: "Pesquise as Armas de alto impacto.", guide: { tab: "pesquisa", tech: "pesqAltoImpacto" }, check: () => G.techDone("pesqAltoImpacto"), reward: { carbonum: 30000 } },

@@ -26,7 +26,6 @@ async function refreshRegistration() {
   byId("browser-note").hidden = !!info;
   if (!info) byId("browser-note").textContent = "Clássico · Ticks de 30 minutos";
   if (!info) {
-    classic.querySelector("b").textContent = "Clássico";
     classic.querySelector("span").textContent = defaultDescription;
     classic.querySelector("small").hidden = true;
     classic.href = "/jogar?tab=cadastro";
@@ -36,8 +35,7 @@ async function refreshRegistration() {
   const login = !canRegister && (info.phase==="live" || info.phase==="closed");
   classic.href = note.href = login ? "/jogar?tab=entrar" : "/jogar?tab=cadastro";
   note.querySelector("span").textContent = canRegister ? "Inscrições abertas" : info.title;
-  classic.querySelector("b").textContent = "Clássico · Round Beta 2";
-  classic.querySelector("span").textContent = info.title + ". " + info.detail;
+  classic.querySelector("span").textContent = "Beta 2 · " + info.title + ". " + info.detail;
   const action = classic.querySelector("small");
   action.hidden = false;
   action.textContent = login ? "Entrar no jogo →" : canRegister ? "Inscrever-se →" : "Ver inscrições →";

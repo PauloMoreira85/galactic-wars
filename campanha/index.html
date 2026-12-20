@@ -234,16 +234,16 @@ h2 em{font-style:normal;background:var(--grad);-webkit-background-clip:text;back
 .act-cards{display:grid;grid-template-columns:1.25fr 1fr;gap:20px;text-align:left}
 .act{position:relative;display:flex;flex-direction:column;gap:12px;padding:30px 30px 26px;border-radius:22px;border:1px solid var(--line);background:rgba(8,12,32,.78);transition:.3s;overflow:hidden}
 .act:hover{transform:translateY(-6px)}
-.act.rur{border-color:rgba(255,176,32,.6);background:linear-gradient(160deg,rgba(255,176,32,.16),rgba(229,51,138,.10) 60%,rgba(8,12,32,.85));box-shadow:0 0 60px -14px rgba(255,122,24,.55)}
-.act.rur:hover{box-shadow:0 0 90px -10px rgba(255,122,24,.8)}
-.act.cl{border-color:rgba(37,211,255,.35)}.act.cl:hover{border-color:var(--cy);box-shadow:0 20px 60px -24px var(--cy)}
+.act.cl{border-color:var(--go);background:linear-gradient(155deg,#2d2a25,#111c29 65%)}
+.act.cl:hover{box-shadow:0 12px 40px -24px var(--go)}
+.act.rur:hover{border-color:var(--cy)}
 .badge{position:absolute;right:18px;top:18px;padding:5px 12px;border-radius:99px;background:var(--grad);color:#1a0c00;font:800 12px var(--head);letter-spacing:.16em;text-transform:uppercase}
 .act .i{width:54px;height:54px;border-radius:15px;display:grid;place-items:center;font-size:28px}
-.rur .i{background:rgba(255,176,32,.16);color:var(--go);border:1px solid rgba(255,176,32,.5)}.cl .i{background:rgba(37,211,255,.12);color:var(--cy);border:1px solid rgba(37,211,255,.4)}
+.cl .i{background:rgba(255,176,32,.16);color:var(--go);border:1px solid rgba(255,176,32,.5)}.rur .i{background:rgba(37,211,255,.12);color:var(--cy);border:1px solid rgba(37,211,255,.4)}
 .act h3{font:800 24px var(--disp);margin:0;line-height:1.15}
 .act p{margin:0;color:#b9c5e8;font-size:15.5px}
 .act .go{margin-top:auto;padding-top:10px;display:inline-flex;align-items:center;gap:10px;font:700 16px var(--head);letter-spacing:.12em;text-transform:uppercase}
-.rur .go{color:var(--go)}.cl .go{color:var(--cy)}
+.cl .go{color:var(--go)}.rur .go{color:var(--cy)}
 .act .go .ico{transition:transform .25s}.act:hover .go .ico{transform:translateX(6px)}
 .community{margin-top:50px;display:flex;flex-wrap:wrap;gap:14px;justify-content:center;align-items:center}
 .community p{width:100%;margin:0 0 4px;font:600 15px var(--head);letter-spacing:.2em;text-transform:uppercase;color:var(--mut)}
@@ -595,20 +595,20 @@ h2 em{background:none;color:var(--go);-webkit-text-fill-color:currentColor}
     <div class="funnel-panel rv">
       <p class="kicker" style="justify-content:center">O próximo passo</p>
       <h2>Da campanha para o <em>multijogador</em></h2>
-      <p class="quote">Pratique no solo, teste sua frota no RUR e entre em uma aliança no round normal.</p>
+      <p class="quote">Aprendeu a montar sua frota? No Clássico, você e seus aliados planejam juntos a defesa do sistema.</p>
       <div class="act-cards">
-        <a class="act rur" id="act-rur" href="https://rur.galacticwar.com.br/jogar?tab=cadastro">
-          <span class="badge">Comece por aqui</span>
-          <div class="i"><svg class="ico"><use href="#i-bolt"/></svg></div>
-          <h3>RUR · Partida rápida</h3>
-          <p>Enfrente outros comandantes em uma partida de cerca de 100 minutos.</p>
-          <span class="go">Criar conta no RUR <svg class="ico"><use href="#i-arrow"/></svg></span>
-        </a>
-        <a class="act cl" id="act-cl" href="https://galacticwar.com.br/">
+        <a class="act cl" id="act-cl" href="https://galacticwar.com.br/jogar?tab=cadastro&amp;utm_source=campanha&amp;utm_medium=cta&amp;utm_campaign=multijogador">
+          <span class="badge">Próximo passo</span>
           <div class="i"><svg class="ico"><use href="#i-globe"/></svg></div>
-          <h3>Round normal</h3>
-          <p>Desenvolva seu planeta e planeje operações com aliados ao longo da temporada.</p>
-          <span class="go">Conhecer o round <svg class="ico"><use href="#i-arrow"/></svg></span>
+          <h3>Clássico · Round normal</h3>
+          <p>Crie seu planeta e entre em uma aliança. Com 30 minutos por tick, você tem tempo para ler o radar e combinar a defesa. Sua campanha fica salva.</p>
+          <span class="go">Jogar o Clássico <svg class="ico"><use href="#i-arrow"/></svg></span>
+        </a>
+        <a class="act rur" id="act-rur" href="https://rur.galacticwar.com.br/jogar?tab=cadastro">
+          <div class="i"><svg class="ico"><use href="#i-bolt"/></svg></div>
+          <h3>RUR · Avançado</h3>
+          <p>Já domina as frotas e os tempos de viagem? Nesta partida rápida, cada tick dura 5 segundos. Reserve cerca de 100 minutos para jogar.</p>
+          <span class="go">Jogar o RUR <svg class="ico"><use href="#i-arrow"/></svg></span>
         </a>
       </div>
       <div class="community" id="comunidade">
@@ -627,10 +627,10 @@ h2 em{background:none;color:var(--go);-webkit-text-fill-color:currentColor}
     <div class="foot-grid">
       <div class="foot-brand">
         <a class="logo" href="#topo"><img class="logo-brasao" src="assets/img/brasao.webp" srcset="assets/img/brasao.webp 256w, assets/img/brasao@2x.webp 512w" sizes="54px" width="256" height="256" alt="" decoding="async"><span>Galactic War<small>Campanha</small></span></a>
-        <p>Aqui você treina contra a máquina. O verdadeiro Galactic War é contra comandantes de verdade.</p>
+        <p>Treine na Campanha Solo e jogue em equipe no Clássico.</p>
       </div>
       <div><h4>O jogo</h4><ul><li><a href="jogar.html">Jogar a Campanha</a></li><li><a href="#como-jogar">Como jogar</a></li></ul></div>
-      <div><h4>Multiplayer</h4><ul><li><a href="https://rur.galacticwar.com.br/jogar?tab=cadastro">RUR</a></li><li><a href="https://galacticwar.com.br/">Round normal</a></li></ul></div>
+      <div><h4>Multijogador</h4><ul><li><a id="foot-cl" href="https://galacticwar.com.br/jogar?tab=cadastro">Clássico · Round normal</a></li><li><a href="https://rur.galacticwar.com.br/jogar?tab=cadastro">RUR · Avançado</a></li></ul></div>
       <div><h4>Comunidade</h4><ul><li><a href="https://chat.whatsapp.com/Jsk9vvRbLHs41oSG8YWSkT">WhatsApp</a></li><li><a href="https://forum.galacticwar.com.br/">Fórum</a></li><li><a href="https://galacticwar.com.br/">Site principal</a></li></ul></div>
     </div>
     <div class="foot-bottom"><span>Galactic War: Campanha</span><span>Grátis · no navegador · single-player</span></div>
@@ -652,6 +652,13 @@ function onScroll(){ var y=scrollY; nav.classList.toggle('solid', y>20); dock.cl
 addEventListener('scroll', onScroll, {passive:true}); onScroll();
 
 try {
+  if(localStorage.getItem("gw_conta_token")) {
+    for (const link of $$("#act-cl, #foot-cl")) {
+      const url = new URL(link.href);
+      url.searchParams.set("tab","entrar");
+      link.href = url.href;
+    }
+  }
   if([1,2,3].some(function(n){return localStorage.getItem("gwsolo_slot_"+n);})) {
     $('#cta-play').textContent="Continuar campanha →";
   }

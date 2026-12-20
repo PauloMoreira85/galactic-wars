@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from "react";
-import { DISCORD_URL, IS_RUR, MAIN_URL, RUR_URL } from "../api";
+import { CAMPANHA_URL, DISCORD_URL, IS_RUR, MAIN_URL, RUR_URL } from "../api";
 import { AdBanner } from "../components/AdBanner";
 
 export function AuthShell({title, children, wide = false}: {title: string; children: ReactNode; wide?: boolean}) {
@@ -15,14 +15,15 @@ export function AuthShell({title, children, wide = false}: {title: string; child
       <a href="/landing/index.html">← Início</a>
     </header>
     <section className={wide ? "access-form wide" : "access-form"}>
-      <div className="access-mode">{IS_RUR ? "RUR · Partida rápida" : "Modo clássico"}</div>
+      <div className="access-mode">{IS_RUR ? "RUR · Avançado · 5 s por tick" : "Clássico · Round normal"}</div>
       <h1 aria-live="polite">{title}</h1>
       {children}
     </section>
     <footer>
       <span>Galactic War · Beta</span>
-      <a href={IS_RUR ? MAIN_URL : RUR_URL} target="_blank" rel="noopener noreferrer">
-        {IS_RUR ? "Modo clássico" : "Partida rápida (RUR)"} ↗
+      <a href={CAMPANHA_URL} target="_blank" rel="noopener noreferrer">Aprender na Campanha Solo ↗</a>
+      <a href={IS_RUR ? MAIN_URL+"/jogar?tab=cadastro" : RUR_URL} target="_blank" rel="noopener noreferrer">
+        {IS_RUR ? "Clássico · 30 min por tick" : "RUR · Avançado"} ↗
       </a>
       {DISCORD_URL && <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer">Discord ↗</a>}
       {!IS_RUR && <details>

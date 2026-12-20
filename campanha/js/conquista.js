@@ -197,12 +197,12 @@
   G.academyPanel = () => {
     const complete=G.academyComplete(), done=badges.filter((_,i)=>passed(i)).length;
     return `<section class="card mp-invite aurora">
-      <div><div class="eyebrow">Estação Aurora · Treino para o RUR · ${done}/3</div>
+      <div><div class="eyebrow">Estação Aurora · Treino para o Clássico · ${done}/3</div>
         <h3>${complete?"Insígnia da Aurora conquistada":G.drill(nextStep()).title}</h3>
-        <p>${complete?"Você já treinou defesa, chegada em conjunto e reserva de combustível. No RUR, as decisões são com outros jogadores.":"Pratique decisões em equipe com frotas emprestadas. O exercício é opcional e não consome seus recursos."}</p></div>
+        <p>${complete?"Você treinou defesa, chegada em conjunto e reserva de combustível. No round normal, combine essas decisões com sua aliança.":"Pratique a defesa de um aliado com frotas emprestadas. O treino é opcional e não consome seus recursos."}</p></div>
       <div class="solo-actions">
         <button class="btn ${complete?"ghost":"primary"}" data-training>${complete?"Repetir treino":done?"Continuar treino":"Treinar em equipe"}</button>
-        <a class="btn ${complete?"primary":"ghost"}" data-act="misslink" data-link="rur" target="_blank" rel="noopener" href="${esc(G.utm(G.LINKS.rur,complete?"aurora-concluida":"aurora"))}">Jogar RUR ↗</a>
+        ${G.roundLink(complete?"aurora-concluida":"aurora",complete?"btn primary":"btn ghost")}
       </div>
     </section>`;
   };
@@ -220,7 +220,7 @@
     if (G.S.camp<1 || !badges[step]) return;
     const drill=G.drill(step);
     const modal=G.modal(`<div class="drill">
-      <div class="drill-top"><span class="eyebrow">Treino para o RUR · ${step+1} / 3</span>
+      <div class="drill-top"><span class="eyebrow">Treino para o Clássico · ${step+1} / 3</span>
         <button class="btn small ghost" data-act="close">Sair do treino</button></div>
       <h2>${drill.title}</h2><p>${drill.task}</p>
       <div class="drill-options">${drill.options.map((o,i)=>`<button data-plan="${i}">
@@ -252,8 +252,8 @@
       result.classList.add("success");
       result.innerHTML=`<strong>${step===2?"Treino completo · Insígnia da Aurora":"Ordem confirmada"}</strong>
         ${feedback(choice,step)}
-        ${step===2?`<p>No RUR você joga com outros comandantes. A campanha e a partida rápida têm progressos independentes.</p>
-          <a class="btn primary" data-act="misslink" data-link="rur" href="${esc(G.utm(G.LINKS.rur,"aurora-concluida"))}" target="_blank" rel="noopener">Jogar RUR ↗</a>
+        ${step===2?`<p>No Clássico, cada tick dura 30 minutos. Dá tempo de conferir o radar e combinar a defesa com outros jogadores. Sua campanha fica salva aqui.</p>
+          ${G.roundLink("aurora-concluida")}
           <button class="btn ghost" data-act="close">Continuar no solo</button>`:
           '<button class="btn primary" data-continue>Próximo desafio →</button>'}`;
       const next=result.querySelector("[data-continue]");
