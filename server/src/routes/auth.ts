@@ -10,7 +10,7 @@ import { sendMail } from "../email.js";
 import { confirmPlanet } from "../game/marketing.js";
 import { clientIp, recordIp } from "../game/ipguard.js";
 import { RUR_BOTS_PER_GALAXY, RUR_PREFILL, GALAXIES } from "../game/constants.js";
-import { mixedSystems, humanSlots, ensureClassicBots } from "../game/classicSystems.js";
+import { mixedSystems, humanSlots, ensureClassicBots, autonomousSlot } from "../game/classicSystems.js";
 import { allocateRurSlot, startingPlanet } from "../game/round.js";
 import { galaxyId, NUM_SETORES, NUM_PARALELOS } from "../game/geo.js";
 import { RACE_KEYS, publicRaces, type RaceKey } from "../game/races.js";
@@ -90,13 +90,13 @@ export async function allocateSlot() {
   const mixed = mixedSystems(await prisma.gameState.findUnique({where:{id:1}}));
   const limit = humanSlots(mixed);
   const planets = await prisma.planet.findMany({
-    where: { galaxy: { lte: NUM_SETORES }, ...(mixed ? {isBot:false} : {}) },
-    select: { galaxy: true, system: true, slot: true },
+    where: { galaxy: { lte: NUM_SETORES }, ...(mixed ? {slot:{lte:limit}} : {}) },
+    select: { galaxy: true, system: true, slot: true, isBot:true },
   });
   // Galáxias PRIVADAS: não há setor reservado — uma privada pode ser qualquer
   // galáxia do universo, então elas são EXCLUÍDAS da alocação de novatos (tratadas
   // como cheias, pra ninguém cair numa privada sem convite).
-  const privateIds = new Set(
+  const reservedIds = new Set(
     (await prisma.galaxyState.findMany({ where: { isPrivate: true }, select: { galaxy: true } })).map((s) => s.galaxy)
   );
   // Contagem por galáxia (id).
@@ -105,6 +105,7 @@ export async function allocateSlot() {
   for (const p of planets) {
     taken.add(`${p.galaxy}:${p.system}:${p.slot}`);
     const id = galaxyId(p.galaxy, p.system);
+    if (mixed && autonomousSlot(p)) reservedIds.add(id);
     if (id >= 1 && id <= GALAXIES) count[id]++;
   }
 
@@ -114,7 +115,7 @@ export async function allocateSlot() {
   for (let setor = 1; setor <= NUM_SETORES; setor++) {
     for (let paralelo = 1; paralelo <= NUM_PARALELOS; paralelo++) {
       const id = galaxyId(setor, paralelo);
-      if (privateIds.has(id)) continue; // nunca alocar novato numa privada
+      if (reservedIds.has(id)) continue;
       todas.push({ id, setor, paralelo, count: count[id] });
     }
   }

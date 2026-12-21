@@ -19,7 +19,7 @@ const fixture=await launchFixture(`
   const races = ["Humanos","Daharan","Rakshasa","c-Mech","Insecta"].map((name,i)=>({key:"r"+i,name,players:[5,3,2,1,1][i]}));
   const systems = Array.from({length:30},(_,i)=>{
     const players=[7,4,1][i]??0;
-    return {coord:(Math.floor(i/6)+1)+":"+(i%6+1),private:i===2,players,occupied:players};
+    return {coord:(Math.floor(i/6)+1)+":"+(i%6+1),private:i===2,autonomous:i>=12&&i<16,players,occupied:players};
   });
   const info={title:"Round Beta 2", now, startsAt, tick:0,ended:false, enrolled:12,online:1,active:5,available:192,slots:7,races,systems,
     beta:{phase:"open",canRegister:true,title:"Inscrições abertas",startsAt}};
@@ -62,6 +62,7 @@ try {
     assert.match(await timer.innerText(),/6 dias 13:3[01]:/);
     assert.equal(await page.evaluate(()=>window.reads),0);
     assert.equal(await page.locator(".ra-map button").count(),30);
+    assert.equal(await page.locator(".ra-map button:disabled").filter({hasText:"IA"}).count(),4);
     assert.equal(await overflow(),0);
     if(process.env.GW_ADMIN_PREVIEW) await page.screenshot({path:".gw-admin-"+width+".png",fullPage:true});
     await page.getByRole("button",{name:/Sistema 1:3 privado/}).click();

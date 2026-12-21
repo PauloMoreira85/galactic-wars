@@ -117,11 +117,12 @@ export function availableSabotages(techJson: string): string[] {
   return SABOTAGES.filter((s) => levelOf(levels, s.building) >= 1).map((s) => s.key);
 }
 
-export async function executeSabotage(saboteurPlanetId: string, target: { galaxy: number; system: number; slot: number }, key: string) {
-  return withWrite(() => launchSabotage(saboteurPlanetId, target, key));
+type ExpectedTarget = {id:string;tick:number};
+export async function executeSabotage(saboteurPlanetId: string, target: { galaxy: number; system: number; slot: number }, key: string, expected?:ExpectedTarget) {
+  return withWrite(() => launchSabotage(saboteurPlanetId, target, key, expected));
 }
 
-async function launchSabotage(saboteurPlanetId: string, target: { galaxy: number; system: number; slot: number }, key: string) {
+async function launchSabotage(saboteurPlanetId: string, target: { galaxy: number; system: number; slot: number }, key: string, expected?:ExpectedTarget) {
   const def = SAB_BY_KEY[key];
   if (!def) throw new Error("Sabotagem desconhecida");
   const me = await prisma.planet.findUnique({ where: { id: saboteurPlanetId }, include: { user: { select: { username: true, race: true } } } });
@@ -143,6 +144,10 @@ async function launchSabotage(saboteurPlanetId: string, target: { galaxy: number
 
   // Proteção: quem está sob proteção não sabota, e não se sabota quem está protegido.
   const nowTickSab = (await prisma.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;
+  // A decisão do estrategista pode ter ocorrido antes de uma troca de slot.
+  if (expected && (expected.id!==tgt.id || expected.tick!==nowTickSab || tgt.pendingDeleteTick)) {
+    throw new Error("O alvo ou o tick mudou durante a decisão.");
+  }
   if (isProtected(me, nowTickSab)) throw new Error("Você está sob proteção — não pode sabotar enquanto estiver protegido (desative o escudo primeiro).");
   if (isProtected(tgt, nowTickSab)) throw new Error("Alvo sob proteção — não pode ser sabotado enquanto estiver protegido.");
 

@@ -63,6 +63,10 @@ function Overview({data, open}: {data:Snapshot; open:(filter?:Partial<Filters>)=
         <h2>Inscritos por sistema</h2>
         <div className="ra-map">
           {data.systems.map(s=>{
+            if (s.autonomous) return <button key={s.coord} className="reserved" disabled
+              aria-label={"Sistema "+s.coord+" · 5 bots, sem vagas para jogadores"} title="Sistema exclusivo de bots">
+              <span>{s.coord}</span><b>IA</b>
+            </button>;
             const label = "Sistema "+s.coord+(s.private?" privado":"")+" · "+s.players+" inscritos · "+s.occupied+" de "+data.slots+" vagas ocupadas";
             return <button key={s.coord} onClick={()=>open({system:s.coord})} title={label} aria-label={label}
               className={s.private?"reserved":s.occupied>=data.slots?"full":""}>
@@ -70,7 +74,8 @@ function Overview({data, open}: {data:Snapshot; open:(filter?:Partial<Filters>)=
             </button>;
           })}
         </div>
-        <p>{data.mixed ? "3 vagas para jogadores e 2 posições reservadas para bots por sistema. Os bots ficam fora da contagem de inscritos e vagas." : data.slots+" vagas por sistema."} {reserved>0 && "* Sistema privado. "}
+        <p>{data.mixed ? "Cada sistema misto tem 3 vagas para jogadores e 2 bots. Só jogadores contam como inscritos." : data.slots+" vagas por sistema."} {reserved>0 && "* Sistema privado. "}
+          {data.systems.some(s=>s.autonomous) && "Sistemas com a marca IA têm 5 bots e ficam fora da contagem de vagas. "}
           Vagas públicas excluem sistemas privados e posições ocupadas, inclusive por planetas em exclusão.</p>
       </section>
     </div>

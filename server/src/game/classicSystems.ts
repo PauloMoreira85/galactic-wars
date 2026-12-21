@@ -14,6 +14,24 @@ export function mixedSystems(state?: { classicBots: boolean } | null): state is 
 export const humanSlots = (mixed: boolean) => mixed ? HUMAN_SLOTS : SLOTS_PER_SYSTEM;
 export const totalSlots = (mixed: boolean) => mixed ? HUMAN_SLOTS + BOT_SLOTS.length : SLOTS_PER_SYSTEM;
 
+// Em um sistema misto, os bots comuns ficam sempre nos slots 4 e 5.
+export function autonomousSlot(p: {isBot:boolean;slot:number}) {
+  return p.isBot && p.slot>=1 && p.slot<=HUMAN_SLOTS;
+}
+
+export async function createClassicBot(tx:Prisma.TransactionClient, systemId:number, slot:number,
+  tick:number, name:string, profile:string, race:string) {
+  const uid=randomUUID();
+  await tx.user.create({data:{
+    username: "IA " + name + " " + uid.slice(0,4),
+    email: uid+"@bots.invalid", password:"!bot-no-login!", lastSeen:new Date(0), race,
+    planet:{create:{
+      ...galaxyWhere(systemId),slot,...STARTING,createdTick:tick,name:name+" [IA]",
+      isBot:true,botActive:true,botProfile:profile,
+    }},
+  }});
+}
+
 // Os planetas automáticos nascem junto com o primeiro humano, na mesma transação.
 // A abertura de um sistema novo durante o round também respeita a proteção individual.
 export async function ensureClassicBots(tx: Prisma.TransactionClient, systemId: number, tick: number) {
@@ -27,15 +45,7 @@ export async function ensureClassicBots(tx: Prisma.TransactionClient, systemId: 
     if (occupants.some(p => p.slot === slot)) continue;
     const attack = slot === BOT_SLOTS[0];
     const name = (attack ? "Vórtice" : "Bastião") + " " + systemId;
-    const uid = randomUUID();
-    await tx.user.create({data:{
-      username: "IA " + name + " " + uid.slice(0,4),
-      email: uid+"@bots.invalid", password:"!bot-no-login!", lastSeen:new Date(0),
-      race:RACE_KEYS[Math.floor(Math.random()*RACE_KEYS.length)],
-      planet:{create:{
-        ...coords, slot, ...STARTING, createdTick:tick, name:name+" [IA]",
-        isBot:true,botActive:true,botProfile:attack ? "raider" : "turtle",
-      }},
-    }});
+    await createClassicBot(tx,systemId,slot,tick,name,attack?"raider":"turtle",
+      RACE_KEYS[Math.floor(Math.random()*RACE_KEYS.length)]);
   }
 }

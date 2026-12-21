@@ -13,8 +13,8 @@ import "./src/styles.css";
 const view={planet:{coords:"1:3:1",score:5000,resources:{plutonium:30000}},game:{tickNumber:114},tech:[],queue:[],race:{table:"Humana"},units:[]};
 Object.assign(api,{
   markSeen:async()=>{},privateView:async()=>({invites:[]}),spyReports:async()=>({reports:[]}),fleets:async()=>({fleets:[]}),
-  galaxy:async(galaxy,system)=>({galaxy,system,name:"Sistema "+system,slots:
-    ["Lua","Sol","Mar","Vórtice","Bastião"].map((name,i)=>({name,slot:i+1,occupied:true,commander:name,score:5000,skin:"terra",isBot:i>=3}))}),
+  galaxy:async(galaxy,system)=>({galaxy,system,name:"Sistema "+system,autonomous:system===4,slots:
+    ["Lua","Sol","Mar","Vórtice","Bastião"].map((name,i)=>({name,slot:i+1,occupied:true,commander:name,score:5000,skin:"terra",isBot:system===4||i>=3}))}),
 });
 function Test(){
   const [pm,setPM]=React.useState();
@@ -40,9 +40,12 @@ try{
    const buttons=page.getByRole("button",{name:/Pedir defesa a /});
    await page.goto("http://localhost/?vizinho");
    await page.locator(".stellar-roster").waitFor();
+   await page.getByText(/Sistema de IA ·/).waitFor();
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
    assert.equal(await buttons.count(),0);
    await page.goto("http://localhost/");
    await buttons.first().waitFor();
+   assert.equal(await page.getByText(/Sistema de IA ·/).count(),0);
    assert.equal(await buttons.count(),2);
    await page.getByRole("button",{name:"Pedir defesa a Bastião"}).click();
    await page.locator(".pm-defense select").selectOption({label:"Contra cruzador"});

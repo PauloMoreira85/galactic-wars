@@ -366,6 +366,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide, standing
 
         {gview === "list" && data && (
           <div className="stellar-roster">
+            {data.autonomous && <p className="muted">Sistema de IA · O estrategista do slot 1 coordena dois Vórtices e dois Bastiões. Os cinco planetas podem atacar e defender.</p>}
             <AttackLimit data={standings}/>
             <div className="stellar-line stellar-labels" aria-hidden="true">
               {["Slot","Planeta e líder","Atividade","Roids","Pontuação","Rank","Alcance","Agentes","Ações"].map(label=><small key={label}>{label}</small>)}

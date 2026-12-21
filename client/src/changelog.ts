@@ -14,6 +14,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.2.0",
+    date: "2026-12-21",
+    title: "Sistemas de IA no Clássico",
+    changes: [
+      "O Clássico pode receber quatro sistemas só de bots. Cada um reúne um estrategista, dois Vórtices e dois Bastiões. A ativação preserva os planetas já inscritos e deixa 78 vagas humanas no mapa, incluindo as privadas.",
+      "Ômega prioriza o ataque, Atlas reforça a defesa, Solaris investe em mineração e Fantasma usa espionagem e sabotagem. Os estrategistas podem combinar a chegada de duas frotas e recuar se sofrerem muitas baixas.",
+      "Os bots pagam pelos recursos, naves, agentes e viagens e respeitam a proteção dos planetas. Entram no ranking ao vivo e ficam fora do Museu.",
+    ],
+  },
+  {
     version: "2.1.1",
     date: "2026-12-20",
     title: "Da Campanha Solo para o Clássico",

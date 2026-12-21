@@ -15,7 +15,7 @@ import { fleetFields, onMap, scorePlanets, systemTotals } from "./standings.js";
 import { allianceTagsForViewer, allianceMateIds } from "./alliance.js";
 import { addNews } from "./news.js";
 import { nextFleetSlotCost, isProtected } from "./constants.js";
-import { mixedSystems, totalSlots, HUMAN_SLOTS } from "./classicSystems.js";
+import { mixedSystems, totalSlots, HUMAN_SLOTS, autonomousSlot } from "./classicSystems.js";
 
 export type { Coords } from "./geo.js";
 export type ShipCounts = UnitMap;
@@ -657,6 +657,7 @@ export async function viewSystem(galaxy: number, system: number, viewer: { id: s
   }
   return {
     galaxy, system,
+    autonomous: mixed && inSystem.some(autonomousSlot),
     name: gst?.name ?? null,
     flag: gst?.flag ?? null,
     score: systems[systemIndex]?.score ?? 0,

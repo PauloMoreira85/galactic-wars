@@ -2,7 +2,7 @@ import { prisma } from "../db.js";
 import { config } from "../config.js";
 import { beta2Registration, BETA2_START, withPublicSlots } from "./beta2.js";
 import { RUR_PREFILL, RUR_BOTS_PER_GALAXY } from "./constants.js";
-import { mixedSystems, humanSlots } from "./classicSystems.js";
+import { mixedSystems, humanSlots, autonomousSlot } from "./classicSystems.js";
 import { galaxyDecompose, galaxyId, NUM_SETORES, NUM_PARALELOS, PUBLIC_GALAXIES } from "./geo.js";
 import { RACES, RACE_KEYS, isRaceKey } from "./races.js";
 
@@ -34,7 +34,7 @@ export async function adminRound(includeContacts: boolean, now = Date.now()) {
   const reserved = new Set(privateSystems.map(s=>s.galaxy));
   const systems = Array.from({length:PUBLIC_GALAXIES},(_,i)=>{
     const {setor,paralelo}=galaxyDecompose(i+1);
-    return {coord:setor+":"+paralelo,private:reserved.has(i+1),occupied:0,players:0};
+    return {coord:setor+":"+paralelo,private:reserved.has(i+1),autonomous:false,occupied:0,players:0};
   });
   const races = RACE_KEYS.map(key=>({key,name:RACES[key].name,players:0}));
   let enrolled=0, online=0, active=0;
@@ -43,7 +43,7 @@ export async function adminRound(includeContacts: boolean, now = Date.now()) {
     const p=user.planet;
     const system=p && p.galaxy>=1 && p.galaxy<=NUM_SETORES && p.system>=1 && p.system<=NUM_PARALELOS
       ? systems[galaxyId(p.galaxy,p.system)-1] : undefined;
-    // No Clássico misto as vagas 4 e 5 nunca são oferecidas no cadastro.
+    if (mixed && system && p && autonomousSlot(p)) system.autonomous=true;
     if (system && !preparing && !(mixed && p?.isBot)) system.occupied++;
     if (p?.isBot) continue;
     const registered=!!(system && p && !p.pendingDeleteTick && !preparing &&
@@ -68,7 +68,7 @@ export async function adminRound(includeContacts: boolean, now = Date.now()) {
       });
     }
   }
-  const available=preparing ? null : systems.reduce((sum,s)=>sum+(s.private?0:Math.max(0,slots-s.occupied)),0);
+  const available=preparing ? null : systems.reduce((sum,s)=>sum+(s.private||s.autonomous?0:Math.max(0,slots-s.occupied)),0);
   return {
     now, beta:withPublicSlots(beta,available!==0), title:rur?"Partida rápida":beta || start===BETA2_START?"Round Beta 2":"Round atual",
     startsAt:beta?.startsAt ?? start, tick:preparing ? 0 : state?.tickNumber ?? 0,
