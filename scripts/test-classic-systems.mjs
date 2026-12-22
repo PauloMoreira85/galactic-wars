@@ -57,7 +57,8 @@ try {
     assert.ok(groups.every(g=>g.players.length<=3));
   }
   assert.throws(()=>drawSystems(sample,new Set(),start),/suficientes/);
-  assert.throws(()=>drawSystems(sample.slice(0,4),new Set([1]),start),/privado/);
+  assert.equal(drawSystems(sample.slice(0,5),new Set([1]),start)[0].players.length,5);
+  assert.throws(()=>drawSystems(sample.slice(0,6),new Set([1]),start),/privado/);
   const privateDraw=drawSystems(sample.slice(4,15),new Set([1]),start);
   assert.deepEqual(privateDraw.find(g=>g.private).players.map(p=>p.id),["p4","p5","p6"]);
   await db.gameState.create({data:{id:1,roundStartAt:start}});

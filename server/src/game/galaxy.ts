@@ -15,7 +15,7 @@ import { fleetFields, onMap, scorePlanets, systemTotals } from "./standings.js";
 import { allianceTagsForViewer, allianceMateIds } from "./alliance.js";
 import { addNews } from "./news.js";
 import { nextFleetSlotCost, isProtected } from "./constants.js";
-import { mixedSystems, totalSlots, HUMAN_SLOTS, autonomousSlot } from "./classicSystems.js";
+import { mixedSystems, totalSlots, humanSlots, autonomousSlot } from "./classicSystems.js";
 
 export type { Coords } from "./geo.js";
 export type ShipCounts = UnitMap;
@@ -601,6 +601,9 @@ export async function viewSystem(galaxy: number, system: number, viewer: { id: s
   const mixed = mixedSystems(state);
   const inSystem = all.filter((p) => p.galaxy === galaxy && p.system === system);
   const byslot = new Map(inSystem.map((p) => [p.slot, p]));
+  const privateSystem = !!gst?.isPrivate;
+  const players = humanSlots(mixed, privateSystem);
+  const capacity = privateSystem ? Math.max(players, ...byslot.keys()) : totalSlots(mixed);
   // Tag de aliança só aparece pros planetas da MESMA aliança do viewer.
   const tags = await allianceTagsForViewer(inSystem.map((p) => p.id), viewer?.id ?? null);
 
@@ -631,9 +634,9 @@ export async function viewSystem(galaxy: number, system: number, viewer: { id: s
   }
 
   const slots = [];
-  for (let slot = 1; slot <= totalSlots(mixed); slot++) {
+  for (let slot = 1; slot <= capacity; slot++) {
     const p: any = byslot.get(slot);
-    if (!p) { slots.push({ slot, occupied: false, reservedBot: mixed && slot > HUMAN_SLOTS }); continue; }
+    if (!p) { slots.push({ slot, occupied: false, reservedBot: mixed && !privateSystem && slot > players }); continue; }
     const idleMs = nowMs - new Date(p.user.lastSeen).getTime();
     // Online/inatividade só visível na própria galáxia; fora dela vem null.
     const sameGalaxy = viewerGalId == null || thisGalId === viewerGalId;
@@ -657,7 +660,8 @@ export async function viewSystem(galaxy: number, system: number, viewer: { id: s
   }
   return {
     galaxy, system,
-    autonomous: mixed && inSystem.some(autonomousSlot),
+    privateSystem,
+    autonomous: mixed && !privateSystem && inSystem.some(autonomousSlot),
     name: gst?.name ?? null,
     flag: gst?.flag ?? null,
     score: systems[systemIndex]?.score ?? 0,

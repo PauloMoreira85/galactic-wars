@@ -1646,7 +1646,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
         {section === "ranking" && <Ranking data={standings} failed={rankFailed}
           historyKey={`gw-ranking-${planet.id}-${view.game.roundStartAt}`}/>}
 
-        {section === "associados" && <Associados onChanged={refresh} />}
+        {section === "associados" && <Associados onChanged={refresh} started={game.tickNumber > 0} />}
         {section === "museu" && <Museu standings={rankFailed ? undefined : standings} />}
         {section === "preferencias" && <Preferencias view={view} focusRace={guideTarget==="race"} onChanged={next=>{
           if(next) {

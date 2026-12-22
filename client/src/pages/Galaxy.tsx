@@ -372,7 +372,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide, standing
               {["Slot","Planeta e líder","Atividade","Roids","Pontuação","Rank","Alcance","Agentes","Ações"].map(label=><small key={label}>{label}</small>)}
             </div>
             {data.slots.map(sl => {
-              if (!sl.occupied) return <div className="stellar-line stellar-vacant" key={sl.slot}><span>{sl.slot}</span>{sl.reservedBot ? "Reservado para bot" : "Slot livre"}</div>;
+              if (!sl.occupied) return <div className="stellar-line stellar-vacant" key={sl.slot}><span>{sl.slot}</span>{data.privateSystem ? "Vaga por convite" : sl.reservedBot ? "Reservado para bot" : "Slot livre"}</div>;
               const coord = [galaxy,system,sl.slot].join(":");
               const self = coord === myCoords;
               const range = targetStatus(standings, coord);

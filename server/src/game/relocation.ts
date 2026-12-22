@@ -65,18 +65,22 @@ async function move(tx: Prisma.TransactionClient, p: Planet, to: Coords, volunta
   }
 }
 
+export async function relocateInTransaction(tx: Prisma.TransactionClient, planetId: string, galId: number) {
+  const p = await tx.planet.findUnique({ where: { id: planetId } });
+  if (!p) throw new Error("Planeta não encontrado");
+  if (galaxyId(p.galaxy, p.system) === galId) throw new Error("Você já está nesse sistema");
+  const state = await tx.gameState.findUnique({where:{id:1}});
+  const system = await tx.galaxyState.findUnique({where:{galaxy:galId},select:{isPrivate:true}});
+  const limit = humanSlots(mixedSystems(state), system?.isPrivate);
+  const free = await findFreeSlot(tx, galId, limit);
+  if (!free) throw new Error("Esse sistema está cheio");
+  const to = { galaxy: galaxyWhere(galId).galaxy, ...free };
+  await move(tx, p, to, false);
+  return to;
+}
+
 export function relocate(planetId: string, galId: number) {
-  return withWrite(() => prisma.$transaction(async tx => {
-    const p = await tx.planet.findUnique({ where: { id: planetId } });
-    if (!p) throw new Error("Planeta não encontrado");
-    if (galaxyId(p.galaxy, p.system) === galId) throw new Error("Você já está nesse sistema");
-    const limit = humanSlots(mixedSystems(await tx.gameState.findUnique({where:{id:1}})));
-    const free = await findFreeSlot(tx, galId, limit);
-    if (!free) throw new Error("Esse sistema está cheio");
-    const to = { galaxy: galaxyWhere(galId).galaxy, ...free };
-    await move(tx, p, to, false);
-    return to;
-  }, TX_OPTS));
+  return withWrite(() => prisma.$transaction(tx => relocateInTransaction(tx, planetId, galId), TX_OPTS));
 }
 
 function randomPublic(planetId: string, voluntary: boolean) {

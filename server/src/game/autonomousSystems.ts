@@ -45,7 +45,11 @@ export async function previewAutonomousSystems(tx:DB) {
   if (ids.length<strategies.length) throw new Error("Não há quatro sistemas públicos vazios. Nada foi alterado.");
   const groups=strategies.map(({profile,name,system},i)=>({id:ids[i],profile,name,system}));
   const token=createHash("sha256").update(JSON.stringify([state.roundStartAt,groups,planets,reserved])).digest("hex").slice(0,16);
-  return {groups,token,bots:groups.length*totalSlots(true),capacity:(PUBLIC_GALAXIES-groups.length)*HUMAN_SLOTS};
+  const privateIds = new Set(reserved.filter(id=>id>=1 && id<=PUBLIC_GALAXIES));
+  const existingBots = planets.filter(p=>p.isBot && privateIds.has(galaxyId(p.galaxy,p.system))).length;
+  const capacity = (PUBLIC_GALAXIES-groups.length-privateIds.size)*HUMAN_SLOTS +
+    privateIds.size*totalSlots(true)-existingBots;
+  return {groups,token,bots:groups.length*totalSlots(true),capacity};
 }
 
 export async function applyAutonomousSystems(tx:DB,token:string) {

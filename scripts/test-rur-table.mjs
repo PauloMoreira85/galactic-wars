@@ -10,7 +10,7 @@ if(!mode){
   const compose=readFileSync(new URL('../docker-compose.yml',import.meta.url),'utf8');
   const [main,rur]=compose.split('  app-rur:');
   assert.match(main,/^ +ROUND_TICKS: "1500"/m);
-  assert.match(main,/^ +TICK_INTERVAL_SECONDS: "3600"/m);
+  assert.match(main,/^ +TICK_INTERVAL_SECONDS: "1800"/m);
   assert.match(rur,/^ +ROUND_TICKS: "1200"/m);
   assert.match(rur,/^ +TICK_INTERVAL_SECONDS: "5"/m);
   for(const service of [main,rur]) assert.match(service,/^ +UNIT_TABLE: "2010"/m);

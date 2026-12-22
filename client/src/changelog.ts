@@ -14,6 +14,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.2.1",
+    date: "2026-12-22",
+    title: "Sistemas privados para cinco jogadores",
+    changes: [
+      "No Clássico, você pode criar um sistema privado a partir do tick 1 em Conta e extras → Associados → Sistema privado.",
+      "Os novos sistemas privados têm cinco vagas humanas, incluindo a do criador. Os outros quatro jogadores entram por convite. Os públicos mistos continuam com três jogadores e dois bots.",
+      "O mapa identifica as vagas por convite. Os sistemas privados já existentes mantêm seus ocupantes.",
+    ],
+  },
+  {
     version: "2.2.0",
     date: "2026-12-21",
     title: "Sistemas de IA no Clássico",

@@ -9,7 +9,7 @@ import "./associados.css";
 // Associados: status premium (grátis no início). Benefícios: trocar nome 3x,
 // escolher aparência do planeta (cosmética neutra), escudo, sistema privado.
 // A escolha é local até o jogador aplicar a aparência.
-export function Associados({ onChanged }: { onChanged: () => void }) {
+export function Associados({ onChanged, started }: { onChanged: () => void; started: boolean }) {
   const [view, setView] = useState<AssociadoView | null>(null);
   const [name, setName] = useState("");
   const [planetName, setPlanetName] = useState("");
@@ -126,36 +126,45 @@ export function Associados({ onChanged }: { onChanged: () => void }) {
         if (window.confirm("Usar o único escudo de proteção por " + shield.ticks + " ticks?")) act(() => api.associadoShield());
       }}>Ativar proteção</button>}
     </details>}
-    <GalaxiaPrivada onChanged={onChanged}/>
+    <GalaxiaPrivada onChanged={onChanged} started={started}/>
   </div>;
 }
 
-function GalaxiaPrivada({ onChanged }: { onChanged: () => void }) {
+function GalaxiaPrivada({ onChanged, started }: { onChanged: () => void; started: boolean }) {
   const [pv, setPv] = useState<PrivateView | null>(null);
   const [name, setName] = useState("");
   const [invite, setInvite] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  async function load() { setError(""); try { setPv(await api.privateView()); } catch { setError("Não foi possível carregar o sistema privado."); } }
-  useEffect(() => { load(); }, []);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    api.privateView().then(value => {
+      if (!cancelled) { setPv(value); setError(""); }
+    }).catch(() => { if (!cancelled) setError("Não foi possível carregar o sistema privado."); });
+    return () => { cancelled = true; };
+  }, [started, retry]);
   async function act(fn: () => Promise<PrivateView>) {
     setBusy(true); setError("");
     try { setPv(await fn()); onChanged(); } catch (e: any) { setError(e.message ?? "Falha"); }
     finally { setBusy(false); }
   }
 
-  if (!pv) return error ? <p role="alert">{error} <button onClick={load}>Tentar novamente</button></p> : <p>Carregando sistema privado…</p>;
+  if (!pv) return error ? <p role="alert">{error} <button onClick={() => setRetry(v=>v+1)}>Tentar novamente</button></p> : <p>Carregando sistema privado…</p>;
 
   return (
     <details>
       <summary>Sistema privado{pv.owned && " · " + pv.owned.name}{pv.invites.length > 0 && " · Convites (" + pv.invites.length + ")"}</summary>
-      <p style={{ marginBottom: 10 }}>Crie um sistema fechado e convide quem pode entrar. O auto-exílio nunca cai num sistema privado.</p>
+      <p style={{ marginBottom: 10 }}>{pv.capacity != null
+        ? "Cada novo sistema privado tem 5 vagas para jogadores, incluindo o criador. A entrada é por convite, sem bots."
+        : "Crie um sistema fechado e convide quem pode entrar."} O auto-exílio nunca cai num sistema privado.</p>
+      {pv.creationLocked && (!pv.owned || pv.canRecreate) && <p role="status">Criação de sistema privado disponível a partir do tick 1.</p>}
 
       {!pv.owned ? (
         <div className="inline" style={{ justifyContent: "flex-start", flexWrap: "wrap" }}>
-          <input value={name} onChange={(e) => setName(e.target.value)} aria-label="Nome do sistema" placeholder="Nome do sistema" maxLength={40} style={{ maxWidth: 220 }} />
-          <button disabled={busy} onClick={() => act(() => api.privateCreate(name.trim()))}>{busy ? "..." : "Criar sistema privado"}</button>
+          <input disabled={busy || pv.creationLocked} value={name} onChange={(e) => setName(e.target.value)} aria-label="Nome do sistema" placeholder="Nome do sistema" maxLength={40} style={{ maxWidth: 220 }} />
+          <button disabled={busy || pv.creationLocked} onClick={() => act(() => api.privateCreate(name.trim()))}>{busy ? "..." : "Criar sistema privado"}</button>
         </div>
       ) : (
         <>
@@ -165,7 +174,7 @@ function GalaxiaPrivada({ onChanged }: { onChanged: () => void }) {
               <div style={{ marginBottom: 6 }}>
                 Seu sistema privado é de uma versão antiga do jogo. Você pode <b>recriá-lo no universo novo</b> — <b>só você</b> muda de lugar (sorteado); os membros atuais continuam onde estão.
               </div>
-              <button disabled={busy} onClick={() => {
+              <button disabled={busy || pv.creationLocked} onClick={() => {
                 if (!window.confirm("Recriar seu sistema privado no universo novo? Só VOCÊ será movido (sorteado); os outros membros ficam onde estão.")) return;
                 act(() => api.privateRecreate());
               }}>{busy ? "..." : "🔄 Recriar no universo novo"}</button>
@@ -175,7 +184,8 @@ function GalaxiaPrivada({ onChanged }: { onChanged: () => void }) {
             <input value={invite} onChange={(e) => setInvite(e.target.value)} aria-label="Nome do líder" placeholder="Nome do líder" style={{ maxWidth: 220 }} />
             <button disabled={busy || !invite.trim()} onClick={() => act(() => api.privateInvite(invite.trim()))}>{busy ? "..." : "Convidar"}</button>
           </div>
-          <p className="smallnote">Membros ({pv.owned.members.length}):</p>
+          {!!pv.legacyBots && <p className="smallnote">Vagas ocupadas por bots anteriores à mudança · {pv.legacyBots}</p>}
+          <p className="smallnote">Membros · {pv.owned.members.length}{pv.capacity != null && " de "+pv.capacity}</p>
           <div className="tablewrap">
             <table><tbody>
               {pv.owned.members.map((m) => (

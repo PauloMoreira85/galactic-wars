@@ -77,6 +77,7 @@ try {
   await state({tickNumber:0});
   await db.galaxyState.createMany({data:[{galaxy:13,isPrivate:true},{galaxy:14,fundMetalium:10},{galaxy:15,name:"Legado"}]});
   assert.deepEqual((await preview()).groups.map(g=>g.id),[16,17,18,19]);
+  assert.equal((await preview()).capacity,80);
   await assert.rejects(apply(plan.token),/mudaram/);
   await assert.rejects(db.$transaction(async tx=>{
     await tx.galaxyState.createMany({data:Array.from({length:23},(_,i)=>i+2).filter(id=>id<13 || id>15)

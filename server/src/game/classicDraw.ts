@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Prisma } from "@prisma/client";
-import { BOT_SLOTS, ensureClassicBots, HUMAN_SLOTS, isClassic } from "./classicSystems.js";
+import { BOT_SLOTS, ensureClassicBots, HUMAN_SLOTS, isClassic, PRIVATE_SLOTS } from "./classicSystems.js";
 import { galaxyId, galaxyWhere, NUM_PARALELOS, NUM_SETORES, type Coords } from "./geo.js";
 import { leaveGalaxy } from "./relocation.js";
 import { recomputeCG } from "./governance.js";
@@ -40,7 +40,7 @@ export function drawSystems(players:Entry[], reserved:Set<number>, start:Date) {
     else {
       const group = groups.get(id) ?? [];
       group.push(p);
-      if (group.length>HUMAN_SLOTS) throw new Error("Sistema privado "+p.galaxy+":"+p.system+" tem mais de três jogadores. Nenhum membro foi removido.");
+      if (group.length>PRIVATE_SLOTS) throw new Error("Sistema privado "+p.galaxy+":"+p.system+" tem mais de "+PRIVATE_SLOTS+" jogadores. Nenhum membro foi removido.");
       groups.set(id,group);
     }
   }
@@ -80,7 +80,7 @@ export async function previewClassicDraw(tx:DB) {
   const groups = drawSystems(players,reserved,state.roundStartAt);
   const moves = groups.flatMap(g=>g.players).filter(p=>address(p.from)!==address(p.to));
   const changed = moves.filter(p=>systemOf(p.from)!==systemOf(p.to));
-  return {groups,moves,changed,humans:players.length,bots:groups.length*BOT_SLOTS.length,
+  return {groups,moves,changed,humans:players.length,bots:groups.filter(g=>!g.private).length*BOT_SLOTS.length,
     token:digest([state.roundStartAt,groups,[...reserved]]).slice(0,16)};
 }
 

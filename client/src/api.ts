@@ -312,7 +312,7 @@ export type AdminContact = {
 export type AdminRoundData = {
   title:string; now:number; startsAt:number|null; tick:number; ended:boolean;
   beta:import("../../server/src/game/beta2").BetaRegistration|null;
-  enrolled:number; online:number; active:number; slots:number; available:number|null; mixed?:boolean;
+  enrolled:number; online:number; active:number; slots:number; privateSlots?:number; available:number|null; mixed?:boolean;
   races:{key:string;name:string;players:number}[];
   systems:{coord:string;private:boolean;autonomous?:boolean;players:number;occupied:number}[];
 };
@@ -384,6 +384,7 @@ export const api = {
   galaxy: (galaxy: number, system: number) =>
     request<{
       autonomous?: boolean;
+      privateSystem?: boolean;
       galaxy: number;
       system: number;
       name: string | null;
@@ -829,6 +830,9 @@ export interface AdminAd extends Ad { placement: AdPlacement; active: boolean; s
 export interface AdInput { title: string; imageUrl: string; linkUrl: string; caption?: string | null; placement?: AdPlacement; active?: boolean; sortOrder?: number }
 
 export interface PrivateView {
+  creationLocked?: boolean;
+  capacity?: number;
+  legacyBots?: number;
   owned: { galaxy: number; name: string | null; members: { name: string; commander: string; coords: string }[] } | null;
   canRecreate?: boolean; // privada do dono está na regra antiga e pode ser recriada no universo novo
   invites: { galaxy: number; name: string }[];

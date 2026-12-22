@@ -43,8 +43,8 @@ export async function adminRound(includeContacts: boolean, now = Date.now()) {
     const p=user.planet;
     const system=p && p.galaxy>=1 && p.galaxy<=NUM_SETORES && p.system>=1 && p.system<=NUM_PARALELOS
       ? systems[galaxyId(p.galaxy,p.system)-1] : undefined;
-    if (mixed && system && p && autonomousSlot(p)) system.autonomous=true;
-    if (system && !preparing && !(mixed && p?.isBot)) system.occupied++;
+    if (mixed && system && !system.private && p && autonomousSlot(p)) system.autonomous=true;
+    if (system && !preparing && (system.private || !(mixed && p?.isBot))) system.occupied++;
     if (p?.isBot) continue;
     const registered=!!(system && p && !p.pendingDeleteTick && !preparing &&
       (start==null || user.raceRound?.getTime()===start));
@@ -74,6 +74,7 @@ export async function adminRound(includeContacts: boolean, now = Date.now()) {
     startsAt:beta?.startsAt ?? start, tick:preparing ? 0 : state?.tickNumber ?? 0,
     ended:(!beta || beta.phase==="closed") && !!state && state.tickNumber>=config.roundTicks,
     enrolled, online, active, systems, races, slots, available, mixed,
+    privateSlots: humanSlots(mixed,true),
     ...(includeContacts ? {contacts} : {}),
   };
 }

@@ -114,8 +114,9 @@ try {
   assert.equal(s.online,1);
   assert.equal(s.active,2);
   assert.equal(s.available,210-7-5);
-  assert.deepEqual(s.systems[0],{coord:"1:1",private:false,players:2,occupied:5});
-  assert.deepEqual(s.systems[1],{coord:"1:2",private:true,players:1,occupied:1});
+  assert.equal(s.privateSlots,5);
+  assert.deepEqual(s.systems[0],{coord:"1:1",private:false,autonomous:false,players:2,occupied:5});
+  assert.deepEqual(s.systems[1],{coord:"1:2",private:true,autonomous:false,players:1,occupied:1});
   assert.deepEqual(s.races.map(r=>r.players),[1,1,1,0,0]);
   const detail=await get("/ads/admin/contacts",admin);
   assert.equal(detail.contacts.length,7);

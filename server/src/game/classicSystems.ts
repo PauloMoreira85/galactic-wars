@@ -2,7 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 import { config } from "../config.js";
 import { RUR_BOTS_PER_GALAXY, RUR_PREFILL, SLOTS_PER_SYSTEM, STARTING } from "./constants.js";
-import { galaxyWhere } from "./geo.js";
+import { galaxyDecompose, galaxyWhere, PUBLIC_GALAXIES } from "./geo.js";
 import { RACE_KEYS } from "./races.js";
 
 export const HUMAN_SLOTS = 3;
@@ -11,8 +11,35 @@ export const isClassic = !config.dailySchedule && !RUR_PREFILL && RUR_BOTS_PER_G
 export function mixedSystems(state?: { classicBots: boolean } | null): state is {classicBots:true} {
   return isClassic && !!state?.classicBots;
 }
-export const humanSlots = (mixed: boolean) => mixed ? HUMAN_SLOTS : SLOTS_PER_SYSTEM;
 export const totalSlots = (mixed: boolean) => mixed ? HUMAN_SLOTS + BOT_SLOTS.length : SLOTS_PER_SYSTEM;
+
+export const PRIVATE_SLOTS = totalSlots(true);
+export const humanSlots = (mixed: boolean, privateSystem = false) =>
+  isClassic && privateSystem ? PRIVATE_SLOTS : mixed ? HUMAN_SLOTS : SLOTS_PER_SYSTEM;
+
+// Diagnóstico somente de leitura. Nunca propõe remover um jogador nem um estrategista.
+export async function previewPrivateSlots(tx: Prisma.TransactionClient) {
+  const state = await tx.gameState.findUniqueOrThrow({where:{id:1}});
+  if (!mixedSystems(state)) throw new Error("A prévia exige o formato misto do Clássico.");
+  const systems = await tx.galaxyState.findMany({
+    where:{isPrivate:true,galaxy:{gte:1,lte:PUBLIC_GALAXIES}},select:{galaxy:true},orderBy:{galaxy:"asc"},
+  });
+  const planets = await tx.planet.findMany({
+    select:{galaxy:true,system:true,slot:true,isBot:true,botProfile:true,createdTick:true},
+  });
+  const rows = systems.map(({galaxy})=>{
+    const {setor,paralelo} = galaxyDecompose(galaxy);
+    const members = planets.filter(p=>p.galaxy===setor && p.system===paralelo);
+    const bots = members.filter(p=>p.isBot);
+    const candidates = bots.filter(p=>p.createdTick===0 &&
+      ((p.slot===BOT_SLOTS[0] && p.botProfile==="raider") || (p.slot===BOT_SLOTS[1] && p.botProfile==="turtle")));
+    const livres = Math.max(0,PRIVATE_SLOTS-members.length);
+    return {sistema:setor+":"+paralelo, jogadores:members.length-bots.length, bots:bots.length,
+      slotsEmRevisao:candidates.map(p=>p.slot).sort().join(", ") || "—",
+      livres, livresAposRevisao:livres+candidates.length, outrosBots:bots.length-candidates.length};
+  });
+  return {tick:state.tickNumber,rows};
+}
 
 // Em um sistema misto, os bots comuns ficam sempre nos slots 4 e 5.
 export function autonomousSlot(p: {isBot:boolean;slot:number}) {
@@ -35,6 +62,8 @@ export async function createClassicBot(tx:Prisma.TransactionClient, systemId:num
 // Os planetas automáticos nascem junto com o primeiro humano, na mesma transação.
 // A abertura de um sistema novo durante o round também respeita a proteção individual.
 export async function ensureClassicBots(tx: Prisma.TransactionClient, systemId: number, tick: number) {
+  const system = await tx.galaxyState.findUnique({where:{galaxy:systemId},select:{isPrivate:true}});
+  if (system?.isPrivate) return;
   const coords = galaxyWhere(systemId);
   const occupants = await tx.planet.findMany({where:coords, select:{isBot:true,slot:true}});
   if (!occupants.some(p => !p.isBot)) return;
