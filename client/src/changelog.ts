@@ -14,6 +14,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.2.3",
+    date: "2026-12-22",
+    title: "Primeira defesa da Campanha Solo",
+    changes: [
+      "Quando “Defenda o planeta” for o próximo passo, o radar avisa no tick 72. Se a proteção já terminou, o alerta chega no próximo tick de jogo.",
+      "Você tem 4 ticks para preparar a defesa. Se perder, pode chamar outro ataque pela missão. A mudança vale também para carreiras salvas.",
+    ],
+  },
+  {
     version: "2.2.2",
     date: "2026-12-22",
     title: "Alianças e recompensas do Beta 2",

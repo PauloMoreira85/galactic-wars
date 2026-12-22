@@ -91,7 +91,7 @@ G.openHowTo = () => {
         <li><b>Pesquisa & Construção:</b> siga a árvore de tecnologia (Mineração, Deslocamento, Inteligência, Sabotagem, Naves). Construa as fábricas para liberar cada classe de nave e os reatores de mineração para produzir mais recursos. Cada item exige o anterior da sua linha.</li>
         <li><b>Estaleiro:</b> construa naves. Elas ficam <b>em casa</b> defendendo seu planeta.</li>
         <li><b>Missões:</b> envie frotas pra campanha (4 setores, com chefes) ou pros contratos (repetíveis). A frota viaja, luta e volta com o espólio.</li>
-        <li><b>Defesa:</b> ataques ao seu planeta chegam sozinhos, sem aviso de hora (depois do escudo de novato de 2 dias). O radar avisa 3 ticks antes (1 min e meio). Quem defende são as naves <b>em casa</b> (aba Frota): deixe parte da frota parada pra segurar.</li>
+        <li><b>Defesa</b> · A proteção termina no tick 72. O radar avisa com 4 ticks de antecedência. Deixe naves no hangar ou frotas na base.</li>
         <li><b>Patente:</b> cada vitória dá XP e sobe sua patente (Cadete → Lenda Galáctica), aumentando a produção.</li>
       </ol>
       ${G.roundHelp()}
@@ -632,12 +632,16 @@ G.missRight = (mi) => {
 G.DEF_GOALS = { m011: ["raidsHeld", 1, "defesa"], d11: ["raidsHeld", 3, "defesas"], d12: ["raidsHeld", 10, "defesas"], d13: ["raidsHeld", 25, "defesas"], d14: ["raidsHeld", 60, "defesas"],
   d21: ["raidsHeldNoLoss", 1, "defesa intacta"], d22: ["raidsHeldNoLoss", 5, "defesas intactas"], d23: ["raidsHeldNoLoss", 20, "defesas intactas"],
   d31: ["homeGuardTicks", 20, "ticks"], d32: ["homeGuardTicks", 100, "ticks"], d33: ["homeGuardTicks", 400, "ticks"], w03: ["raidsHeld", 5, "defesas", "weekly"] };
-G.defStatus = () => {
+G.defStatus = (id) => {
   const S = G.S;
-  if (S.raid) return `<span class="def-st warn">Ataque chegando em ${S.raid.left} tick(s)! Deixe naves em casa.</span>`;
-  if (G.novatoShield && G.novatoShield()) return `<span class="def-st">Escudo de novato ativo: ataques só depois de 2 dias de conta.</span>`;
-  if (S.tick < 15) return `<span class="def-st">Ataques começam a partir do tick 15.</span>`;
-  return `<span class="def-st">Aguardando próximo ataque (chega sozinho, o radar avisa 3 ticks antes).</span>`;
+  if (S.raid) return `<span class="def-st warn">Ataque no tick ${S.tick + S.raid.left}. Deixe naves no hangar ou frotas na base.</span>`;
+  if (G.novatoShield()) return `<span class="def-st">A proteção termina no tick ${G.NEWBIE_PROTECTION_TICKS}.</span>`;
+  if (id === "m011" && G.firstDefensePending()) {
+    if (S.flags.retryDefense) return `<span class="def-st">Reforce a base antes de chamar outro ataque.</span>
+      <button type="button" class="btn primary small" data-act="retry-defense">Tentar defesa novamente</button>`;
+    return `<span class="def-st">O radar dará o alerta no próximo tick (${S.tick + 1}).</span>`;
+  }
+  return `<span class="def-st">O radar avisa quando um ataque se aproxima.</span>`;
 };
 G.missExtra = (mi) => {
   const g = G.DEF_GOALS[mi.id];
@@ -646,7 +650,7 @@ G.missExtra = (mi) => {
   const cur = Math.min(goal, period ? G.periodCount(period, key) : G.counterValue(key));
   const guard = key === "homeGuardTicks";
   if (cur >= goal) return `<small class="def-prog"><b>${G.fmt(cur)}/${G.fmt(goal)} ${unit}</b> · <span class="def-st good">cumprida, é só coletar.</span></small>`;
-  const st = guard ? (G.countShips(G.S.home) >= 5 ? `<span class="def-st good">Contando: você tem ${G.fmt(G.countShips(G.S.home))} naves em casa.</span>` : `<span class="def-st warn">Parado: precisa de 5+ naves em casa.</span>`) : G.defStatus();
+  const st = guard ? (G.countShips(G.S.home) >= 5 ? `<span class="def-st good">Contando: você tem ${G.fmt(G.countShips(G.S.home))} naves em casa.</span>` : `<span class="def-st warn">Parado: precisa de 5+ naves em casa.</span>`) : G.defStatus(mi.id);
   return `<small class="def-prog"><b>${G.fmt(cur)}/${G.fmt(goal)} ${unit}</b> · ${st}</small>`;
 };
 G.missLi = (mi, right) => {
@@ -1046,6 +1050,9 @@ document.addEventListener("click", (e) => {
   const a = el.dataset.act;
   const S = G.S;
   switch (a) {
+    case "retry-defense":
+      if (G.retryFirstDefense()) G.render();
+      break;
     case "tutorial-next":
       if (S && G.isOwner() && !S.paused && !document.querySelector(".modal-bg")) {
         G.finishTick(G.advanceTutorial(+el.dataset.at));

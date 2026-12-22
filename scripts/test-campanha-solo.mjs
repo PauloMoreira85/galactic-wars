@@ -15,9 +15,10 @@ const races = {
   insecta:  {right:0, order:{Formiga:14}},
 };
 
-function motor() {
+function motor(random = Math.random) {
   const data = new Map();
   const env = {
+    Math:Object.assign(Object.create(Math),{random}),
     console, URL, document:{getElementById(){},addEventListener(){}}, addEventListener(){},
     localStorage:{
       getItem:k=>data.get(k)??null,
@@ -205,6 +206,107 @@ for (const [race,{right,order}] of Object.entries(races)) {
   console.log("Diário OK · sequência, coleta única, resgate, mineração e defesa opcional");
 }
 
+// Forçar o sorteio comum a falhar. Só o roteiro pode iniciar a primeira defesa.
+function defenseSave(tick,race="humanos") {
+  const g=motor(()=>0.5);
+  g.newGame("Vega",race,1);
+  const s=g.S;
+  s.tick=tick;
+  s.camp=2;
+  s.tutorialDone=true;
+  for(const mi of g.chapterMissions(1)) if(mi.id!=="m011"){
+    s.missions.done[mi.id]=tick;
+    s.missions.claimed[mi.id]=true;
+  }
+  g.save();
+  assert(g.loadSlot(1));
+  assert.equal(g.nextStepMission().id,"m011");
+  return g;
+}
+for (const race of Object.keys(races)) {
+  const g=defenseSave(70,race);
+  g.S.home=Object.fromEntries(g.raceUnits().map(u=>[u.nome,50]));
+  g.advance();
+  assert.equal(g.S.raids.length,0);
+  g.advance();
+  assert.equal(g.S.tick,72);
+  assert.equal(g.S.raid.left,4);
+  assert(g.S.flags.radarSeen);
+  assert(g.loadSlot(1));
+  for(const left of [3,2,1]){
+    g.advance();
+    assert.equal(g.S.raids.length,1);
+    assert.equal(g.S.raid.left,left);
+    assert(!g.missionReady("m011"));
+  }
+  g.advance();
+  assert.equal(g.S.tick,76);
+  assert.equal(g.S.stats.raidsHeld,1,race);
+  assert(g.missionReady("m011"));
+  assert(g.claimMission("m011"));
+  assert(!g.claimMission("m011"));
+  assert(g.S.missions.chapter>1);
+  g.advance();
+  assert.equal(g.S.raids.length,0);
+}
+{
+  const g=defenseSave(99);
+  delete g.S.stats.raidsHeld;
+  delete g.S.stats.raidsLost;
+  g.save();
+  assert(g.loadSlot(1));
+  g.S.roids.metalium=25; // alvo com roids suficientes para permitir saque mesmo com a guarnição aliada
+  assert(!g.retryFirstDefense());
+  g.advance();
+  assert.equal(g.S.raid.left,4);
+  for(let i=0;i<4;i++)g.advance();
+  assert.equal(g.S.stats.raidsLost,1);
+  assert(!g.missionReady("m011"));
+  assert(g.loadSlot(1));
+  g.S.paused=true;
+  assert(!g.retryFirstDefense());
+  g.S.paused=false;
+  g.isOwner=()=>false;
+  assert(!g.retryFirstDefense());
+  g.isOwner=()=>true;
+  g.S.home={Artemis:400,Perseu:200};
+  assert(g.retryFirstDefense());
+  assert(!g.retryFirstDefense());
+  assert.equal(g.S.raids.length,1);
+  assert.equal(g.S.raid.left,4);
+  for(let i=0;i<4;i++)g.advance();
+  assert(g.missionReady("m011"));
+  assert(!g.retryFirstDefense());
+}
+{
+  const g=defenseSave(70);
+  g.S.lastTickAt=Date.now()-29*g.TICK_MS;
+  g.catchUp(true);
+  assert.equal(g.S.tick,99);
+  assert.equal(g.S.stats.raidsLost,0);
+  assert.equal(g.S.raids.length,0);
+  g.npcFor({kind:"camp",idx:2}).morale=20;
+  g.S.lastTickAt=Date.now()-6*g.TICK_MS;
+  g.catchUp(false);
+  assert.equal(g.S.raid.left,4);
+  assert.notEqual(g.S.raid.src,"c2");
+  const other=defenseSave(99);
+  const incoming=other.launchRaid(other.raidSource(),3);
+  other.advance();
+  assert.equal(other.S.raids.length,1);
+  assert.equal(other.S.raid.id,incoming.id);
+  const earlier=defenseSave(99);
+  delete earlier.S.missions.claimed.m010;
+  earlier.advance();
+  assert.equal(earlier.S.raids.length,0);
+  earlier.S.stats.raidsHeld=1;
+  assert(earlier.claimMission("m010"));
+  earlier.advance();
+  assert(earlier.missionReady("m011"));
+  assert.equal(earlier.S.raids.length,0);
+}
+console.log("Defesa OK · ticks 72 e 76, cinco raças, carreira no tick 99, retorno, nova tentativa e recompensa única");
+
 const g=motor();
 g.newGame("Carreira antiga","daharan",1);
 assert(!g.storyMissions().some(m=>m.type==="link"));
@@ -391,6 +493,41 @@ async function testUI(){
     await click("[data-faction=insecta]");
     await click("[data-skip]");
     assert.deepEqual(await page.evaluate(()=>[G.slotInfo(1).race,G.slotInfo(2).race]),["humanos","insecta"]);
+    for (const width of [360,1360]) {
+      await page.setViewportSize({width,height:820});
+      await page.evaluate(()=>{
+        G.stopClock();
+        G.newGame("Vega","humanos",1);
+        const s=G.S;
+        s.camp=2; s.tick=99; s.tutorialDone=true;
+        s.roids.metalium=25;
+        for(const m of G.chapterMissions(1)) if(m.id!=="m011"){
+          s.missions.done[m.id]=s.tick;
+          s.missions.claimed[m.id]=true;
+        }
+        G.save();
+        G.loadSlot(1);
+        G.ui.tab="comando";
+        G.render();
+      });
+      const defense=page.locator(".nextstep");
+      assert.match(await defense.innerText(),/próximo tick \(100\)/);
+      await page.evaluate(()=>{G.advance();G.render()});
+      assert.match(await defense.innerText(),/Ataque no tick 104/);
+      await page.evaluate(()=>{for(let i=0;i<4;i++)G.advance();G.render()});
+      await fits();
+      await click('[data-act="retry-defense"]');
+      assert.equal(await page.locator('[data-act="retry-defense"]').count(),0);
+      assert.match(await defense.innerText(),/Ataque no tick 108/);
+      await page.evaluate(()=>{
+        G.S.home={Artemis:400,Perseu:200};
+        for(let i=0;i<4;i++)G.advance();
+        G.render();
+      });
+      await click('.nextstep [data-act="claim"][data-id="m011"]');
+      assert(await page.evaluate(()=>G.S.missions.chapter>1));
+      await fits();
+    }
     assert.deepEqual(errors,[]);
     console.log("Interface OK · navegação, repetição, economia, gravação, retomada, Clássico e RUR avançado");
   }finally{

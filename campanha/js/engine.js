@@ -688,7 +688,8 @@ G.catchUp = (silent) => {
   const reports = [];
   S.offline = !!silent && due > 4; // modo ausência (relatórios resumidos)
   S._offlineRaids = 0; // no máximo 1 ataque por ausência
-  for (let i = 0; i < capped; i++) reports.push(...G.advance());
+  // A primeira defesa precisa dos quatro ticks de aviso depois que o jogador voltar.
+  for (let i = 0; i < capped; i++) reports.push(...G.advance({ replaying: i + 1 < capped }));
   S.offline = false;
   S.lastTickAt += due * G.TICK_MS; // descarta o excedente além do teto
   G.save();

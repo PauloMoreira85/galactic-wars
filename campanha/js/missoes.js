@@ -58,7 +58,7 @@ G.MISSIONS_V2 = [
   { id: "m009", track: "principal", cap: 1, title: "Linha de Carbonum", text: "Inicie o Desenvolvimento de Carbonum.", guide: { tab: "pesquisa", tech: "extracaoCristal" }, verify: "solo", story: true, check: () => G.techStarted("extracaoCristal"), reward: { metalium: 2500 } }, // já existe no jogo
   { id: "p105", track: "principal", cap: 1, title: "Propulsores prontos", text: "Conclua a pesquisa Propulsores de alta velocidade.", guide: { tab: "pesquisa", tech: "mecanicaQuantica" }, verify: "solo", story: true, check: () => G.techDone("mecanicaQuantica"), reward: { metalium: 2000 } },
   { id: "m010", track: "principal", cap: 1, title: "Batalha: Comboio Roubado", type: "batalha", text: "Recupere o cargueiro de Carbonum.", guide: { tab: "missoes" }, verify: "solo", story: true, check: (S) => S.camp >= 2, reward: { carbonum: 6000 } }, // já existe no jogo
-  { id: "m011", guide: { tab: "frota" }, track: "principal", cap: 1, title: "Defenda o planeta", text: "Segure 1 ataque ao seu planeta sem perder roids. Os ataques ao planeta chegam sozinhos, de tempos em tempos, depois da proteção de novato (72 ticks); o radar avisa 4 ticks antes. Quem defende são as naves no hangar e as frotas paradas no planeta, e ninguém rouba seus recursos: só os roids, se o ataque trouxer roiders.", verify: "roteiro", story: true, check: (S) => S.stats.raidsHeld >= 1, reward: { ships: { caca: 3 }, metalium: 3000 } }, // já existe no jogo
+  { id: "m011", guide: { tab: "frota" }, track: "principal", cap: 1, title: "Defenda o planeta", text: "Resista a um ataque sem perder roids. Quando esta missão for seu próximo passo, o radar dará o alerta a partir do tick 72. Você terá 4 ticks para deixar naves no hangar ou frotas na base.", verify: "roteiro", story: true, check: (S) => S.stats.raidsHeld >= 1, reward: { ships: { caca: 3 }, metalium: 3000 } },
   { id: "m012", track: "principal", cap: 1, title: "15 roids", text: "Tenha 15 roids no total.", guide: { tab: "planeta" }, verify: "solo", story: true, check: () => G.totalRoids() >= 15, reward: { metalium: 5000, carbonum: 3000 } }, // já existe no jogo
   { id: "p106", track: "principal", cap: 1, title: "Alferes", text: "Chegue ao nível 2 (patente Alferes).", verify: "solo", story: true, check: (S) => S.level >= 2, reward: { xp: 50, metalium: 2000 } },
   // --- Capítulo 2: Economia ---
@@ -727,12 +727,12 @@ G.resolveMission = (fl) => {
 
 // maybeRaid: defesa intacta, radar, saque.
 const _maybeRaidV1 = G.maybeRaid;
-G.maybeRaid = () => {
+G.maybeRaid = (options) => {
   const S = G.S;
   const hadRaid = !!S.raid;
   const raidFaction = S.raid ? S.raid.faction : null;
   const homeBefore = G.countShips(S.home);
-  const rep = _maybeRaidV1();
+  const rep = _maybeRaidV1(options);
   if (!S.stats) S.stats = {};
   if (!hadRaid && S.raid) G.setFlagNoCheck("radarSeen"); // ataque acabou de ser lançado
   if (raidFaction) {
@@ -749,12 +749,12 @@ G.maybeRaid = () => {
 
 // advance: filas concluídas, guarnição no hangar.
 const _advanceV1 = G.advance;
-G.advance = () => {
+G.advance = (options) => {
   const S = G.S;
   const rKey = S.research && S.research.key, rLeft = S.research && S.research.left;
   const bKey = S.building && S.building.key, bLeft = S.building && S.building.left;
   G.checkPeriodMissions();
-  const reports = _advanceV1();
+  const reports = _advanceV1(options);
   if (rKey && rLeft === 1 && G.techDone(rKey)) G._st("researchDone");
   if (bKey && bLeft === 1 && G.techDone(bKey)) G._st("buildingDone");
   if (G.countShips(S.home) >= 5) G._st("homeGuardTicks");

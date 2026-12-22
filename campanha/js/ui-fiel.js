@@ -543,9 +543,7 @@ document.addEventListener("click", (e) => {
   if (c) G.openSend({ kind: "contract", id: c.id, name: c.name, faction: c.faction, diff: c.diff, reward: c.reward, text: c.text, sector: G.sectorOfDiff(c.diff), _contract: c });
 }, true);
 
-// ---------- Compatibilidade com a ui.js nova (barra de radar e status de defesa) ----------
-// Se a ui.js do outro trabalho trouxer G.raidBarHtml / G.defStatus, estas versões
-// (que entendem hangar + frotas no planeta) as substituem. Sem elas, nada muda.
+// ---------- Radar com as naves do hangar e as frotas na base ----------
 G.defenderUnits = () => {
   const S = G.S; let u = { ...(S.home || {}) };
   for (const f of S.fleets || []) if (f.status === "base") u = G.umap.add(u, f.units);
@@ -557,12 +555,6 @@ G.raidBarHtml = () => {
   return `<div class="raid-bar"><b>Radar: ataque ao planeta em ${r.left} tick(s).</b>
     <span>Quem defende são as naves no hangar e as frotas no planeta (${G.fmt(G.umap.total(G.defenderUnits()))} naves).</span>
     ${G.ui.tab !== "frota" ? `<button class="btn primary small" data-act="goto" data-tab="frota">Ir para Frotas</button>` : ""}</div>`;
-};
-G.defStatus = () => {
-  const S = G.S;
-  if (S.raid) return `<span class="def-st warn">Ataque chegando em ${S.raid.left} tick(s). Deixe naves no hangar ou frotas no planeta.</span>`;
-  if (G.novatoShield && G.novatoShield()) return `<span class="def-st">Proteção de novato: ninguém ataca seu planeta até o tick ${G.NEWBIE_PROTECTION_TICKS}.</span>`;
-  return `<span class="def-st">Aguardando o próximo ataque. Ele chega sozinho, e o radar avisa antes.</span>`;
 };
 
 // ---------- Sem emoji (regra de estilo do site) ----------

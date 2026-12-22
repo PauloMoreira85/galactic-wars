@@ -445,8 +445,40 @@ G.launchRaid = (n, left) => {
   G.npcNews(n, `Prepara um ataque contra ${S.name}.`);
   return raid;
 };
-G.maybeRaid = () => {
+// A defesa obrigatória do capítulo 1 usa o mesmo combate dos demais ataques.
+// A missão é verificada pelo progresso salvo, inclusive em carreiras além do tick 72.
+G.firstDefensePending = () => !!G.S && !G.S.stats.raidsHeld && !G.missionDone("m011") &&
+  G.nextStepMission()?.id === "m011";
+
+function announceRaid(n) {
+  const raid = G.launchRaid(n, 4);
+  G.S.raid = raid;
+  const vis = G.radarVisible(raid.units);
+  G.log(`Radar: frota de ${G.FACTIONS[raid.faction].name} vindo atacar seu planeta. ${vis ? `${G.fmt(vis)} nave(s) visíveis.` : "Nenhuma nave visível (invisíveis)."} Chega em ${raid.left} ticks.`, "warn");
+  G.toast("Ataque inimigo a caminho", "warn");
+}
+
+function startFirstDefense() {
+  // Se a moral do alvo estiver baixa, uma patrulha independente assume o ataque.
+  const enemy = G.raidSource() || G.makeNpc("patrulha-m011", {
+    name: "Patrulha pirata", faction: "piratas", diff: 3,
+  });
+  announceRaid(enemy);
+}
+
+G.retryFirstDefense = () => {
+  const s = G.S;
+  if (!s || s.paused || s.offline || G.novatoShield() || s.raids.length ||
+      !s.flags?.retryDefense || !G.firstDefensePending() || (G.isOwner && !G.isOwner())) return false;
+  startFirstDefense();
+  G.setFlagNoCheck("radarSeen");
+  G.save();
+  return true;
+};
+
+G.maybeRaid = ({ replaying = false } = {}) => {
   const S = G.S;
+  const lesson = !G.novatoShield() && G.firstDefensePending();
   let rep = null;
   for (const raid of [...S.raids]) {
     raid.left--;
@@ -454,16 +486,17 @@ G.maybeRaid = () => {
     S.raids = S.raids.filter((x) => x !== raid);
     rep = G.resolveRaid(raid) || rep;
   }
-  if (!G.novatoShield() && !(S.offline && (S._offlineRaids || 0) >= 1) && S.raids.length === 0 && Math.random() < 0.035) {
+  if (lesson && rep) {
+    if (!rep.win) G.setFlagNoCheck("retryDefense");
+  } else if (lesson && !S.flags.retryDefense) {
+    if (!replaying && !S.offline && !S.paused && !S.raids.length) startFirstDefense();
+  } else if (!G.novatoShield() && !(S.offline && (S._offlineRaids || 0) >= 1) && S.raids.length === 0 && Math.random() < 0.035) {
     const n = G.raidSource();
     if (n) {
-      const raid = G.launchRaid(n, S.offline ? 1 : 4);
-      if (S.offline) S._offlineRaids = (S._offlineRaids || 0) + 1;
-      else {
-        const vis = G.radarVisible(raid.units);
-        G.log(`Radar: frota de ${G.FACTIONS[raid.faction].name} vindo atacar seu planeta. ${vis ? `${G.fmt(vis)} nave(s) visíveis.` : "Nenhuma nave visível (invisíveis)."} Chega em ${raid.left} ticks.`, "warn");
-        G.toast("Ataque inimigo a caminho", "warn");
-      }
+      if (S.offline) {
+        G.launchRaid(n, 1);
+        S._offlineRaids = (S._offlineRaids || 0) + 1;
+      } else announceRaid(n);
     }
   }
   S.raid = S.raids[0] || null;
@@ -508,7 +541,10 @@ G.resolveRaid = (raid) => {
   const lost = G.killedOf(b, "B"), killed = G.killedOf(b, "A");
   S.stats.lost += lost; S.stats.killed += killed;
   S.stats.roidsLost = (S.stats.roidsLost || 0) + lostR;
-  if (held) { S.stats.raidsHeld++; G.addXp(raid.diff * 6); } else S.stats.raidsLost++;
+  if (held) {
+    S.stats.raidsHeld = (S.stats.raidsHeld || 0) + 1;
+    G.addXp(raid.diff * 6);
+  } else S.stats.raidsLost = (S.stats.raidsLost || 0) + 1;
   const lines = [];
   if (allyHelp) lines.push(`Seu aliado ${S.ally.name} mandou ${G.fmt(G.umap.total(allyHelp))} nave(s) de guarnição.`);
   if (lostR) lines.push(`Os roiders inimigos capturaram ${lostR} roid(s) do seu planeta.`);
@@ -786,7 +822,7 @@ G.advanceTutorial = (at) => {
   return reports;
 };
 
-G.advance = () => {
+G.advance = (options) => {
   const S = G.S, oldLevel = S.level;
   S.tick++;
   const out = [];
@@ -840,7 +876,7 @@ G.advance = () => {
     }
   }
   G.allyTick();
-  const rr = G.maybeRaid();
+  const rr = G.maybeRaid(options);
   G.incidentTick();
   if (rr) out.push(rr);
   if (out.length && S.level>oldLevel) {
