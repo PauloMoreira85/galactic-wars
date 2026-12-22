@@ -36,7 +36,7 @@ export function Recruitment({alliance:a,update}:{alliance:AllianceView;update:(v
   const vacancies=(a.maxMembers??0)-(a.members?.length??0);
   return <section className="round-social recruit-form">
     <h3>Recrutamento · {published?(vacancies>0?"Anúncio publicado":"Anúncio pausado por lotação"):"Sem anúncio"}</h3>
-    <p>O anúncio aparece para quem está sem aliança enquanto houver vagas. Os pedidos por tag continuam disponíveis.</p>
+    <p>Quem estiver sem aliança pode pedir entrada pelo anúncio ou pela tag enquanto houver vagas.</p>
     <label>Convite público <small>· {text.length}/140</small>
       <textarea maxLength={140} placeholder="Conte como a aliança joga e quem vocês procuram." value={text} onChange={e=>edit(e.target.value)}/>
     </label>

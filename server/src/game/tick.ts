@@ -34,6 +34,7 @@ async function notifyProtectionEnd(fromTick: number, toTick: number) {
 }
 
 let timer: NodeJS.Timeout | null = null;
+let openingTimer: NodeJS.Timeout | null = null;
 let running = false;
 
 const DAY_MS = 24 * 3600 * 1000;
@@ -170,6 +171,20 @@ async function advanceScheduled() {
   console.log(`[tick] +${targetTick - state.tickNumber} tick(s) -> tick #${targetTick}/${config.roundTicks}`);
 }
 
+// A produção e o relógio já foram gravados. Na retomada, conferir só as
+// recompensas, sob o mesmo withWrite de /me. missionsDone evita crédito repetido.
+let retryOpeningRewards = false;
+async function settleOpeningRewards() {
+  try {
+    const failures = await payOpeningMissions(new Date(BETA2_START));
+    retryOpeningRewards = failures > 0;
+    if (failures) console.error("[beta2] Repetindo na próxima verificação. Planetas com prêmios pendentes:", failures);
+  } catch (error) {
+    retryOpeningRewards = true;
+    console.error("[beta2] Falha ao consultar prêmios. Nova tentativa na próxima verificação.", error);
+  }
+}
+
 // ===== Modo LIVRE (DAILY_SCHEDULE=false) — comportamento antigo, reset manual =====
 async function advanceFree() {
   const state = await ensureGameState();
@@ -181,6 +196,10 @@ async function advanceFree() {
   // lastTickAt já é a última virada paga, inclusive após um reinício.
   const opening = pendingBeta2Start(state);
   if (opening && now < BETA2_START) return;
+  // Pode não haver novo tick devido. Conferir antes do retorno e antes da
+  // próxima produção, inclusive se o servidor só voltar depois das 22h30.
+  if (retryOpeningRewards && state.tickNumber > 0 && state.tickNumber < config.roundTicks &&
+      state.roundStartAt?.getTime() === BETA2_START) await settleOpeningRewards();
   const lastBoundary = opening ? BETA2_START - intervalMs
     : Math.floor(state.lastTickAt.getTime() / intervalMs) * intervalMs;
   let due = Math.floor((nowBoundary - lastBoundary) / intervalMs);
@@ -196,7 +215,7 @@ async function advanceFree() {
     return;
   }
   if (due > remaining) due = remaining;
-  // No universo principal, cada hora usa a produção, a moral e as tecnologias
+  // No universo principal, cada virada usa a produção, a moral e as tecnologias
   // deixadas pela anterior. Guarde o avanço de cada tick concluído na retomada.
   for (let step = 1; step <= due; step++) {
     const tickNumber = state.tickNumber + step;
@@ -205,7 +224,7 @@ async function advanceFree() {
       where: { id: 1 },
       data: { tickNumber, lastTickAt: new Date(lastBoundary + step * intervalMs) },
     });
-    if (opening && tickNumber === 1) await payOpeningMissions(new Date(BETA2_START));
+    if (opening && tickNumber === 1) await settleOpeningRewards();
   }
   console.log(`[tick] +${due} tick(s) -> tick #${state.tickNumber + due}`);
   if (mixedSystems(state)) return state.tickNumber + due;
@@ -234,6 +253,10 @@ async function advance() {
 
 export async function startTickEngine() {
   const state = await ensureGameState();
+  // O processo anterior pode ter parado entre o registro do tick 1 e o
+  // último pagamento. Uma nova instância não depende da memória da anterior.
+  retryOpeningRewards = !config.dailySchedule && state?.tickNumber === 1 &&
+    state.roundStartAt?.getTime() === BETA2_START;
   if (!config.dailySchedule && state && pendingBeta2Start(state)) {
     const count = await refundEarlyShipResearch();
     if (count) console.log(`[beta2] Pesquisas de corvetas canceladas e reembolsadas no tick 0: ${count}`);
@@ -241,9 +264,14 @@ export async function startTickEngine() {
   await advance(); // catch-up de ticks perdidos enquanto estava offline
   // Checa com frequência pra processar logo na virada do relógio (tick alinhado).
   const checkMs = Math.min(config.tickIntervalSeconds * 1000, 5_000);
-  timer = setInterval(() => {
-    advance().catch((e) => console.error("[tick] erro:", e));
-  }, checkMs);
+  const check = () => advance().catch((e) => console.error("[tick] erro:", e));
+  timer = setInterval(check, checkMs);
+  // A abertura pode cair entre duas verificações. Acordar também às 22h
+  // e passar pelo mesmo controle de concorrência e de ticks já processados.
+  if (!config.dailySchedule && state && pendingBeta2Start(state)) {
+    const delay = BETA2_START - Date.now();
+    if (delay > 0 && delay <= 2_147_483_647) openingTimer = setTimeout(check, delay);
+  }
   console.log(
     `[tick] motor iniciado (modo ${config.dailySchedule ? "ciclo diário" : "livre"}, intervalo ${config.tickIntervalSeconds}s, checando a cada ${checkMs / 1000}s)`
   );
@@ -251,4 +279,5 @@ export async function startTickEngine() {
 
 export function stopTickEngine() {
   if (timer) clearInterval(timer);
+  if (openingTimer) clearTimeout(openingTimer);
 }

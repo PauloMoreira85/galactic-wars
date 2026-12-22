@@ -14,6 +14,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.2.2",
+    date: "2026-12-22",
+    title: "Alianças e recompensas do Beta 2",
+    changes: [
+      "No Clássico, cada aliança pode reunir até 5 planetas, incluindo o do líder. O RUR continua com 18 vagas.",
+      "Ao atingir o limite, a aliança sai da lista de vagas e pausa as aprovações. Membros atuais e pedidos pendentes são preservados.",
+      "Às 22h de Brasília, o tick 1 credita os recursos e roids das missões cumpridas na preparação, mesmo para quem estiver offline.",
+      "Se um pagamento falhar, os demais continuam. O servidor tenta de novo sem repetir os prêmios já pagos nem a produção.",
+    ],
+  },
+  {
     version: "2.2.1",
     date: "2026-12-22",
     title: "Sistemas privados para cinco jogadores",

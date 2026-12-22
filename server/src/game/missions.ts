@@ -163,10 +163,16 @@ export async function checkMissions(planetId: string, tick: number): Promise<str
 // Mesmo quem preparou o planeta e saiu recebe na abertura, após a produção.
 export async function payOpeningMissions(start: Date) {
   const planets = await prisma.planet.findMany({
-    where: { ...onMap, isBot: false, pendingDeleteTick: 0, user: { raceRound: start } },
+    where: { ...onMap, isBot: false, createdTick: 0, pendingDeleteTick: 0, user: { raceRound: start } },
     select: { id: true },
   });
-  for (const p of planets) await checkMissions(p.id, 1);
+  // Um erro isolado não deve deixar todos os planetas seguintes sem crédito.
+  let failures = 0;
+  for (const p of planets) {
+    try { await checkMissions(p.id, 1); }
+    catch { failures++; }
+  }
+  return failures;
 }
 
 export async function missionsView(planetId: string, preparing: boolean) {

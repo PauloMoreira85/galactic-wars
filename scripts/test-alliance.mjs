@@ -23,10 +23,11 @@ const intel=['Vega','Orion'].map((targetName,i)=>({
 }));
 Object.assign(api,{
   alliance:async()=>{
-    if(window.role!=='solo')return {inAlliance:true,id:'gw',name:'Grupo GW',tag:'GW',myRole:window.role,members:[],
+    if(window.role!=='solo')return {inAlliance:true,id:'gw',name:'Grupo GW',tag:'GW',myRole:window.role,maxMembers:5,
+      members:Array.from({length:window.size??0},(_,i)=>({planetId:'m'+i,name:'Planeta '+i,commander:'Piloto '+i,coords:'1:1:'+(i+1),role:i?'recruta':'lider'})),
       canInvite:['lider','alto_comando'].includes(window.role),pending:window.applicants??[]};
     if(window.holdRefresh)await new Promise(resolve=>{window.releaseRefresh=resolve});
-    return {inAlliance:false,myRequests:[
+    return {inAlliance:false,maxMembers:5,myRequests:[
       {requestId:'r1',allianceId:'a',name:'Grupo Alfa',tag:'GA'},
       {requestId:'r2',allianceId:'b',name:'Grupo Beta',tag:'GB'},
     ]};
@@ -86,6 +87,7 @@ try {
     });
     const cancel=tag=>page.getByRole('button',{name:'Cancelar pedido para '+tag});
     await cancel('GB').waitFor();
+    assert(await page.getByText(/até 5 planetas, incluindo o seu/).isVisible());
     await page.evaluate(()=>window.holdRefresh=true);
     await page.clock.fastForward(await page.evaluate(()=>window.refresh+50));
     await cancel('GB').click();
@@ -100,16 +102,27 @@ try {
     console.log('Cancelamento individual OK',width);
   }
   for(const role of ['lider','alto_comando','dc','ac','scanner','porta_voz','recruta']){
-    const mobile=['dc','recruta'].includes(role);
+    const mobile=['alto_comando','dc','recruta'].includes(role);
     const {context,page,errors}=await fixture.open(mobile?390:1366,mobile?844:768);
     await page.clock.install();
     await page.goto('http://localhost/?'+role);
     await page.locator('.alliance-nav').waitFor();
     if(['lider','alto_comando'].includes(role)){
-      await page.evaluate(()=>window.applicants=[{planetId:'p2',name:'Solar',commander:'Lua'}]);
+      await page.evaluate(()=>{
+        window.size=5;
+        window.applicants=[{planetId:'p2',name:'Solar',commander:'Lua'}];
+      });
       await page.getByRole('button',{name:'Pedidos (0)'}).click();
       await page.getByRole('button',{name:'Pedidos (1)'}).waitFor();
       assert(await page.getByText('Lua',{exact:true}).isVisible());
+      await page.getByText(/5\/5 membros/).waitFor();
+      const accept=page.getByRole('button',{name:'aceitar',exact:true});
+      assert(await accept.isDisabled());
+      assert(await page.getByRole('button',{name:'recusar',exact:true}).isEnabled());
+      await page.evaluate(()=>window.size=4);
+      await page.clock.fastForward(await page.evaluate(()=>window.refresh+50));
+      await page.getByText(/4\/5 membros/).waitFor();
+      assert(await accept.isEnabled());
     }
     const movement=page.getByRole('button',{name:'Movimentação',exact:true});
     if(['lider','alto_comando','dc','ac'].includes(role)){

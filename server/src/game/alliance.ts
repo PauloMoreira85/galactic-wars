@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma, withWrite, TX_OPTS } from "../db.js";
 import { RUR_PREFILL, RUR_BOTS_PER_GALAXY } from "./constants.js";
+import { isClassic } from "./classicSystems.js";
 import { parseUnits, totalUnits } from "./unitmap.js";
 import { radarVisibleCount } from "./catalog.js";
 import { botAttackMessage } from "./chat.js";
@@ -18,8 +19,8 @@ export async function pushAlliance(allianceId: string, exceptPlanetId: string | 
   }
 }
 
-// 18 = até 3 galáxias (6 planetas cada). Equilibra o tamanho das tags.
-export const MAX_MEMBERS = 18;
+// O líder já ocupa uma vaga. A lotação depende do modo, não do sistema de origem.
+export const MAX_MEMBERS = isClassic ? 5 : 18;
 // dc = Defense Commander · ac = Attack Commander (ambos veem a movimentação).
 export const ROLES = ["lider", "alto_comando", "dc", "ac", "scanner", "porta_voz", "recruta"];
 export const ROLE_LABEL: Record<string, string> = {
@@ -84,6 +85,12 @@ export async function renameAlliance(planetId: string, name: string, tag?: strin
 // ===== Entrada por PEDIDO (o jogador pede; TL/HC aceita) =====
 // A tabela AllianceInvite passa a representar um PEDIDO pendente do jogador.
 
+// Pedidos não reservam vaga. Recontar dentro da transação também na aprovação.
+async function requireVacancy(db: Prisma.TransactionClient, allianceId: string) {
+  const count = await db.allianceMember.count({ where: { allianceId } });
+  if (count >= MAX_MEMBERS) throw new Error(`Aliança cheia. O limite é de ${MAX_MEMBERS} planetas, incluindo o líder.`);
+}
+
 // Jogador pede pra entrar numa aliança (por tag ou nome da aliança).
 export async function requestJoin(planetId:string,tagOrName:string,listingId?:string) {
   return withWrite(()=>prisma.$transaction(async db=>{
@@ -94,8 +101,7 @@ export async function requestJoin(planetId:string,tagOrName:string,listingId?:st
     }) : await db.alliance.findFirst({ where: { OR: [{ tag: q }, { name: q }] } });
     if (listingId && (!listingsEnabled || !alliance)) throw new Error("Anúncio encerrado. Atualize as vagas.");
     if (!alliance) throw new Error("Aliança não encontrada (confira a tag)");
-    const count = await db.allianceMember.count({ where: { allianceId: alliance.id } });
-    if (count >= MAX_MEMBERS) throw new Error(`Aliança cheia (máx ${MAX_MEMBERS})`);
+    await requireVacancy(db, alliance.id);
     const pair={allianceId:alliance.id,planetId};
     if(await db.allianceInvite.findUnique({where:{allianceId_planetId:pair}})) return;
     await db.allianceInvite.create({data:pair});
@@ -125,8 +131,7 @@ export async function acceptRequest(actorPlanetId:string,applicantPlanetId:strin
     const req = await db.allianceInvite.findUnique({ where: { allianceId_planetId: { allianceId: mem.allianceId, planetId: applicantPlanetId } } });
     if (!req) throw new Error("Pedido não encontrado");
     if (await db.allianceMember.findUnique({where:{planetId:applicantPlanetId}})) throw new Error("Esse jogador já entrou em uma aliança");
-    const count = await db.allianceMember.count({ where: { allianceId: mem.allianceId } });
-    if (count >= MAX_MEMBERS) throw new Error("Aliança cheia");
+    await requireVacancy(db, mem.allianceId);
     const tick = (await db.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;
     const alliance = await db.alliance.findUnique({ where: { id: mem.allianceId }, select: { tag: true } });
     await db.allianceMember.create({ data: { planetId: applicantPlanetId, allianceId: mem.allianceId, role: "recruta" } });
@@ -204,7 +209,7 @@ export async function allianceView(planetId: string) {
     const openings=boards.filter(b=>b._count.members<MAX_MEMBERS).map(b=>({
       id:b.id,name:b.name,tag:b.tag,message:b.recruitment??"",vacancies:MAX_MEMBERS-b._count.members,
     }));
-    return { inAlliance: false, openings:listingsEnabled?openings:undefined, myRequests: reqs.map((i) => ({
+    return { inAlliance: false, maxMembers: MAX_MEMBERS, openings:listingsEnabled?openings:undefined, myRequests: reqs.map((i) => ({
       requestId: i.id, allianceId: i.allianceId, name: i.alliance.name, tag: i.alliance.tag,
     })) };
   }

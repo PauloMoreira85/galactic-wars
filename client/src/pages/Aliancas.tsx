@@ -128,7 +128,8 @@ export function Aliancas({guide, myPlanetId, onChat, onMessage,recruitment}: {
         </div>
         <div className="panel">
           <h2>Criar sua própria aliança</h2>
-          <div className="cost">Você vira o TL (Tag Leader) e passa a receber pedidos de entrada.</div>
+          <div className="cost">Você assume a liderança e recebe os pedidos de entrada.
+            {a.maxMembers != null && <> A aliança comporta até {a.maxMembers} planetas, incluindo o seu.</>}</div>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
             <input placeholder="Nome da aliança" value={name} onChange={(e) => setName(e.target.value)} style={{ width: 220, margin: 0, padding: "6px 8px" }} />
             <input placeholder="Tag" value={tag} onChange={(e) => setTag(e.target.value)} style={{ width: 100, margin: 0, padding: "6px 8px" }} />
@@ -145,6 +146,7 @@ export function Aliancas({guide, myPlanetId, onChat, onMessage,recruitment}: {
   if(a.canInvite) tabs.push(["requests",(recruitment?"Recrutamento e pedidos":"Pedidos")+" ("+(a.pending?.length??0)+")"]);
   const current=tabs.some(([key])=>key===tab)?tab:"members";
   const roster = a.members ?? [];
+  const full = a.maxMembers != null && roster.length >= a.maxMembers;
   const query = normalize(search.trim());
   const members = roster.filter(m => (!roleFilter || roleFilter === m.role) &&
     normalize([m.commander, m.name, m.coords, roleNames[m.role], ROLE_LABEL[m.role], m.role].join(" ")).includes(query));
@@ -165,7 +167,7 @@ export function Aliancas({guide, myPlanetId, onChat, onMessage,recruitment}: {
           </svg>
           <div>
             <h2>{a.name}</h2>
-            <span>{roleNames[a.myRole!] ?? a.myRole} · {roster.length}/{a.maxMembers ?? 18} membros</span>
+            <span>{roleNames[a.myRole!] ?? a.myRole} · {roster.length}{a.maxMembers != null && `/${a.maxMembers}`} membros</span>
           </div>
           <div className="tag-actions">
             {onChat && <button onClick={onChat}>Chat da aliança</button>}
@@ -218,6 +220,7 @@ export function Aliancas({guide, myPlanetId, onChat, onMessage,recruitment}: {
       {current==="requests" && a.canInvite && (
         <div className="panel" style={(a.pending?.length ?? 0) > 0 ? { borderColor: "var(--accent)" } : undefined}>
           <h2>Pedidos de entrada</h2>
+          {full && <p className="cost">Aliança sem vagas. Para aceitar um pedido, a aliança precisa ter menos de {a.maxMembers} planetas.</p>}
           {(a.pending?.length ?? 0) === 0 ? (
             <div className="roid-count">Nenhum pedido pendente para <b>[{a.tag}]</b>. Se o jogador cancelar ou entrar em outra aliança, o pedido sai da lista.</div>
           ) : (
@@ -225,7 +228,7 @@ export function Aliancas({guide, myPlanetId, onChat, onMessage,recruitment}: {
               <div className="roid-row" key={p.planetId}>
                 <div><b>{p.commander}</b> <span className="roid-count">· planeta {p.name}</span></div>
                 <div style={{ display: "flex", gap: 8 }}>
-                  <button onClick={() => act(() => api.allianceRequestAccept(p.planetId))}>aceitar</button>
+                  <button disabled={full} onClick={() => act(() => api.allianceRequestAccept(p.planetId))}>aceitar</button>
                   <button className="link" style={{ color: "var(--danger)" }} onClick={() => act(() => api.allianceRequestReject(p.planetId))}>recusar</button>
                 </div>
               </div>

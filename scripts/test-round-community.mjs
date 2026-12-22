@@ -70,6 +70,8 @@ async function main(){
   const a=await player("Vega"),b=await player("Altair"),c=await player("Orion"),d=await player("Mira"),e=await player("Deneb");
   const zero=await visit(a);
   assert.equal(await db.roundVisit.count(),0);
+  assert.equal(MAX_MEMBERS,quick?18:5);
+  assert.equal((await call(a,"alliance")).maxMembers,quick?18:5);
   if(quick){
     assert(!zero.orientation);
     await mentors(a,null,404);await call(a,"community/retention",null,404);
@@ -128,6 +130,7 @@ async function main(){
   assert.equal(admin.total,2);
 
   const team=await call(a,"alliance/create",{tag:"VE",name:"Via Estelar"});
+  assert.equal(team.maxMembers,5);
   const list=message=>({allianceId:team.id,message});
   const post="Aceitamos iniciantes. Organizamos a defesa em equipe.";
   await call(b,"community/recruitment",list(post),403);
@@ -153,9 +156,34 @@ async function main(){
     await db.allianceMember.create({data:{planetId:p.id,allianceId:team.id}});
   }
   const replies=await Promise.all([c,d].map(p=>call(a,"alliance/request/accept",{planetId:p.id},0)));
-  assert.deepEqual(replies.sort(),[200,400]);
-  assert.equal((await call(a,"alliance")).members.length,MAX_MEMBERS);
+  assert.deepEqual([...replies].sort(),[200,400]);
+  const waiting=[c,d][replies.indexOf(400)], admitted=[c,d][replies.indexOf(200)];
+  const acceptWaiting=async status=>call(b,"alliance/request/accept",{planetId:waiting.id},status);
+  assert.equal((await call(a,"alliance")).members.length,5);
   assert.equal((await call(f,"alliance")).openings.length,0);
+  for(const req of [join,{tag:"VE"},{tag:"Via Estelar"}]){
+    assert.match((await call(f,"alliance/request",req,400)).error,/5 planetas/);
+  }
+  assert.match((await acceptWaiting(400)).error,/5 planetas/);
+  // Simula uma aliança formada antes da redução do limite.
+  await db.allianceMember.create({data:{planetId:e.id,allianceId:team.id}});
+  const legacy=await call(a,"alliance");
+  assert.equal(legacy.members.length,6);
+  assert.equal(legacy.pending[0].planetId,waiting.id);
+  const audit=execFileSync(process.execPath,[fileURLToPath(new URL("../server/scripts/alliance-sizes.mjs",import.meta.url))],{encoding:"utf8"});
+  assert.match(audit,/limite de 5 planetas/);
+  assert.match(audit,/\[VE\].*6 membro.*ACIMA DO LIMITE/);
+  assert.equal((await call(f,"alliance")).openings.length,0);
+  assert.match((await acceptWaiting(400)).error,/5 planetas/);
+  await call(e,"alliance/leave",{});
+  await acceptWaiting(400);
+  await call(admitted,"alliance/leave",{});
+  assert.equal((await call(f,"alliance")).openings[0].vacancies,1);
+  const filled=await acceptWaiting(200);
+  assert.equal(filled.members.length,5);
+  assert.equal(filled.pending.length,0);
+  assert.equal((await call(f,"alliance")).openings.length,0);
+  console.log("Alianças OK · disputa pela quinta vaga, limite por tag, nome e anúncio, preservação dos membros e reabertura.");
   await tick(72);
   assert.equal((await call(c,"me")).planet.protection.active,false);
   await tick(2400);
