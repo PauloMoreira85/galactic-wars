@@ -35,6 +35,7 @@ void main(){
 
 export const surfaceFragment = `
 precision highp sampler3D;
+uniform bool systemView;
 uniform sampler3D field;
 uniform sampler2D atlas;
 uniform vec3 haze;
@@ -89,6 +90,8 @@ void main(){
     if(biome==5) night=albedo*vec3(1.,.75,.37)*smoothstep(.42,.7,detail);
   }
   vec3 rgb=albedo*(vec3(.016,.027,.055)+vec3(1.27,1.2,1.13)*max(light,0.));
+  // A mesma luz de preenchimento da vista de perto mantém o lado noturno legível.
+  if(systemView) rgb+=albedo*vec3(.07,.09,.13);
   rgb+=night*(1.-day*.88);
   rgb+=vec3(1.,.92,.79)*ocean*pow(max(dot(reflect(-L,N),V),0.),90.)*.72;
   rgb+=haze*(.045+.95*day)*(pow(edge,3.)*.67+pow(edge,15.)*.8);

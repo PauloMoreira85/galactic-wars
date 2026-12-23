@@ -10,6 +10,7 @@ import { DisplayContext, DisplayPanel, useDisplaySettings } from './src/pages/Di
 import './src/pages/classic.css';
 import './src/pages/preferencias.css';
 import { Galaxy } from './src/pages/Galaxy';
+import { CargoCG } from './src/pages/Governo';
 import { Frotas } from './src/pages/Frotas';
 import { api } from './src/api';
 import './src/styles.css';
@@ -34,8 +35,15 @@ const standings={attackLimit:{minimum:2500,percent:50},ranking:[
   {coords:'4:2:2',inRange:true,attackBlock:null},
 ]};
 window.mapRequests=0;
+const gov={iAmCG:true,galaxyCoord:'3:1',cgId:'cg',members:[{id:'cg',commander:'Luna'}],
+  fund:{metalium:0,carbonum:0,plutonium:0},flag:localStorage.getItem('test-flag')};
 let first = true;
 Object.assign(api,{
+  gov:async()=>gov,
+  govFlag:async flag=>{
+    localStorage.setItem('test-flag',flag);
+    return {...gov,flag};
+  },
   markSeen:async()=>{}, privateView:async()=>({invites:[]}), spyReports:async()=>({reports:[]}),
   trafficAt:async()=>({fleets:[]}),
   fleets:async()=>({fleets:[...(location.pathname==='/fleets'?[]:[{
@@ -48,7 +56,7 @@ Object.assign(api,{
     if(first && location.search){first=false; throw new Error('Offline');}
     return {galaxies};
   },
-  galaxy:async(galaxy,system)=>({galaxy,system,name:'Sistema '+galaxy,slots:
+  galaxy:async(galaxy,system)=>({galaxy,system,name:'Sistema '+galaxy,flag:gov.flag,slots:
     ['Vega','Orion'].map((name,i)=>({name,slot:i+1,occupied:true,commander:'Luna',score:5000,skin:'terra'}))}),
   travel:async(g,s,slot)=>{
     if(window.failTravel){window.failTravel=false;throw new Error('Offline');}
@@ -61,7 +69,7 @@ document.body.className='gw-orbital-ui';
 function Fixture(){
   const display=useDisplaySettings();
   return <DisplayContext.Provider value={display}>
-  {location.search==='?appearance' ?
+  {location.search==='?flag' ? <CargoCG/> : location.search==='?appearance' ?
     <div className="command-ui"><main className="content"><div className="pref-center"><DisplayPanel {...display}/></div></main></div> :
   <div className="layout command-ui gw-dash-orbital" style={{display:'block'}}>
     <main className="content sec-galaxia" style={{margin:0,width:'100%'}}>
@@ -131,6 +139,12 @@ async function run(browser,width,height,light){
   }
   assert.equal(await page.getByLabel('Setor',{exact:true}).inputValue(),'4');
   assert.equal(await page.getByLabel('Paralelo',{exact:true}).inputValue(),'2');
+  await page.locator('.g3d-picker button').nth(1).click();
+  await click('Preparar frota');
+  await page.getByText('Enviar frota → 4:2:2 (Orion)').waitFor();
+  assert.equal(await page.evaluate(()=>window.sent.length),0,'preparing from the map does not issue orders');
+  await click('cancelar');
+  await click('Voltar ao sistema');
   await click('Sistema');
   const targets=page.locator('.stellar-actions').getByRole('button',{name:'Frota',exact:true});
   assert.match(await page.locator('.stellar-roster .attack-limit').innerText(),/2\.500 pts/);
@@ -240,6 +254,44 @@ async function run(browser,width,height,light){
   console.log(width,height,light?'sem WebGL':'WebGL','OK');
   await context.close();
 }
+async function flagUpload(browser){
+  const {page,context,errors}=await browser.open(390,844);
+  const click=name=>page.getByRole('button',{name,exact:true}).click();
+  // GIF89a with two single-pixel frames, black and white.
+  const gif=Buffer.from('47494638396101000100800000000000ffffff'+
+    '21f904000a0000002c0000000001000100000202440100'+
+    '21f904000a0000002c00000000010001000002024c01003b','hex');
+  const original='data:image/gif;base64,'+gif.toString('base64');
+  await page.goto('http://localhost/?flag');
+  await page.getByText('Nome e bandeira do sistema').click();
+  const input=page.locator('input[type=file]');
+  const preview=page.getByAltText('Prévia da nova bandeira');
+  const upload=buffer=>input.setInputFiles({name:'bandeira.gif',mimeType:'image/gif',buffer});
+  await upload(Buffer.concat([gif,Buffer.alloc(43*1024)]));
+  await page.getByRole('alert').filter({hasText:/ultrapassa 43 KB/}).waitFor();
+  assert.equal(await preview.count(),0);
+  const png=await page.evaluate(()=>document.createElement('canvas').toDataURL());
+  await input.setInputFiles({name:'foto.png',mimeType:'image/png',buffer:Buffer.from(png.split(',')[1],'base64')});
+  assert.match(await preview.getAttribute('src'),/^data:image\/(webp|jpeg);base64,/);
+  await click('Descartar');
+  await upload(gif);
+  assert.equal(await preview.getAttribute('src'),original);
+  await click('Salvar bandeira');
+  assert.equal(await page.getByAltText('Bandeira atual').getAttribute('src'),original);
+  for(const mode of ['Moderno','Clássico']){
+    await page.goto('http://localhost/?appearance');
+    await click(mode);
+    await page.goto('http://localhost/?goto=3:1:1');
+    const flag=page.getByAltText('Bandeira do Sistema');
+    await flag.waitFor();
+    assert.equal(await flag.getAttribute('src'),original);
+    assert.ok(await flag.evaluate(async img=>{await img.decode();return img.naturalWidth===1;}));
+    assert.equal(await page.locator('.stellar-world img').count(),mode==='Clássico'?0:2);
+  }
+  assert.deepEqual(errors,[]);
+  await context.close();
+  console.log('OK bandeira animada · prévia, envio, limite, modo clássico e moderno');
+}
 async function rurMenu(browser,width,height){
   const {page,context,errors}=await browser.open(width,height);
   await page.addInitScript(()=>{
@@ -278,6 +330,7 @@ async function rurMenu(browser,width,height){
 }
 const browser=await launchFixture(source);
 try {
+  await flagUpload(browser);
   await rurMenu(browser,1366,768);
   await rurMenu(browser,390,844);
   await run(browser,1366,768,false);

@@ -208,6 +208,18 @@ const commandLinks = [
   ["votacao", "Votação"], ["chatGalaxia", "Chat do sistema"],
 ] as const;
 
+// A API limita a bandeira a 60.000 caracteres incluindo cabeçalho e base64.
+const maxGifKB = 43;
+
+function readGif(file:File) {
+  return new Promise<string>((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(String(reader.result));
+    reader.onerror=()=>reject(reader.error);
+    reader.readAsDataURL(file.slice(0,file.size,"image/gif"));
+  });
+}
+
 export function CargoCG({onOpen, onMessage}: {
   onOpen: (key: typeof commandLinks[number][0]) => void;
   onMessage: (coords: string) => void;
@@ -240,9 +252,19 @@ export function CargoCG({onOpen, onMessage}: {
     setError(""); setOkMsg(""); setFlag(""); setBusy(true);
     const url = URL.createObjectURL(file);
     try {
+      const gif = /^GIF8[79]a$/.test(await file.slice(0,6).text());
+      if (gif && file.size > maxGifKB * 1024) {
+        setError(`O GIF ultrapassa ${maxGifKB} KB. Reduza o tamanho ou o número de quadros para manter a animação.`);
+        return;
+      }
       const img = new Image();
       img.src = url;
       await img.decode();
+      // O canvas só copia um quadro. Preserve os bytes originais do GIF.
+      if (gif) {
+        setFlag(await readGif(file));
+        return;
+      }
       const scale = Math.min(1, 256 / Math.max(img.naturalWidth, img.naturalHeight));
       const canvas = document.createElement("canvas");
       canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
@@ -358,7 +380,7 @@ export function CargoCG({onOpen, onMessage}: {
         }, "Nome do sistema atualizado.")}>Salvar nome</button>
       </div>
       <div className="cg-edit">
-        <label>Bandeira · ajuste automático até 256 px
+        <label>Bandeira · GIF animado até {maxGifKB} KB · outras imagens ajustadas para até 256 px
           <input type="file" accept="image/*" onChange={onFlagFile} disabled={busy}/>
         </label>
         {flag && <>

@@ -14,6 +14,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.3.0",
+    date: "2026-12-23",
+    title: "Sistema 3D e bandeiras animadas",
+    changes: [
+      "No Sistema 3D e no modo leve, os planetas, nomes e números estão maiores. O mapa se ajusta aos slots ocupados e tem um botão para recuperar o enquadramento.",
+      "Toque no nome ou no número do planeta para consultar roids, pontuação e frotas. A faixa de atalhos sinaliza ataques visíveis no radar.",
+      "Em Galáxia → Sistema 3D, use Preparar frota para abrir o formulário com o destino escolhido. Você confirma o envio no formulário.",
+      "A bandeira aparece abaixo da lista do sistema também no modo clássico. O Comandante Geral pode enviar um GIF de até 43 KB e manter a animação.",
+    ],
+  },
+  {
     version: "2.2.5",
     date: "2026-12-23",
     title: "Prazo de construção da Vulcano",

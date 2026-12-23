@@ -59,6 +59,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide, standing
   const [mission, setMission] = useState<"attack" | "transport">("attack");
   const [penalty, setPenalty] = useState<0 | 2 | 4 | null>(null);
   const travelRequest = useRef(0);
+  const dispatchPanel = useRef<HTMLDivElement>(null);
   const [travelFailed,setTravelFailed] = useState(false);
   function clearTarget() {
     travelRequest.current++;
@@ -348,11 +349,18 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide, standing
           const routes = systemFlights(galaxy+":"+system, fleets, traffic);
           const title = "Sistema " + galaxy + ":" + system + (data.name ? " · " + data.name : "");
           const scene = {
+            back: <button className="u3d-back" onClick={() => setGalaxyView("universe")}>‹ Voltar {chart.current.sector?"ao setor "+chart.current.sector:"à galáxia"}</button>,
+            prepareFleet: (p:Planet3D) => {
+              pickTarget(p.slot,p.name);
+              requestAnimationFrame(() => {
+                dispatchPanel.current?.focus({preventScroll:true});
+                dispatchPanel.current?.scrollIntoView({block:"center"});
+              });
+            },
             initialCoord: planets.find(p => p.coord === focus)?.coord,
             name: title + (stale ? " · radar desatualizado" : ""), planets, fleets:routes
           };
-          return <div className="g3d-wrap stellar-entry" key={galaxy+":"+system}>
-            <button className="u3d-back" onClick={() => setGalaxyView("universe")}>‹ Voltar {chart.current.sector?"ao setor "+chart.current.sector:"à galáxia"}</button>
+          return <div className="stellar-entry" key={galaxy+":"+system}>
             <MapGuard key={title + (focus ?? "") + gotoCoords + sectorAttempt}
               fallback={<SoftwareSector {...scene} retry={()=>{setLightMaps(false); setSectorAttempt(n=>n+1);}}/>}>
               <GalaxyMap3D {...scene}/>
@@ -416,10 +424,10 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide, standing
           </div>
         )}
         {/* Bandeira da galáxia — embaixo da lista, como no GW original. */}
-        {!classic && gview !== "universe" && data?.flag && (
+        {gview !== "universe" && data?.flag && (
           <div style={{ textAlign: "center", marginTop: 14, borderTop: "1px solid var(--border)", paddingTop: 12 }}>
             <div className="roid-count" style={{ marginBottom: 6 }}>Bandeira do Sistema</div>
-            <img src={data.flag} alt="Bandeira do Sistema" style={{ maxWidth: "100%", maxHeight: 220, borderRadius: 8, border: "1px solid var(--border)" }} />
+            <img src={data.flag} alt="Bandeira do Sistema" style={{ maxWidth: "min(100%, 256px)", maxHeight: 220, borderRadius: 8, border: "1px solid var(--border)" }} />
           </div>
         )}
       </div>
@@ -444,7 +452,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide, standing
       )}
 
       {target && (
-        <div className="panel">
+        <div className="panel" ref={dispatchPanel} tabIndex={-1}>
           <h2>Enviar frota → {galaxy}:{system}:{target.slot} ({target.name})</h2>
           {mission === "attack" && <AttackLimit data={standings} target={selectedRange}/>}
           <div className="cost" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>

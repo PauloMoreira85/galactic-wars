@@ -2,7 +2,7 @@ import {globe,type Atlas} from "./softwareGlobe";
 import {sceneLoop} from "./sceneLoop";
 import {shipMarker} from "./shipMarker";
 import {flightFormation,wingPose} from "./flightFormation";
-import { FlightLabels, PlanetCard } from "./FlightLabels";
+import { SystemView, type SystemActions } from "./SystemView";
 import { progress,flightColor } from "./liveRoutes";
 import { useEffect, useRef, useState } from "react";
 import type { Gal } from "./UniverseMap3D";
@@ -10,7 +10,7 @@ import type { ChartMemory } from "./ChartCamera";
 import type { Fleet3D, Planet3D } from "./GalaxyMap3D";
 import { armPos, corridor } from "./universeGeometry";
 import { dustHeight,dustWidth,galacticDust } from "./galacticDust";
-import { orbitFor, orbitPoint } from "./sectorGeometry";
+import { orbitFor, orbitPoint, placeLabels, systemFrame } from "./sectorGeometry";
 import { MissionPanel, systemOf, type Mission } from "./MissionPaths";
 import "./software-maps.css";
 import { diskFraction, solarImage } from "./solarImage";
@@ -196,7 +196,7 @@ export function SoftwareGalaxy({galaxies,myCoord,fleets,onNavigate,memory}:{
   </div>;
 }
 
-export function SoftwareSector({planets,fleets,name,initialCoord,retry}:{
+export function SoftwareSector({planets,fleets,name,initialCoord,retry,back,prepareFleet}:SystemActions & {
   planets:Planet3D[];fleets:Fleet3D[];name:string;initialCoord?:string;retry:()=>void;
 }){
   const canvas=useRef<HTMLCanvasElement>(null);
@@ -211,8 +211,9 @@ export function SoftwareSector({planets,fleets,name,initialCoord,retry}:{
   });
   const scene=useRef({planets,fleets,selected,formations,patrols});
   scene.current={planets,fleets,selected,formations,patrols};
-  const hits=useRef<{x:number;y:number;coord:string}[]>([]);
-  const camera=useRef({yaw:0,pitch:.77,zoom:1});
+  const labels=useRef<HTMLDivElement>(null);
+  const hits=useRef<{x:number;y:number;r:number;coord:string}[]>([]);
+  const camera=useRef({yaw:0,pitch:0,zoom:1});
   const drag=useRef<{x:number;y:number;moved:boolean}|null>(null);
   const skins=[...new Set(planets.map(p=>p.skin||"terra"))].sort().join(",");
   useEffect(()=>{
@@ -244,10 +245,12 @@ export function SoftwareSector({planets,fleets,name,initialCoord,retry}:{
       const {c,w,h}=size;
       if(!w||!h)return;
       const {planets,fleets,selected}=scene.current;
-      const {yaw,pitch,zoom}=camera.current;
-      const radius=Math.max(25,...planets.map(p=>orbitFor(p.slot).radius));
-      const scale=Math.min(w*.415,h*.47)*zoom/radius;
-      const cx=selected && w>740?w*.36:w*.5,cy=selected && w<=740?h*.4:h*.53;
+      const {yaw,zoom}=camera.current;
+      const radius=Math.max(14,...planets.map(p=>orbitFor(p.slot).radius));
+      const framing=systemFrame(w,h,radius);
+      const pitch=Math.min(1.42,Math.max(.25,framing.pitch+camera.current.pitch));
+      const scale=framing.fit*zoom;
+      const cx=w*.5,cy=h*.5;
       function project(x:number,y:number,z:number){
         const depth=z*Math.cos(pitch)+y*Math.sin(pitch);
         const k=scale/(1-depth/(radius*3.5));
@@ -258,7 +261,10 @@ export function SoftwareSector({planets,fleets,name,initialCoord,retry}:{
         const o=orbitFor(p.slot);
         const a=o.phase+time*o.speed+yaw;
         const v=orbitPoint(o,a);
-        return {p,o,...project(v.x,v.y,v.z)};
+        const pos=project(v.x,v.y,v.z);
+        const r=selected ? Math.min(w,h)*(p.skin==="anelado" ? .22 : .34)
+          : framing.planet*pos.k*(.8+o.size*.3);
+        return {p,o,slot:p.slot,r,...pos};
       }).sort((a,b)=>a.depth-b.depth);
       if(!selected){
         c.lineWidth=1;
@@ -268,9 +274,10 @@ export function SoftwareSector({planets,fleets,name,initialCoord,retry}:{
             const v=orbitPoint(o,i*Math.PI/60);
             const pt=project(v.x,v.y,v.z);c.lineTo(pt.x,pt.y);
           }
-          c.strokeStyle=p.status==="self"?"#80bfff66":"#8daec535";c.stroke();
+          c.strokeStyle=p.status==="self"?"#80bfff99":"#a2c9e052";c.stroke();
         }
-        const sun=Math.min(w,h)*.041*zoom;
+        const sun=framing.planet*scale*1.3;
+        placeLabels(labels.current,bodies,w,h,sun);
         // Luz contínua com queda rápida junto à borda e uma coroa difusa.
         const halo=c.createRadialGradient(cx,cy,sun,cx,cy,sun*3.6);
         halo.addColorStop(0,"#ffce83cb");
@@ -315,7 +322,7 @@ export function SoftwareSector({planets,fleets,name,initialCoord,retry}:{
           const phase=(time*.31+i*.37)%1,inv=1-phase;
           glow(c,inv*inv*start.x+2*phase*inv*mx+phase*phase*end.x,
             inv*inv*start.y+2*phase*inv*my+phase*phase*end.y,6,color);
-          const trim=f.side ? .09:Math.min(.31,32/Math.max(1,Math.hypot(end.x-start.x,end.y-start.y)));
+          const trim=Math.min(.36,(framing.planet*scale+12)/Math.max(1,Math.hypot(end.x-start.x,end.y-start.y)));
           const t=trim+(1-2*trim)*(f.progress??.5),u=1-t;
           const x=u*u*start.x+2*u*t*mx+t*t*end.x,y=u*u*start.y+2*u*t*my+t*t*end.y;
           c.save();c.translate(x,y);c.rotate(Math.atan2(u*(my-start.y)+t*(end.y-my),u*(mx-start.x)+t*(end.x-mx)));
@@ -334,7 +341,7 @@ export function SoftwareSector({planets,fleets,name,initialCoord,retry}:{
         const p=b.p;
         if(selected && p!==selected)continue;
         const x=selected?cx:b.x,y=selected?cy:b.y;
-        const r=selected?Math.min(w,h)*(p.skin==="anelado" ? .18 : w<=740 ? .21 : .26):Math.max(8,b.o.size*b.k*1.5);
+        const r=b.r;
         function patrol(front:boolean){
           for(const i of scene.current.patrols.get(p.slot)??[]){
             const f=fleets[i];
@@ -364,8 +371,8 @@ export function SoftwareSector({planets,fleets,name,initialCoord,retry}:{
         c.save();c.shadowColor=color;c.shadowBlur=r*.33;
         if(atlas){
           const frame=Math.floor(time*(selected?8:2));
-          const n=selected?Math.min(640,Math.ceil(r*2)):64;
-          const key=p.coord;
+          const n=selected?Math.min(640,Math.ceil(r*2)):r>54?160:96;
+          const key=p.coord+":"+p.skin;
           const previous=cache.get(key);
           if(previous?.frame!==frame || previous.image.width!==n)cache.set(key,{frame,image:globe(atlas,(time*.017)%1,selected?-2.5:Math.atan2(cy-y,cx-x),n)});
           c.drawImage(cache.get(key)!.image,x-r,y-r,r*2,r*2);
@@ -375,18 +382,19 @@ export function SoftwareSector({planets,fleets,name,initialCoord,retry}:{
         }
         c.restore();if(p.skin==="anelado")ring(0);
         patrol(true);
-        c.font="600 "+(w<600?11:14)+"px system-ui";c.textAlign="center";
-        const label=p.slot+" · "+p.name;
-        const pad=Math.min(w/2,c.measureText(label).width/2+5);
-        const tx=Math.max(pad,Math.min(w-pad,x)),ty=y-r-9;
-        c.lineWidth=3;c.strokeStyle="#030811";c.strokeText(label,tx,ty);c.fillStyle=color;c.fillText(label,tx,ty);
-        hits.current.push({x,y,coord:p.coord});
+        hits.current.push({x,y,r,coord:p.coord});
       }
     }
     const loop=sceneLoop(el,40,frame,()=>true);
     return ()=>{stopped=true;loop.stop();resize.disconnect();};
   },[skins]);
-  return <div className="g3d-wrap software-map">
+  return <SystemView light back={back} prepareFleet={prepareFleet} labels={labels} name={name}
+    planets={planets} fleets={fleets} selected={selected} retry={retry}
+    focus={p=>setFocus(p.coord)} close={()=>{camera.current={yaw:0,pitch:0,zoom:1};setFocus(undefined);}}
+    camera={action=>{
+      if(action==="fit")camera.current={yaw:0,pitch:0,zoom:1};
+      else camera.current.zoom=Math.min(3,Math.max(.65,camera.current.zoom*(action==="in"?1.2:1/1.2)));
+    }}>
     <canvas ref={canvas} aria-label="Órbitas do sistema" style={{touchAction:"none",cursor:"grab"}}
       onPointerDown={e=>{drag.current={x:e.clientX,y:e.clientY,moved:false};e.currentTarget.setPointerCapture(e.pointerId);}}
       onPointerMove={e=>{
@@ -394,27 +402,16 @@ export function SoftwareSector({planets,fleets,name,initialCoord,retry}:{
         const dx=e.clientX-d.x,dy=e.clientY-d.y;
         if(!d.moved && Math.hypot(dx,dy)<4)return;
         d.moved=true;d.x=e.clientX;d.y=e.clientY;
-        camera.current.yaw+=dx*.008;camera.current.pitch=Math.min(1.42,Math.max(.25,camera.current.pitch+dy*.006));
+        camera.current.yaw+=dx*.008;camera.current.pitch=Math.min(1,Math.max(-1,camera.current.pitch+dy*.006));
       }}
       onPointerCancel={()=>drag.current=null}
       onPointerUp={e=>{
         if(drag.current && !drag.current.moved){
           const {offsetX:x,offsetY:y}=e.nativeEvent;
-          const hit=hits.current.find(p=>Math.hypot(x-p.x,y-p.y)<26);
+          const hit=hits.current.slice().reverse().find(p=>Math.hypot(x-p.x,y-p.y)<Math.max(24,p.r));
           setFocus(selected?undefined:hit?.coord);
         }
         drag.current=null;
       }}/>
-    <div className="g3d-title">{name}</div>
-    {!selected && <FlightLabels fleets={fleets}/>}
-    <div className="sector-camera">
-      <button onClick={()=>camera.current.zoom=Math.max(.65,camera.current.zoom/1.2)} aria-label="Afastar">−</button>
-      <button onClick={()=>camera.current.zoom=Math.min(3,camera.current.zoom*1.2)} aria-label="Aproximar">+</button>
-      <button onClick={retry}>Tentar WebGL</button>
-    </div>
-    {selected?<PlanetCard p={selected} fleets={fleets} onClose={()=>setFocus(undefined)}/>:<div className="g3d-picker">
-      {planets.map(p=>
-        <button key={p.coord} title={p.name} aria-label={"Focar "+p.name} onClick={()=>setFocus(p.coord)}>{p.slot}</button>)}
-    </div>}
-  </div>;
+  </SystemView>;
 }

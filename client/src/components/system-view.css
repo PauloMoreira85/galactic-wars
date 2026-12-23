@@ -1,0 +1,130 @@
+/* As duas câmeras usam o mesmo espaço útil, livre de controles e do radar. */
+.g3d-wrap.orbit-system {
+  container:orbit / inline-size; display:flex; flex-direction:column; isolation:isolate;
+  --orbit-line:#a5d4ef38; --orbit-ink:#eff8ff; --orbit-muted:#b2ccde; --orbit-bg:#06121fe8;
+  box-sizing:border-box; color:var(--orbit-ink); font:15px/1.35 system-ui,sans-serif;
+  font-variant-numeric:tabular-nums; min-height:480px;
+}
+.orbit-system .system-heading,.system-zoom,.system-stage,.system-flights,
+.orbit-system .g3d-picker,.orbit-system .orbit-panel header { display:flex; align-items:center; }
+.orbit-system .system-heading {
+  gap:12px; padding:8px 12px; background:var(--orbit-bg); border-bottom:1px solid var(--orbit-line);
+}
+.g3d-wrap.orbit-system .system-heading > strong.g3d-title {
+  position:static; flex:1; min-width:0; font:650 clamp(16px,1.65cqw,24px)/1.3 system-ui; color:var(--orbit-ink);
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.orbit-system .system-zoom { gap:5px; margin-left:auto; }
+.g3d-wrap.orbit-system button {
+  position:static; display:inline-flex; align-items:center; justify-content:center;
+  min-height:42px; min-width:42px; width:auto; padding:6px 12px; margin:0;
+  background:#0b2030; color:var(--orbit-ink); border:1px solid #90c6de60;
+  border-radius:7px; font:600 14px/1.2 system-ui; letter-spacing:normal; text-transform:none;
+  white-space:nowrap; box-shadow:none; cursor:pointer; text-shadow:none;
+}
+.g3d-wrap.orbit-system .system-zoom button:not(.retry-gl) { font-size:22px; padding:4px; }
+.g3d-wrap.orbit-system button:hover,.g3d-wrap.orbit-system button:focus-visible {
+  background:#163b50; border-color:#8df6ec; color:white; outline-offset:-3px;
+}
+.system-stage { flex:1; min-height:0; align-items:stretch; position:relative; }
+.system-space { flex:1; position:relative; min-height:0; min-width:0; overflow:hidden; }
+.system-space > canvas { display:block; width:100%; height:100%; }
+.system-empty { position:absolute; top:10%; width:100%; text-align:center; }
+.system-labels { pointer-events:none; position:absolute; inset:0; overflow:hidden; }
+.g3d-wrap.orbit-system .system-labels button {
+  visibility:hidden; pointer-events:auto; position:absolute; top:0; left:0;
+  display:flex; justify-content:flex-start; gap:8px; min-height:36px;
+  max-width:min(240px,28cqw); padding:3px 10px 3px 4px; background:#04111deb;
+  border-color:color-mix(in srgb,var(--world-color) 55%,transparent);
+  box-shadow:0 2px 10px #0008; font-size:clamp(15px,1.35cqw,21px); transition:none;
+}
+.g3d-wrap.orbit-system .system-labels button:hover { border-color:white; background:#142e40; }
+.system-labels button span,.orbit-system .g3d-picker strong {
+  display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0;
+}
+.system-labels button b,.orbit-system .g3d-picker b {
+  font:750 clamp(18px,1.6cqw,24px)/1 system-ui; color:#03111a; border-radius:4px;
+  min-width:1.4em; padding:.18em .12em; box-sizing:border-box; background:var(--world-color); text-align:center;
+}
+.orbit-system .system-flights {
+  background:var(--orbit-bg); gap:8px; overflow-x:auto; padding:6px 10px; flex:none;
+  border-top:1px solid var(--orbit-line);
+}
+.orbit-system .system-flights .flight-label {
+  position:static; transform:none; max-width:none; display:flex; flex-wrap:wrap; gap:0 8px;
+  flex:0 0 auto; padding:2px 8px; font-size:14px; text-align:left; pointer-events:auto;
+}
+.orbit-system .system-flights .flight-label[data-side="1"] { margin-left:auto; }
+.g3d-wrap.orbit-system .g3d-picker {
+  position:static; transform:none; padding:8px; box-sizing:border-box; background:var(--orbit-bg);
+  border-top:1px solid var(--orbit-line); flex:none; width:100%; max-width:none; gap:6px;
+  justify-content:safe center; overflow-x:auto; flex-wrap:nowrap;
+}
+.g3d-wrap.orbit-system .g3d-picker button {
+  position:relative; padding:8px; flex:1 0 76px; text-align:left; justify-content:flex-start;
+  gap:10px; min-width:0; max-width:245px; min-height:61px;
+}
+.orbit-system .g3d-picker b {
+  background:none; color:var(--world-color); font-size:clamp(23px,2.1cqw,32px);
+  border-right:1px solid var(--orbit-line); border-radius:0; padding:4px 9px 4px 2px;
+}
+.orbit-system .g3d-picker span { min-width:0; }
+.orbit-system .g3d-picker strong { font-size:clamp(15px,1.3cqw,20px); }
+.orbit-system .g3d-picker small { color:var(--orbit-muted); font:500 14px/1.4 system-ui; }
+.g3d-wrap.orbit-system .g3d-picker button[data-attack] { border-color:#ff856b; background:#301f26; }
+.orbit-system .g3d-picker i {
+  position:absolute; top:-4px; right:-3px; background:#ff937a; color:#240c09; text-align:center;
+  width:18px; font:800 15px/18px system-ui; border-radius:50%;
+}
+.orbit-system .system-stage .orbit-panel {
+  position:relative; inset:auto; max-height:100%; width:clamp(290px,32cqw,470px); flex:none;
+  padding:0 16px 16px; border:none; border-left:1px solid var(--orbit-line);
+  background:#071524f5; font-size:clamp(15px,1.2cqw,20px); overflow-wrap:anywhere;
+}
+.orbit-system .orbit-panel header {
+  position:sticky; top:0; background:#071524; z-index:1; justify-content:space-between;
+  padding:10px 0; border-bottom:1px solid var(--orbit-line); font:700 21px/1.2 monospace;
+}
+.orbit-system .orbit-panel .g3d-card-name { margin:10px 0 0; font-size:1.45em; }
+.orbit-system .orbit-panel .g3d-card-stats { flex-direction:row; flex-wrap:wrap; gap:8px 24px; }
+.orbit-system .g3d-card-stats b { display:block; font-size:1.34em; color:#fff; }
+.orbit-system .orbit-panel .orbit-entry { font-size:1em; }
+.orbit-system .orbit-panel .orbit-kicker { font-size:14px; letter-spacing:.06em; }
+.g3d-wrap.orbit-system .orbit-panel .system-prepare {
+  width:100%; margin-top:14px; background:#86eadc; color:#041523; font-size:16px;
+}
+@container orbit (width < 770px) {
+  .orbit-system .system-heading { flex-wrap:wrap; gap:6px; padding:6px 8px; }
+  .system-heading > strong { order:2; text-align:center; }
+  .system-heading::after { content:""; order:1; flex-basis:100%; margin-top:-6px; }
+  .system-heading .retry-gl { order:3; }
+  .g3d-wrap.orbit-system .system-heading button { padding:5px 8px; }
+  .g3d-wrap.orbit-system .system-heading .u3d-back { font-size:13px; }
+  .g3d-wrap.orbit-system .system-labels button { gap:5px; max-width:min(165px,39cqw); font-size:14px; padding-right:6px; }
+  .orbit-system .system-flights .flight-label { font-size:14px; max-width:100%; }
+  .g3d-wrap.orbit-system .g3d-picker { gap:4px; padding:6px; }
+  .g3d-wrap.orbit-system .g3d-picker button {
+    flex:1 0 45px; padding:4px 1px; gap:0; flex-direction:column; max-width:140px; min-height:52px;
+  }
+  .orbit-system .g3d-picker b { border:0; padding:0; font-size:22px; }
+  .orbit-system .g3d-picker strong { display:none; }
+  .orbit-system .g3d-picker small { font-size:13px; }
+  .orbit-system .system-stage { flex-direction:column; }
+  .orbit-system .system-stage .orbit-panel {
+    width:100%; max-height:56%; border:0; border-top:1px solid var(--orbit-line); padding:0 12px 12px;
+  }
+  .orbit-system .orbit-panel header { padding:5px 0; }
+  .orbit-system .orbit-panel .g3d-card-name { font-size:19px; margin-top:4px; }
+  .orbit-system .orbit-panel .g3d-card-sub { margin:2px 0 6px; }
+}
+@container orbit (width < 450px) {
+  .orbit-system .system-heading .system-zoom { gap:4px; }
+  .g3d-wrap.orbit-system .system-heading .retry-gl { font-size:12px; padding:4px 6px; }
+  .orbit-system .g3d-picker small { font-size:12px; letter-spacing:normal; text-transform:none; }
+  .orbit-system .g3d-picker span { max-width:100%; overflow:hidden; text-overflow:ellipsis; }
+  .orbit-system .g3d-picker:has(button:nth-child(6)) small { display:none; }
+  .g3d-wrap.orbit-system .g3d-picker button { min-height:50px; justify-content:center; }
+}
+@container orbit (width < 340px) {
+  .orbit-system .g3d-picker small { display:none; }
+}

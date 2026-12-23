@@ -1,10 +1,10 @@
-import { FlightLabels, PlanetCard } from "./FlightLabels";
+import { SystemView, type CameraAction, type SystemActions } from "./SystemView";
 import { atPlanet, flightColor } from "./liveRoutes";
 // Sistema orbital. As animações ilustram o tráfego visível no radar.
-import { Suspense, type ComponentRef, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, type ComponentRef, type MutableRefObject, type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { GameCanvas as Canvas } from "./GameCanvas";
 import { useFrame, useThree } from "@react-three/fiber";
-import { OrbitControls, Stars, Html, Line, Instances, Instance } from "@react-three/drei";
+import { OrbitControls, Stars, Line, Instances, Instance } from "@react-three/drei";
 import { SolarStar } from "./SolarStar";
 import { OrbitalDock } from "./OrbitalDock";
 import { Flagship } from "./FlightHull";
@@ -22,7 +22,7 @@ export interface Planet3D {
   online?: boolean; skin?: string;
 }
 export interface Fleet3D { name?:string; target?:string; side?:number; lane?:number; id?:string; progress?:number; exiting?:boolean; ownUnits?: Record<string,number>; returning?: boolean; origin?: string; ticks?: number; ships?: number; stationed?: boolean; fromSlot: number | null; toSlot: number; mission: "attack" | "defense"; }
-interface Props {
+interface Props extends SystemActions {
   followId?: string;
   initialCoord?: string;
   name?: string; planets?: Planet3D[]; fleets?: Fleet3D[];
@@ -37,7 +37,7 @@ const RACE_SKIN: Record<Race, string> = {
 };
 
 
-import { orbitFor, orbitPoint } from "./sectorGeometry";
+import { orbitFor, orbitPoint, placeLabels, systemFrame } from "./sectorGeometry";
 
 // halo anular suave (transparente no miolo, brilho na borda) pra moldura do planeta
 function makeHaloTexture(): THREE.Texture {
@@ -63,8 +63,8 @@ function LocalOrbit({ planet }: { planet: Planet3D }) {
   </group>;
 }
 
-function PlanetNode({ p, selected, focused, onClick }: {
-  p: Planet3D; selected: boolean; focused: boolean; onClick: () => void;
+function PlanetNode({ p, selected, focused, onClick, radius }: {
+  p: Planet3D; selected: boolean; focused: boolean; onClick: () => void; radius:number;
 }) {
   const skin = p.skin ?? (p.race ? RACE_SKIN[p.race] : "terra");
   const ringTex = useMemo(makeHaloTexture, []);
@@ -84,11 +84,11 @@ function PlanetNode({ p, selected, focused, onClick }: {
   useFrame(({ clock }) => {
     if (grp.current) grp.current.position.copy(orbitPoint(o, o.phase + clock.elapsedTime * o.speed));
   });
-  const R = o.size * 2.6;
+  const R = radius * 2;
   return (
     <>
-      <Line points={ring} color={hover || selected ? col : "#243247"} lineWidth={hover || selected ? 1.3 : 0.6}
-        transparent opacity={focused ? 0.1 : hover ? 0.8 : 0.4} />
+      <Line points={ring} color={hover || selected || p.status==="self" ? col : "#7fb4d2"} lineWidth={hover || selected ? 1.5 : 1}
+        transparent opacity={focused ? 0.1 : hover ? 0.8 : 0.35} />
       <group ref={grp}>
         {/* anel de seleção no "chão" */}
         {hover && !focused && (
@@ -118,20 +118,13 @@ function PlanetNode({ p, selected, focused, onClick }: {
             </sprite>
           )}
         </group>
-        {/* HUD tático */}
-        {!focused && <Html center position={[0, R + 0.5, 0]} style={{ pointerEvents: "none" }} zIndexRange={[2, 0]}>
-          <div className="orbit-label" style={{color:col}}>
-            <span>{p.slot}</span> {p.name}
-            {hover && <small>{p.commander} · {p.coord}</small>}
-          </div>
-        </Html>}
       </group>
     </>
   );
 }
 
 // ============ ESQUADRILHA DE NAVES COM RASTRO ============
-function Fleet({ fleet, index, focused, tracking }: { tracking?:THREE.Vector3; fleet: Fleet3D; index: number; focused: boolean }) {
+function Fleet({ fleet, index, focused, tracking, planetRadius }: { tracking?:THREE.Vector3; fleet: Fleet3D; index: number; focused: boolean; planetRadius:number }) {
   // Só o mapa privado recebe a composição. No radar público usamos o marcador genérico.
   const flight=useRef(fleet.progress??.5);
   const drive=useRef(.55);
@@ -159,12 +152,12 @@ function Fleet({ fleet, index, focused, tracking }: { tracking?:THREE.Vector3; f
     else focusStart.current ??= t;
     const phase = index * 2.4 + fleet.toSlot;
     const dest = orbitPoint(to, to.phase + t * to.speed);
-    const scale = focused ? .34 : 1.35;
+    const scale = focused ? .34 : tracking ? 1.35 : Math.max(1.35,planetRadius*.94);
     if (fleet.stationed) {
       drive.current=.16;
       const a = focusStart.current == null ? t * .22 + phase :
         Math.atan2(-dest.z,-dest.x) + .38 + .22 * (t - focusStart.current) + index * 2.4;
-      const radius = to.size * 1.3 + (focused ? .52 : 1.35) + .14 * (index % 3);
+      const radius = planetRadius + (focused ? .52 : 1.35) + .14 * (index % 3);
       g.position.set(radius*Math.cos(a), .52*Math.sin(a+phase), radius*Math.sin(a)).add(dest);
       tracking?.copy(g.position);
       next.set(-radius*Math.sin(a), .52*Math.cos(a+phase), radius*Math.cos(a)).add(g.position);
@@ -177,7 +170,7 @@ function Fleet({ fleet, index, focused, tracking }: { tracking?:THREE.Vector3; f
         const fx = pulse.current;
         fx.position.copy(g.position);
         fx.lookAt(dest);
-        const distance = g.position.distanceTo(dest)-to.size*1.3;
+        const distance = g.position.distanceTo(dest)-planetRadius;
         fx.scale.z = distance;
         fx.visible = cycle < .24;
         fx.children[0].position.z = Math.min(.91,cycle*5);
@@ -200,8 +193,8 @@ function Fleet({ fleet, index, focused, tracking }: { tracking?:THREE.Vector3; f
     curve.v1.lerpVectors(curve.v0, dest, .5);
     curve.v1.y += fleet.lane!=null ? (.6-fleet.lane)*18 : curve.v0.distanceTo(dest)*.28+3+index%3;
     // Encurta o arco nas duas extremidades para manter a formação fora da superfície.
-    if (from) curve.v0.addScaledVector(next.subVectors(curve.v1,curve.v0).normalize(), from.size*1.3 + .85);
-    if(!fleet.exiting) curve.v2.addScaledVector(next.subVectors(curve.v1,dest).normalize(), to.size*1.3 + .85);
+    if (from) curve.v0.addScaledVector(next.subVectors(curve.v1,curve.v0).normalize(), planetRadius + .85);
+    if(!fleet.exiting) curve.v2.addScaledVector(next.subVectors(curve.v1,dest).normalize(), planetRadius + .85);
     for (let i=0; i<path.count; i++) {
       curve.getPoint(i/(path.count-1),next);
       path.setXYZ(i,next.x,next.y,next.z);
@@ -211,7 +204,7 @@ function Fleet({ fleet, index, focused, tracking }: { tracking?:THREE.Vector3; f
     if(tracer.current){
       const phase=(t*.31+index*.37)%1;
       curve.getPoint(phase,tracer.current.position);
-      tracer.current.scale.setScalar((focused ? .044 : .1)*Math.sin(Math.PI*phase));
+      tracer.current.scale.setScalar((focused ? .044 : scale*.115)*Math.sin(Math.PI*phase));
     }
     const u=flight.current=THREE.MathUtils.damp(flight.current,fleet.progress??.5,2,delta);
     drive.current=.22+.78*Math.sin(Math.PI*u);
@@ -259,25 +252,61 @@ function Fleet({ fleet, index, focused, tracking }: { tracking?:THREE.Vector3; f
   </>;
 }
 
-function SystemCamera({ selected, tracking }: { tracking?:THREE.Vector3; selected: Planet3D | null }) {
+type SystemSceneProps={
+  selected:Planet3D|null; tracking?:THREE.Vector3; command:MutableRefObject<CameraAction|null>;
+  planets:Planet3D[]; labels:RefObject<HTMLDivElement>; fleets:Fleet3D[]; followId?:string;
+  focus:(planet:Planet3D)=>void;
+};
+const fov=24;
+const tangent=Math.tan(fov*Math.PI/360);
+function SystemScene({selected,tracking,command,planets,labels,fleets,followId,focus}:SystemSceneProps) {
+  const size=useThree(s=>s.size);
+  const extent=Math.max(14,...planets.map(p=>orbitFor(p.slot).radius));
+  const frame=useMemo(()=>systemFrame(size.width,size.height,extent),[size.width,size.height,extent]);
+  const radius=selected ? orbitFor(selected.slot).size*1.3 : frame.planet;
+  const sun=frame.planet*1.3;
+  const orbits=useMemo(()=>planets.map(p=>({slot:p.slot,o:orbitFor(p.slot),ring:p.skin==="anelado"})),[planets]);
+  useFrame(({clock,camera})=>{
+    if(!labels.current)return;
+    camera.updateMatrixWorld();
+    const {width:w,height:h}=size;
+    const projected=orbits.map(({slot,o,ring})=>{
+      const v=orbitPoint(o,o.phase+clock.elapsedTime*o.speed).applyMatrix4(camera.matrixWorldInverse);
+      const r=radius*h/Math.max(1,-2*tangent*v.z);
+      v.applyMatrix4(camera.projectionMatrix);
+      return {slot,x:(1+v.x)*w/2,y:(1-v.y)*h/2,r:ring?r*1.48:r};
+    });
+    placeLabels(labels.current,projected,w,h,sun*h/(2*tangent*camera.position.length()));
+  });
+  return <>
+    <group scale={sun/1.7}><SolarStar/></group>
+    {!selected && <AsteroidBelt count={580} radius={36} />}
+    {(selected ? [selected] : planets).map(p=><PlanetNode key={p.coord} p={p} radius={radius}
+      focused={!!selected} selected={selected===p} onClick={()=>focus(p)}/>)}
+    {fleets.map((f,i)=>(!selected || atPlanet(f,selected.slot)) &&
+      <Fleet key={f.id ? f.id+":"+!!f.returning : "contact-"+i+f.origin+f.toSlot}
+        index={i} planetRadius={radius} focused={!!selected} tracking={f.id===followId?tracking:undefined} fleet={f}/>)}
+    <SystemCamera selected={selected} tracking={tracking} command={command} frame={frame}/>
+  </>;
+}
+
+function SystemCamera({selected,tracking,command,frame}:Pick<SystemSceneProps,"selected"|"tracking"|"command"> & {frame:ReturnType<typeof systemFrame>}) {
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
   const size = useThree(s => s.size);
   const orbit = useMemo(() => selected ? orbitFor(selected.slot) : null, [selected?.slot]);
   const center = useMemo(() => new THREE.Vector3(), []);
   const offset = useMemo(() => new THREE.Vector3(), []);
   const angles = useMemo(() => new THREE.Spherical(), []);
-  const overview = useMemo(() => new THREE.Spherical().setFromVector3(new THREE.Vector3(0,34,38)), []);
+  const overview = useMemo(() => new THREE.Spherical(), []);
   const zooming = useRef(true);
   const subject = tracking ?? orbit;
   const previous = useRef(subject);
+  const fitDistance=size.height/(2*tangent*frame.fit);
+  useEffect(()=>{
+    if(!subject)command.current="fit";
+  },[frame,subject,command]);
   useFrame(({ camera, clock }, dt) => {
     const c = controls.current;
-    if (camera instanceof THREE.PerspectiveCamera) {
-      const shift = orbit && size.width > 740 ? size.width * .122 : 0;
-      if (shift && (!camera.view?.enabled || camera.view?.offsetX !== shift || camera.view?.height !== size.height))
-        camera.setViewOffset(size.width,size.height,shift,0,size.width,size.height);
-      if (!shift && camera.view?.enabled) camera.clearViewOffset();
-    }
     if (!c) return;
     if (previous.current !== subject) {
       if (!previous.current) overview.setFromVector3(offset.subVectors(camera.position,c.target));
@@ -286,19 +315,29 @@ function SystemCamera({ selected, tracking }: { tracking?:THREE.Vector3; selecte
     }
     const k = 1 - Math.exp(-5 * dt);
     offset.subVectors(camera.position, c.target);
+    const action=command.current;
+    command.current=null;
+    if(!subject && action){
+      if(action==="fit"){
+        overview.set(fitDistance,Math.PI/2-frame.pitch,0);
+        offset.setFromSpherical(overview);
+        c.target.set(0,0,0);
+      }else offset.multiplyScalar(action==="in"?1/1.25:1.25);
+      zooming.current=false;
+    }
     if (tracking) center.copy(tracking);
     else if (orbit) center.copy(orbitPoint(orbit, orbit.phase + clock.elapsedTime * orbit.speed));
     else center.set(0,0,0);
     if (zooming.current) {
-      // Enquadra o terminador e uma parte iluminada, preservando a vista de retorno.
-      const distance = tracking ? 6 : orbit ? orbit.size * 1.3 * (selected?.skin === "anelado" ? 6.5 : 3.8) : 63;
+      // Distância de foco em função do raio e do campo de visão. Reserve espaço para os anéis.
+      const distance = tracking ? 2.44/tangent : orbit ? orbit.size * 1.3 * (selected?.skin === "anelado" ? 2.76 : 1.56)/tangent : fitDistance;
       angles.setFromVector3(offset);
       const yaw = orbit ? Math.atan2(-center.x,-center.z) - 1.12 : overview.theta;
       const turn = yaw - angles.theta;
       angles.theta += Math.atan2(Math.sin(turn), Math.cos(turn)) * k;
       angles.phi = THREE.MathUtils.lerp(angles.phi, tracking ? .72 : orbit ? 1.25 : overview.phi, k);
       offset.setFromSpherical(angles);
-      const goal = distance * Math.max(1, size.height / size.width);
+      const goal = distance * (subject ? Math.max(1, size.height / Math.max(1,size.width)) : 1);
       offset.setLength(THREE.MathUtils.lerp(offset.length(), goal, k));
       c.target.lerp(center, k);
       if (Math.abs(offset.length() - goal) < 0.05 && c.target.distanceTo(center) < .1) zooming.current = false;
@@ -306,7 +345,7 @@ function SystemCamera({ selected, tracking }: { tracking?:THREE.Vector3; selecte
     camera.position.copy(c.target).add(offset);
   }, -2);
   return <OrbitControls ref={controls} enablePan={false} minDistance={subject ? 2.2 : 14}
-    maxDistance={150} maxPolarAngle={Math.PI * 0.86} autoRotate={!subject} autoRotateSpeed={0.35}
+    maxDistance={Math.max(150,fitDistance*1.6)} maxPolarAngle={Math.PI * 0.86}
     onStart={() => { zooming.current = false; }} />;
 }
 
@@ -386,13 +425,16 @@ const DEMO_FLEETS: Fleet3D[] = [
   { fromSlot: 7, toSlot: 4, mission: "defense" },
 ];
 
-export default function GalaxyMap3D({ name = "Sistema 4:1", planets = DEMO_SYSTEM, fleets = DEMO_FLEETS, fullscreen = false, onPlanetClick, initialCoord, followId }: Props) {
+export default function GalaxyMap3D({ name = "Sistema 4:1", planets = DEMO_SYSTEM, fleets = DEMO_FLEETS, fullscreen = false, onPlanetClick, initialCoord, followId,back,prepareFleet }: Props) {
   const [coord, setCoord] = useState<string | null>(initialCoord ?? null);
   const sel = planets.find(p => p.coord === coord) ?? null;
   useEffect(()=>{setCoord(initialCoord ?? null);},[followId,initialCoord]);
   const flightCenter = useMemo(()=>new THREE.Vector3(),[]);
   const tracking = !sel && followId && fleets.some(f=>f.id===followId) ? flightCenter : undefined;
   const [lost, setLost] = useState(false);
+  const labels=useRef<HTMLDivElement>(null);
+  const command=useRef<CameraAction|null>("fit");
+  function focus(p:Planet3D){setCoord(p.coord);onPlanetClick?.(p);}
 
   // Resiliência a perda de contexto WebGL (tela branca): em GPUs fracas/híbridas
   // o navegador pode "soltar" o contexto. Impedimos o default (que mata o canvas)
@@ -404,10 +446,11 @@ export default function GalaxyMap3D({ name = "Sistema 4:1", planets = DEMO_SYSTE
   }
 
   return (
-    <div className={`g3d-wrap ${fullscreen ? "full" : ""}`}>
-      <div className="g3d-title">{name}</div>
+    <SystemView name={name} fullscreen={fullscreen} back={back} prepareFleet={prepareFleet}
+      planets={planets} fleets={fleets} selected={sel} tracking={!!tracking}
+      labels={labels} focus={focus} close={()=>setCoord(null)} camera={action=>command.current=action}>
       <Canvas
-        camera={{ position: [0, 34, 38], fov: 46 }}
+        camera={{ position: [0, 34, 38], fov }}
         dpr={[1, sel ? 1.5 : 1.25]}
         frameloop="always"
         gl={{ antialias: true, powerPreference: "high-performance", failIfMajorPerformanceCaveat: false }}
@@ -415,18 +458,11 @@ export default function GalaxyMap3D({ name = "Sistema 4:1", planets = DEMO_SYSTE
         onPointerMissed={() => setCoord(null)}
       >
 
-        <fog attach="fog" args={["#04060d", 60, 150]} />
         <hemisphereLight args={["#badfff", "#697498", 1.15]} />
         <Stars radius={160} depth={70} count={1200} factor={4} saturation={0} fade speed={0.3} />
         <Nebula />
-        <SolarStar />
-        {!sel && <AsteroidBelt count={580} radius={36} />}
-        {(sel ? [sel] : planets).map((p) => (
-          <PlanetNode key={p.slot} p={p} focused={!!sel} selected={sel?.slot === p.slot}
-            onClick={() => { setCoord(p.coord); onPlanetClick?.(p); }} />
-        ))}
-        {fleets.map((f, i) => (!sel || atPlanet(f,sel.slot)) && <Fleet key={f.id ? f.id+":"+!!f.returning : "contact-"+i+f.origin+f.toSlot} index={i} focused={!!sel} tracking={f.id===followId?tracking:undefined} fleet={f} />)}
-        <SystemCamera selected={sel} tracking={tracking} />
+        <SystemScene selected={sel} tracking={tracking} command={command} planets={planets}
+          labels={labels} fleets={fleets} followId={followId} focus={focus}/>
       </Canvas>
       {lost && (
         <div className="g3d-lost">
@@ -434,11 +470,6 @@ export default function GalaxyMap3D({ name = "Sistema 4:1", planets = DEMO_SYSTE
           <button onClick={() => window.location.reload()}>recarregar</button>
         </div>
       )}
-      {!sel && !tracking && <FlightLabels fleets={fleets}/>}
-      {!sel && <div className="g3d-picker" aria-label="Focar planeta">{planets.map(p => (
-        <button key={p.slot} title={p.name} aria-label={`Focar ${p.name}, slot ${p.slot}`} style={{color: STATUS_COLOR[p.status]}} onClick={() => { setCoord(p.coord); onPlanetClick?.(p); }}>{p.slot}</button>
-      ))}</div>}
-      {sel && <PlanetCard p={sel} fleets={fleets} onClose={() => setCoord(null)} />}
-    </div>
+    </SystemView>
   );
 }

@@ -12,17 +12,18 @@ export function FlightLabels({fleets}:{fleets:Fleet3D[]}) {
   </div>)}</>;
 }
 
-export function PlanetCard({p,fleets,onClose}:{p:Planet3D;fleets:Fleet3D[];onClose:()=>void}){
+export function PlanetCard({p,fleets,onClose,prepareFleet}:{p:Planet3D;fleets:Fleet3D[];onClose:()=>void;prepareFleet?:(p:Planet3D)=>void}){
   const groups=[["orbit","Em órbita"],["in","Chegadas"],["out","Partidas"]] as const;
-  return <div className="g3d-card orbit-panel" aria-label="Atividade orbital">
-    <button className="g3d-card-x" aria-label="Voltar ao sistema" onClick={onClose}>✕</button>
-    <div className="orbit-kicker">Sistema {p.coord.split(":").slice(0,2).join(":")} · Slot {p.slot}</div>
+  return <div className="orbit-panel" aria-label="Atividade orbital">
+    <header><b>{p.coord}</b><button className="g3d-card-x" aria-label="Voltar ao sistema" onClick={onClose}>‹ Sistema</button></header>
     <div className="g3d-card-name" style={{color:{self:"#83ceff",ally:"#50edbd",enemy:"#ff8787",neutral:"#cddeee"}[p.status]}}>{p.name}</div>
-    <div className="g3d-card-sub">{p.coord} · {p.commander}{p.race && " · "+p.race}</div>
+    <div className="g3d-card-sub">{p.commander}{p.race && " · "+p.race}{p.online!=null && (p.online?" · Online":" · Offline")}</div>
     <div className="g3d-card-stats">
-      <span>{p.roids.toLocaleString("pt-BR")} roids{p.score!=null && " · "+p.score.toLocaleString("pt-BR")+" pts"}{p.online!=null && (p.online?" · Online":" · Offline")}</span>
+      <span>Roids <b>{p.roids.toLocaleString("pt-BR")}</b></span>
+      {p.score!=null && <span>Pontuação <b>{p.score.toLocaleString("pt-BR")}</b></span>}
       {p.shipyard && <span className="dock-status" data-active={!!p.producing}>Estaleiro orbital · {p.producing?"em produção":"livre"}</span>}
     </div>
+    {prepareFleet && p.status!=="self" && <button className="system-prepare" onClick={()=>prepareFleet(p)}>Preparar frota</button>}
     {groups.map(([kind,title])=>{
       const rows=fleets.filter(f=>atPlanet(f,p.slot)===kind);
       if(!rows.length)return null;
