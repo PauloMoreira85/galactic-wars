@@ -14,6 +14,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.2.5",
+    date: "2026-12-23",
+    title: "Prazo de construção da Vulcano",
+    changes: [
+      "No Clássico e no RUR, novas encomendas da Vulcano levam 16 ticks, como os demais Destroyers. As encomendas que já estavam na fila mantêm o prazo registrado.",
+    ],
+  },
+  {
     version: "2.2.4",
     date: "2026-12-23",
     title: "Alianças de 10 planetas e correção da Vulcano",

@@ -75,6 +75,25 @@ try {
   assert.deepEqual(await units(),{Artemis:2,Zeus:1});
   assert.equal(await db.buildOrder.count(),0);
   console.log('OK: custos, paralisações acumuladas, reembolsos, prazos e entrega única');
+
+  // Uma encomenda de 12 ticks já em andamento mantém a entrega. As novas levam 16.
+  await tick(540);
+  await db.planet.update({where:{id},data:{tech:JSON.stringify({fabricaDestroyers:1})}});
+  const legacy=await db.buildOrder.create({data:{planetId:id,kind:'ship',shipClass:'Vulcano',
+    targetTier:2010,quantity:1,startTick:539,completeTick:551}});
+  const vulcano=await buildUnit(id,'Vulcano',2);
+  assert.equal(vulcano.completeTick,556);
+  assert.equal((await read(legacy)).completeTick,551);
+  assert.deepEqual(orderRefund(legacy,545),{metalium:1600,carbonum:650,plutonium:0});
+  assert.deepEqual(orderRefund(vulcano,548),{metalium:3200,carbonum:1300,plutonium:0});
+  await processBuildOrders(551);
+  assert.equal((await units()).Vulcano,1);
+  await processBuildOrders(555);
+  assert.equal((await units()).Vulcano,1);
+  await processBuildOrders(556);
+  assert.equal((await units()).Vulcano,3);
+  assert.equal(await db.buildOrder.count(),0);
+  console.log('OK · Vulcano em 16 ticks, prazos anteriores e reembolsos preservados');
 } finally {
   await db?.$disconnect();
   rmSync(dir,{recursive:true,force:true});

@@ -72,7 +72,8 @@ if(!mode){
     const vulcano=unitByName('Vulcano');
     assert.equal(vulcano.classe,'De');
     assert.deepEqual(vulcano.alvos,['Cr']);
-    assert.deepEqual([vulcano.m,vulcano.c,vulcano.p,vulcano.ticks,vulcano.comb,vulcano.tec],[3200,1300,0,12,41,4]);
+    assert.deepEqual([vulcano.m,vulcano.c,vulcano.p,vulcano.ticks,vulcano.comb,vulcano.tec],[3200,1300,0,16,41,4]);
+    for(const ship of units.filter(u=>u.classe==='De')) assert.equal(ship.ticks,16,ship.nome);
     assert.equal(isUnitUnlocked('humanos',vulcano,{montagemFragatas:1}),false);
     assert.equal(isUnitUnlocked('humanos',vulcano,{fabricaDestroyers:1}),true);
     const {simulateCombat}=await import('../server/src/game/combat.ts');

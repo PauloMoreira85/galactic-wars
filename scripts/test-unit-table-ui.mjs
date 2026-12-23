@@ -47,6 +47,9 @@ try {
     await classe.selectOption("Destroyer");
     assert.deepEqual(await rows.locator("td:first-child").allTextContents(),["Tanatos","Vulcano","Netuno"]);
     assert.equal(await rows.nth(1).locator("td").nth(4).innerText(),"Cruzador");
+    const ticksColumn=(await frame.locator("thead th").allTextContents()).indexOf("Ticks");
+    assert.ok(ticksColumn>=0);
+    assert.equal(await rows.nth(1).locator("td").nth(ticksColumn).innerText(),"16");
     await classe.selectOption("Fragata");
     assert.deepEqual(await rows.locator("td:first-child").allTextContents(),["Deméter","Hera"]);
     await classe.selectOption("");
