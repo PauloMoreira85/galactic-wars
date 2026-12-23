@@ -1,5 +1,9 @@
-import type { Prisma } from "@prisma/client";
+import type { GameState, Prisma } from "@prisma/client";
 import { createHash, randomInt } from "node:crypto";
+import { config } from "../config.js";
+import { BETA2_START } from "./beta2.js";
+import { NEWBIE_PROTECTION_TICKS } from "./constants.js";
+import { protectedProgress } from "./protectedBot.js";
 import { autonomousSlot, createClassicBot, HUMAN_SLOTS, mixedSystems, totalSlots } from "./classicSystems.js";
 import { galaxyId, galaxyWhere, PUBLIC_GALAXIES } from "./geo.js";
 import { RACE_KEYS } from "./races.js";
@@ -21,11 +25,38 @@ export type Strategy = typeof strategies[number];
 export const strategyOf=(profile:string)=>strategies.find(s=>s.profile===profile);
 
 type DB=Prisma.TransactionClient;
+
+function checkWindow(state:GameState) {
+  const start=state.roundStartAt?.getTime();
+  const tick=state.tickNumber;
+  const now=Date.now();
+  if (mixedSystems(state) && start && tick===0 && start>now) return;
+  if (!mixedSystems(state) || start!==BETA2_START || tick<1 || tick>=config.roundTicks) {
+    throw new Error("Disponível no Clássico misto no tick 0 antes da abertura ou durante a proteção inicial do Beta 2.");
+  }
+  // O tick 1 já vence na abertura. Não aplicar uma prévia se o motor estiver
+  // atrasado, inclusive se a virada ocorrer durante o backup ou a transação.
+  const expected=1+Math.floor((now-start)/(config.tickIntervalSeconds*1000));
+  if (tick>=NEWBIE_PROTECTION_TICKS || expected>=NEWBIE_PROTECTION_TICKS)
+    throw new Error("A proteção inicial terminou. Não serão criados sistemas de IA.");
+  if (tick!==expected) throw new Error("Aguarde a atualização do relógio do round e gere outra prévia.");
+}
+
+export async function existingAutonomousSystems(tx:DB) {
+  const planets=await tx.planet.findMany({where:{...onMap,isBot:true},
+    select:{galaxy:true,system:true,slot:true,isBot:true,botProfile:true,botActive:true}});
+  const ids=new Set(planets.filter(p=>autonomousSlot(p) || strategyOf(p.botProfile)).map(p=>galaxyId(p.galaxy,p.system)));
+  return [...ids].sort((a,b)=>a-b).map(id=>{
+    const members=planets.filter(p=>galaxyId(p.galaxy,p.system)===id);
+    const leader=members.find(p=>p.slot===1);
+    return {id,estrategista:strategyOf(leader?.botProfile ?? "")?.name ?? "Ausente",
+      bots:members.length,ativos:members.filter(p=>p.botActive).length};
+  });
+}
+
 export async function previewAutonomousSystems(tx:DB) {
   const state=await tx.gameState.findUniqueOrThrow({where:{id:1}});
-  if (!mixedSystems(state) || state.tickNumber!==0 || !state.roundStartAt || state.roundStartAt.getTime()<=Date.now()) {
-    throw new Error("Disponível só no Clássico com sistemas mistos, no tick 0 antes do início.");
-  }
+  checkWindow(state);
   const planets=await tx.planet.findMany({where:onMap,orderBy:{id:"asc"},
     select:{id:true,isBot:true,galaxy:true,system:true,slot:true,botProfile:true}});
   if (planets.some(p=>autonomousSlot(p) || (p.isBot && strategyOf(p.botProfile)))) {
@@ -44,17 +75,18 @@ export async function previewAutonomousSystems(tx:DB) {
     .filter(id=>!unavailable.has(id));
   if (ids.length<strategies.length) throw new Error("Não há quatro sistemas públicos vazios. Nada foi alterado.");
   const groups=strategies.map(({profile,name,system},i)=>({id:ids[i],profile,name,system}));
-  const token=createHash("sha256").update(JSON.stringify([state.roundStartAt,groups,planets,reserved])).digest("hex").slice(0,16);
+  const tick=state.tickNumber;
+  const token=createHash("sha256").update(JSON.stringify([state.roundStartAt,tick,groups,planets,reserved])).digest("hex").slice(0,16);
   const privateIds = new Set(reserved.filter(id=>id>=1 && id<=PUBLIC_GALAXIES));
   const existingBots = planets.filter(p=>p.isBot && privateIds.has(galaxyId(p.galaxy,p.system))).length;
   const capacity = (PUBLIC_GALAXIES-groups.length-privateIds.size)*HUMAN_SLOTS +
     privateIds.size*totalSlots(true)-existingBots;
-  return {groups,token,bots:groups.length*totalSlots(true),capacity};
+  return {groups,token,tick,bots:groups.length*totalSlots(true),capacity};
 }
 
 export async function applyAutonomousSystems(tx:DB,token:string) {
   const plan=await previewAutonomousSystems(tx);
-  if (token!==plan.token) throw new Error("Mapa ou inscrições mudaram. Gere outra prévia.");
+  if (token!==plan.token) throw new Error("Tick, mapa ou inscrições mudaram. Gere outra prévia.");
   for (const group of plan.groups) {
     const galaxy=group.id, name=group.system;
     await tx.galaxyState.upsert({where:{galaxy},create:{galaxy,name},update:{name}});
@@ -64,13 +96,17 @@ export async function applyAutonomousSystems(tx:DB,token:string) {
       const profile=slot===1 ? group.profile : slot%2===0 ? "raider" : "turtle";
       const label=slot===1 ? group.name : (profile==="raider"?"Vórtice ":"Bastião ")+galaxy+"-"+slot;
       await createClassicBot(tx,galaxy,slot,0,label,profile,race);
+      if (plan.tick>0) {
+        const bot=await tx.planet.findUniqueOrThrow({where:{galaxy_system_slot:{...galaxyWhere(galaxy),slot}}});
+        const data=protectedProgress(bot,race,strategyOf(profile),plan.tick);
+        await tx.planet.update({where:{id:bot.id},data});
+      }
     }
     const n=await tx.planet.count({where:{...galaxyWhere(galaxy),isBot:true,botActive:true}});
     if (n!==totalSlots(true)) throw new Error("Sistema incompleto. Operação cancelada.");
   }
   const state=await tx.gameState.findUniqueOrThrow({where:{id:1}});
-  if (state.tickNumber!==0 || !state.roundStartAt || state.roundStartAt.getTime()<=Date.now()) {
-    throw new Error("O round começou. Operação cancelada.");
-  }
+  checkWindow(state);
+  if (state.tickNumber!==plan.tick) throw new Error("O tick mudou. Operação cancelada.");
   return plan;
 }

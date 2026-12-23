@@ -10,11 +10,18 @@ export function totalRoids(p: {
   return p.roidMetalium + p.roidCarbonum + p.roidPlutonium;
 }
 
-const ROID_FIELD: Record<ResourceKey, "roidMetalium" | "roidCarbonum" | "roidPlutonium"> = {
+export const ROID_FIELD: Record<ResourceKey, "roidMetalium" | "roidCarbonum" | "roidPlutonium"> = {
   metalium: "roidMetalium",
   carbonum: "roidCarbonum",
   plutonium: "roidPlutonium",
 };
+
+export function roidMorale(planet:Parameters<typeof moraleChange>[0] & {roidMoraleTick:number;roidMoraleGain:number},
+  built:number,tick:number) {
+  const used = planet.roidMoraleTick === tick ? planet.roidMoraleGain : 0;
+  const gain = Math.min(built, 5 - used);
+  return {roidMoraleTick:tick, roidMoraleGain:used+gain, ...moraleChange(planet,gain,"Roids iniciados",tick)};
+}
 
 // Produz `count` roids focados em `resource`, pagando o custo ESCALONADO (cada roid
 // fica mais caro). Inicia quantos der com o recurso disponível, até `count`. Lança
@@ -42,8 +49,6 @@ export async function buildRoid(planetId: string, resource: ResourceKey, count =
     if (built === 0) throw new Error("Recursos insuficientes para iniciar a mineração do roid");
 
     const tick = (await tx.gameState.findUnique({where:{id:1}}))?.tickNumber ?? 0;
-    const used = planet.roidMoraleTick === tick ? planet.roidMoraleGain : 0;
-    const gain = Math.min(built, 5 - used);
     return tx.planet.update({
       where: { id: planetId },
       data: {
@@ -51,8 +56,7 @@ export async function buildRoid(planetId: string, resource: ResourceKey, count =
         carbonum: { decrement: spent.carbonum },
         plutonium: { decrement: spent.plutonium },
         [field]: { increment: built },
-        roidMoraleTick: tick, roidMoraleGain: used + gain,
-        ...moraleChange(planet, gain, "Roids iniciados", tick),
+        ...roidMorale(planet,built,tick),
       },
     });
   }, TX_OPTS));

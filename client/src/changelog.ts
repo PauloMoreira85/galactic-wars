@@ -14,6 +14,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.3.1",
+    date: "2026-12-23",
+    title: "Sistemas de IA durante a proteção inicial",
+    changes: [
+      "Se os quatro sistemas de IA estiverem ausentes no Beta 2, a administração pode criá-los até o tick 71. Os 20 bots evoluem desde o primeiro tick com os custos e prazos normais.",
+      "As filas em andamento mantêm os prazos de entrega e a proteção dos bots termina no tick 72. A recuperação preserva os planetas existentes e não gera ataques retroativos.",
+    ],
+  },
+  {
     version: "2.3.0",
     date: "2026-12-23",
     title: "Sistema 3D e bandeiras animadas",
