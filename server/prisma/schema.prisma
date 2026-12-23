@@ -376,7 +376,7 @@ model BattleReport {
 
 // Alianca: grupo de ate 60 planetas (cruza galaxias). Criador vira Lider.
 model Alliance {
-  recruitment String? // null = sem anúncio. Pedidos por tag continuam disponíveis.
+  recruitment String? // Texto opcional da aliança na lista de vagas.
   id        String   @id @default(cuid())
   name      String   @unique
   tag       String   @unique
@@ -403,7 +403,8 @@ model AllianceInvite {
   id         String   @id @default(cuid())
   allianceId String
   alliance   Alliance @relation(fields: [allianceId], references: [id], onDelete: Cascade)
-  planetId   String   // planeta convidado
+  planetId   String   // planeta que pediu entrada
+  message    String?  // apresentação privada do candidato
   createdAt  DateTime @default(now())
 
   @@unique([allianceId, planetId])

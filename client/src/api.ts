@@ -270,12 +270,12 @@ export interface AllianceView {
   recruitment?:string|null;
   openings?:{id:string;name:string;tag:string;message:string;vacancies:number}[];
   inAlliance: boolean;
-  myRequests?: { requestId: string; allianceId: string; name: string; tag: string }[]; // pedidos pendentes DELE (sem aliança)
+  myRequests?: { requestId: string; allianceId: string; name: string; tag: string; message?:string|null }[]; // pedidos pendentes DELE (sem aliança)
   id?: string; name?: string; tag?: string; maxMembers?: number;
   myRole?: string; canInvite?: boolean; isLeader?: boolean; canManage?: boolean;
   orders?: string | null; ordersBy?: string | null; ordersAt?: string | null;
   members?: AllianceMemberView[];
-  pending?: { planetId: string; name: string; commander: string }[]; // pedidos recebidos (TL/HC veem)
+  pending?: { requestId: string; planetId: string; name: string; commander: string; message?:string|null }[]; // pedidos recebidos (TL/HC veem)
 }
 export interface AttackBoardView {
   locked: boolean;
@@ -506,15 +506,16 @@ export const api = {
     request<AllianceView>("/game/alliance/create", { method: "POST", body: JSON.stringify({ name, tag }) }),
   allianceRename: (name: string, tag?: string) =>
     request<AllianceView>("/game/alliance/rename", { method: "POST", body: JSON.stringify({ name, tag }) }),
-  allianceRequest: (tag: string,listingId?:string) =>
-    request<AllianceView>("/game/alliance/request", { method: "POST", body: JSON.stringify({ tag,listingId }) }),
+  allianceRequest: (tag: string,listingId?:string,message?:string) =>
+    request<AllianceView>("/game/alliance/request", { method: "POST", body: JSON.stringify({ tag,listingId,message }) }),
   allianceRequestCancel: (requestId: string) =>
     request<AllianceView>("/game/alliance/request/cancel", { method: "POST", body: JSON.stringify({ requestId }) }),
-  allianceRequestAccept: (planetId: string) =>
-    request<AllianceView>("/game/alliance/request/accept", { method: "POST", body: JSON.stringify({ planetId }) }),
-  allianceRequestReject: (planetId: string) =>
-    request<AllianceView>("/game/alliance/request/reject", { method: "POST", body: JSON.stringify({ planetId }) }),
-  allianceLeave: () => request<AllianceView>("/game/alliance/leave", { method: "POST" }),
+  allianceRequestAccept: (planetId: string,requestId: string) =>
+    request<AllianceView>("/game/alliance/request/accept", { method: "POST", body: JSON.stringify({ planetId,requestId }) }),
+  allianceRequestReject: (planetId: string,requestId: string) =>
+    request<AllianceView>("/game/alliance/request/reject", { method: "POST", body: JSON.stringify({ planetId,requestId }) }),
+  allianceLeave: (allianceId:string,dissolve:boolean) =>
+    request<AllianceView>("/game/alliance/leave", { method:"POST", body:JSON.stringify({allianceId,dissolve}) }),
   allianceKick: (planetId: string) =>
     request<AllianceView>("/game/alliance/kick", { method: "POST", body: JSON.stringify({ planetId }) }),
   allianceOrders: (text: string) =>

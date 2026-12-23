@@ -23,7 +23,7 @@ Regras de desbloqueio (catalog.ts):
 | Deméter | Fragata | Corveta, Caça | 53 | 31 | 38 | 18 | 2 | 32 | 92 | 3.000 | 2.500 | 0 | 12 | 50 | 4 | Normal |
 | Hera | Fragata | Roider | 99 | 29 | 1 | 1 | 1 | 28 | 90 | 2.700 | 1.700 | 0 | 12 | 40 | 4 | Roider |
 | Tanatos | Destroyer | Caça, Corveta | 50 | 32 | 33 | 50 | 2 | 70 | 67 | 4.000 | 8.000 | 0 | 16 | 72 | 4 | Normal |
-| Vulcano | Fragata | Cruzador | 57 | 18 | 31 | 6 | 7 | 27 | 90 | 3.200 | 1.300 | 0 | 12 | 41 | 4 | Normal |
+| Vulcano | Destroyer | Cruzador | 57 | 18 | 31 | 6 | 7 | 27 | 90 | 3.200 | 1.300 | 0 | 12 | 41 | 4 | Normal |
 | Netuno | Destroyer | Roider | 99 | 30 | 1 | 2 | 1 | 60 | 60 | 8.000 | 2.000 | 0 | 16 | 60 | 4 | Roider |
 | Hermes | Cruzador | Cruzador, Nave-mãe | 75 | 24 | 21 | 19 | 18 | 180 | 83 | 10.000 | 14.000 | 0 | 20 | 120 | 5 | Normal |
 | Apolo | Cruzador | Fragata | 73 | 25 | 25 | 21 | 17 | 190 | 85 | 19.000 | 8.000 | 0 | 20 | 135 | 5 | Normal |

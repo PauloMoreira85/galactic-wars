@@ -20,7 +20,7 @@ export async function pushAlliance(allianceId: string, exceptPlanetId: string | 
 }
 
 // O líder já ocupa uma vaga. A lotação depende do modo, não do sistema de origem.
-export const MAX_MEMBERS = isClassic ? 5 : 18;
+export const MAX_MEMBERS = isClassic ? 10 : 18;
 // dc = Defense Commander · ac = Attack Commander (ambos veem a movimentação).
 export const ROLES = ["lider", "alto_comando", "dc", "ac", "scanner", "porta_voz", "recruta"];
 export const ROLE_LABEL: Record<string, string> = {
@@ -42,13 +42,15 @@ export function canInvite(role: string) { return role === "lider" || role === "a
 
 // Cria uma aliança; o criador vira Líder.
 export async function createAlliance(planetId: string, name: string, tag: string) {
-  if (await memberOf(planetId)) throw new Error("Voce ja esta em uma alianca");
   name = name.trim(); tag = tag.trim();
   if (name.length < 3 || tag.length < 2) throw new Error("Nome (min 3) e tag (min 2) obrigatorios");
-  if (await prisma.alliance.findFirst({ where: { OR: [{ name }, { tag }] } })) throw new Error("Nome ou tag ja em uso");
-  const a = await prisma.alliance.create({ data: { name, tag } });
-  await prisma.allianceMember.create({ data: { planetId, allianceId: a.id, role: "lider" } });
-  return a;
+  return withWrite(()=>prisma.$transaction(async db=>{
+    if (await db.allianceMember.findUnique({where:{planetId}})) throw new Error("Você já está em uma aliança");
+    if (await db.alliance.findFirst({ where: { OR: [{ name }, { tag }] } })) throw new Error("Nome ou tag já em uso");
+    const a = await db.alliance.create({ data: { name, tag, members:{create:{planetId,role:"lider"}} } });
+    await db.allianceInvite.deleteMany({where:{planetId}});
+    return a;
+  },TX_OPTS));
 }
 
 // Renomeia a aliança (só o TL/Líder): o nome por extenso e, opcionalmente, a TAG
@@ -91,20 +93,21 @@ async function requireVacancy(db: Prisma.TransactionClient, allianceId: string) 
   if (count >= MAX_MEMBERS) throw new Error(`Aliança cheia. O limite é de ${MAX_MEMBERS} planetas, incluindo o líder.`);
 }
 
-// Jogador pede pra entrar numa aliança (por tag ou nome da aliança).
-export async function requestJoin(planetId:string,tagOrName:string,listingId?:string) {
+// A lista usa o ID da aliança. Anunciar é opcional e não altera as vagas.
+export async function requestJoin(planetId:string,tagOrName:string,listingId?:string,message?:string) {
   return withWrite(()=>prisma.$transaction(async db=>{
     if (await db.allianceMember.findUnique({where:{planetId}})) throw new Error("Você já está em uma aliança");
     const q = tagOrName.trim();
-    const alliance = listingId ? await db.alliance.findFirst({
-      where:{id:listingId,recruitment:{not:null}},
+    if (listingId && !listingsEnabled) throw new Error("Lista de vagas indisponível.");
+    const alliance = listingId ? await db.alliance.findUnique({
+      where:{id:listingId},
     }) : await db.alliance.findFirst({ where: { OR: [{ tag: q }, { name: q }] } });
-    if (listingId && (!listingsEnabled || !alliance)) throw new Error("Anúncio encerrado. Atualize as vagas.");
+    if (listingId && alliance?.tag!==q) throw new Error("A aliança mudou ou saiu da lista. Atualize as vagas.");
     if (!alliance) throw new Error("Aliança não encontrada (confira a tag)");
     await requireVacancy(db, alliance.id);
     const pair={allianceId:alliance.id,planetId};
     if(await db.allianceInvite.findUnique({where:{allianceId_planetId:pair}})) return;
-    await db.allianceInvite.create({data:pair});
+    await db.allianceInvite.create({data:{...pair,message:message?.trim() || null}});
     // Avisa os líderes (TL/HC) que há um pedido.
     const leaders = await db.allianceMember.findMany({ where: { allianceId: alliance.id, role: { in: ["lider", "alto_comando"] } }, select: { planetId: true } });
     const applicant = await db.planet.findUnique({ where: { id: planetId }, select: { name: true, galaxy: true, system: true, slot: true, user: { select: { username: true } } } });
@@ -124,12 +127,12 @@ export async function cancelJoinRequest(planetId: string, requestId: string) {
 }
 
 // TL/HC aceita um pedido pendente (applicant vira recruta).
-export async function acceptRequest(actorPlanetId:string,applicantPlanetId:string) {
+export async function acceptRequest(actorPlanetId:string,applicantPlanetId:string,requestId?:string) {
   return withWrite(()=>prisma.$transaction(async db=>{
     const mem = await db.allianceMember.findUnique({where:{planetId:actorPlanetId}});
     if (!mem || !canInvite(mem.role)) throw new Error("Apenas TL ou Alto Comando pode aceitar pedidos");
     const req = await db.allianceInvite.findUnique({ where: { allianceId_planetId: { allianceId: mem.allianceId, planetId: applicantPlanetId } } });
-    if (!req) throw new Error("Pedido não encontrado");
+    if (!req || (requestId && req.id!==requestId)) throw new Error("Pedido alterado ou cancelado. Atualize a lista.");
     if (await db.allianceMember.findUnique({where:{planetId:applicantPlanetId}})) throw new Error("Esse jogador já entrou em uma aliança");
     await requireVacancy(db, mem.allianceId);
     const tick = (await db.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;
@@ -141,19 +144,28 @@ export async function acceptRequest(actorPlanetId:string,applicantPlanetId:strin
 }
 
 // TL/HC recusa um pedido.
-export async function rejectRequest(actorPlanetId: string, applicantPlanetId: string) {
-  const mem = await memberOf(actorPlanetId);
-  if (!mem || !canInvite(mem.role)) throw new Error("Apenas TL ou Alto Comando pode recusar pedidos");
-  await prisma.allianceInvite.deleteMany({ where: { allianceId: mem.allianceId, planetId: applicantPlanetId } });
+export async function rejectRequest(actorPlanetId: string, applicantPlanetId: string, requestId?:string) {
+  return withWrite(()=>prisma.$transaction(async db=>{
+    const mem = await db.allianceMember.findUnique({where:{planetId:actorPlanetId}});
+    if (!mem || !canInvite(mem.role)) throw new Error("Apenas TL ou Alto Comando pode recusar pedidos");
+    const result=await db.allianceInvite.deleteMany({ where: { id:requestId, allianceId: mem.allianceId, planetId: applicantPlanetId } });
+    if (!result.count) throw new Error("Pedido alterado ou cancelado. Atualize a lista.");
+  },TX_OPTS));
 }
 
-export async function leaveAlliance(planetId: string) {
-  const mem = await memberOf(planetId);
-  if (!mem) throw new Error("Voce nao esta em uma alianca");
-  const count = await prisma.allianceMember.count({ where: { allianceId: mem.allianceId } });
-  if (mem.role === "lider" && count > 1) throw new Error("Transfira a lideranca antes de sair (ou expulse os membros)");
-  await prisma.allianceMember.delete({ where: { planetId } });
-  if (count <= 1) await prisma.alliance.delete({ where: { id: mem.allianceId } }); // ultimo membro -> dissolve
+export async function leaveAlliance(planetId:string, confirmation?:{allianceId:string;dissolve:boolean}) {
+  return withWrite(()=>prisma.$transaction(async db=>{
+    const mem=await db.allianceMember.findUnique({where:{planetId}});
+    if (!mem) throw new Error("Você não está em uma aliança.");
+    const {allianceId}=mem;
+    const last=await db.allianceMember.count({where:{allianceId}})===1;
+    if (confirmation && (confirmation.allianceId!==allianceId || confirmation.dissolve!==last)) {
+      throw new Error("A situação da aliança mudou. Confira os membros e confirme de novo.");
+    }
+    if (mem.role==="lider" && !last) throw new Error("Transfira a liderança antes de sair.");
+    await db.allianceMember.delete({where:{planetId}});
+    if (last) await db.alliance.delete({where:{id:allianceId}});
+  },TX_OPTS));
 }
 
 // TL expulsa qualquer um; HC expulsa só membros "comuns" (não TL nem outro HC).
@@ -201,16 +213,15 @@ export async function allianceView(planetId: string) {
   const mem = await memberOf(planetId);
   if (!mem) {
     // Sem aliança: mostra o(s) pedido(s) pendente(s) DELE (pra poder cancelar).
-    const reqs = await prisma.allianceInvite.findMany({ where: { planetId }, include: { alliance: true } });
+    const reqs = await prisma.allianceInvite.findMany({ where: { planetId }, include: { alliance: {select:{name:true,tag:true}} } });
     const boards=listingsEnabled ? await prisma.alliance.findMany({
-      where:{recruitment:{not:null}},
       select:{id:true,name:true,tag:true,recruitment:true,_count:{select:{members:true}}},orderBy:{tag:"asc"},
     }) : [];
     const openings=boards.filter(b=>b._count.members<MAX_MEMBERS).map(b=>({
       id:b.id,name:b.name,tag:b.tag,message:b.recruitment??"",vacancies:MAX_MEMBERS-b._count.members,
     }));
     return { inAlliance: false, maxMembers: MAX_MEMBERS, openings:listingsEnabled?openings:undefined, myRequests: reqs.map((i) => ({
-      requestId: i.id, allianceId: i.allianceId, name: i.alliance.name, tag: i.alliance.tag,
+      requestId: i.id, allianceId: i.allianceId, name: i.alliance.name, tag: i.alliance.tag, message:i.message,
     })) };
   }
   const alliance = await prisma.alliance.findUnique({ where: { id: mem.allianceId } });
@@ -220,8 +231,12 @@ export async function allianceView(planetId: string) {
     include: { user: { select: { username: true } } },
   });
   const pById = new Map(planets.map((p) => [p.id, p]));
-  const pending = canInvite(mem.role) ? await prisma.allianceInvite.findMany({ where: { allianceId: mem.allianceId } }) : [];
-  const pendingPlanets = await prisma.planet.findMany({ where: { id: { in: pending.map((i) => i.planetId) } }, include: { user: { select: { username: true } } } });
+  const pending = canInvite(mem.role) ? await prisma.allianceInvite.findMany({
+    where: { allianceId: mem.allianceId }, orderBy: {createdAt:"asc"},
+    select: {id:true,planetId:true,message:true},
+  }) : [];
+  const pendingPlanets = await prisma.planet.findMany({ where: { id: { in: pending.map((i) => i.planetId) } }, select: {id:true,name:true,user:{select:{username:true}}} });
+  const applicants = new Map(pendingPlanets.map(p=>[p.id,p]));
 
   return {
     inAlliance: true,
@@ -236,7 +251,10 @@ export async function allianceView(planetId: string) {
       const p: any = pById.get(m.planetId);
       return { planetId: m.planetId, role: m.role, name: p?.name ?? "?", commander: p?.user.username ?? "?", coords: p ? `${p.galaxy}:${p.system}:${p.slot}` : "?" };
     }).sort((a, b) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role)),
-    pending: pendingPlanets.map((p) => ({ planetId: p.id, name: p.name, commander: p.user.username })),
+    pending: pending.flatMap(i=>{
+      const p=applicants.get(i.planetId);
+      return p ? [{requestId:i.id,planetId:p.id,name:p.name,commander:p.user.username,message:i.message}] : [];
+    }),
   };
 }
 

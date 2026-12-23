@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { IntelReport } from "../components/IntelReport";
 import "./aliancas.css";
-import { Recruitment } from "./Recruitment";
+import { AllianceOpenings, Recruitment } from "./Recruitment";
 import { Guide, type GuideActions } from "./MissionGuide";
 import { api, REFRESH_MS, type AllianceView, type AttackBoardView, type AllianceIntelItem, ROLE_LABEL, ALLIANCE_ROLES } from "../api";
 import { CoordLink } from "../components/CoordLink";
@@ -64,6 +64,8 @@ export function Aliancas({guide, myPlanetId, onChat, onMessage,recruitment}: {
   const [roleFilter, setRoleFilter] = useState("");
   const [order, setOrder] = useState("");
   const [options, setOptions] = useState(false);
+  const leaveDialog = useRef<HTMLDialogElement>(null);
+  const [leaving,setLeaving] = useState(false);
   const [a, setA] = useState<AllianceView | null>(null);
   const [error, setError] = useState("");
   const [name, setName] = useState("");
@@ -98,13 +100,15 @@ export function Aliancas({guide, myPlanetId, onChat, onMessage,recruitment}: {
   if (!a) return <div className="panel">{warning || <div role="status">Carregando aliança…</div>}</div>;
 
   if (!a.inAlliance) {
+    const directory = recruitment && a.openings != null;
     return (
       <section className="alliance-hub">
         {guide && <Guide {...guide} title="Entre em uma aliança" hint={a.myRequests?.length ?
           "Seu pedido está pendente. A missão conta quando a aliança aceitar sua entrada." :
-          "Peça entrada usando a tag ou o nome da aliança. Você também pode criar a sua. A missão exige fazer parte de uma aliança."}/>}
+          directory ? "Escolha uma aliança com vaga e envie um pedido ou crie a sua." :
+          "Peça entrada usando a tag ou o nome da aliança. Você também pode criar a sua."}/>}
         {warning}
-        {recruitment && <Recruitment alliance={a} update={update}/>}
+        {directory ? <AllianceOpenings alliance={a} update={update}/> :
         <div className="panel" data-guide-action={!!guide && !a.myRequests?.length}>
           <h2>Entrar em uma aliança</h2>
           <div className="cost">Digite a <b>tag</b> (ou o nome) da aliança. Os líderes recebem seu pedido e aceitam ou recusam.</div>
@@ -112,20 +116,22 @@ export function Aliancas({guide, myPlanetId, onChat, onMessage,recruitment}: {
             <input placeholder="tag da aliança (ex: OS)" value={invite} onChange={(e) => setInvite(e.target.value)} style={{ width: 200, margin: 0, padding: "6px 8px" }} />
             <button disabled={!invite.trim()} onClick={() => act(async () => { const r = await api.allianceRequest(invite.trim()); setInvite(""); return r; })}>pedir pra entrar</button>
           </div>
-          {(a.myRequests?.length ?? 0) > 0 && (
-            <div style={{ marginTop: 10 }}>
-              <div className="cost">Seus pedidos pendentes:</div>
+        </div>}
+        {(a.myRequests?.length ?? 0) > 0 && (
+            <div className="panel">
+              <h2>Seus pedidos pendentes</h2>
               {a.myRequests!.map((i) => (
-                <div className="roid-row" key={i.allianceId}>
-                  <div><b>{i.name}</b> <span className="roid-count">[{i.tag}]</span> <span className="roid-count">· aguardando aprovação</span></div>
+                <div className="application-row" key={i.requestId}>
+                  <div><b>[{i.tag}] {i.name}</b> <span className="roid-count">· aguardando aprovação</span>
+                    {i.message && <p>{i.message}</p>}
+                  </div>
                   <button className="link" aria-label={`Cancelar pedido para ${i.tag}`}
                     onClick={() => act(() => api.allianceRequestCancel(i.requestId))}>cancelar</button>
                 </div>
               ))}
             </div>
           )}
-          {error && <div className="error" style={{ marginTop: 8 }}>{error}</div>}
-        </div>
+        {error && <div className="error" role="alert">{error}</div>}
         <div className="panel">
           <h2>Criar sua própria aliança</h2>
           <div className="cost">Você assume a liderança e recebe os pedidos de entrada.
@@ -147,6 +153,7 @@ export function Aliancas({guide, myPlanetId, onChat, onMessage,recruitment}: {
   const current=tabs.some(([key])=>key===tab)?tab:"members";
   const roster = a.members ?? [];
   const full = a.maxMembers != null && roster.length >= a.maxMembers;
+  const transferFirst = a.isLeader && roster.length>1;
   const query = normalize(search.trim());
   const members = roster.filter(m => (!roleFilter || roleFilter === m.role) &&
     normalize([m.commander, m.name, m.coords, roleNames[m.role], ROLE_LABEL[m.role], m.role].join(" ")).includes(query));
@@ -171,11 +178,30 @@ export function Aliancas({guide, myPlanetId, onChat, onMessage,recruitment}: {
           </div>
           <div className="tag-actions">
             {onChat && <button onClick={onChat}>Chat da aliança</button>}
-            <button aria-expanded={options} onClick={()=>setOptions(!options)}>Opções</button>
+            {a.isLeader && <button aria-expanded={options} onClick={()=>setOptions(!options)}>Opções</button>}
+            <button className="btn-danger leave-alliance" disabled={leaving} onClick={()=>leaveDialog.current?.showModal()}>Sair da aliança</button>
           </div>
         </div>
-        {options && <div className="tag-options">
-          {a.isLeader && <form key={a.name+"-"+a.tag} onSubmit={e=>{
+        <dialog ref={leaveDialog} className="leave-confirm" aria-labelledby="leave-title">
+          <h2 id="leave-title">Sair de [{a.tag}] {a.name}?</h2>
+          <p>{transferFirst ? "Antes de sair, transfira a liderança para outro jogador na aba Membros." :
+            roster.length===1 ? "Você é o último membro. Se sair, a aliança será dissolvida." :
+            "Você perderá o acesso ao chat, aos planos e aos relatórios da aliança."}</p>
+          <div className="tag-actions">
+            <button autoFocus onClick={()=>leaveDialog.current?.close()}>Cancelar</button>
+            {transferFirst ? <button onClick={()=>{
+              leaveDialog.current?.close();setSearch("");setRoleFilter("");setTab("members");
+            }}>Ver membros</button> :
+            <button className="btn-danger leave-alliance" disabled={leaving} onClick={async()=>{
+              leaveDialog.current?.close();
+              setLeaving(true);
+              await act(()=>api.allianceLeave(a.id!,roster.length===1));
+              setLeaving(false);
+            }}>{roster.length===1?"Dissolver e sair":"Confirmar saída"}</button>}
+          </div>
+        </dialog>
+        {options && a.isLeader && <div className="tag-options">
+          <form key={a.name+"-"+a.tag} onSubmit={e=>{
             e.preventDefault();
             const data = new FormData(e.currentTarget);
             const n = String(data.get("name")).trim();
@@ -185,8 +211,7 @@ export function Aliancas({guide, myPlanetId, onChat, onMessage,recruitment}: {
             <label>Nome da aliança<input name="name" required minLength={3} maxLength={40} defaultValue={a.name}/></label>
             <label>Tag<input name="tag" required pattern="[a-zA-Z0-9]{2,5}" title="2 a 5 letras ou números" maxLength={5} defaultValue={a.tag}/></label>
             <button type="submit">Salvar</button>
-          </form>}
-          <button className="btn-danger" onClick={() => {if(window.confirm("Sair da aliança "+a.name+"?")) act(() => api.allianceLeave());}}>Sair da aliança</button>
+          </form>
         </div>}
         {error && <div className="error" role="alert">{error}</div>}
         <div className="alliance-nav" role="group" aria-label="Seções da aliança">
@@ -216,7 +241,6 @@ export function Aliancas({guide, myPlanetId, onChat, onMessage,recruitment}: {
 
       <div hidden={current!=="intel"}><IntelDaTag active={current==="intel"}/></div>
 
-      {recruitment && current==="requests" && a.canInvite && <Recruitment key={a.id} alliance={a} update={update}/>}
       {current==="requests" && a.canInvite && (
         <div className="panel" style={(a.pending?.length ?? 0) > 0 ? { borderColor: "var(--accent)" } : undefined}>
           <h2>Pedidos de entrada</h2>
@@ -225,19 +249,20 @@ export function Aliancas({guide, myPlanetId, onChat, onMessage,recruitment}: {
             <div className="roid-count">Nenhum pedido pendente para <b>[{a.tag}]</b>. Se o jogador cancelar ou entrar em outra aliança, o pedido sai da lista.</div>
           ) : (
             a.pending!.map((p) => (
-              <div className="roid-row" key={p.planetId}>
-                <div><b>{p.commander}</b> <span className="roid-count">· planeta {p.name}</span></div>
+              <div className="application-row" key={p.requestId}>
+                <div><b>{p.commander}</b> <span className="roid-count">· planeta {p.name}</span>
+                  {p.message && <p>{p.message}</p>}
+                </div>
                 <div style={{ display: "flex", gap: 8 }}>
-                  <button disabled={full} onClick={() => act(() => api.allianceRequestAccept(p.planetId))}>aceitar</button>
-                  <button className="link" style={{ color: "var(--danger)" }} onClick={() => act(() => api.allianceRequestReject(p.planetId))}>recusar</button>
+                  <button disabled={full} onClick={() => act(() => api.allianceRequestAccept(p.planetId,p.requestId))}>aceitar</button>
+                  <button className="link" style={{ color: "var(--danger)" }} onClick={() => act(() => api.allianceRequestReject(p.planetId,p.requestId))}>recusar</button>
                 </div>
               </div>
             ))
           )}
         </div>
       )}
-
-
+      {recruitment && current==="requests" && a.canInvite && <Recruitment key={a.id} alliance={a} update={update}/>}
 
       {current==="members" && <div className="panel alliance-members">
         <header><h2>Membros · {members.length}/{roster.length}</h2>

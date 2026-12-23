@@ -6,7 +6,7 @@ const races = [{"id":"humanos","name":"Humanos","description":"Blindagem resiste
   {"name":"Deméter","type":"Fragata","id":"demeter"},
   {"name":"Hera","type":"Fragata","id":"hera","roider":true},
   {"name":"Tanatos","type":"Destroyer","id":"tanatos"},
-  {"name":"Vulcano","type":"Fragata","id":"vulcano"},
+  {"name":"Vulcano","type":"Destroyer","id":"vulcano"},
   {"name":"Netuno","type":"Destroyer","id":"netuno","roider":true},
   {"name":"Hermes","type":"Cruzador","id":"hermes"},
   {"name":"Apolo","type":"Cruzador","id":"apolo"},

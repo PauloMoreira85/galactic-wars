@@ -70,8 +70,8 @@ async function main(){
   const a=await player("Vega"),b=await player("Altair"),c=await player("Orion"),d=await player("Mira"),e=await player("Deneb");
   const zero=await visit(a);
   assert.equal(await db.roundVisit.count(),0);
-  assert.equal(MAX_MEMBERS,quick?18:5);
-  assert.equal((await call(a,"alliance")).maxMembers,quick?18:5);
+  assert.equal(MAX_MEMBERS,quick?18:10);
+  assert.equal((await call(a,"alliance")).maxMembers,quick?18:10);
   if(quick){
     assert(!zero.orientation);
     await mentors(a,null,404);await call(a,"community/retention",null,404);
@@ -130,7 +130,7 @@ async function main(){
   assert.equal(admin.total,2);
 
   const team=await call(a,"alliance/create",{tag:"VE",name:"Via Estelar"});
-  assert.equal(team.maxMembers,5);
+  assert.equal(team.maxMembers,10);
   const list=message=>({allianceId:team.id,message});
   const post="Aceitamos iniciantes. Organizamos a defesa em equipe.";
   await call(b,"community/recruitment",list(post),403);
@@ -140,50 +140,67 @@ async function main(){
   assert.equal(ad.message,post);
   const join={tag:"VE",listingId:team.id};
   await call(a,"community/recruitment",list(null));
-  await call(b,"alliance/request",join,400);
-  await call(b,"alliance/request",{tag:"VE"});
+  assert.deepEqual((await call(b,"alliance")).openings,[{...ad,message:""}]);
+  await call(b,"alliance/request",{...join,tag:"ZZ"},400);
+  await call(b,"alliance/request",{...join,message:"x".repeat(301)},400);
+  assert.equal((await call(a,"alliance")).pending.length,0);
+  await call(b,"alliance/request",{...join,message:"x".repeat(300)});
+  assert.equal((await call(a,"alliance")).pending[0].message.length,300);
   await call(a,"alliance/request/accept",{planetId:b.id});
   await call(b,"community/recruitment",list(post),403);
   await db.allianceMember.update({where:{planetId:b.id},data:{role:"alto_comando"}});
   await call(b,"community/recruitment",list(post));
-  await call(c,"alliance/request",join); await call(c,"alliance/request",join);
-  assert.equal((await call(a,"alliance")).pending.length,1);
+  const message="Posso defender o sistema.\nJogo à noite.";
+  const sent=await call(c,"alliance/request",{...join,message:"  "+message+"  "});
+  assert.equal(sent.myRequests[0].message,message);
+  await call(c,"alliance/request",join);
+  const review=(await call(a,"alliance")).pending;
+  assert.equal(review.length,1);
+  assert.equal(review[0].message,message);
+  assert.equal(review[0].requestId,sent.myRequests[0].requestId);
+  assert.deepEqual((await call(b,"alliance")).pending,review);
+  assert(!JSON.stringify(await call(f,"alliance")).includes(message));
+  assert.equal(await db.news.count({where:{message:{contains:"Posso defender o sistema"}}}),0);
   await call(d,"alliance/request",join);
   await tick(25);assert.equal((await call(c,"me")).orientation.elapsed,25);
   if(ui) await screens(c,a);
   for(let i=2;i<MAX_MEMBERS-1;i++){
     const p=await player("Cadete"+i);
-    await db.allianceMember.create({data:{planetId:p.id,allianceId:team.id}});
+    await call(p,"alliance/request",join);
+    await call(a,"alliance/request/accept",{planetId:p.id});
+    assert.deepEqual((await call(p,"alliance")).pending,[]);
+    if(i===4) assert.equal((await call(f,"alliance")).openings[0].vacancies,5);
   }
+  assert.equal((await call(f,"alliance")).openings[0].vacancies,1);
   const replies=await Promise.all([c,d].map(p=>call(a,"alliance/request/accept",{planetId:p.id},0)));
   assert.deepEqual([...replies].sort(),[200,400]);
   const waiting=[c,d][replies.indexOf(400)], admitted=[c,d][replies.indexOf(200)];
   const acceptWaiting=async status=>call(b,"alliance/request/accept",{planetId:waiting.id},status);
-  assert.equal((await call(a,"alliance")).members.length,5);
+  assert.equal((await call(a,"alliance")).members.length,10);
   assert.equal((await call(f,"alliance")).openings.length,0);
   for(const req of [join,{tag:"VE"},{tag:"Via Estelar"}]){
-    assert.match((await call(f,"alliance/request",req,400)).error,/5 planetas/);
+    assert.match((await call(f,"alliance/request",req,400)).error,/10 planetas/);
   }
-  assert.match((await acceptWaiting(400)).error,/5 planetas/);
-  // Simula uma aliança formada antes da redução do limite.
+  assert.match((await acceptWaiting(400)).error,/10 planetas/);
+  // Aliança legada acima do limite.
   await db.allianceMember.create({data:{planetId:e.id,allianceId:team.id}});
   const legacy=await call(a,"alliance");
-  assert.equal(legacy.members.length,6);
+  assert.equal(legacy.members.length,11);
   assert.equal(legacy.pending[0].planetId,waiting.id);
   const audit=execFileSync(process.execPath,[fileURLToPath(new URL("../server/scripts/alliance-sizes.mjs",import.meta.url))],{encoding:"utf8"});
-  assert.match(audit,/limite de 5 planetas/);
-  assert.match(audit,/\[VE\].*6 membro.*ACIMA DO LIMITE/);
+  assert.match(audit,/limite de 10 planetas/);
+  assert.match(audit,/\[VE\].*11 membro.*ACIMA DO LIMITE/);
   assert.equal((await call(f,"alliance")).openings.length,0);
-  assert.match((await acceptWaiting(400)).error,/5 planetas/);
+  assert.match((await acceptWaiting(400)).error,/10 planetas/);
   await call(e,"alliance/leave",{});
   await acceptWaiting(400);
   await call(admitted,"alliance/leave",{});
   assert.equal((await call(f,"alliance")).openings[0].vacancies,1);
   const filled=await acceptWaiting(200);
-  assert.equal(filled.members.length,5);
+  assert.equal(filled.members.length,10);
   assert.equal(filled.pending.length,0);
   assert.equal((await call(f,"alliance")).openings.length,0);
-  console.log("Alianças OK · disputa pela quinta vaga, limite por tag, nome e anúncio, preservação dos membros e reabertura.");
+  console.log("Alianças OK · apresentação privada, disputa pela décima vaga, limite por tag, nome e anúncio, preservação dos membros e reabertura.");
   await tick(72);
   assert.equal((await call(c,"me")).planet.protection.active,false);
   await tick(2400);
@@ -201,9 +218,12 @@ async function checkAllianceRequests(a,b,d){
   const applicant=await player("Solar"), peer={...applicant,ip:a.ip};
   const first=await call(a,"alliance/create",{tag:"GA",name:"Grupo Alfa"});
   await call(b,"alliance/create",{tag:"GB",name:"Grupo Beta"});
-  await call(peer,"alliance/request",{tag:"GA"});
+  assert.deepEqual((await call(peer,"alliance")).openings.map(o=>o.tag),["GA","GB"]);
+  await call(peer,"alliance/request",{tag:"GA",listingId:first.id,message:"Quero jogar no Alfa"});
   const both=await call(peer,"alliance/request",{tag:"GB"});
   assert.equal(both.myRequests.length,2);
+  assert.equal((await call(a,"alliance")).pending[0].message,"Quero jogar no Alfa");
+  assert.equal((await call(b,"alliance")).pending[0].message,null);
   assert.equal(await db.news.count({where:{planetId:a.id,message:{contains:"pediu para entrar em [GA]"}}}),1);
   assert.match((await call(peer,"pm",{to:"Vega",body:"Teste"},400)).error,/Interação bloqueada/);
   const pending=async leader=>(await call(leader,"alliance")).pending.map(p=>p.planetId);
@@ -220,14 +240,28 @@ async function checkAllianceRequests(a,b,d){
   assert.deepEqual(await pending(b),[]);
   assert.deepEqual(await pending(a),[peer.id]);
   assert.equal(await db.news.count({where:{planetId:b.id,message:{contains:"pediu para entrar em [GB]"}}}),1);
-  await call(peer,"alliance/request",{tag:"GB"});
+  const again=await call(peer,"alliance/request",{tag:"GB",message:"Outro pedido"});
   await call(peer,cancel,{requestId}); // um clique antigo não desfaz o novo pedido
+  for(const action of ["accept","reject"]) await call(b,"alliance/request/"+action,{planetId:peer.id,requestId},400);
   assert.deepEqual(await pending(b),[peer.id]);
-  await call(a,"alliance/request/accept",{planetId:peer.id});
+  await call(b,"alliance/request/reject",{planetId:peer.id,requestId:again.myRequests.find(r=>r.tag==="GB").requestId});
+  assert.deepEqual(await pending(b),[]);
+  await call(peer,"alliance/request",{tag:"GB"});
+  await call(a,"alliance/request/accept",{planetId:peer.id,requestId:remaining.myRequests[0].requestId});
   assert.deepEqual(await pending(b),[]);
   assert.equal((await call(peer,"alliance")).id,first.id);
+  const leave={allianceId:first.id,dissolve:false};
+  await call(a,"alliance/leave",leave,400);
+  await call(peer,"alliance/leave",{...leave,allianceId:"outra"},400);
+  await call(peer,"alliance/leave",{...leave,dissolve:true},400);
+  assert.equal((await call(a,"alliance")).members.length,2);
+  await call(peer,"alliance/leave",leave);
+  await call(a,"alliance/leave",leave,400);
+  await call(peer,"alliance/request",{tag:"GA",message:"Uma nova tentativa"});
+  await call(peer,"alliance/create",{tag:"GC",name:"Grupo Gama"});
+  assert.deepEqual(await pending(a),[]);
   await call(peer,"alliance/leave",{});
-  await call(a,"alliance/leave",{});
+  await call(a,"alliance/leave",{...leave,dissolve:true});
   await call(b,"alliance/leave",{});
   console.log("Pedidos OK · mesmo IP, cancelamento individual, novo pedido e aceitação");
 }

@@ -42,6 +42,14 @@ try {
       const frame=el.getBoundingClientRect();
       return Math.abs(name.left-frame.left)<3 && Math.abs(header.top-frame.top)<3;
     }));
+    await page.getByRole("button",{name:"Humanos",exact:true}).click();
+    const classe=page.getByLabel("Classe da nave");
+    await classe.selectOption("Destroyer");
+    assert.deepEqual(await rows.locator("td:first-child").allTextContents(),["Tanatos","Vulcano","Netuno"]);
+    assert.equal(await rows.nth(1).locator("td").nth(4).innerText(),"Cruzador");
+    await classe.selectOption("Fragata");
+    assert.deepEqual(await rows.locator("td:first-child").allTextContents(),["Deméter","Hera"]);
+    await classe.selectOption("");
     await page.getByRole("button",{name:"Insecta"}).click();
     assert.equal(await rows.count(),12);
     await page.getByLabel("Classe da nave").selectOption("Nave-mãe");

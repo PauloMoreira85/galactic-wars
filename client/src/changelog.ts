@@ -14,6 +14,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.2.4",
+    date: "2026-12-23",
+    title: "Alianças de 10 planetas e correção da Vulcano",
+    changes: [
+      "No Clássico, cada aliança pode reunir até 10 planetas, incluindo o do líder. Cada sistema continua com 5 vagas. No RUR, o limite por aliança segue em 18.",
+      "Em Alianças, o Clássico lista todos os grupos com vagas. Busque por nome ou tag e envie uma apresentação opcional de até 300 caracteres. O líder e o Alto Comando podem ler e decidir sobre o pedido.",
+      "O botão Sair da aliança fica ao lado do nome do grupo e pede confirmação. Se você for o último membro, a tela avisa que sua saída dissolve a aliança.",
+      "No Clássico e no RUR, a Vulcano agora é um Destroyer (DE). Para construí-la, conclua a Fabricação de Destroyers. Ela continua atacando Cruzadores e mantém os mesmos custos, atributos e tempos.",
+    ],
+  },
+  {
     version: "2.2.3",
     date: "2026-12-22",
     title: "Primeira defesa da Campanha Solo",

@@ -77,7 +77,7 @@ export class AlmiranteBot {
   private funnel(kind: string): string {
     const L = this.cfg.links;
     switch (kind) {
-      case "alianca": return "Dica: entrar numa aliança ajuda muito no começo (menu Alianças > Pedir pra entrar numa aliança).";
+      case "alianca": return "Abra Alianças para pedir entrada em um grupo. No Clássico, escolha uma aliança com vaga e envie uma apresentação se quiser.";
       case "whatsapp": return `Entra no grupo do WhatsApp do jogo: ${L.whatsapp}`;
       case "rur": return `Se quiser uma partida rápida contra gente de verdade, experimenta o RUR: ${L.rur}`;
       case "campanha": return `Pra treinar sozinho, tem a Campanha: ${L.campanha}`;

@@ -3,9 +3,10 @@
 Fonte: `server-src/game/alliance.ts`, `chat.ts` e textos do site do jogo original.
 
 ## Aliança
-- Pra entrar numa aliança: vá em Alianças → "Pedir pra entrar numa aliança", digite a tag (ou o nome) da aliança. Os líderes recebem seu pedido e aceitam ou recusam.
+- No Clássico, abra Alianças e busque por nome ou tag entre as alianças com vagas, mesmo sem anúncio. Clique em "Pedir entrada", escreva uma apresentação opcional de até 300 caracteres e clique em "Enviar pedido". Só você, o líder e o Alto Comando daquela aliança podem ler a apresentação. No RUR, peça entrada pela tag ou pelo nome.
+- Para sair, use "Sair da aliança" ao lado do nome do grupo e confirme. Se você é líder e há outros membros, primeiro transfira a liderança na aba Membros. A saída do último membro dissolve a aliança.
 - Pra criar sua própria aliança: em Alianças → "Criar sua própria aliança", escolha nome e tag. Você vira o TL (Tag Leader) e passa a receber pedidos de entrada. Nome mínimo 3 caracteres; tag de 2 a 5 letras/números; nome e tag únicos no universo.
-- No Clássico, cada aliança tem até 5 planetas, incluindo o do líder. No RUR, o limite é de 18. Um pedido pendente não reserva vaga.
+- No Clássico, cada aliança tem até 10 planetas, incluindo o do líder. No RUR, o limite é de 18. Um pedido pendente não reserva vaga.
 - Só TL e Alto Comando aceitam pedidos/convidam. O Quadro de Ataque é organizado por AC, TL e Alto Comando.
 - Cargos da aliança: TL (Tag Leader), Alto Comando, DC (Defense Commander), AC (Attack Commander), Scanner, Porta-Voz, Recruta.
 - A aliança tem "Ordens da Tag" (avisos do comando pros membros).

@@ -69,6 +69,17 @@ if(!mode){
     assert.equal(unitByName('Rainha').fusel,900);
     assert.equal(unitByName('Macha').roider,true);
     assert.equal(unitByName('Besouro').classe,'Fr');
+    const vulcano=unitByName('Vulcano');
+    assert.equal(vulcano.classe,'De');
+    assert.deepEqual(vulcano.alvos,['Cr']);
+    assert.deepEqual([vulcano.m,vulcano.c,vulcano.p,vulcano.ticks,vulcano.comb,vulcano.tec],[3200,1300,0,12,41,4]);
+    assert.equal(isUnitUnlocked('humanos',vulcano,{montagemFragatas:1}),false);
+    assert.equal(isUnitUnlocked('humanos',vulcano,{fabricaDestroyers:1}),true);
+    const {simulateCombat}=await import('../server/src/game/combat.ts');
+    // Ares mira Destroyers, Perseu mira Fragatas. A Vulcano continua mirando Cruzadores.
+    assert.equal(simulateCombat({Ares:100},{Vulcano:1},1).ticks[0].dAfter,0);
+    assert.equal(simulateCombat({Perseu:100},{Vulcano:1},1).ticks[0].dAfter,1);
+    assert.equal(simulateCombat({Vulcano:100},{Hermes:1},1).ticks[0].dAfter,0);
     assert.equal(unitByName('Hercules').ticks,4);
     assert.deepEqual(unitByName('Artemis').alvos,['Ca','Co']);
     assert.equal(fleetTec({Rainha:1,Cupim:2},4),4);

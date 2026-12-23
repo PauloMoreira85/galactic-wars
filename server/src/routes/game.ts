@@ -1075,11 +1075,15 @@ gameRouter.post("/alliance/rename", (req: AuthedRequest, res) => {
 });
 // Jogador PEDE pra entrar numa aliança (por tag/nome).
 gameRouter.post("/alliance/request", async (req: AuthedRequest, res) => {
-  const p = z.object({ tag: z.string(), listingId: z.string().min(1).max(100).optional() }).safeParse(req.body);
-  if (!p.success) return res.status(400).json({ error: "Pedido invalido" });
+  const p = z.object({
+    tag: z.string().trim().min(1),
+    listingId: z.string().min(1).max(100).optional(),
+    message: z.string().trim().max(300).optional(),
+  }).safeParse(req.body);
+  if (!p.success) return res.status(400).json({ error: "Verifique a aliança e use até 300 caracteres na apresentação." });
   // (Trava anti multi-conta REMOVIDA das alianças — contas do mesmo IP podem se aliar.
   //  A proteção segue ativa em ataque/defesa, que é onde o abuso importa.)
-  return allianceAction(req, res, (id) => requestJoin(id, p.data.tag, p.data.listingId));
+  return allianceAction(req, res, (id) => requestJoin(id, p.data.tag, p.data.listingId, p.data.message));
 });
 // Jogador cancela o próprio pedido.
 gameRouter.post("/alliance/request/cancel", (req: AuthedRequest, res) => {
@@ -1087,19 +1091,28 @@ gameRouter.post("/alliance/request/cancel", (req: AuthedRequest, res) => {
   if (!p.success) return res.status(400).json({ error: "Atualize a página e escolha o pedido que deseja cancelar." });
   return allianceAction(req, res, (id) => cancelJoinRequest(id, p.data.requestId));
 });
-// TL/HC aceita um pedido pendente.
+// Vincula a decisão ao pedido lido. Clientes antigos só enviam o planeta.
+const allianceDecision = z.object({planetId:z.string().min(1),requestId:z.string().min(1).max(100).optional()});
 gameRouter.post("/alliance/request/accept", (req: AuthedRequest, res) => {
-  const p = z.object({ planetId: z.string() }).safeParse(req.body);
+  const p = allianceDecision.safeParse(req.body);
   if (!p.success) return res.status(400).json({ error: "Pedido invalido" });
-  return allianceAction(req, res, (id) => acceptRequest(id, p.data.planetId));
+  return allianceAction(req, res, (id) => acceptRequest(id, p.data.planetId, p.data.requestId));
 });
 // TL/HC recusa um pedido pendente.
 gameRouter.post("/alliance/request/reject", (req: AuthedRequest, res) => {
-  const p = z.object({ planetId: z.string() }).safeParse(req.body);
+  const p = allianceDecision.safeParse(req.body);
   if (!p.success) return res.status(400).json({ error: "Pedido invalido" });
-  return allianceAction(req, res, (id) => rejectRequest(id, p.data.planetId));
+  return allianceAction(req, res, (id) => rejectRequest(id, p.data.planetId, p.data.requestId));
 });
-gameRouter.post("/alliance/leave", (req: AuthedRequest, res) => allianceAction(req, res, (id) => leaveAlliance(id)));
+gameRouter.post("/alliance/leave", (req: AuthedRequest, res) => {
+  // Clientes anteriores enviavam a confirmação sem corpo.
+  const p=z.union([
+    z.object({allianceId:z.string().min(1),dissolve:z.boolean()}),
+    z.object({}).strict().transform(()=>undefined),
+  ]).safeParse(req.body??{});
+  if(!p.success) return res.status(400).json({error:"Confira os membros e confirme a saída."});
+  return allianceAction(req,res,id=>leaveAlliance(id,p.data));
+});
 gameRouter.post("/alliance/kick", (req: AuthedRequest, res) => {
   const p = z.object({ planetId: z.string() }).safeParse(req.body);
   if (!p.success) return res.status(400).json({ error: "Pedido invalido" });

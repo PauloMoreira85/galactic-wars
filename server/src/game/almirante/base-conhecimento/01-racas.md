@@ -12,7 +12,7 @@ São 5 raças jogáveis: Humanos, Daharan, Rakshasa, c-Mech e Insecta.
 - Pontos fortes: Naves resistentes e equilibradas; Boas no ataque E na defesa; Ideal para iniciantes
 - Pontos fracos: Não se destaca em nenhuma frente extrema; Sem 'truque' especial como as outras raças
 - Efeito mecânico no servidor: Casco/resistência das naves ×1,3 (+30%).
-- Naves de 2010 — Artemis (Caça), Hercules (Caça), Perseu (Corveta), Ares (Corveta), Deméter (Fragata), Hera (Fragata, roider), Tanatos (Destroyer), Vulcano (Fragata), Netuno (Destroyer, roider), Hermes (Cruzador), Apolo (Cruzador), Zeus (Nave-mãe).
+- Naves de 2010 — Artemis (Caça), Hercules (Caça), Perseu (Corveta), Ares (Corveta), Deméter (Fragata), Hera (Fragata, roider), Tanatos (Destroyer), Vulcano (Destroyer), Netuno (Destroyer, roider), Hermes (Cruzador), Apolo (Cruzador), Zeus (Nave-mãe).
 
 ## Raça: Daharan
 - Lema: Pacíficos — PEM paralisante, atiram primeiro
