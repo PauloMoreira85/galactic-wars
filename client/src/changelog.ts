@@ -14,6 +14,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.5.2",
+    date: "2026-12-24",
+    title: "Transferência de sistema privado",
+    changes: [
+      "A ferramenta administrativa de transferência mantém juntos os planetas de um sistema privado. Preserva slots, governo, fundo, pactos, chat, fórum e operações em andamento.",
+    ],
+  },
+  {
     version: "2.5.1",
     date: "2026-12-24",
     title: "Rotas do radar, convites e cores da conta",
