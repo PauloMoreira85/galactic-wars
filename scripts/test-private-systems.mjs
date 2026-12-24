@@ -40,8 +40,9 @@ const start = new Date(BETA2_START);
 const realNow = Date.now;
 let now = BETA2_START-1;
 Date.now=()=>now;
-async function call(n,action,body,status=200) {
-  const res=await fetch("http://127.0.0.1:"+server.address().port+"/game/private"+action,{
+const call=(n,action,body,status)=>game(n,"/private"+action,body,status);
+async function game(n,action,body,status=200) {
+  const res=await fetch("http://127.0.0.1:"+server.address().port+"/game"+action,{
     method:body?"POST":"GET",body:body?JSON.stringify(body):undefined,
     headers:{"Content-Type":"application/json",Authorization:"Bearer "+signToken("u"+n)},
     signal:AbortSignal.timeout(12000),
@@ -94,8 +95,35 @@ try {
   await call(2,"/join",{galaxy},400);
   const bot=await db.planet.findFirstOrThrow({where:{isBot:true},include:{user:true}});
   await call(1,"/invite",{username:bot.user.username},400);
-  for(let i=2;i<=6;i++)await call(1,"/invite",{username:"Teste"+i});
+  const colors={accent:7,tone:3,navigation:5};
+  const defaults={accent:0,tone:0,navigation:0};
+  assert.deepEqual((await game(2,"/me")).appearance,{colors:null,revision:0});
+  for(const invalid of [{accent:8},{tone:4},{navigation:-1},{tone:0.5},{size:2}])
+    await game(2,"/account/colors",{colors:{...colors,...invalid}},400);
+  await game(2,"/account/colors",{colors,userId:"u1"},400);
+  await game(2,"/account/colors",{colors,initial:true});
+  await game(2,"/account/colors",{colors:defaults,initial:true});
+  assert.deepEqual((await game(2,"/me")).appearance,{colors,revision:1});
+  assert.deepEqual((await game(1,"/me")).appearance,{colors:null,revision:0});
+  await game(2,"/account/colors",{colors:defaults});
+  assert.deepEqual((await game(2,"/me")).appearance,{colors:defaults,revision:2});
+  console.log("OK · Paleta por conta, importação única, restauração e validação dos três canais.");
+  await db.user.update({where:{id:"u2"},data:{username:"Órion",loginName:"Teste2"}});
+  await call(1,"/invite",{username:"Teste2"},400);
+  await call(1,"/invite",{username:"  óRION "});
+  await call(1,"/invite",{username:"ÓRION".normalize("NFD")});
+  const expected=[{galaxy,name:owned.name,coords:dest.galaxy+":"+dest.system}];
+  assert.deepEqual((await game(2,"/me")).privateInvites,expected);
+  assert.deepEqual((await call(2,"")).invites,expected);
+  assert.deepEqual((await game(3,"/me")).privateInvites,[]);
+  assert.equal(await db.news.count({where:{planetId:"p2",message:{contains:owned.name}}}),1);
+  await call(2,"/decline",{galaxy});
+  assert.deepEqual((await game(2,"/me")).privateInvites,[]);
+  await call(1,"/invite",{username:"óRiOn"});
+  for(let i=3;i<=6;i++)await call(1,"/invite",{username:"tEsTe"+i});
   for(let i=2;i<=4;i++)await call(i,"/join",{galaxy});
+  assert.deepEqual((await game(2,"/me")).privateInvites,[]);
+  console.log("OK · Nome público, caixa mista, acentos, convite único, aviso privado, recusa e aceite.");
   const previous=await Promise.all([5,6].map(member));
   const last=await Promise.all([5,6].map(i=>call(i,"/join",{galaxy},0)));
   const loser=last.findIndex(r=>!r.ok);

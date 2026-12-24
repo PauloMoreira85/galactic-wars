@@ -46,6 +46,7 @@ import { Sabotagem } from "./Sabotagem";
 import { Inteligencia } from "./Inteligencia";
 import { Preferencias } from "./Preferencias";
 import { DisplayContext, opensGalaxyList, useDisplaySettings, usePalette } from "./DisplaySettings";
+import { PrivateInviteNotice } from "../components/PrivateInviteNotice";
 import { RaceChoiceScreen, RoundBriefing } from "../components/RaceChoiceScreen";
 import { AdBanner } from "../components/AdBanner";
 import { ShipIcon } from "../components/ShipIcon";
@@ -606,7 +607,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
     if (target && key === "tecnologia") setTreeMode(true);
     go({ key, label: key === "ferramentas" ? "Ferramentas" : TITLES[key] }, target === "tools");
   };
-  const display = useDisplaySettings();
+  const display = useDisplaySettings(view);
   const listFirst = opensGalaxyList(display.settings);
   const classic = display.settings.mode==="classic";
   useEffect(()=>{
@@ -1085,6 +1086,17 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
         </div>
 
         </>}
+        {!game.roundEnded && !!view.privateInvites?.length &&
+          <PrivateInviteNotice invites={view.privateInvites} onChanged={(privateInvites,joined)=>{
+            raceRevision.current++;
+            setView(prev=>prev && {...prev,privateInvites});
+            if(joined) {
+              setRadar(null);
+              setGalaxyGoto("");
+              setSection("planeta");
+            }
+            void refresh();
+          }}/>}
         {section!=="planeta" && (!classic || section!=="galaxia") && <header className="page-command">
           <SymbolIcon name={symbols[section] ?? "government"}/>
           <div>
@@ -1670,7 +1682,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
         {section === "missoes" && <Missoes feed={missions} groupUrl={WHATSAPP_GROUP_URL} onOpen={openMission}/>}
         {section === "enquetes" && <Enquetes />}
 
-        {section === "galaxia" && <Galaxy view={view} standings={rankFailed ? undefined : standings} guide={guideTarget === "galaxy" ? guideActions : undefined} gotoCoords={galaxyGoto} onChanged={refresh} onMessage={openMessage} />}
+        {section === "galaxia" && <Galaxy view={view} radar={radar?.fleets} standings={rankFailed ? undefined : standings} guide={guideTarget === "galaxy" ? guideActions : undefined} gotoCoords={galaxyGoto} onChanged={refresh} onMessage={openMessage} />}
 
         {section === "frotas" && <Frotas view={view} standings={rankFailed ? undefined : standings} guide={activeGuide}
           focusPanel={fleetFocus} onLocated={()=>setFleetFocus(undefined)} onChanged={refresh} />}

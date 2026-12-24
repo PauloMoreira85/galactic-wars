@@ -134,6 +134,7 @@ function GalaxiaPrivada({ onChanged, started }: { onChanged: () => void; started
   const [pv, setPv] = useState<PrivateView | null>(null);
   const [name, setName] = useState("");
   const [invite, setInvite] = useState("");
+  const [sent, setSent] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -155,7 +156,7 @@ function GalaxiaPrivada({ onChanged, started }: { onChanged: () => void; started
 
   return (
     <details>
-      <summary>Sistema privado{pv.owned && " · " + pv.owned.name}{pv.invites.length > 0 && " · Convites (" + pv.invites.length + ")"}</summary>
+      <summary>Sistema privado{pv.owned && " · " + pv.owned.name}</summary>
       <p style={{ marginBottom: 10 }}>{pv.capacity != null
         ? "Cada sistema privado tem 5 vagas para jogadores, incluindo o criador. A entrada é por convite, sem bots. O sorteio prioriza as vagas dos setores 6 e 7."
         : "Crie um sistema fechado e convide quem pode entrar."} O auto-exílio nunca cai num sistema privado.</p>
@@ -181,9 +182,15 @@ function GalaxiaPrivada({ onChanged, started }: { onChanged: () => void; started
             </div>
           )}
           <div className="inline" style={{ justifyContent: "flex-start", flexWrap: "wrap", margin: "12px 0" }}>
-            <input value={invite} onChange={(e) => setInvite(e.target.value)} aria-label="Nome do líder" placeholder="Nome do líder" style={{ maxWidth: 220 }} />
-            <button disabled={busy || !invite.trim()} onClick={() => act(() => api.privateInvite(invite.trim()))}>{busy ? "..." : "Convidar"}</button>
+            <input disabled={busy} value={invite} onChange={(e) => {setInvite(e.target.value);setSent("");}} aria-label="Nome do comandante" placeholder="Nome do comandante" style={{ maxWidth: 220 }} />
+            <button disabled={busy || !invite.trim()} onClick={() => act(async () => {
+              const updated=await api.privateInvite(invite.trim());
+              setSent(invite.trim());
+              setInvite("");
+              return updated;
+            })}>{busy ? "..." : "Convidar"}</button>
           </div>
+          <p className="smallnote" role="status">{sent ? "Convite enviado a "+sent+"." : "Use o nome público do comandante. Maiúsculas e minúsculas são equivalentes."}</p>
           {!!pv.legacyBots && <p className="smallnote">Vagas ocupadas por bots anteriores à mudança · {pv.legacyBots}</p>}
           <p className="smallnote">Membros · {pv.owned.members.length}{pv.capacity != null && " de "+pv.capacity}</p>
           <div className="tablewrap">
@@ -196,20 +203,6 @@ function GalaxiaPrivada({ onChanged, started }: { onChanged: () => void; started
         </>
       )}
 
-      {pv.invites.length > 0 && (
-        <div style={{ marginTop: 14 }}>
-          <p className="smallnote">Convites recebidos:</p>
-          {pv.invites.map((i) => (
-            <div className="item" key={i.galaxy}>
-              <div style={{ flex: 1 }}>{i.name} <span className="smallnote">(ID {i.galaxy})</span></div>
-              <div className="inline">
-                <button disabled={busy} onClick={() => act(() => api.privateJoin(i.galaxy))}>Entrar</button>
-                <button className="member-danger" disabled={busy} onClick={() => act(() => api.privateDecline(i.galaxy))}>Recusar</button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
       {error && <div role="alert">{error}</div>}
     </details>
   );

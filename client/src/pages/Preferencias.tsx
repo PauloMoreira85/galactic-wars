@@ -273,7 +273,7 @@ export function Preferencias({ view, onChanged, focusRace }: { view: PlanetView;
           }
         }}>{label}</button>)}
     </nav>
-    {display.temporary && <p role="alert">Não foi possível salvar as preferências neste navegador. As mudanças valem só nesta sessão.</p>}
+    {display.temporary && <p role="alert">As preferências locais deste aparelho valem só nesta sessão. O navegador não conseguiu salvá-las.</p>}
     {section === "Aparência" && <DisplayPanel {...display}/>}
     {section === "Notificações" && <BellPanel {...display}/>}
     {section === "Notificações" && <section>

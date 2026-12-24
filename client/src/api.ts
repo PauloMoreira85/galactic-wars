@@ -180,7 +180,11 @@ export type RetentionView={
   total:number;since:string|null;windows:{day:number;eligible:number;returned:number}[];
 };
 
+export type AccountColors = {accent:number;tone:number;navigation:number};
+export type AccountAppearance = {colors:AccountColors|null;revision:number};
 export interface PlanetView {
+  appearance?: AccountAppearance;
+  privateInvites?: PrivateView["invites"];
   orientation?:{elapsed:number;until:number;requests:number};
   rur?: {
     firstAttackTick:number|null; docked:number; loaded:boolean;
@@ -375,6 +379,8 @@ export const api = {
     request<{ ok: true }>("/auth/reset", { method: "POST", body: JSON.stringify({ token, password }) }),
 
   me: (visit=false) => request<PlanetView>(visit?"/game/me?visit=1":"/game/me"),
+  saveColors: (colors:AccountColors,initial=false) =>
+    request<AccountAppearance>("/game/account/colors",{method:"POST",body:JSON.stringify({colors,initial})}),
   mentoring: (command?:MentorCommand)=>request<MentoringView>("/game/community/mentoring",
     command?{method:"POST",body:JSON.stringify(command)}:{cache:"no-store"}),
   retention: ()=>request<RetentionView>("/game/community/retention",{cache:"no-store"}),
@@ -854,7 +860,7 @@ export interface PrivateView {
   legacyBots?: number;
   owned: { galaxy: number; name: string | null; members: { name: string; commander: string; coords: string }[] } | null;
   canRecreate?: boolean; // privada do dono está na regra antiga e pode ser recriada no universo novo
-  invites: { galaxy: number; name: string }[];
+  invites: { galaxy: number; name: string; coords?:string }[];
 }
 
 export interface AssociadoView {

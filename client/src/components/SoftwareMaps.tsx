@@ -3,7 +3,7 @@ import {sceneLoop} from "./sceneLoop";
 import {shipMarker} from "./shipMarker";
 import {flightFormation,wingPose} from "./flightFormation";
 import { SystemView, type SystemActions } from "./SystemView";
-import { progress,flightColor } from "./liveRoutes";
+import { currentMission,progress,flightColor } from "./liveRoutes";
 import { useEffect, useRef, useState } from "react";
 import type { Gal } from "./UniverseMap3D";
 import type { ChartMemory } from "./ChartCamera";
@@ -52,7 +52,7 @@ export function SoftwareGalaxy({galaxies,myCoord,fleets,onNavigate,memory}:{
   const parallels=Math.max(6,...galaxies.map(g=>g.paralelo));
   const target=galaxies.find(g=>g.coord===pin);
   const missions=fleets.filter(f=>f.totalShips>0 && f.status!=="idle" && f.origin && f.target);
-  const selected=missions.find(f=>f.id===chosen)??missions[0];
+  const selected=currentMission(missions,chosen);
   const go=(coord:string)=>{const [s,p]=coord.split(":").map(Number);navigate(s,p,coord);};
   const hits=useRef<{x:number;y:number;g:Gal}[]>([]);
   useEffect(()=>{
@@ -105,13 +105,14 @@ export function SoftwareGalaxy({galaxies,myCoord,fleets,onNavigate,memory}:{
       }
       if(pin) path(systemOf(myCoord),pin,"#ffe0a9");
       let route="";
-      for(const f of fleets)if(f.status!=="idle" && f.origin && f.target && f.totalShips>0) {
+      for(const f of selected ? [...missions.filter(m=>m!==selected),selected] : missions) {
         const back=f.status==="returning";
         const from=systemOf(back?f.target:f.origin),to=systemOf(back?f.origin:f.target);
         const color=back?"#40dfff":f.status==="scheduled"?"#ffce78":f.mission==="attack"?"#ff816e":"#54ebbe";
         const end=galaxies.find(g=>g.coord===to);
         if(!end)continue;
-        if(f.status==="engaged" || f.status==="garrison"){
+        if(f.status==="engaged" || f.status==="garrison" || (f.radar && from===to)){
+          if(f.radar)path(from,to,color,f.id===selected?.id);
           const point=armPos(end.setor,end.paralelo,sectors,parallels);
           c.beginPath();c.arc(ox+point.x*k,oy-point.y*k,small?8:14,0,Math.PI*2);
           c.strokeStyle=color;c.stroke();continue;

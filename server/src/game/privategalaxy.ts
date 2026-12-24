@@ -3,7 +3,7 @@ import { prisma, TX_OPTS, withWrite } from "../db.js";
 import { GALAXIES } from "./constants.js";
 import { isClassic, PRIVATE_SLOTS } from "./classicSystems.js";
 import { relocateInTransaction } from "./relocation.js";
-import { galaxyId, galaxyWhere, PUBLIC_GALAXIES } from "./geo.js";
+import { galaxyDecompose, galaxyId, galaxyWhere, PUBLIC_GALAXIES } from "./geo.js";
 import { MAP_SYSTEMS, reservedFor } from "./mapLayout.js";
 import { onMap } from "./standings.js";
 
@@ -92,20 +92,44 @@ export function recreatePrivateGalaxy(planetId: string) {
 }
 
 // Dono convida um jogador (por nome de líder) para a galáxia privada.
-export async function invitePrivate(ownerPlanetId: string, username: string) {
-  const st = await prisma.galaxyState.findFirst({ where: { ownerPlanetId, isPrivate: true } });
-  if (!st) throw new Error("Você não tem uma galáxia privada");
-  const user = await prisma.user.findUnique({ where: { username: username.trim() }, include: { planet: true } });
-  if (!user?.planet) throw new Error("Jogador não encontrado");
-  if (isClassic && user.planet.isBot) throw new Error("Só jogadores podem entrar em sistemas privados.");
-  if (galaxyId(user.planet.galaxy, user.planet.system) === st.galaxy) throw new Error("Esse jogador já está na sua galáxia");
-  await prisma.galaxyInvite.upsert({
-    where: { galaxy_planetId: { galaxy: st.galaxy, planetId: user.planet.id } },
-    update: {}, create: { galaxy: st.galaxy, planetId: user.planet.id },
+export function invitePrivate(ownerPlanetId: string, username: string) {
+  return withWrite(() => prisma.$transaction(async tx => {
+    const st = await tx.galaxyState.findFirst({ where: { ownerPlanetId, isPrivate: true } });
+    if (!st) throw new Error("Você não tem um sistema privado.");
+    // O LOWER do SQLite só cobre ASCII. Compare apenas o nome público no mapa.
+    const key = (name:string) => name.trim().normalize("NFC").toLocaleLowerCase("pt-BR");
+    const wanted = key(username);
+    if (!wanted) throw new Error("Informe o nome do comandante.");
+    const planets = await tx.planet.findMany({
+      select:{id:true, galaxy:true, system:true, isBot:true, user:{select:{username:true}}},
+    });
+    const matches = planets.filter(p => key(p.user.username) === wanted);
+    const p = matches.length === 1 ? matches[0] : matches.find(p => p.user.username === username.trim());
+    if (!p && matches.length) throw new Error("Há nomes parecidos. Use a grafia exata do comandante.");
+    if (!p) throw new Error("Jogador não encontrado");
+    if (isClassic && p.isBot) throw new Error("Só jogadores podem entrar em sistemas privados.");
+    if (galaxyId(p.galaxy, p.system) === st.galaxy) throw new Error("Esse jogador já está na sua galáxia");
+    const data = { galaxy: st.galaxy, planetId: p.id };
+    if (!await tx.galaxyInvite.findUnique({where:{galaxy_planetId:data}})) {
+      await tx.galaxyInvite.create({data});
+      const tick = (await tx.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;
+      await tx.news.create({ data: { planetId:p.id, tick, message: `🔒 Você foi convidado para o sistema privado "${st.name}". Responda pelo aviso no topo do jogo.` } });
+    }
+    return { ok: true };
+  }, TX_OPTS));
+}
+
+export async function pendingPrivateInvites(planetId: string) {
+  const invites = await prisma.galaxyInvite.findMany({where:{planetId},select:{galaxy:true}});
+  if (!invites.length) return [];
+  const systems = await prisma.galaxyState.findMany({
+    where:{galaxy:{in:invites.map(i=>i.galaxy)},isPrivate:true},
+    select:{galaxy:true,name:true}, orderBy:{galaxy:"asc"},
   });
-  const tick = (await prisma.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;
-  await prisma.news.create({ data: { planetId: user.planet.id, tick, message: `🔒 Você foi convidado para a galáxia privada "${st.name}" — aceite ou recuse em Associados (ou na aba Galáxia).` } });
-  return { ok: true };
+  return systems.map(({galaxy,name}) => {
+    const {setor,paralelo} = galaxyDecompose(galaxy);
+    return {galaxy,name:name || "Sistema privado",coords:`${setor}:${paralelo}`};
+  });
 }
 
 // Convidado entra na galáxia privada (realoca pra lá).
@@ -136,18 +160,13 @@ export async function privateView(planetId: string) {
     if (isClassic) bots = ps.filter(p=>p.isBot).length;
     members = ps.filter(p=>!isClassic || !p.isBot).map((p) => ({ name: p.name, commander: p.user.username, coords: `${p.galaxy}:${p.system}:${p.slot}` }));
   }
-  const invites = await prisma.galaxyInvite.findMany({ where: { planetId } });
-  const inviteList = await Promise.all(invites.map(async (i) => {
-    const st = await prisma.galaxyState.findUnique({ where: { galaxy: i.galaxy } });
-    return { galaxy: i.galaxy, name: st?.name ?? `Galáxia ${i.galaxy}` };
-  }));
   return {
     creationLocked: await creationLocked(prisma),
     capacity: isClassic ? PRIVATE_SLOTS - bots : undefined,
     legacyBots: bots,
     owned: owned ? { galaxy: owned.galaxy, name: owned.name, members } : null,
     canRecreate: !!owned && owned.galaxy > MAP_SYSTEMS,
-    invites: inviteList,
+    invites: await pendingPrivateInvites(planetId),
   };
 }
 

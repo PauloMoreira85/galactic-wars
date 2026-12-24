@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {atPlanet,flightSystem,progress,systemFlights} from "../client/src/components/liveRoutes.ts";
+import {atPlanet,currentMission,flightSystem,galaxyMissions,progress,systemFlights} from "../client/src/components/liveRoutes.ts";
 const fleet={id:"a",origin:"3:1:1",target:"4:2:3",mission:"defense",status:"outbound",
   units:{Artemis:5},totalShips:5,travelTicks:8,ticksRemaining:6};
 const home=(f,contacts=[])=>systemFlights("3:1",[f],contacts);
@@ -26,6 +26,21 @@ assert.equal(atPlanet(home(local)[0],4),"in");
 assert.equal(atPlanet(home({...local,status:"garrison"})[0],1),null);
 assert.equal(atPlanet(home({...local,status:"garrison"})[0],4),"orbit");
 const contact={origin:"5:1:2",target:"3:1:4",mission:"attack",status:"outbound",ships:0,ticks:2};
+const slot5={...contact,target:"3:1:5",ships:77,own:false,toMe:false};
+const chart=galaxyMissions("3:1:1",[fleet],[
+  contact,{...slot5,own:true},{...slot5,target:"3:2:5"},{...slot5,status:"scheduled"},
+  {...slot5,status:"returning"},slot5,{...slot5,status:"engaged"},
+  {...slot5,mission:"transport",status:"garrison",origin:"3:1:3"},
+]);
+assert.equal(chart.length,4);
+assert.equal(new Set(chart.map(f=>f.id)).size,4);
+assert.equal(currentMission(chart,"").target,"3:1:5");
+assert.equal(currentMission(chart,"a"),fleet);
+assert.equal(chart[1].totalShips,77);
+assert.deepEqual(chart[1].units,{});
+assert.equal(chart[3].mission,"transport");
+assert.equal(galaxyMissions("3:2:1",[],[slot5]).length,0);
+console.log("OK · Ataque ao slot 5, rotas simultâneas, reforço, visibilidade e seleção.");
 const routes=home(local,[contact,{...contact,ships:3,own:true},{...contact,ships:2}]);
 assert.equal(routes.length,2);
 assert.equal(routes[0].ownUnits,fleet.units);

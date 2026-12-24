@@ -1,9 +1,9 @@
 import { useClassicMode, useGalaxyList } from "./DisplaySettings";
-import { systemFlights } from "../components/liveRoutes";
+import { galaxyMissions, systemFlights } from "../components/liveRoutes";
 import { MemberCrest } from "../components/MemberCrest";
 import "./cargos.css";
 import { GalaxyGuide, type GuideActions } from "./MissionGuide";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { api, REFRESH_MS, type PlanetView } from "../api";
 import { CoordLink } from "../components/CoordLink";
 import { IntelReport } from "../components/IntelReport";
@@ -69,7 +69,7 @@ function ClassicCoordinates({sector, parallel, max, visit}: {
   </section>;
 }
 
-export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide, standings }: { view: PlanetView; standings?: Standings; onChanged: () => void; onMessage?: (coords: string, defense?:boolean) => void; gotoCoords?: string; guide?: GuideActions }) {
+export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide, standings, radar }: { view: PlanetView; radar?: Awaited<ReturnType<typeof api.traffic>>["fleets"]; standings?: Standings; onChanged: () => void; onMessage?: (coords: string, defense?:boolean) => void; gotoCoords?: string; guide?: GuideActions }) {
   // Coordenadas do proprio planeta como ponto de partida da navegacao.
   const [g, s] = view.planet.coords.split(":").map(Number);
   const [initialSector,initialParallel] = (gotoCoords ?? "").split("#")[0].split(":").map(Number);
@@ -187,8 +187,9 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide, standing
     setFocus(coord);
     setGalaxyView("3d");
   }
+  const missions = useMemo(()=>galaxyMissions(view.planet.coords,fleets,radar),[view.planet.coords,fleets,radar]);
   const lightMap = universe && <>
-    <SoftwareGalaxy memory={chart.current} galaxies={universe.galaxies} myCoord={view.planet.coords} fleets={fleets} onNavigate={navigate}/>
+    <SoftwareGalaxy memory={chart.current} galaxies={universe.galaxies} myCoord={view.planet.coords} fleets={missions} onNavigate={navigate}/>
     <small role="status">Mapa leve ativo. </small>
     <button className="link" onClick={()=>{setLightMaps(false); setMapAttempt(n=>n+1);}}>Tentar WebGL</button>
   </>;
@@ -210,10 +211,6 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide, standing
     const timer = setInterval(refresh, REFRESH_MS);
     return () => { active = false; clearInterval(timer); };
   }, [galaxy, system, gview]);
-  // Convites de galáxia privada pendentes (mostra banner no topo pra aceitar/recusar).
-  const [gInvites, setGInvites] = useState<{ galaxy: number; name: string }[]>([]);
-  async function loadInvites() { try { setGInvites((await api.privateView()).invites ?? []); } catch {} }
-  useEffect(() => { loadInvites(); }, []);
   // Mapeia a espionagem mais recente que EU tenho de cada coordenada (pra "Simular").
   useEffect(() => {
     api.spyReports().then((d) => {
@@ -298,17 +295,6 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide, standing
 
   return (
     <div className="gw-galaxy-orbital">
-      {gInvites.map((inv) => (
-        <div className="panel" key={inv.galaxy} style={{ borderColor: "var(--accent)" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-            <div>🔒 Convite para o sistema privado <b>"{inv.name}"</b> — quer entrar?</div>
-            <div style={{ display: "flex", gap: 8 }}>
-              <button disabled={busy} onClick={async () => { setBusy(true); try { await api.privateJoin(inv.galaxy); await loadInvites(); onChanged(); } finally { setBusy(false); } }}>aceitar e mudar pra lá</button>
-              <button className="link" disabled={busy} style={{ color: "var(--danger)" }} onClick={async () => { setBusy(true); try { await api.privateDecline(inv.galaxy); await loadInvites(); } finally { setBusy(false); } }}>recusar</button>
-            </div>
-          </div>
-        </div>
-      ))}
       {guide && <GalaxyGuide {...guide} mode={gview}/>}
       <div className="panel stellar-page" data-legacy-list={classic && gview==="list" || undefined}>
         <div className="stellar-toolbar">
@@ -371,7 +357,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide, standing
           </div>}
           {!universe && !mapError && <div className="g3d-wrap stellar-loading" role="status">Carregando a galáxia…</div>}
           {universe && <MapGuard key={mapAttempt} fallback={lightMap}>
-            <UniverseMap3D memory={chart.current} galaxies={universe.galaxies} myCoord={myCoords} fleets={fleets}
+            <UniverseMap3D memory={chart.current} galaxies={universe.galaxies} myCoord={myCoords} fleets={missions}
               tick={view.game?.tickNumber} onNavigate={navigate}/>
             <button className="link" onClick={()=>setLightMaps(true)}>Usar renderização alternativa</button>
           </MapGuard>}

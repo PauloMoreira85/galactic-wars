@@ -1261,6 +1261,8 @@ button.route-open { margin:4px 6px; font-size:12px; padding:5px 9px; }
 .mission-ends { display:flex; align-items:center; justify-content:space-between; gap:4px; margin:.5em 0; }
 .mission-ends button { font:inherit; width:auto; margin:0; padding:.33em .55em; color:#b4f4ff; background:#173944; }
 .mission-panel small { color:#94b6bf; }
+.mission-panel .radar-route-summary { display:block; margin-top:3px; }
+.mission-panel[open] .radar-route-summary { display:none; }
 @media(max-width:720px){
   .mission-panel { bottom:22px; right:5px; padding:.55em; width:190px; font-size:12px; }
 }

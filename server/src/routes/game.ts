@@ -22,7 +22,7 @@ import { associadoView, becomeAssociado, recordMemberRound, changeName, changePl
 import { autoExile } from "../game/relocation.js";
 import { deleteOwnPlanet } from "../game/deleteplanet.js";
 import { randomBytes } from "node:crypto";
-import { createPrivateGalaxy, recreatePrivateGalaxy, invitePrivate, joinPrivate, declinePrivate, privateView } from "../game/privategalaxy.js";
+import { createPrivateGalaxy, recreatePrivateGalaxy, invitePrivate, joinPrivate, declinePrivate, pendingPrivateInvites, privateView } from "../game/privategalaxy.js";
 import { effectiveTec, fuelByDistance, galaxyPenalty, travelTime } from "../game/travel.js";
 import { vote, banVote, banUnvote, appoint, setTax, setTaxPerResource, setMarketFee, setMarketLocked, donate, contributeToFund, govView, mgFleets, warInfo, economyInfo, setGalaxyName, setGalaxyFlag, proposeTreaty, acceptTreaty, cancelTreaty, hasActiveTreaty } from "../game/governance.js";
 import { attackRange } from "../game/attackRange.js";
@@ -63,6 +63,34 @@ gameRouter.use((req, res, next) => {
   next();
 });
 gameRouter.use(requireAuth);
+
+const paletteSchema = z.object({
+  accent:z.number().int().min(0).max(7), tone:z.number().int().min(0).max(3),
+  navigation:z.number().int().min(0).max(5),
+}).strict();
+function accountAppearance(user:{palette:string|null;paletteRevision:number}) {
+  let colors = null;
+  if (user.palette) {
+    try { colors = paletteSchema.parse(JSON.parse(user.palette)); } catch { /* usa o padrão */ }
+  }
+  return {colors,revision:user.paletteRevision};
+}
+
+// Preferência da conta, independente das ações e do relógio do planeta.
+gameRouter.post("/account/colors", async (req:AuthedRequest,res) => {
+  const body = z.object({colors:paletteSchema,initial:z.boolean().optional()}).strict().safeParse(req.body);
+  if (!body.success) return res.status(400).json({error:"Cores inválidas."});
+  const {colors,initial} = body.data;
+  const user = await withWrite(() => prisma.$transaction(async tx => {
+    // Importar preferências antigas do navegador uma única vez, mesmo com dois aparelhos.
+    await tx.user.updateMany({
+      where:{id:req.userId!, ...(initial ? {paletteRevision:0} : {})},
+      data:{palette:JSON.stringify(colors),paletteRevision:{increment:1}},
+    });
+    return tx.user.findUniqueOrThrow({where:{id:req.userId!},select:{palette:true,paletteRevision:true}});
+  },TX_OPTS));
+  res.json(accountAppearance(user));
+});
 
 // Também cobre os segundos entre a hora de abertura e o fim do primeiro tick.
 function awaitingStart(state:{roundStartAt:Date|null; tickNumber:number}) {
@@ -133,7 +161,7 @@ async function planetView(userId: string) {
   const planet = await prisma.planet.findUnique({
     where: { userId },
     include: { user: { select: { username: true, loginName: true, race: true, avatar: true, raceRound: true, onlineMs: true,
-      _count: { select: { memberRounds: true } } } } },
+      palette:true, paletteRevision:true, _count: { select: { memberRounds: true } } } } },
   });
   if (!planet) return null;
   // Planeta "abandonado" (o dono já pediu exclusão; só espera os combates nele
@@ -327,6 +355,8 @@ async function planetView(userId: string) {
     onlineCount,
     newsUnread: await prisma.news.count({ where: { planetId: planet.id, ...personalNews, createdAt: { gt: planet.newsSeenAt ?? new Date(0) } } }),
     admin: isAdminAccount(planet.user),
+    appearance: accountAppearance(planet.user),
+    privateInvites: await pendingPrivateInvites(planet.id),
     galaxyFund: {
       metalium: gstate?.fundMetalium ?? 0, carbonum: gstate?.fundCarbonum ?? 0, plutonium: gstate?.fundPlutonium ?? 0,
       taxRate: gstate?.taxRate ?? 0, marketFee: gstate?.marketFee ?? MARKET_FEE * 100,

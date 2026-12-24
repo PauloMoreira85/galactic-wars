@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
 import { GameCanvas as Canvas } from "./GameCanvas";
 import { useFrame, useThree } from "@react-three/fiber";
 import { armPos, corridor } from "./universeGeometry";
+import { currentMission } from "./liveRoutes";
 import { dustHeight, dustWidth, galacticDust } from "./galacticDust";
 import { Html, Line } from "@react-three/drei";
 import { ChartCamera, type CameraLink, type ChartMemory } from "./ChartCamera";
@@ -339,7 +340,7 @@ export default function UniverseMap3D({ galaxies, myCoord, initialCoord, tick, f
   const [chosen, choose] = useState(link.memory.mission??"");
   const missions = fleets.filter(f=>f.totalShips>0 && f.status!=="idle" &&
     [f.origin,f.target].every(c=>/^\d+:\d+:\d+$/.test(c)));
-  const selected = missions.find(f=>f.id===chosen)?.id ?? missions[0]?.id ?? "";
+  const selected = currentMission(missions,chosen)?.id ?? "";
   const [focus,setFocus] = useState<string>();
   const [failed,setFailed] = useState(false);
   const request = useRef(0);

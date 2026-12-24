@@ -1,7 +1,7 @@
 import { setLightMaps, useLightMaps } from "../components/MapGuard";
-import { IS_RUR } from "../api";
+import { api, getToken, IS_RUR, type PlanetView } from "../api";
 import { setTheme, useTheme } from "../components/ThemeToggle";
-import { createContext, useContext, useState, type CSSProperties } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type CSSProperties } from "react";
 
 export const alertLabels = {
   trafego:"Ataques ao meu planeta",
@@ -81,19 +81,80 @@ function read():Settings {
   } catch { return defaults; }
 }
 
-export function useDisplaySettings(){
-  const [settings,setSettings]=useState(read);
+export function useDisplaySettings(view?:PlanetView|null){
+  const [device,setDevice]=useState(read);
   const [temporary,setTemporary]=useState(false);
-  function update(change:Partial<Settings>){
-    const next={...settings,...change};
-    setSettings(next);
-    try { localStorage.setItem(storageKey,JSON.stringify(next)); setTemporary(false); }
+  const remote=view?.appearance;
+  const owner=view?.planet.id;
+  const [sync,setSync]=useState<"saving"|"error"|"saved">();
+  const [colors,setColors]=useState(device.colors);
+  const account=useRef({owner:"",revision:-1,order:0,initial:false});
+  const queue=useRef(Promise.resolve());
+  function persist(next:Settings,legacy?:Palette) {
+    // A paleta da conta não deve virar a preferência de outro jogador neste navegador.
+    try {
+      const saved=remote ? {...next,colors:legacy,colorsOwner:legacy ? owner : undefined} : next;
+      localStorage.setItem(storageKey,JSON.stringify(saved));
+      setTemporary(false);
+    }
     catch { setTemporary(true); }
   }
-  return {settings,temporary,update};
+  function save(next:Palette,initial=false) {
+    const state=account.current;
+    const order=++state.order;
+    const token=getToken();
+    state.initial=initial;
+    setColors(next);
+    setSync("saving");
+    // Serializa toques rápidos. Uma resposta antiga não desfaz a última escolha.
+    queue.current=queue.current.then(async ()=>{
+      if (state!==account.current || order!==state.order) return;
+      if (getToken()!==token) { setSync("error"); return; }
+      try {
+        const result=await api.saveColors(next,initial);
+        if (state!==account.current || order!==state.order) return;
+        state.revision=result.revision;
+        setColors(readPalette(result.colors ?? undefined));
+        setSync("saved");
+      } catch {
+        if (state===account.current && order===state.order) setSync("error");
+      }
+    });
+  }
+  useEffect(()=>{
+    if(!owner || !remote) return;
+    if(account.current.owner!==owner) {
+      account.current={owner,revision:-1,order:0,initial:false};
+      let legacy:Palette|undefined;
+      try {
+        const raw=JSON.parse(localStorage.getItem(storageKey) || "{}");
+        const old=readPalette(raw.colors);
+        if(remote.revision===0 && (!raw.colorsOwner || raw.colorsOwner===owner) && channels.some(key=>old[key]!==0))
+          legacy=old;
+      } catch { /* Sem preferências locais. */ }
+      persist(device,legacy);
+      if(legacy) {
+        account.current.revision=0;
+        save(legacy,true);
+        return;
+      }
+    } else if(sync==="saving" || sync==="error") return;
+    if(remote.revision<=account.current.revision) return;
+    account.current.revision=remote.revision;
+    setColors(readPalette(remote.colors ?? undefined));
+    setSync("saved");
+  },[owner,remote,sync]);
+  function update(change:Partial<Settings>){
+    if(change.colors && remote) save(change.colors);
+    const next={...device,...change};
+    setDevice(next);
+    persist(next);
+  }
+  return {settings:remote ? {...device,colors} : device,temporary,update,sync,
+    retry:()=>save(colors,account.current.initial)};
 }
 export const DisplayContext=createContext<ReturnType<typeof useDisplaySettings>>({
-  settings:defaults,temporary:false,update:()=>{},
+  settings:defaults,temporary:false,update:()=>{},sync:undefined,retry:()=>{},
 });
 
 export function useClassicMode(){
@@ -108,7 +169,7 @@ export function useGalaxyList(){
   return opensGalaxyList(useContext(DisplayContext).settings);
 }
 
-export function DisplayPanel({settings,update}:ReturnType<typeof useDisplaySettings>){
+export function DisplayPanel({settings,update,sync,retry}:ReturnType<typeof useDisplaySettings>){
   const theme=useTheme();
   const lightMaps=useLightMaps();
   return <>
@@ -129,6 +190,9 @@ export function DisplayPanel({settings,update}:ReturnType<typeof useDisplaySetti
     <header><strong>Temas e cores</strong>
       <button onClick={()=>update({colors:palette})}>Restaurar cores</button>
     </header>
+    {sync && <p role="status">{sync==="saving" ? "Salvando cores…" : sync==="error"
+      ? <>Não foi possível sincronizar as cores. <button onClick={retry}>Tentar novamente</button></>
+      : "Destaque, fundo e navegação ficam salvos na sua conta. O tema claro ou escuro é escolhido em cada aparelho."}</p>}
     <div className="pref-choice"><strong>Tema</strong>
       <div className="theme-options" role="group" aria-label="Tema">
         <button aria-pressed={theme==="light"} onClick={()=>setTheme("light")}>Claro</button>

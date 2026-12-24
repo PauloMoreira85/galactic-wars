@@ -38,6 +38,8 @@ model User {
   // Notificações push DESLIGADAS pelo jogador (JSON array de tags: ataque, pm,
   // alianca, build, protection). Vazio/null = recebe tudo (default).
   notifOff  String?
+  palette   String?
+  paletteRevision Int @default(0)
   planet    Planet?
   campaignSave CampaignSave?
   campaignResults CampaignResult[]

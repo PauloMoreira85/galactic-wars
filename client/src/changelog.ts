@@ -14,6 +14,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.5.1",
+    date: "2026-12-24",
+    title: "Rotas do radar, convites e cores da conta",
+    changes: [
+      "A Galáxia 3D e o mapa leve mostram ataques e reforços detectados pelo radar em qualquer planeta do seu sistema. Selecione a rota para consultar o slot, a origem e as naves visíveis.",
+      "O convite para sistema privado reconhece o nome do comandante com maiúsculas ou minúsculas. Quem recebe vê um aviso no topo do jogo e pode aceitar ou recusar.",
+      "As cores de destaque, fundo e navegação acompanham sua conta no celular e no computador. O ícone no topo do celular segue a cor de destaque. O tema e os ajustes gráficos continuam por aparelho.",
+    ],
+  },
+  {
     version: "2.5.0",
     date: "2026-12-24",
     title: "Jogo justo no Clássico",

@@ -17,7 +17,9 @@ Object.assign(api,{universe:async()=>({galaxies}),markSeen:async()=>{},privateVi
   trafficAt:async()=>({fleets:[]}),spyReports:async()=>({reports:[]}),fleets:async()=>({fleets:[]}),
   galaxy:async(galaxy,system)=>({galaxy,system,name:"Sistema "+galaxy+"."+system,slots:[
     {slot:1,occupied:true,name:"Vega",commander:"Luna",skin:"terra",score:5000}]})});
-createRoot(document.querySelector("#root")).render(<Galaxy view={view} onChanged={()=>{}}/>);
+const attack={origin:"5:2:2",target:"3:1:5",toMe:false,mission:"attack",status:"outbound",ships:42,ticks:3,own:false};
+const radar=[attack,{...attack,ships:0},{...attack,own:true},{...attack,origin:"4:2:1",mission:"transport",status:"garrison"}];
+createRoot(document.querySelector("#root")).render(<Galaxy view={view} radar={radar} onChanged={()=>{}}/>);
 `);
 try{
  for(const [width,height,lite] of [[1600,1190,false],[390,844,true]]){
@@ -28,6 +30,22 @@ try{
   const trace=page.getByLabel("Traçar rota");
   await trace.waitFor();
   if(!lite)await page.locator(".spiral-id").first().waitFor();
+  const panel=page.locator(".mission-panel");
+  if(lite){
+    await panel.getByText("Ataque · Slot 5",{exact:true}).waitFor();
+    await panel.locator("summary").click();
+  }
+  const select=panel.getByLabel("Acompanhar frota");
+  await select.waitFor();
+  assert.equal(await select.locator("option").count(),2);
+  assert.match(await select.locator("option:checked").innerText(),/Slot 5.*Ataque/);
+  assert.match(await panel.innerText(),/5:2:2.*3:1:5/s);
+  assert.match(await panel.innerText(),/42 naves visíveis/);
+  assert.doesNotMatch(await panel.innerText(),/Rota 3D/);
+  await select.selectOption({index:1});
+  assert.match(await panel.innerText(),/Em defesa/);
+  await select.selectOption({index:0});
+  if(lite)await panel.locator("summary").click();
   if(process.env.GW_CAPTURE){
     await page.waitForTimeout(800);
     await map.screenshot({path:process.env.GW_CAPTURE+"-"+width+".png"});

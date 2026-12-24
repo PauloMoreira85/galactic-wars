@@ -1,10 +1,35 @@
 import type {api} from "../api";
 import type {Fleet3D} from "./GalaxyMap3D";
+import type {Mission} from "./MissionPaths";
 
 type Owned = Awaited<ReturnType<typeof api.fleets>>["fleets"][number];
 type Contact = Awaited<ReturnType<typeof api.trafficAt>>["fleets"][number];
 const system = (coord:string)=>coord.slice(0,coord.lastIndexOf(":"));
 const slot = (coord:string)=>Number(coord.split(":")[2]);
+
+// O radar já foi filtrado pelo servidor. Nunca inferir classe ou quantidade oculta.
+export function galaxyMissions(home:string, fleets:Owned[], radar:Contact[]=[]):Mission[] {
+  const missions:Mission[] = [...fleets];
+  const occurrences = new Map<string,number>();
+  const coord = /^[1-9]\d*:[1-9]\d*:[1-9]\d*$/;
+  for (const f of radar) {
+    if (f.own || !(f.ships>0) || !coord.test(f.origin) || !coord.test(f.target) || system(f.target)!==system(home)) continue;
+    if (f.status!=="outbound" && f.status!=="engaged" && f.status!=="garrison") continue;
+    if (f.mission!=="attack" && f.mission!=="transport") continue;
+    // Há frotas simultâneas na mesma rota. O radar não expõe o id privado.
+    const key = `radar:${f.origin}>${f.target}:${f.mission}`;
+    const n = (occurrences.get(key) ?? 0)+1;
+    occurrences.set(key,n);
+    missions.push({id:key+":"+n, name:"Radar · Slot "+slot(f.target), radar:true,
+      origin:f.origin,target:f.target,status:f.status,mission:f.mission,
+      totalShips:f.ships,ticksRemaining:f.ticks,units:{}});
+  }
+  return missions;
+}
+
+export function currentMission(missions:Mission[],chosen:string) {
+  return missions.find(f=>f.id===chosen) ?? missions.find(f=>f.radar && f.mission==="attack") ?? missions[0];
+}
 
 // Nas saídas externas toSlot identifica a âncora local, não o destino remoto.
 export function atPlanet(f:Fleet3D,slot:number){
