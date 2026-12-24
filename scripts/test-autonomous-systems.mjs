@@ -43,12 +43,13 @@ const state=data=>db.gameState.update({where:{id:1},data});
 const tick=async tickNumber=>{await state({tickNumber}); await runClassicBots(tickNumber)};
 const get=id=>db.planet.findUniqueOrThrow({where:{id}});
 const edit=(id,data)=>db.planet.update({where:{id},data});
-const group=(system,slot)=>db.planet.findUniqueOrThrow({where:{galaxy_system_slot:{galaxy:3,system,slot}}});
+const locations=[{galaxy:6,system:1},{galaxy:6,system:2},{galaxy:7,system:1},{galaxy:7,system:2}];
+const group=(index,slot)=>db.planet.findUniqueOrThrow({where:{galaxy_system_slot:{...locations[index-1],slot}}});
 const addPlayer=async i=>{
   const coords=await allocateSlot();
   assert.ok(coords && coords.slot<=3);
   const system=galaxyId(coords.galaxy,coords.system);
-  assert.ok(system<13 || system>16);
+  assert.ok(system>=1 && system<=30);
   return db.$transaction(async tx=>{
     await tx.user.create({data:{username:"Piloto"+i,email:i+"@example.invalid",password:"!",raceRound:start,race:"humanos",
       planet:{create:{...startingPlanet(),...coords,id:"p"+i,name:"Lua"+i,missionsDone:'["a"]'}}}});
@@ -66,7 +67,7 @@ try {
   const old=await get("p1");
   await db.alliance.create({data:{name:"Alfa",tag:"ALF",members:{create:{planetId:old.id,role:"lider"}}}});
   const plan=await preview();
-  assert.deepEqual(plan.groups.map(g=>g.id),[13,14,15,16]);
+  assert.deepEqual(plan.groups.map(g=>g.id),[31,32,37,38]);
   assert.equal(plan.token,(await preview()).token);
   assert.equal((await adminRound(false)).available,89);
   assert.equal(await db.planet.count(),3);
@@ -76,14 +77,13 @@ try {
   await assert.rejects(apply(plan.token),/tick 0/);
   await state({tickNumber:0});
   await db.galaxyState.createMany({data:[{galaxy:13,isPrivate:true},{galaxy:14,fundMetalium:10},{galaxy:15,name:"Legado"}]});
-  assert.deepEqual((await preview()).groups.map(g=>g.id),[16,17,18,19]);
-  assert.equal((await preview()).capacity,80);
+  assert.deepEqual((await preview()).groups.map(g=>g.id),[31,32,37,38]);
+  assert.equal((await preview()).capacity,132);
   await assert.rejects(apply(plan.token),/mudaram/);
   await assert.rejects(db.$transaction(async tx=>{
-    await tx.galaxyState.createMany({data:Array.from({length:23},(_,i)=>i+2).filter(id=>id<13 || id>15)
-      .concat(25,26,27).map(galaxy=>({galaxy,isPrivate:true}))});
+    await tx.galaxyState.createMany({data:[{galaxy:31,isPrivate:true},{galaxy:32,fundMetalium:10},{galaxy:38,name:"Legado"}]});
     await previewAutonomousSystems(tx);
-  },TX_OPTS),/quatro sistemas/);
+  },TX_OPTS),/quatro sistemas.*6:1, 6:2, 7:2/);
   await db.galaxyState.deleteMany({where:{galaxy:{in:[13,14,15]}}});
   await assert.rejects(db.$transaction(async tx=>{
     await applyAutonomousSystems(tx,plan.token);
@@ -93,27 +93,28 @@ try {
   await addPlayer(2);
   await assert.rejects(apply(plan.token),/mudaram/);
   const current=await preview();
-  assert.deepEqual([current.capacity,current.bots],[78,20]);
+  assert.deepEqual([current.capacity,current.bots],[130,20]);
   await apply(current.token);
   await assert.rejects(apply(current.token),/Já existem/);
   assert.deepEqual(await get("p1"),old);
   assert.equal(await db.allianceMember.count({where:{planetId:"p1"}}),1);
   assert.equal((await roundResults(db)).total,2);
-  await assert.rejects(relocate("p1",13),/cheio/);
+  await assert.rejects(relocate("p1",31),/reservado/);
+  await assert.rejects(relocate("p1",33),/reservado/);
   for (const [i,profile] of ["omega","atlas","solaris","fantasma"].entries()) {
-    const members=await db.planet.findMany({where:{galaxy:3,system:i+1},orderBy:{slot:"asc"},include:{user:true}});
+    const members=await db.planet.findMany({where:locations[i],orderBy:{slot:"asc"},include:{user:true}});
     assert.deepEqual(members.map(p=>p.botProfile),[profile,"raider","turtle","raider","turtle"]);
     assert.equal(new Set(members.map(p=>p.user.race)).size,5);
     for(const p of members){
       assert.ok(p.isBot && p.botActive);
       for (const [k,v] of Object.entries(startingPlanet())) assert.equal(p[k],v,k);
     }
-    const view=await viewSystem(3,i+1,old);
+    const view=await viewSystem(locations[i].galaxy,locations[i].system,old);
     assert.ok(view.autonomous && view.slots.every(s=>s.isBot && s.race===null));
   }
   assert.equal((await viewSystem(1,1)).autonomous,false);
-  assert.equal((await adminRound(false)).available,76);
-  for(let i=3;i<=77;i++)await addPlayer(i);
+  assert.equal((await adminRound(false)).available,88);
+  for(let i=3;i<=89;i++)await addPlayer(i);
   assert.equal((await adminRound(false)).available,1);
   const responses=await Promise.all(["Luna","Nova","Gaia"].map((name,i)=>fetch("http://127.0.0.1:"+app.address().port+"/auth/register",{
     method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
@@ -122,9 +123,9 @@ try {
   assert.deepEqual(responses.map(r=>r.status).sort(),[200,409,409]);
   assert.equal(await allocateSlot(),null);
   const panel=await adminRound(true);
-  assert.deepEqual([panel.enrolled,panel.contacts.length,panel.available,panel.systems.filter(s=>s.autonomous).length],[78,78,0,4]);
-  assert.equal(await db.planet.count({where:{isBot:true}}),72);
-  console.log("OK · prévia, transação, reservas, 20 novos bots, 78 jogadores, última vaga e Museu.");
+  assert.deepEqual([panel.enrolled,panel.contacts.length,panel.available,panel.systems.filter(s=>s.autonomous).length],[90,90,0,4]);
+  assert.equal(await db.planet.count({where:{isBot:true}}),80);
+  console.log("OK · prévia, transação, reservas, 20 novos bots, 90 jogadores, última vaga e Museu.");
 
   const omega=await group(1,1), wing=await group(1,2), solaris=await group(3,1), ghost=await group(4,1);
   await tick(0);
@@ -155,7 +156,7 @@ try {
   assert.equal(await db.fleet.count({where:{status:"outbound"}}),2);
   const arrival=wave[0].arriveTick;
   await db.battleReport.create({data:{attackerPlanetId:omega.id,defenderPlanetId:"p1",attackerName:"Ômega",defenderName:"Lua1",
-    attackerCoords:"3:1:1",defenderCoords:"1:1:1",winner:"engaged",tick:arrival,report:'{"yourSide":[{"before":62}]}' }});
+    attackerCoords:"6:1:1",defenderCoords:"1:1:1",winner:"engaged",tick:arrival,report:'{"yourSide":[{"before":62}]}' }});
   await db.fleet.update({where:{id:wave[0].id},data:{status:"engaged",battleStartTick:arrival,units:'{"Artemis":10}'}});
   await tick(arrival);
   assert.equal((await db.fleet.findUniqueOrThrow({where:{id:wave[0].id}})).status,"returning");
@@ -166,10 +167,10 @@ try {
   console.log("OK · proteção individual, chegada conjunta com TEC diferente, recuo e intervalo entre ataques.");
 
   await db.planet.updateMany({where:{isBot:true},data:{botActive:false,shieldUntilTick:500}});
-  await db.planet.updateMany({where:{galaxy:3,system:2},data:{...ready,botActive:true}});
+  await db.planet.updateMany({where:{galaxy:6,system:2},data:{...ready,botActive:true}});
   // Usar um tick sem ofensivas próprias de Atlas para isolar a resposta do radar.
   const incoming=await db.fleet.create({data:{ownerPlanetId:"p1",originGalaxy:1,originSystem:1,originSlot:1,
-    targetGalaxy:3,targetSystem:2,targetSlot:1,mission:"attack",status:"outbound",units:'{"Thor":80}',departTick:127,arriveTick:136}});
+    targetGalaxy:6,targetSystem:2,targetSlot:1,mission:"attack",status:"outbound",units:'{"Thor":80}',departTick:127,arriveTick:136}});
   await tick(127);
   assert.equal(await db.fleet.count({where:{mission:"transport"}}),0);
   await db.fleet.update({where:{id:incoming.id},data:{units:'{"Artemis":80}'}});
@@ -185,18 +186,19 @@ try {
   assert.equal(assessDefense("M",'{"Thor":99,"Artemis":4}',[]).size,4);
   assert.equal(assessDefense("D",'{"Thor":99}',[{status:"idle",units:'{"Thor":2}'},{status:"outbound",units:'{"Thor":5}'}]).size,101);
   await edit("p1",{shieldUntilTick:300});
-  await tick(148);
+  // A janela de ataque do Fantasma é deslocada de acordo com o ID do sistema.
+  await tick(150);
   assert.equal(JSON.parse((await get(ghost.id)).agents).M,1);
   await edit("p1",{...ready,units:'{"Artemis":10}'});
   await assert.rejects(executeSabotage(ghost.id,{galaxy:1,system:1,slot:1},"explosao_mina",
-    {id:"outro",tick:148}),/mudou/);
+    {id:"outro",tick:150}),/mudou/);
   assert.equal(await db.sabotageOrder.count(),0);
-  await tick(174);
+  await tick(176);
   const after=await get(ghost.id);
   assert.equal(JSON.parse(after.agents).M??0,0);
   const order=await db.sabotageOrder.findFirstOrThrow({where:{saboteurPlanetId:ghost.id}});
   assert.equal(order.key,"explosao_mina");
-  assert.equal(order.resolveTick,178);
+  assert.equal(order.resolveTick,180);
   const attack=await db.fleet.findFirstOrThrow({where:{ownerPlanetId:ghost.id}});
   assert.equal(after.plutonium,ready.plutonium-25000-attack.fuelPaid);
   assert.equal(after.stealth,90);

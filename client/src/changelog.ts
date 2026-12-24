@@ -14,6 +14,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.3.2",
+    date: "2026-12-24",
+    title: "Dois novos setores no Clássico",
+    changes: [
+      "O mapa do Clássico passa de 30 para 42 sistemas. Os 30 originais mantêm suas coordenadas, jogadores e bots. O RUR continua com 30 sistemas.",
+      "Os setores 6 e 7 têm oito espaços para sistemas privados nos paralelos 3 a 6. Cada privada aceita até cinco jogadores, incluindo o criador. A entrada é por convite.",
+      "Os sistemas 6:1, 6:2, 7:1 e 7:2 ficam reservados para as quatro equipes de IA. A tela do sistema indica quando a ativação ainda está pendente.",
+    ],
+  },
+  {
     version: "2.3.1",
     date: "2026-12-23",
     title: "Sistemas de IA durante a proteção inicial",

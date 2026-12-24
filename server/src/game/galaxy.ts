@@ -5,6 +5,7 @@ import { pushToUser } from "./push.js";
 import { startEngagement, resolveSiege, recallFleet } from "./combat.js";
 import { parseUnits, stringifyUnits, totalUnits, type UnitMap } from "./unitmap.js";
 import { type Coords, galaxyId, galaxyWhere } from "./geo.js";
+import { isClassic, MAP_SECTORS, reservedFor } from "./mapLayout.js";
 import { baseFuel, fuelByDistance, galaxyPenalty, travelTime } from "./travel.js";
 import { refundDeparture } from "./fleetRefund.js";
 import { fleetConflict, InteractionBlocked } from "./ipguard.js";
@@ -602,8 +603,9 @@ export async function viewSystem(galaxy: number, system: number, viewer: { id: s
   const inSystem = all.filter((p) => p.galaxy === galaxy && p.system === system);
   const byslot = new Map(inSystem.map((p) => [p.slot, p]));
   const privateSystem = !!gst?.isPrivate;
+  const reservation = !privateSystem && !inSystem.length ? reservedFor(thisGalId) : undefined;
   const players = humanSlots(mixed, privateSystem);
-  const capacity = privateSystem ? Math.max(players, ...byslot.keys()) : totalSlots(mixed);
+  const capacity = reservation ? 0 : privateSystem ? Math.max(players, ...byslot.keys()) : totalSlots(mixed);
   // Tag de aliança só aparece pros planetas da MESMA aliança do viewer.
   const tags = await allianceTagsForViewer(inSystem.map((p) => p.id), viewer?.id ?? null);
 
@@ -661,6 +663,8 @@ export async function viewSystem(galaxy: number, system: number, viewer: { id: s
   return {
     galaxy, system,
     privateSystem,
+    reservedFor: reservation,
+    sectors: isClassic ? MAP_SECTORS : undefined,
     autonomous: mixed && !privateSystem && inSystem.some(autonomousSlot),
     name: gst?.name ?? null,
     flag: gst?.flag ?? null,

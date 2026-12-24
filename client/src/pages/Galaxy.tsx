@@ -299,8 +299,8 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide, standing
         </div>
         {gview !== "universe" && <div className="stellar-summary">
           <div className="stellar-name">
-            <strong>{data?.name || (data ? "Sem nome" : "…")}</strong>
-            <small>Sistema estelar {galaxy}:{system} · Setor {galaxy} · Paralelo {system}{galaxy > 5 && " · Privado por convite"}</small>
+            <strong>{data?.name || (data?.reservedFor==="ia" ? "Reserva de IA" : data?.reservedFor==="private" ? "Reserva privada" : data ? "Sem nome" : "…")}</strong>
+            <small>Sistema estelar {galaxy}:{system} · Setor {galaxy} · Paralelo {system}{data?.privateSystem ? " · Privado por convite" : data?.autonomous ? " · Sistema de IA" : ""}</small>
           </div>
           <div className="stellar-stats">
             <span><small>Pontuação</small>{data ? fmt(data.score ?? 0) : "—"}</span>
@@ -308,7 +308,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide, standing
             <span><small>Moral</small>{data?.morale ?? "—"}</span>
           </div>
           <div className="stellar-coords">
-            {([["Setor", galaxy, setGalaxy, 10], ["Paralelo", system, setSystem, 6]] as const).map(([label, value, change, max]) => {
+            {([["Setor", galaxy, setGalaxy, snapshot?.sectors ?? 10], ["Paralelo", system, setSystem, 6]] as const).map(([label, value, change, max]) => {
               function move(next:number) {
                 setFocus(undefined);
                 change(Math.max(1, Math.min(max, next)));
@@ -339,7 +339,11 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide, standing
           </MapGuard>}
         </>}
 
-        {gview === "3d" && data && (() => {
+        {gview !== "universe" && data?.reservedFor && <p role="status" className="muted">
+          {data.reservedFor==="ia" ? "Sistema reservado para cinco bots. Aguardando ativação." :
+            "Espaço para um sistema privado de até cinco jogadores. O criador recebe uma coordenada por sorteio em Associados."}
+        </p>}
+        {gview === "3d" && data && !data.reservedFor && (() => {
           const planets = slotsToPlanets3D(data, myCoords, sameGalaxy, standings);
           const home = planets.find(p => p.status === "self");
           if (home) {
@@ -372,7 +376,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide, standing
           Carregando sistema {galaxy}:{system}…
         </div>}
 
-        {gview === "list" && data && (
+        {gview === "list" && data && !data.reservedFor && (
           <div className="stellar-roster">
             {data.autonomous && <p className="muted">Sistema de IA · O estrategista do slot 1 coordena dois Vórtices e dois Bastiões. Os cinco planetas podem atacar e defender.</p>}
             <AttackLimit data={standings}/>

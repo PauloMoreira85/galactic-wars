@@ -63,6 +63,12 @@ function Overview({data, open}: {data:Snapshot; open:(filter?:Partial<Filters>)=
         <h2>Inscritos por sistema</h2>
         <div className="ra-map">
           {data.systems.map(s=>{
+            if (s.reservedFor) {
+              const label = s.reservedFor==="ia" ? "IA aguardando ativação" : "Disponível para criação de sistema privado";
+              return <button key={s.coord} className="reserved" disabled title={label} aria-label={"Sistema "+s.coord+" · "+label}>
+                <span>{s.coord}</span><b>{s.reservedFor==="ia" ? "IA pend." : "Priv."}</b>
+              </button>;
+            }
             if (s.autonomous) return <button key={s.coord} className="reserved" disabled
               aria-label={"Sistema "+s.coord+" · 5 bots, sem vagas para jogadores"} title="Sistema exclusivo de bots">
               <span>{s.coord}</span><b>IA</b>
@@ -77,7 +83,8 @@ function Overview({data, open}: {data:Snapshot; open:(filter?:Partial<Filters>)=
         </div>
         <p>{data.mixed ? "Sistemas públicos têm 3 jogadores e 2 bots. Novos sistemas privados aceitam até 5 jogadores, sem bots. Só jogadores contam como inscritos." : data.slots+" vagas por sistema."} {reserved>0 && "* Sistema privado. "}
           {data.systems.some(s=>s.autonomous) && "Sistemas com a marca IA têm 5 bots e ficam fora da contagem de vagas. "}
-          Vagas públicas excluem sistemas privados e posições ocupadas, inclusive por planetas em exclusão.</p>
+          {data.systems.some(s=>s.reservedFor==="private") && "Priv. indica uma reserva disponível para criar um sistema privado. "}
+          Vagas públicas excluem reservas, sistemas privados e posições ocupadas, inclusive por planetas em exclusão.</p>
       </section>
     </div>
     <p>Selecione uma raça ou um sistema para ver os cadastros. Os ativos das últimas 24 horas incluem quem está online.</p>

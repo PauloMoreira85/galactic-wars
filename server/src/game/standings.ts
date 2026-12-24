@@ -1,11 +1,12 @@
 import type { Fleet, Planet } from "@prisma/client";
-import { galaxyId, NUM_SETORES, NUM_PARALELOS } from "./geo.js";
+import { galaxyId, NUM_PARALELOS } from "./geo.js";
+import { MAP_SECTORS } from "./mapLayout.js";
 import { totalRoids } from "./roids.js";
 import { scoreBreakdown, type ScorablePlanet } from "./score.js";
 import { addUnits, parseUnits, type UnitMap } from "./unitmap.js";
 
 export const onMap = {
-  galaxy: { gte: 1, lte: NUM_SETORES },
+  galaxy: { gte: 1, lte: MAP_SECTORS },
   system: { gte: 1, lte: NUM_PARALELOS },
 };
 export const scoreFields = {

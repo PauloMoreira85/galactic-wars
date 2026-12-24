@@ -1,14 +1,14 @@
 // Geometria do mapa: coordenadas e tempo de viagem (compartilhado por galaxy/combat).
 //
 // Coordenada do jogador = SETOR:PARALELO:SLOT.
-//   - SETOR    (campo `galaxy`)  → 1..NUM_SETORES
+//   - SETOR    (campo `galaxy`)  → 1..MAP_SECTORS (mapLayout.ts)
 //   - PARALELO (campo `system`)  → 1..NUM_PARALELOS
 //   - SLOT     (campo `slot`)    → 1..SLOTS (jogador dentro da galáxia)
 // A GALÁXIA (unidade de aliança/governo) = o par (setor, paralelo). Os 5 slots
 // de uma galáxia são aliados entre si. galaxyId() colapsa o par num inteiro
 // único usado SÓ internamente (governo, votos, tratados, ranking, fórum/chat).
 
-export const NUM_SETORES = 5;
+export const NUM_SETORES = 5; // faixa original para cadastro público
 export const NUM_PARALELOS = 6;
 export const PUBLIC_GALAXIES = NUM_SETORES * NUM_PARALELOS; // 30
 
@@ -18,9 +18,7 @@ export interface Coords {
   slot: number;
 }
 
-// id único de uma galáxia a partir do par (setor, paralelo), 1..30. Galáxias
-// privadas NÃO têm setor reservado — são sorteadas entre as galáxias vazias do
-// universo (mesma faixa de ids), e marcadas por GalaxyState.isPrivate.
+// A largura de seis paralelos é fixa. Privadas existentes mantêm seus IDs.
 export function galaxyId(setor: number, paralelo: number): number {
   return (setor - 1) * NUM_PARALELOS + paralelo;
 }

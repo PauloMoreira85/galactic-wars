@@ -314,7 +314,7 @@ export type AdminRoundData = {
   beta:import("../../server/src/game/beta2").BetaRegistration|null;
   enrolled:number; online:number; active:number; slots:number; privateSlots?:number; available:number|null; mixed?:boolean;
   races:{key:string;name:string;players:number}[];
-  systems:{coord:string;private:boolean;autonomous?:boolean;players:number;occupied:number}[];
+  systems:{coord:string;private:boolean;autonomous?:boolean;reservedFor?:"ia"|"private";players:number;occupied:number}[];
 };
 
 export const api = {
@@ -385,6 +385,8 @@ export const api = {
     request<{
       autonomous?: boolean;
       privateSystem?: boolean;
+      reservedFor?: "ia" | "private";
+      sectors?: number;
       galaxy: number;
       system: number;
       name: string | null;

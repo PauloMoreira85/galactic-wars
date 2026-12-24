@@ -56,7 +56,9 @@ Object.assign(api,{
     if(first && location.search){first=false; throw new Error('Offline');}
     return {galaxies};
   },
-  galaxy:async(galaxy,system)=>({galaxy,system,name:'Sistema '+galaxy,flag:gov.flag,slots:
+  galaxy:async(galaxy,system)=>({galaxy,system,sectors:7,autonomous:galaxy===6 && system===1,
+    privateSystem:galaxy===7 && system===3,reservedFor:galaxy===7 && system===1?'ia':galaxy===7 && system===4?'private':undefined,
+    name:'Sistema '+galaxy,flag:gov.flag,slots:
     ['Vega','Orion'].map((name,i)=>({name,slot:i+1,occupied:true,commander:'Luna',score:5000,skin:'terra'}))}),
   travel:async(g,s,slot)=>{
     if(window.failTravel){window.failTravel=false;throw new Error('Offline');}
@@ -328,8 +330,29 @@ async function rurMenu(browser,width,height){
   await context.close();
   console.log("RUR",width,"lista sem WebGL e mapas sob demanda OK");
 }
+async function expandedMap(browser,width) {
+  const {context,page,errors}=await browser.open(width,850);
+  await page.goto("http://localhost/?goto=6:1:1");
+  const summary=page.locator(".stellar-summary");
+  await summary.getByText(/Sistema de IA/).waitFor();
+  assert.doesNotMatch(await summary.innerText(),/Privado por convite/);
+  await page.getByRole("button",{name:"Próximo setor"}).click();
+  await page.getByText(/Aguardando ativação/).waitFor();
+  assert.ok(await page.getByRole("button",{name:"Próximo setor"}).isDisabled());
+  assert.equal(await page.locator(".stellar-vacant").count(),0);
+  await page.getByLabel("Paralelo",{exact:true}).fill("3");
+  await summary.getByText(/Privado por convite/).waitFor();
+  await page.getByRole("button",{name:"Próximo paralelo"}).click();
+  await page.getByText(/Espaço para um sistema privado/).waitFor();
+  assert.equal(await page.locator(".stellar-vacant").count(),0);
+  assert.deepEqual(errors,[]);
+  await context.close();
+  console.log("OK · setores 6 e 7, IA, reservas e privadas em",width,"px");
+}
 const browser=await launchFixture(source);
 try {
+  await expandedMap(browser,390);
+  await expandedMap(browser,1366);
   await flagUpload(browser);
   await rurMenu(browser,1366,768);
   await rurMenu(browser,390,844);

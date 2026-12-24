@@ -17,9 +17,11 @@ const fixture=await launchFixture(`
   const now = Date.parse("2026-12-16T08:29:00-03:00");
   const startsAt = Date.parse("2026-12-22T22:00:00-03:00");
   const races = ["Humanos","Daharan","Rakshasa","c-Mech","Insecta"].map((name,i)=>({key:"r"+i,name,players:[5,3,2,1,1][i]}));
-  const systems = Array.from({length:30},(_,i)=>{
+  const systems = Array.from({length:42},(_,i)=>{
     const players=[7,4,1][i]??0;
-    return {coord:(Math.floor(i/6)+1)+":"+(i%6+1),private:i===2,autonomous:i>=12&&i<16,players,occupied:players};
+    const autonomous=i>=30 && i%6<2;
+    return {coord:(Math.floor(i/6)+1)+":"+(i%6+1),private:i===2,autonomous,players,occupied:players,
+      reservedFor:i>=30 && !autonomous?"private":undefined};
   });
   const info={title:"Round Beta 2", now, startsAt, tick:0,ended:false, enrolled:12,online:1,active:5,available:192,slots:7,races,systems,
     beta:{phase:"open",canRegister:true,title:"Inscrições abertas",startsAt}};
@@ -61,7 +63,8 @@ try {
     await timer.waitFor();
     assert.match(await timer.innerText(),/6 dias 13:3[01]:/);
     assert.equal(await page.evaluate(()=>window.reads),0);
-    assert.equal(await page.locator(".ra-map button").count(),30);
+    assert.equal(await page.locator(".ra-map button").count(),42);
+    assert.equal(await page.locator(".ra-map button:disabled").filter({hasText:"Priv."}).count(),8);
     assert.equal(await page.locator(".ra-map button:disabled").filter({hasText:"IA"}).count(),4);
     assert.equal(await overflow(),0);
     if(process.env.GW_ADMIN_PREVIEW) await page.screenshot({path:".gw-admin-"+width+".png",fullPage:true});

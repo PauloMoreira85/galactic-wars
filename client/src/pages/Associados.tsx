@@ -157,7 +157,7 @@ function GalaxiaPrivada({ onChanged, started }: { onChanged: () => void; started
     <details>
       <summary>Sistema privado{pv.owned && " · " + pv.owned.name}{pv.invites.length > 0 && " · Convites (" + pv.invites.length + ")"}</summary>
       <p style={{ marginBottom: 10 }}>{pv.capacity != null
-        ? "Cada novo sistema privado tem 5 vagas para jogadores, incluindo o criador. A entrada é por convite, sem bots."
+        ? "Cada sistema privado tem 5 vagas para jogadores, incluindo o criador. A entrada é por convite, sem bots. O sorteio prioriza as vagas dos setores 6 e 7."
         : "Crie um sistema fechado e convide quem pode entrar."} O auto-exílio nunca cai num sistema privado.</p>
       {pv.creationLocked && (!pv.owned || pv.canRecreate) && <p role="status">Criação de sistema privado disponível a partir do tick 1.</p>}
 

@@ -22,8 +22,9 @@ async function main() {
   if (!args.length) {
     console.table(preview.groups.map(g=>({...galaxyDecompose(g.id),sistema:g.system,estrategista:g.name,
       vórtices:2,bastiões:2})));
-    console.log("Somente prévia.",preview.bots,"novos bots. Capacidade total após ativação de",
-      preview.capacity,"jogadores, incluindo sistemas privados. Nenhum planeta será movido.");
+    console.log("Somente prévia.",preview.bots,"novos bots. Capacidade de até",preview.capacity,
+      "jogadores, incluindo as reservas privadas. Nenhum planeta será movido.");
+    console.log("Os paralelos 3 a 6 dos setores 6 e 7 ficam para sistemas privados.");
     if (preview.tick>0) {
       console.log("Somente os novos bots terão a evolução dos ticks 1 a",preview.tick,
         "com as filas em andamento. A proteção termina no tick",NEWBIE_PROTECTION_TICKS+".");

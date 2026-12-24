@@ -83,6 +83,7 @@ try {
   assert.equal(capacity,5);
   const galaxy=owned.galaxy;
   const dest=galaxyWhere(galaxy);
+  assert.ok([6,7].includes(dest.galaxy) && dest.system>=3 && dest.system<=6);
   const map=()=>viewSystem(dest.galaxy,dest.system);
   const vacant=await map();
   assert.ok(vacant.privateSystem && vacant.slots.length===5);
@@ -104,7 +105,9 @@ try {
   assert.equal((await call(5+loser,"")).invites.length,1);
   assert.ok((await map()).slots.every(s=>s.occupied&&!s.isBot));
   const panel=await adminRound(false);
-  assert.deepEqual([panel.slots,panel.privateSlots,panel.available],[3,5,29*3-1]);
+  assert.deepEqual([panel.slots,panel.privateSlots,panel.available],[3,5,30*3-1]);
+  assert.equal(panel.systems.filter(s=>s.reservedFor==="private").length,7);
+  assert.equal(panel.systems.filter(s=>s.reservedFor==="ia").length,4);
   assert.equal(panel.systems[galaxy-1].players,5);
   assert.equal(await db.planet.count({where:{isBot:true}}),4);
   console.log("OK · Pública 3+2, privada 5+0, convite obrigatório e disputa pela quinta vaga sem mover o sexto jogador.");

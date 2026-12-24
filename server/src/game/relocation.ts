@@ -3,6 +3,7 @@ import { prisma, TX_OPTS, withWrite } from "../db.js";
 import { GALAXIES, MAX_AUTO_EXILES } from "./constants.js";
 import { ensureClassicBots, humanSlots, mixedSystems } from "./classicSystems.js";
 import { galaxyId, galaxyWhere, type Coords } from "./geo.js";
+import { reservedFor } from "./mapLayout.js";
 
 // Acha o primeiro slot livre numa galáxia (= par setor:sistema, pelo id).
 async function findFreeSlot(tx: Prisma.TransactionClient, galId: number, limit: number): Promise<{ system: number; slot: number } | null> {
@@ -71,6 +72,7 @@ export async function relocateInTransaction(tx: Prisma.TransactionClient, planet
   if (galaxyId(p.galaxy, p.system) === galId) throw new Error("Você já está nesse sistema");
   const state = await tx.gameState.findUnique({where:{id:1}});
   const system = await tx.galaxyState.findUnique({where:{galaxy:galId},select:{isPrivate:true}});
+  if (reservedFor(galId) && !system?.isPrivate) throw new Error("Sistema reservado. Escolha outro destino.");
   const limit = humanSlots(mixedSystems(state), system?.isPrivate);
   const free = await findFreeSlot(tx, galId, limit);
   if (!free) throw new Error("Esse sistema está cheio");

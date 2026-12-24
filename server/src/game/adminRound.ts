@@ -3,7 +3,8 @@ import { config } from "../config.js";
 import { beta2Registration, BETA2_START, withPublicSlots } from "./beta2.js";
 import { RUR_PREFILL, RUR_BOTS_PER_GALAXY } from "./constants.js";
 import { mixedSystems, humanSlots, autonomousSlot } from "./classicSystems.js";
-import { galaxyDecompose, galaxyId, NUM_SETORES, NUM_PARALELOS, PUBLIC_GALAXIES } from "./geo.js";
+import { galaxyDecompose, galaxyId, NUM_PARALELOS } from "./geo.js";
+import { MAP_SECTORS, MAP_SYSTEMS, reservedFor } from "./mapLayout.js";
 import { RACES, RACE_KEYS, isRaceKey } from "./races.js";
 
 export async function adminRound(includeContacts: boolean, now = Date.now()) {
@@ -32,18 +33,23 @@ export async function adminRound(includeContacts: boolean, now = Date.now()) {
   const beta = rur || config.dailySchedule ? null : beta2Registration(state,config.roundTicks,now);
   const preparing = !!beta && start !== BETA2_START;
   const reserved = new Set(privateSystems.map(s=>s.galaxy));
-  const systems = Array.from({length:PUBLIC_GALAXIES},(_,i)=>{
+  const systems = Array.from({length:MAP_SYSTEMS},(_,i)=>{
     const {setor,paralelo}=galaxyDecompose(i+1);
-    return {coord:setor+":"+paralelo,private:reserved.has(i+1),autonomous:false,occupied:0,players:0};
+    const reservation=reserved.has(i+1) ? undefined : reservedFor(i+1);
+    return {coord:setor+":"+paralelo,private:reserved.has(i+1),autonomous:false,occupied:0,players:0,
+      ...(reservation ? {reservedFor:reservation} : {})};
   });
   const races = RACE_KEYS.map(key=>({key,name:RACES[key].name,players:0}));
   let enrolled=0, online=0, active=0;
   const contacts=[];
   for(const user of users){
     const p=user.planet;
-    const system=p && p.galaxy>=1 && p.galaxy<=NUM_SETORES && p.system>=1 && p.system<=NUM_PARALELOS
+    const system=p && p.galaxy>=1 && p.galaxy<=MAP_SECTORS && p.system>=1 && p.system<=NUM_PARALELOS
       ? systems[galaxyId(p.galaxy,p.system)-1] : undefined;
-    if (mixed && system && !system.private && p && autonomousSlot(p)) system.autonomous=true;
+    if (mixed && system && !system.private && p && autonomousSlot(p)) {
+      system.autonomous=true;
+      delete system.reservedFor;
+    }
     if (system && !preparing && (system.private || !(mixed && p?.isBot))) system.occupied++;
     if (p?.isBot) continue;
     const registered=!!(system && p && !p.pendingDeleteTick && !preparing &&
@@ -68,7 +74,7 @@ export async function adminRound(includeContacts: boolean, now = Date.now()) {
       });
     }
   }
-  const available=preparing ? null : systems.reduce((sum,s)=>sum+(s.private||s.autonomous?0:Math.max(0,slots-s.occupied)),0);
+  const available=preparing ? null : systems.reduce((sum,s)=>sum+(s.private||s.autonomous||s.reservedFor?0:Math.max(0,slots-s.occupied)),0);
   return {
     now, beta:withPublicSlots(beta,available!==0), title:rur?"Partida rápida":beta || start===BETA2_START?"Round Beta 2":"Round atual",
     startsAt:beta?.startsAt ?? start, tick:preparing ? 0 : state?.tickNumber ?? 0,

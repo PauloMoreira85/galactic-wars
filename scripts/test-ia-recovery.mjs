@@ -43,7 +43,7 @@ const setTick=async tickNumber=>{
   clock=BETA2_START+(tickNumber-1)*interval+1000;
   await state({tickNumber});
 };
-const bots=tx=>tx.planet.findMany({where:{galaxy:3,isBot:true},orderBy:[{system:"asc"},{slot:"asc"}],
+const bots=tx=>tx.planet.findMany({where:{galaxy:{in:[6,7]},isBot:true},orderBy:[{galaxy:"asc"},{system:"asc"},{slot:"asc"}],
   include:{user:{select:{race:true}},buildOrders:true}});
 const untouched=async tx=>({
   mixed:await tx.planet.findMany({where:{galaxy:1},orderBy:{id:"asc"},include:{buildOrders:true}}),
@@ -91,7 +91,7 @@ try {
   assert.deepEqual(await existingAutonomousSystems(db),[]);
   assert.throws(()=>protectedProgress(before.mixed.find(p=>p.id==="p1"),"humanos",undefined,45),/novos bots/);
   const plan=await preview();
-  assert.deepEqual(plan.groups.map(g=>g.id),[13,15,16,17]);
+  assert.deepEqual(plan.groups.map(g=>g.id),[31,32,37,38]);
   assert.equal(plan.tick,45);
   assert.equal(await db.planet.count(),3);
   // Nem uma instalação parcial permite gerar outro lote ou reaproveitar a prévia.

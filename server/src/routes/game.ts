@@ -11,7 +11,8 @@ import { PLANET_SKINS, SKIN_KEYS, DEFAULT_SKIN, isSkinKey } from "../game/skins.
 import { startUpgrade, buildUnit, buildAgent, parseTech, cancelOrder, orderRefund } from "../game/fleet.js";
 import { AGENTS, AGENT_KEYS, AGENT_FULL_NAME, isAgentKey, parseAgents, stringifyAgents, isShielded, ceNeeded, spySuccessChance, ROIDS_POR_CE } from "../game/agents.js";
 import { recallPlayerFleet, recallPreview, createFleet, setFleetComposition, transferUnits, renameFleet, dispatchFleet, viewSystem, galaxyTraffic, viewedTraffic, type ShipCounts } from "../game/galaxy.js";
-import { galaxyId, galaxyDecompose, NUM_SETORES, NUM_PARALELOS } from "../game/geo.js";
+import { galaxyId, galaxyDecompose, NUM_PARALELOS } from "../game/geo.js";
+import { isClassic, MAP_SECTORS, reservedFor } from "../game/mapLayout.js";
 import { allocateRurSlot, startingPlanet, resetOwnPlanet } from "../game/round.js";
 import { BATTLE_TICKS, simulateCombat, roidCapRate, simulatedDefense } from "../game/combat.js";
 import { unitsOfRace, isUnitUnlocked, CLASS_LABEL, unitByName, shipImage, radarVisibleCount, isInvisibleShip, raceTable } from "../game/catalog.js";
@@ -375,7 +376,7 @@ gameRouter.get("/me", async (req: AuthedRequest, res) => {
   await withWrite(async () => {
     const myP = await prisma.planet.findUnique({ where: { userId: req.userId! },
       select: { id:true,galaxy:true,isBot:true,pendingDeleteTick:true,slot:true,user:{select:{raceRound:true,associado:true}} } });
-    if (!myP || myP.galaxy > NUM_SETORES) return;
+    if (!myP || myP.galaxy > MAP_SECTORS) return;
     const state = await prisma.gameState.findUnique({ where: { id: 1 } });
     if (state?.roundStartAt && myP.user.raceRound?.getTime() !== state.roundStartAt.getTime()) return;
     if (state && (state.tickNumber >= config.roundTicks || awaitingStart(state))) return;
@@ -1749,7 +1750,7 @@ gameRouter.post("/account/race", async (req: AuthedRequest, res) => {
     }
     if (preparing) {
       if (!firstChoice && planet.user.race === race) return null;
-      const slot = planet.galaxy > NUM_SETORES ? await allocateRurSlot(tx) : undefined;
+      const slot = planet.galaxy > MAP_SECTORS ? await allocateRurSlot(tx) : undefined;
       if (slot === null) return { status: 409, message: "Universo cheio. Tente novamente quando houver uma vaga." };
       const ships = await tx.buildOrder.findMany({ where: { planetId: planet.id, kind: "ship" } });
       const confirmed = new Set(preparation?.shipOrderIds);
@@ -1780,7 +1781,7 @@ gameRouter.post("/account/race", async (req: AuthedRequest, res) => {
     if (!firstChoice && tick >= planet.createdTick + NEWBIE_PROTECTION_TICKS) {
       return { status: 400, message: "A troca de raça só fica disponível durante a proteção inicial." };
     }
-    const coords = planet.galaxy > NUM_SETORES ? await allocateRurSlot(tx) : {};
+    const coords = planet.galaxy > MAP_SECTORS ? await allocateRurSlot(tx) : {};
     if (!coords) return { status: 409, message: "Universo cheio. Tente novamente quando houver uma vaga." };
     await tx.fleet.deleteMany({ where: { ownerPlanetId: planet.id } });
     await tx.buildOrder.deleteMany({ where: { planetId: planet.id } });
@@ -1986,8 +1987,7 @@ gameRouter.get("/universe", async (req: AuthedRequest, res) => {
   const myGal = galaxyId(planet.galaxy, planet.system);
   // Minha aliança (pra marcar galáxias com aliado meu).
   const myMem = await prisma.allianceMember.findUnique({ where: { planetId: planet.id } });
-  // TODOS os planetas (inclui setores privados 6+). Agrega por galáxia.
-  const planets = await prisma.planet.findMany({ select: { id: true, galaxy: true, system: true } });
+  const planets = await prisma.planet.findMany({ where:isClassic ? onMap : undefined, select: { id: true, galaxy: true, system: true } });
   const myAllyPlanetIds = myMem
     ? new Set((await prisma.allianceMember.findMany({ where: { allianceId: myMem.allianceId }, select: { planetId: true } })).map((m) => m.planetId))
     : new Set<string>();
@@ -2002,10 +2002,8 @@ gameRouter.get("/universe", async (req: AuthedRequest, res) => {
     if (myAllyPlanetIds.has(p.id)) a.hasAlly = true;
   }
 
-  // Grade cobre os setores/paralelos que EXISTEM (1..NUM_SETORES + onde houver
-  // planeta). Garante incluir a minha galáxia, inclusive se for privada.
-  const maxSetor = Math.max(NUM_SETORES, planet.galaxy, ...planets.map((p) => p.galaxy));
-  const maxParalelo = Math.max(NUM_PARALELOS, planet.system, ...planets.map((p) => p.system));
+  const maxSetor = isClassic ? MAP_SECTORS : Math.max(MAP_SECTORS, planet.galaxy, ...planets.map(p=>p.galaxy));
+  const maxParalelo = isClassic ? NUM_PARALELOS : Math.max(NUM_PARALELOS, planet.system, ...planets.map(p=>p.system));
 
   const galaxies = [];
   for (let setor = 1; setor <= maxSetor; setor++) {
@@ -2014,9 +2012,10 @@ gameRouter.get("/universe", async (req: AuthedRequest, res) => {
       const a = agg[key] ?? { planets: 0, hasAlly: false };
       const gid = galaxyId(setor, paralelo);
       const dist = galaxyPenalty(myGal, gid);
+      const reservation = !a.planets && !nameOf.has(gid) ? reservedFor(gid) : undefined;
       galaxies.push({
         setor, paralelo, coord: key,
-        name: nameOf.get(gid) ?? null,
+        name: nameOf.get(gid) ?? (reservation==="ia" ? "Reserva de IA" : reservation==="private" ? "Reserva privada" : null),
         planets: a.planets,
         hasAlly: a.hasAlly,
         isMine: setor === planet.galaxy && paralelo === planet.system,

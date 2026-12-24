@@ -3,10 +3,10 @@ import { prisma, TX_OPTS, withWrite } from "../db.js";
 import { GALAXIES } from "./constants.js";
 import { isClassic, PRIVATE_SLOTS } from "./classicSystems.js";
 import { relocateInTransaction } from "./relocation.js";
-import { galaxyId, galaxyWhere, NUM_SETORES, NUM_PARALELOS } from "./geo.js";
+import { galaxyId, galaxyWhere, PUBLIC_GALAXIES } from "./geo.js";
+import { MAP_SYSTEMS, reservedFor } from "./mapLayout.js";
 import { onMap } from "./standings.js";
 
-const UNIVERSO_MAX_ID = NUM_SETORES * NUM_PARALELOS;
 type DB = Prisma.TransactionClient;
 
 // O relógio do servidor pode chegar às 22h antes de o motor gravar o tick 1.
@@ -21,7 +21,11 @@ async function sortearGalaxiaVazia(tx: DB) {
   const taken = new Set(states.map(s=>s.galaxy));
   const planets = await tx.planet.findMany({where:onMap,select:{galaxy:true,system:true}});
   for (const p of planets) taken.add(galaxyId(p.galaxy,p.system));
-  const livres = Array.from({length:UNIVERSO_MAX_ID},(_,i)=>i+1).filter(id=>!taken.has(id));
+  // As oito reservas privadas têm prioridade. As quatro de IA ficam protegidas
+  // inclusive entre o deploy e a ativação manual.
+  const novas = Array.from({length:MAP_SYSTEMS-PUBLIC_GALAXIES},(_,i)=>PUBLIC_GALAXIES+i+1)
+    .filter(id=>reservedFor(id)==="private" && !taken.has(id));
+  const livres = novas.length ? novas : Array.from({length:PUBLIC_GALAXIES},(_,i)=>i+1).filter(id=>!taken.has(id));
   return livres.length ? livres[Math.floor(Math.random()*livres.length)] : null;
 }
 
@@ -52,7 +56,7 @@ export function recreatePrivateGalaxy(planetId: string) {
   return createInRound(async tx => {
     const old = await tx.galaxyState.findFirst({ where: { ownerPlanetId: planetId, isPrivate: true } });
     if (!old) throw new Error("Você não tem uma galáxia privada para recriar");
-    if (old.galaxy <= UNIVERSO_MAX_ID) throw new Error("Sua galáxia privada já está na regra nova");
+    if (old.galaxy <= MAP_SYSTEMS) throw new Error("Sua galáxia privada já está na regra nova");
 
     const novoId = await sortearGalaxiaVazia(tx);
     if (novoId == null) throw new Error("Sem galáxia vazia no universo agora — tente de novo mais tarde");
@@ -142,7 +146,7 @@ export async function privateView(planetId: string) {
     capacity: isClassic ? PRIVATE_SLOTS - bots : undefined,
     legacyBots: bots,
     owned: owned ? { galaxy: owned.galaxy, name: owned.name, members } : null,
-    canRecreate: !!owned && owned.galaxy > UNIVERSO_MAX_ID,
+    canRecreate: !!owned && owned.galaxy > MAP_SYSTEMS,
     invites: inviteList,
   };
 }

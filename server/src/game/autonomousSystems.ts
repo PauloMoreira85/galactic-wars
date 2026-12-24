@@ -5,7 +5,8 @@ import { BETA2_START } from "./beta2.js";
 import { NEWBIE_PROTECTION_TICKS } from "./constants.js";
 import { protectedProgress } from "./protectedBot.js";
 import { autonomousSlot, createClassicBot, HUMAN_SLOTS, mixedSystems, totalSlots } from "./classicSystems.js";
-import { galaxyId, galaxyWhere, PUBLIC_GALAXIES } from "./geo.js";
+import { galaxyDecompose, galaxyId, galaxyWhere, PUBLIC_GALAXIES } from "./geo.js";
+import { AI_SYSTEMS, MAP_SYSTEMS } from "./mapLayout.js";
 import { RACE_KEYS } from "./races.js";
 import { onMap } from "./standings.js";
 
@@ -70,17 +71,21 @@ export async function previewAutonomousSystems(tx:DB) {
         s.mdPlanetId || s.fundMetalium || s.fundCarbonum || s.fundPlutonium || s.taxRate || s.marketLocked ||
         s.taxMetalium!==-1 || s.taxCarbonum!==-1 || s.taxPlutonium!==-1 || s.marketFee!==20) unavailable.add(s.galaxy);
   }
-  // Preferir o setor 3, nos mesmos paralelos do sorteio. Avançar só sobre sistemas vazios.
-  const ids=Array.from({length:PUBLIC_GALAXIES},(_,i)=>(galaxyId(3,1)-1+i)%PUBLIC_GALAXIES+1)
-    .filter(id=>!unavailable.has(id));
-  if (ids.length<strategies.length) throw new Error("Não há quatro sistemas públicos vazios. Nada foi alterado.");
-  const groups=strategies.map(({profile,name,system},i)=>({id:ids[i],profile,name,system}));
+  // Nunca procurar espaço nas públicas nem nas reservas de privadas.
+  const blocked=AI_SYSTEMS.filter(id=>unavailable.has(id)).map(id=>{
+    const {setor,paralelo}=galaxyDecompose(id);
+    return setor+":"+paralelo;
+  });
+  if (blocked.length || AI_SYSTEMS.length!==strategies.length)
+    throw new Error("Não foi possível usar os quatro sistemas de IA. Verifique "+blocked.join(", ")+". Nada foi alterado.");
+  const groups=strategies.map(({profile,name,system},i)=>({id:AI_SYSTEMS[i],profile,name,system}));
   const tick=state.tickNumber;
   const token=createHash("sha256").update(JSON.stringify([state.roundStartAt,tick,groups,planets,reserved])).digest("hex").slice(0,16);
   const privateIds = new Set(reserved.filter(id=>id>=1 && id<=PUBLIC_GALAXIES));
-  const existingBots = planets.filter(p=>p.isBot && privateIds.has(galaxyId(p.galaxy,p.system))).length;
-  const capacity = (PUBLIC_GALAXIES-groups.length-privateIds.size)*HUMAN_SLOTS +
-    privateIds.size*totalSlots(true)-existingBots;
+  const existingBots = planets.filter(p=>p.isBot && reserved.includes(galaxyId(p.galaxy,p.system))).length;
+  const privateCount=privateIds.size + MAP_SYSTEMS-PUBLIC_GALAXIES-groups.length;
+  const capacity = (PUBLIC_GALAXIES-privateIds.size)*HUMAN_SLOTS +
+    privateCount*totalSlots(true)-existingBots;
   return {groups,token,tick,bots:groups.length*totalSlots(true),capacity};
 }
 

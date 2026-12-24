@@ -90,7 +90,8 @@ try {
   const empty=await get("/ads/admin/round",admin);
   assert.equal(empty.enrolled,0);
   assert.equal(empty.available,210);
-  assert.equal(empty.systems.length,30);
+  assert.equal(empty.systems.length,42);
+  assert.equal(empty.systems.filter(s=>s.reservedFor).length,12);
   assert.equal(empty.races.length,5);
   assert.equal(empty.startsAt,BETA2_START);
   for (const [time,phase] of [[BETA2_OPEN,"open"],[BETA2_START-1,"open"],[BETA2_START,"live"]]) {
