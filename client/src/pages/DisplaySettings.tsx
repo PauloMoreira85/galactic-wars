@@ -116,7 +116,7 @@ export function DisplayPanel({settings,update}:ReturnType<typeof useDisplaySetti
     <div className="pref-choice">
       <div><strong>Modo de exibição</strong>
         <p role="status">{settings.mode==="classic"
-          ? "Clássico ativo · Menu aberto, listas compactas e mapas 3D sob demanda."
+          ? "Clássico ativo · Visual do Museu, menu numerado, tabelas compactas e 3D sob demanda."
           : "Moderno ativo · Menu expansível e galerias de imagens."}</p>
       </div>
       <div className="theme-options" role="group" aria-label="Modo de exibição">

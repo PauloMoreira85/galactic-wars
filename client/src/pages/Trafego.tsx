@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, REFRESH_MS } from "../api";
+import { useClassicMode } from "./DisplaySettings";
 import "./radar.css";
 
 type Traffic = Awaited<ReturnType<typeof api.traffic>>;
@@ -21,6 +22,7 @@ function order(a:Fleet,b:Fleet) {
 }
 
 export function Trafego({ onGoto, systemCoord }: { systemCoord:string; onGoto?:(coords:string)=>void }) {
+  const classic = useClassicMode();
   const [data,setData] = useState<Traffic|null>(null);
   const [error,setError] = useState(false);
   const [onlyMine,setOnlyMine] = useState(false);
@@ -69,7 +71,7 @@ export function Trafego({ onGoto, systemCoord }: { systemCoord:string; onGoto?:(
   return <section className="system-radar" aria-label="Radar do sistema">
     {warning}
     <header className="radar-heading">
-      <div><small>Sistema {systemCoord}</small><h2>Radar de frotas</h2></div>
+      <div><small>Sistema {systemCoord}</small><h2>{classic ? "Frotas Chegando" : "Radar de frotas"}</h2></div>
       <div className="radar-alert" data-threat={!!myThreats.length} role="status">
         <b>{myThreats.length ? "Seu planeta sob ataque" : "Sem ataques ao seu planeta"}</b>
         {!!fighting && <span>{fighting} {fighting===1?"frota":"frotas"} em combate</span>}
@@ -87,6 +89,22 @@ export function Trafego({ onGoto, systemCoord }: { systemCoord:string; onGoto?:(
     {!targets.length && <p>{scope.length?"Nenhuma frota com esse filtro.":onlyMine?"Nenhuma frota para seu planeta.":"Nenhuma frota chegando ou em posição no sistema."}</p>}
     {targets.map(group=>{
       const target=group[0];
+      if(classic) return <div className="gw16-panel gw16-scroll" key={target.target}>
+        <table className="gw16-grid gw16-traffic" aria-label={"Frotas para "+target.target}>
+          <thead><tr>
+            <th>{coord(target.target)}</th><th>{target.targetName || "Planeta"}{target.toMe && " (você)"}</th>
+            <th>Frota</th><th>Naves visíveis</th><th title="Tempo de chegada ou situação da frota">TEC</th>
+          </tr></thead>
+          <tbody>{group.sort(order).map((f,i)=>
+            <tr key={i} data-attack={attack(f)}>
+              <td>{coord(f.origin)}</td>
+              <td><span aria-label={attack(f)?"Ataque":"Defesa"} title={attack(f)?"Ataque":"Defesa"}>{attack(f)?"−":"+"}</span>{" "}
+                {f.owner}{f.originName && " de "+f.originName}</td>
+              <td>{f.fleetName}</td><td>{fmt(f.ships)}</td>
+              <td title={timing(f)}>{f.status==="outbound" && f.ticks ? f.ticks : timing(f)}</td>
+            </tr>)}</tbody>
+        </table>
+      </div>;
       return <article key={target.target}>
         <header><b>{target.targetName || "Planeta"}</b>{coord(target.target)}{target.toMe && <small>Seu planeta</small>}</header>
         <div className="radar-row radar-labels"><span>Missão</span><span>Origem</span><span>Frota</span><span>Naves visíveis</span><span>Chegada / estado</span></div>

@@ -14,6 +14,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.4.0",
+    date: "2026-12-24",
+    title: "O visual clássico do Galactic War",
+    changes: [
+      "Em Preferências → Aparência, escolha Clássico para usar o painel preto e cinza inspirado nas capturas do Museu, com moldura metálica, menu numerado e atalhos redondos.",
+      "Na Galáxia, digite o setor e o paralelo e clique em Visualizar. Na tabela, o líder abre a mensagem, o planeta abre o envio de frota e o slot mostra a órbita em 3D.",
+      "Pesquisa e Construção têm entradas próprias no menu clássico. A página principal reúne os roids, a produção por tick e os estoques em uma tabela.",
+      "O Tráfego clássico mostra as chegadas em uma tabela compacta. No celular, deslize as tabelas para consultar as colunas laterais.",
+      "Ao mudar de sistema, o painel de envio de frota fecha para evitar que o alvo anterior apareça com a nova coordenada.",
+    ],
+  },
+  {
     version: "2.3.3",
     date: "2026-12-24",
     title: "Pactos e ataques agendados",

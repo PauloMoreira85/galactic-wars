@@ -44,6 +44,31 @@ function fmt(n: number) {
 const ROLE_TAG: Record<string, string> = { cg: "(CG)", mg: "(MG)", me: "(ME)", md: "(MD)" };
 const ROLE_LABEL: Record<string, string> = { cg: "Comandante Geral", mg: "Ministro da Guerra", me: "Ministro da Economia", md: "Ministro da Diplomacia" };
 
+function ClassicCoordinates({sector, parallel, max, visit}: {
+  sector: number; parallel: number; max: number; visit: (g: number, s: number)=>void
+}) {
+  return <section className="gw16-panel gw16-coords">
+    <h1 className="gw16-title">Visualizar Galáxia</h1>
+    <form key={sector+":"+parallel} onSubmit={event=>{
+      event.preventDefault();
+      const values = new FormData(event.currentTarget);
+      visit(Number(values.get("sector")),Number(values.get("parallel")));
+    }}>
+      <div>
+        <input aria-label="Setor" title="Setor" type="number" name="sector" defaultValue={sector} min={1} max={max} required/>
+        <input aria-label="Paralelo" title="Paralelo" type="number" name="parallel" defaultValue={parallel} min={1} max={6} required/>
+        <button type="button" aria-label="Próximo setor" disabled={sector>=max} onClick={()=>visit(sector+1,parallel)}>∧</button>
+        <button type="button" aria-label="Setor anterior" disabled={sector<=1} onClick={()=>visit(sector-1,parallel)}>∨</button>
+      </div>
+      <button type="button" aria-label="Primeiro paralelo" disabled={parallel===1} onClick={()=>visit(sector,1)}>«</button>
+      <button type="button" aria-label="Paralelo anterior" disabled={parallel===1} onClick={()=>visit(sector,parallel-1)}>‹</button>
+      <button type="submit">Visualizar</button>
+      <button type="button" aria-label="Próximo paralelo" disabled={parallel>=6} onClick={()=>visit(sector,parallel+1)}>›</button>
+      <button type="button" aria-label="Último paralelo" disabled={parallel>=6} onClick={()=>visit(sector,6)}>»</button>
+    </form>
+  </section>;
+}
+
 export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide, standings }: { view: PlanetView; standings?: Standings; onChanged: () => void; onMessage?: (coords: string, defense?:boolean) => void; gotoCoords?: string; guide?: GuideActions }) {
   // Coordenadas do proprio planeta como ponto de partida da navegacao.
   const [g, s] = view.planet.coords.split(":").map(Number);
@@ -55,7 +80,9 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide, standing
   const data = snapshot?.galaxy === galaxy && snapshot.system === system ? snapshot : null;
   const request = useRef(0);
   const [fleets, setFleets] = useState<Awaited<ReturnType<typeof api.fleets>>["fleets"]>([]);
-  const [target, setTarget] = useState<{ slot: number; name: string } | null>(null);
+  const [selection, setTarget] = useState<{ galaxy: number; system: number; slot: number; name: string } | null>(null);
+  // Não mostre nem permita enviar à mesma posição de outro sistema antes do efeito de limpeza.
+  const target = selection?.galaxy===galaxy && selection.system===system ? selection : null;
   const [mission, setMission] = useState<"attack" | "transport">("attack");
   const [penalty, setPenalty] = useState<0 | 2 | 4 | null>(null);
   const travelRequest = useRef(0);
@@ -132,6 +159,12 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide, standing
   useEffect(() => { api.markSeen("galaxy"); }, []); // missão tutorial
   const [focus, setFocus] = useState<string>();
   const [gview, setGalaxyView] = useState<GalaxyView>(entry);
+  useEffect(()=>{
+    if (classic && gview==="list" && target) {
+      dispatchPanel.current?.focus({preventScroll:true});
+      dispatchPanel.current?.scrollIntoView({block:"center"});
+    }
+  },[classic, gview, target]);
   const [mapError, setMapError] = useState(false);
   const [sectorAttempt, setSectorAttempt] = useState(0);
   const [mapAttempt, setMapAttempt] = useState(0);
@@ -207,7 +240,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide, standing
   const attackBlocked = mission === "attack" && selectedRange?.inRange === false;
 
   function pickTarget(slot: number, name: string) {
-    setTarget({ slot, name });
+    setTarget({ galaxy, system, slot, name });
     setError("");
     setMission(sameGalaxy ? "transport" : "attack");
     void loadTravel(slot);
@@ -277,7 +310,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide, standing
         </div>
       ))}
       {guide && <GalaxyGuide {...guide} mode={gview}/>}
-      <div className="panel stellar-page">
+      <div className="panel stellar-page" data-legacy-list={classic && gview==="list" || undefined}>
         <div className="stellar-toolbar">
           <div className="stellar-tabs" data-guide-action={!!guide} role="group" aria-label="Visualização da galáxia">
             {views.map(([id, label]) => (
@@ -297,7 +330,12 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide, standing
             <span>Agentes <b>{(["P","M","T","D"] as const).filter(a=>agentsIHave[a]).join(" ") || "—"}</b></span>
           </div>
         </div>
-        {gview !== "universe" && <div className="stellar-summary">
+        {classic && gview==="list" ? <ClassicCoordinates sector={galaxy} parallel={system} max={snapshot?.sectors ?? 10}
+          visit={(g,s)=>{
+            setFocus(undefined);
+            if (g===galaxy && s===system) void loadSystem();
+            else { setGalaxy(g); setSystem(s); }
+          }}/> : gview !== "universe" && <div className="stellar-summary">
           <div className="stellar-name">
             <strong>{data?.name || (data?.reservedFor==="ia" ? "Reserva de IA" : data?.reservedFor==="private" ? "Reserva privada" : data ? "Sem nome" : "…")}</strong>
             <small>Sistema estelar {galaxy}:{system} · Setor {galaxy} · Paralelo {system}{data?.privateSystem ? " · Privado por convite" : data?.autonomous ? " · Sistema de IA" : ""}</small>
@@ -377,7 +415,60 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide, standing
         </div>}
 
         {gview === "list" && data && !data.reservedFor && (
-          <div className="stellar-roster">
+          classic ? <>
+            <section className="gw16-panel gw16-system" aria-label="Planetas do sistema">
+              <h2 className="gw16-title">{data.name || "Sistema "+galaxy+":"+system}
+                {data.privateSystem ? " · Privado por convite" : data.autonomous ? " · Sistema de IA" : ""}</h2>
+              <div className="gw16-totals"><span>Pontuação: {fmt(data.score ?? 0)}</span>
+                <span>Rank: {data.rank ? data.rank+"º" : "—"}</span><span>Moral: {data.morale ?? "—"}</span>
+              </div>
+              <div className="gw16-scroll" role="region" aria-label="Lista de planetas" tabIndex={0}>
+                <table className="gw16-grid" aria-label={"Sistema "+galaxy+":"+system}>
+                  <thead><tr><th>Slot</th><th title="Status">Stat.</th><th title="Atividade">Ativ.</th>
+                    <th>Líder</th><th aria-label="de"></th><th>Planeta</th><th>Roids</th><th>Pontuação</th>
+                    <th>Rank</th><th>Agentes</th></tr></thead>
+                  <tbody>{data.slots.map(sl=>{
+                    if(!sl.occupied) return <tr key={sl.slot}><td>{sl.slot}</td><td colSpan={9}>
+                      {data.privateSystem ? "Vaga por convite" : sl.reservedBot ? "Reservado para bot" : "Slot livre"}
+                    </td></tr>;
+                    const coord=[galaxy,system,sl.slot].join(":");
+                    const self=coord===myCoords;
+                    const range=targetStatus(standings,coord);
+                    const leader=<span className="stellar-commander">{sl.commander}<MemberCrest rounds={sl.memberRounds}/>
+                      {sl.role && <span className="stellar-office">{ROLE_TAG[sl.role]}</span>}</span>;
+                    const world=<>{sl.name} <span className="gw16-race">[{sl.raceTag ?? "?"}]</span>
+                      {sl.allianceTag && " {"+sl.allianceTag+"}"} {sl.protected && <b title="Proteção ativa">P</b>}</>;
+                    return <tr key={sl.slot} data-office={sl.role ?? undefined} aria-current={self || undefined}>
+                      <td><button title={"Abrir "+coord+" em 3D"} onClick={()=>navigate(galaxy,system,coord)}>{sl.slot}</button></td>
+                      <td>{sl.isBot?"Bot":sl.online==null?"—":sl.online?"On":"Off"}</td>
+                      <td>{sl.idleMs!=null ? <meter min={0} max={60} value={Math.max(0,60-sl.idleMs/60000)}
+                        title={"Atividade na última hora · Inatividade: "+idle(sl.idleMs)} aria-label={"Inatividade: "+idle(sl.idleMs)}/> : "—"}</td>
+                      <td title={sl.role ? ROLE_LABEL[sl.role] : undefined}>
+                        {self || (sl.isBot && !sameGalaxy) ? leader : <button
+                          aria-label={(sl.isBot?"Pedir defesa a ":"Mensagem para ")+sl.commander}
+                          onClick={()=>onMessage?.(coord,!!sl.isBot)}>{leader}</button>}
+                      </td>
+                      <td>de</td>
+                      <td className="stellar-world">{self ? world : <button aria-label={"Enviar frota para "+sl.name}
+                        title={"Frota · "+(range?.inRange?"No alcance":range?.attackBlock ?? "Alcance a confirmar")}
+                        onClick={()=>pickTarget(sl.slot,sl.name!)}>{world}</button>}</td>
+                      <td>{fmt(sl.roids ?? 0)}</td><td>{fmt(sl.score ?? 0)}</td><td>{sl.rank ? sl.rank+"º" : "—"}</td>
+                      <td>{!self && (["P","M","T","D"] as const).map(a=>
+                        <button key={a} disabled={!agentsIHave[a]} aria-label={"Agente "+a+" em "+coord}
+                          title={agentsIHave[a] ? "Espionar com agente "+a : "Sem agentes "+a+" treinados"}
+                          onClick={()=>doSpy(sl.slot,a)}>{a.toLowerCase()}</button>)}</td>
+                    </tr>;
+                  })}</tbody>
+                </table>
+              </div>
+              {data.flag && <figure><figcaption>Bandeira da Galáxia</figcaption><img src={data.flag} alt="Bandeira do Sistema"/></figure>}
+            </section>
+            <div className="gw16-help">
+              Clique no líder para enviar mensagem ou pedir defesa a um bot do sistema. Clique no planeta para enviar frota e no slot para ver a órbita.
+              {data.autonomous && <p>O estrategista do slot 1 coordena dois Vórtices e dois Bastiões. Os cinco planetas podem atacar e defender.</p>}
+              <AttackLimit data={standings}/>
+            </div>
+          </> : <div className="stellar-roster">
             {data.autonomous && <p className="muted">Sistema de IA · O estrategista do slot 1 coordena dois Vórtices e dois Bastiões. Os cinco planetas podem atacar e defender.</p>}
             <AttackLimit data={standings}/>
             <div className="stellar-line stellar-labels" aria-hidden="true">
@@ -391,7 +482,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide, standing
               return <article key={sl.slot} className={"stellar-line"+(self?" stellar-self":"")}>
                 <span className="stellar-slot">{sl.slot}</span>
                 <button className="stellar-world" title={"Abrir "+coord+" em 3D"} onClick={()=>navigate(galaxy,system,coord)}>
-                  {!classic && <img src={"/art/planets3d/thumbs/"+(sl.skin || "terra")+".webp"} alt=""/>}
+                  <img src={"/art/planets3d/thumbs/"+(sl.skin || "terra")+".webp"} alt=""/>
                   <span>
                     <b data-office={sl.role ?? undefined}>{sl.name}</b> [{sl.raceTag ?? "?"}] {sl.allianceTag && "{"+sl.allianceTag+"}"} {sl.protected && <span className="prot-badge" title="Proteção ativa">P</span>}
                     <span className="stellar-commander" data-office={sl.role ?? undefined} title={sl.role ? ROLE_LABEL[sl.role] : undefined}>
@@ -428,7 +519,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide, standing
           </div>
         )}
         {/* Bandeira da galáxia — embaixo da lista, como no GW original. */}
-        {gview !== "universe" && data?.flag && (
+        {gview !== "universe" && !(classic && gview==="list") && data?.flag && (
           <div style={{ textAlign: "center", marginTop: 14, borderTop: "1px solid var(--border)", paddingTop: 12 }}>
             <div className="roid-count" style={{ marginBottom: 6 }}>Bandeira do Sistema</div>
             <img src={data.flag} alt="Bandeira do Sistema" style={{ maxWidth: "min(100%, 256px)", maxHeight: 220, borderRadius: 8, border: "1px solid var(--border)" }} />

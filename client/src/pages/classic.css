@@ -1,127 +1,34 @@
-/* Só no painel logado. Mapas e galerias abertos explicitamente mantêm sua arte. */
+@import "./classic-museum.css";
+
+/* Ajustes dos componentes compartilhados do jogo no painel clássico. */
 .layout.command-ui.planet-overview[data-mode="classic"] {
-  font-variant-numeric: tabular-nums;
-  & .stellar-nav .nav-brand { padding-block:10px; margin-bottom:6px; letter-spacing:.05em; }
-  & .stellar-nav .nav-shortcuts { margin:0; padding:0; border:0; }
+  font-variant-numeric:tabular-nums;
   & .stellar-nav .nav-children { margin:0; border:none; }
-  & .stellar-nav .classic-group {
-    display:block; padding:6px 8px; margin-top:6px;
-    font:700 11px/1.3 system-ui; letter-spacing:.06em; text-transform:uppercase;
-    color:var(--deck-accent); border-block:1px solid var(--deck-line);
-  }
-  & .stellar-nav .menu-link {
-    border-radius:0; min-height:38px; padding:4px 8px; margin:0; font:13px/1.3 system-ui;
-  }
-  & .stellar-nav .menu-link.active { font-weight:700; border-left:3px solid currentColor; }
-  & .content :is(.resource-bar,.pref-center>section,.fleet-overview article,.command-queues>button,.panel,.page-command) {
-    box-shadow:none; border-radius:0; background-image:none;
-  }
   & .content .pref-center { gap:6px; }
-  & .content .pref-center>section { padding:10px; }
   & .content .pref-center header { margin-bottom:6px; padding-bottom:6px; }
   & .content .pref-center .pref-choice+.pref-choice { padding-top:7px; margin-top:7px; }
-  & .content .pref-center .theme-options button { border-radius:2px; }
-  & .content .pref-center .theme-options button[aria-pressed=true] { font-weight:750; box-shadow:inset 0 -3px currentColor; }
-  & .content .page-command { padding-block:6px; margin-block:6px; display:flex; flex-wrap:wrap; justify-content:space-between; }
-  & .page-command :is(.command-icon,small), & .content .resource-bar .command-icon { display:none; }
-  & .content .page-command .section-title { font:700 18px/1.25 system-ui; letter-spacing:normal; margin:0; }
-  & .content .fleet-reserve li { grid-template-columns:minmax(0,1fr) auto; gap:4px; font-size:12px; }
-  & .content .fleet-overview article { gap:4px; padding:8px; }
-  & .content .fleet-overview h3 { margin:0; font:700 14px/1.3 system-ui; }
-  & .content :is(.resbar-value,.fleet-location,.fleet-overview b,.dock-list td,.stellar-line) {
-    font-family:ui-monospace,Consolas,monospace;
+  & .content .pref-center .theme-options button[aria-pressed=true] { font-weight:bold; box-shadow:inset 0 -3px currentColor; }
+  & .content .page-command { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; }
+  & .page-command :is(.command-icon,small) { display:none; }
+  & .content .fleet-reserve li { grid-template-columns:minmax(0,1fr) auto; gap:4px; }
+  & .content .fleet-overview article { gap:4px; }
+  & .content .fleet-overview h3 { margin:0; }
+  & .content :is(.battle-banner,.hall-stage,.stellar-summary,.op-stats,.rank-summary,.alliance-hub .alliance-heading,.cg-office header,.diplomacy header) {
+    background:var(--deck-panel); padding-block:10px;
   }
-  @media(min-width:761px) {
-    & .stellar-nav .menu-link { min-height:24px; padding-block:3px; }
-    & .content .command-top { min-height:36px; padding-block:4px; }
-    & .content .resource-bar { padding:6px 0; margin:0; }
-    & .content .resbar-item { display:flex; flex-wrap:wrap; gap:3px 8px; padding:0 8px; align-items:baseline; }
-    & .content .resbar-item .resbar-label { font:12px system-ui; letter-spacing:0; text-transform:none; }
-    & .content .resbar-item .resbar-value { font-size:14px; }
-    & .content .pref-center .theme-options button, & .content .fleet-overview article>button {
-      min-height:28px; padding:4px 8px; font-size:12px;
-    }
-    & .content .command-queues { display:flex; flex-direction:column; gap:0; }
-    & .content .command-queues>button { display:flex; flex-wrap:wrap; min-height:32px; gap:8px; align-items:center; padding:5px 10px; }
-    & .content .command-queues>button .command-icon { display:none; }
-  }
-  & .content .panel, & .op-room .op-block {
-    border-radius: 4px;
-    padding: 12px;
-    box-shadow: none;
-  }
-  & .content :is(.battle-banner,.hall-stage,.stellar-summary,.op-stats,.rank-summary) {
-    background-image: none;
-    background-color: #101c29;
-    padding-block: 10px;
-  }
-  & .content :is(.alliance-hub .alliance-heading,.cg-office header,.diplomacy header) {
-    background: var(--deck-panel);
-  }
-  & .command-world {
-    padding: 12px 14px;
-    background: var(--deck-panel);
-    color: var(--deck-ink);
-    border: 1px solid var(--deck-line);
-    border-radius: 4px;
-    min-height: 0;
-  }
-  & .command-world::before { content: none; }
+  & .command-world { min-height:0; }
+  & .command-world::before { content:none; }
   & .command-world .approach {
-    position: static;
-    display: inline-flex;
-    margin: 0 0 10px;
-    padding: 5px 9px;
-    background: var(--deck-bg);
-    color: var(--deck-ink);
+    position:static; display:inline-flex; margin:0 0 6px; padding:5px 9px;
+    background:var(--deck-bg); color:var(--deck-ink);
   }
-  & .command-world .command-info {
-    display: grid;
-    grid-template-columns: minmax(0,1fr);
-    width: 100%;
-    min-height: 0;
-    padding: 0;
-    gap: 5px;
+  & .command-world .command-info { width:100%; min-height:0; padding:0; }
+  & .command-buttons svg, & .content .command-queues>button .command-icon { display:none; }
+  & .content .dock-list .ship-cell { display:block; }
+  & .op-room :is(.op-grid,.op-block) { gap:6px; }
+  & .op-room .op-block { padding:8px; box-shadow:none; border-radius:0; }
+  @media(min-width:761px) {
+    & .content .command-queues { display:flex; flex-direction:column; gap:0; }
+    & .content .command-queues>button { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
   }
-  & .command-world h1 {
-    max-width: none;
-    margin: 0;
-    font: 650 21px/1.25 system-ui;
-    letter-spacing: normal;
-    color: var(--deck-ink);
-  }
-  & .command-location, & .command-race, & .command-world dt {
-    font: 500 12px/1.4 system-ui;
-    letter-spacing: normal;
-    color: var(--deck-muted);
-    text-transform: none;
-  }
-  & .command-world dl {
-    margin: 6px 0;
-    display: grid;
-    grid-template-columns: repeat(auto-fit,minmax(85px,1fr));
-    gap: 9px;
-    text-shadow: none;
-  }
-  & .command-world dl dd { margin: 1px 0; font: 600 15px/1.4 system-ui; color: var(--deck-ink); }
-  & .command-buttons { gap: 6px; }
-  & .command-buttons button { padding: 6px 10px; font-size: 13px; }
-  & .command-buttons svg, & .command-location svg { display: none; }
-  & .content .dock-list .ship-cell { display: block; }
-  & .content .dock-list :is(td,th), & .content .fleet-grid :is(td,th) { padding-block: 5px; }
-  & .content .dock-list { font-size: 13px; }
-  & .content .stellar-line { padding-block: 6px; }
-  & .op-room .op-grid { gap: 6px; }
-  & .op-room .op-block { gap: 6px; }
-  @media (min-width: 1050px) {
-    & .command-world .command-info { grid-template-columns: minmax(175px,1fr) 2fr; column-gap: 24px; }
-    & .command-world dl { grid-column: 2; grid-row: 1 / 3; align-self: center; }
-    & .command-buttons { grid-column: 2; grid-row: 3; }
-    & .content .command-heading h1 { font-size: 21px; }
-    & .resource-bar { padding-block: 6px; margin-bottom: 10px; }
-    & .content .panel { margin-block: 8px; }
-  }
-}
-:root[data-theme=light] .command-ui.planet-overview[data-mode="classic"] .content :is(.battle-banner,.hall-stage,.stellar-summary,.op-stats,.rank-summary) {
-  background: var(--deck-panel);
 }

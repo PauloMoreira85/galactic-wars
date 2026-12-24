@@ -42,6 +42,7 @@ export function ThemeToggle() {
   const toggle=()=>setTheme(theme==="light"?"dark":"light");
   return (
     <button
+      className="theme-toggle"
       onClick={toggle}
       title={theme === "light" ? "Mudar para tema escuro" : "Mudar para tema claro"}
       aria-label="Alternar tema claro/escuro"

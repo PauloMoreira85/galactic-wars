@@ -1,5 +1,6 @@
 import { CommanderTitle, MemberCrest } from "../components/MemberCrest";
 import "./classic.css";
+import { ClassicHeader } from "./ClassicHeader";
 import "../components/planet-rules.css";
 import { BUILDING_ART } from "../buildingArt";
 import { shipModels } from "../shipModels";
@@ -165,7 +166,8 @@ function useRoundStatus(view: PlanetView | null) {
 
 type Section = "planeta" | "missoes" | "galaxia" | "frotas" | "trafego" | "tecnologia" | "naves" | "recursos" | "combates" | "votacao" | "cargoCG" | "cargoME" | "cargoMG" | "cargoMD" | "economia" | "noticias" | "aliancas" | "ranking" | "associados" | "preferencias" | "forum" | "forumgalaxia" | "chat" | "chatGalaxia" | "chatAlianca" | "chatAtaque" | "mensagens" | "sabotagem" | "intel" | "enquetes" | "museu";
 
-type MenuItem = { key: Section | "ferramentas" | "whatsapp"; label: string };
+type MenuItem = { key: Section | "ferramentas" | "whatsapp"; label: string; tech?: "research" | "building" };
+const menuId = (it: MenuItem) => it.tech ?? it.key;
 const aliases: Partial<Record<MenuItem["key"],string>> = {
   naves:"hangar construção", recursos:"mineração mercado trocas fundo roids",
   intel:"espionagem scans", trafego:"radar", combates:"relatório de combate",
@@ -574,6 +576,14 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
     }
   }
 
+  const [classicTech,setClassicTech] = useState<MenuItem["tech"]>();
+  function selectClassicTech(kind: MenuItem["tech"]) {
+    setClassicTech(kind);
+    setTreeMode(false);
+    setBranch("");
+    setTechFilter("all");
+    setTechCat(false);
+  }
   function go(it: MenuItem, toolGuide = false) {
     setPageQuery("");
     setMenuOpen(false);
@@ -583,6 +593,8 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
     // Abrir a Galáxia pelo MENU sempre começa na galáxia do próprio jogador
     // (limpa a coord de um link anterior). Links de coordenada passam por fora daqui.
     if (it.key === "galaxia") setGalaxyGoto(listFirst && view ? view.planet.coords+"#"+Date.now() : "");
+    if (it.tech) selectClassicTech(it.tech);
+    else setClassicTech(undefined);
     setSection(it.key);
     window.scrollTo({top:0,behavior:"instant"});
 
@@ -598,6 +610,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
   const listFirst = opensGalaxyList(display.settings);
   const classic = display.settings.mode==="classic";
   useEffect(()=>{
+    setClassicTech(undefined);
     setCompact(classic);
     setTreeMode(!classic);
   },[classic]);
@@ -694,7 +707,22 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
     ...Object.fromEntries(availableRooms.map(r=>[r.section,chatByRoom[r.key] ?? 0]))
   };
   const items = (...keys: Section[]): MenuItem[] => keys.map(key=>({key,label:TITLES[key]}));
-  const groups: {title:string; icon:string; links:MenuItem[]}[] = [
+  const groups: {title:string; icon:string; links:MenuItem[]}[] = classic ? [
+    {title:"Principal", icon:"dashboard", links:[
+      {key:"planeta",label:"Página principal"}, ...items("galaxia","combates","trafego","frotas","naves","recursos","associados","missoes")
+    ]},
+    {title:"Tecnologias", icon:"trees/mineracao", links:[
+      {key:"tecnologia",label:"Pesquisa",tech:"research"}, {key:"tecnologia",label:"Construção",tech:"building"},
+      ...items("intel","sabotagem")
+    ]},
+    {title:"Comunicação", icon:"message", links:[
+      {key:"mensagens",label:"Mensagem privada"}, ...items("forumgalaxia","forum",...availableRooms.map(r=>r.section),"noticias","enquetes")
+    ]},
+    {title:"Planeta", icon:"government", links:items(...offices,"votacao","aliancas","ranking","museu")},
+    {title:"Ferramentas", icon:"settings", links:[
+      {key:"ferramentas",label:"Toolkit"}, ...items("preferencias"), {key:"whatsapp",label:"WhatsApp do GW"}
+    ]}
+  ] : [
     {title:"Comando", icon:"dashboard", links:shortcuts},
     {title:"Desenvolvimento", icon:"trees/mineracao", links:items("recursos","naves")},
     {title:"Operações", icon:"combat", links:items("trafego","combates","intel","sabotagem")},
@@ -712,14 +740,15 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
   const query=fold(pageQuery.trim());
   const terms=query.split(/\s+/);
   const found=query ? groups.flatMap(g=>g.links.filter(item=>{
-    const words=fold([item.label,g.title,aliases[item.key]].join(" "));
+    const words=fold([item.label,classic ? item.key : "",g.title,aliases[item.key]].join(" "));
     return terms.every(word=>words.includes(word));
   })) : [];
 
   function menuLink(it: MenuItem) {
     const external = ["whatsapp","forum","ferramentas"].includes(it.key);
-    return <button key={it.key} data-destination={it.key} className={`menu-link ${section===it.key?"active":""}`}
-      aria-current={section===it.key?"page":undefined} onClick={()=>go(it)}>
+    const active=section===it.key && (!it.tech || (it.tech===classicTech && !treeMode));
+    return <button key={menuId(it)} data-destination={it.key} className={`menu-link ${active?"active":""}`}
+      aria-current={active?"page":undefined} onClick={()=>go(it)}>
       {!classic && <SymbolIcon name={symbols[it.key] ?? "government"}/>}
       <span data-office={officeBySection[it.key]}>{it.label}{external && " ↗"}</span>
       {unread[it.key]>0 && <span className="nav-count">{unread[it.key]}</span>}
@@ -744,11 +773,13 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
     return areas.length ? slot+" · "+areas.join(" · ") : slot+" · Nenhuma opção disponível agora.";
   }
   const currentGroup = groups.find(group=>group.links.some(item=>item.key===section));
-  const chosenTech=view.tech.filter(t=>!branch || t.category===branch);
+  const displayedTech=classic && !treeMode && classicTech ? view.tech.filter(t=>t.kind===classicTech) : view.tech;
+  const chosenTech=displayedTech.filter(t=>!branch || t.category===branch);
   function renderTechTree() {
     const cats = branches.filter(c=>!branch || c===branch);
     return cats.map((cat) => {
-      const items = view!.tech.filter((t) => t.category === cat);
+      const items = displayedTech.filter((t) => t.category === cat);
+      if (!items.length) return null;
       const shown = items.filter(t=>techFilter==="all" || (techFilter==="ready" ? available(t) : !t.maxed));
       // Resumo da categoria (pro cabeçalho): quantos itens já no máximo, quantos
       // disponíveis pra agir agora, e se tem algo em andamento.
@@ -834,7 +865,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
   return (
     <CoordNavContext.Provider value={(c, focus3D) => { setGalaxyGoto(c + (focus3D && !listFirst ? "#3d#" : "#") + Date.now()); setSection("galaxia"); }}>
     <DisplayContext.Provider value={display}>
-    <div className="layout gw-dash-orbital command-ui planet-overview" data-wide={wide} data-rur={IS_RUR||undefined}
+    <div className="layout gw-dash-orbital command-ui planet-overview" data-wide={!classic && wide} data-rur={IS_RUR||undefined}
       style={paletteStyle} data-mode={display.settings.mode} data-custom-nav={!!display.settings.colors.navigation} data-custom-accent={!!display.settings.colors.accent} data-size={display.settings.size} data-spacing={display.settings.spacing}>
       {center.panel}
       <ScoreDialog dialogRef={scoreDialog} breakdown={planet.scoreBreakdown}/>
@@ -860,6 +891,9 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
         {center.bell}
       </div>
       {menuOpen && <div className="menu-backdrop" onClick={()=>setMenuOpen(false)}/>}
+      {classic && <ClassicHeader view={view} go={key=>go({key,label:TITLES[key]})} section={section}
+        countdown={countdown} roundStatus={roundStatus} alerts={alerts} messages={unreadMsgs} news={newsUnread}
+        bell={center.bell} score={<ScoreValue score={planet.score} dialogRef={scoreDialog}/>}/>}
       <aside id="main-menu" ref={drawer} className={`sidebar stellar-nav ${menuOpen?"open":""}`}
         role={menuOpen?"dialog":undefined} aria-modal={menuOpen||undefined} aria-label="Menu principal">
         <div className="nav-brand">
@@ -877,14 +911,14 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
             {found.map(menuLink)}
             {!found.length && <p role="status">Nenhuma página encontrada.</p>}
           </div> : <>
-          <div className="nav-shortcuts">{shortcuts.map(menuLink)}</div>
-          {groups.slice(1).map(({title,icon,links},index)=>{
+          {!classic && <div className="nav-shortcuts">{shortcuts.map(menuLink)}</div>}
+          {groups.slice(classic ? 0 : 1).map(({title,icon,links},index)=>{
             const current = links.some(it=>it.key===section);
             const open = classic || (expanded===null ? current : expanded===title);
             const count = links.some(it=>it.key==="mensagens") ? notifications : 0;
             const id = "nav-group-"+index;
             return <div key={title} className="nav-group">
-              {classic ? <strong className="classic-group">{title}</strong> :
+              {classic ? <strong className="classic-group"><b>0{index+1}.</b> {title}</strong> :
               <button className="menu-link nav-trigger" aria-expanded={open} aria-controls={id}
                 data-current={current} onClick={()=>setExpanded(open?"":title)}>
                 <SymbolIcon name={icon}/><span>{title}</span>
@@ -893,7 +927,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
               </button>}
               <div id={id} hidden={!open} className="nav-children">
                 {links.map(menuLink)}
-                {title==="Conta e extras" && <>
+                {(title==="Conta e extras" || title==="Ferramentas") && <>
                   <a className="menu-link" href={CAMPANHA_URL} target="_blank" rel="noopener noreferrer">Campanha Solo ↗</a>
                   <a className="menu-link" href={IS_RUR?MAIN_URL:RUR_URL} target="_blank" rel="noopener noreferrer">
                     {IS_RUR?"Clássico · Round normal":"RUR · Avançado"} ↗
@@ -949,7 +983,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
           next={roundStatus?.at ? {at:roundStatus.at,time:roundStatus.time} : undefined}
           onMuseum={()=>go({key:"museu",label:TITLES.museu})}/>}
 
-        {/* Cabeçalho de status no topo, como no print da época */}
+        {!classic && <>
         <div className="command-top">
         <div className="status-header">
           <button className="toggle-sidebar" aria-controls="main-menu" aria-expanded={!wide}
@@ -963,9 +997,9 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
           <div className="sh-commander">
             {/* Emblema = a aparência (skin) de planeta escolhida em Associados,
                 recortada em círculo. Fallback pro ícone 🪐 se não houver skin. */}
-            {!classic && planet.skin
+            {planet.skin
               ? <img className="sh-avatar" src={`/art/planets3d/thumbs/${planet.skin}.webp`} alt="" style={{ width: 40, height: 40, borderRadius: "50%", objectFit: "cover", border: "1px solid var(--border)" }} />
-              : !classic && <span className="sh-planet-icon">🪐</span>}
+              : <span className="sh-planet-icon">🪐</span>}
             <div>
               <div className="sh-name">
                 <CommanderTitle view={view}/>
@@ -1050,19 +1084,20 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
           ))}
         </div>
 
-        {section!=="planeta" && <header className="page-command">
+        </>}
+        {section!=="planeta" && (!classic || section!=="galaxia") && <header className="page-command">
           <SymbolIcon name={symbols[section] ?? "government"}/>
           <div>
             <small>{currentGroup?.title}</small>
             <h1 className="section-title" data-office={officeBySection[section]}>{TITLES[section]}</h1>
           </div>
           <select aria-label="Ir para outra página" value="" onChange={event=>{
-            const target=groups.flatMap(group=>group.links).find(item=>item.key===event.target.value);
+            const target=groups.flatMap(group=>group.links).find(item=>menuId(item)===event.target.value);
             if(target)go(target);
           }}>
             <option disabled value="">Ir para…</option>
             {groups.map(group=><optgroup label={group.title} key={group.title}>
-              {group.links.map(item=><option key={item.key} value={item.key} disabled={item.key===section}>{item.label}</option>)}
+              {group.links.map(item=><option key={menuId(item)} value={menuId(item)} disabled={item.key===section && !item.tech}>{item.label}</option>)}
             </optgroup>)}
           </select>
         </header>}
@@ -1098,10 +1133,17 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                 </MapGuard>
               </div>}
               <div className="command-info">
+                {classic ? <>
+                  <h1 className="gw16-title">{planet.name} · {planet.coords}</h1>
+                  <table className="gw16-grid"><thead><tr><th>Recurso</th><th>Roids</th><th>Produção / tick</th><th>Estoque</th></tr></thead>
+                    <tbody>{RES_META.map(({key,label})=><tr key={key}><td>{label}</td><td>{fmt(planet.roids[key])}</td>
+                      <td>+{fmt(planet.productionPerTick[key])}</td><td>{fmt(planet.resources[key])}</td></tr>)}</tbody>
+                  </table>
+                </> : <>
                 <div className="command-location"><SymbolIcon name="galaxy"/> Setor {planet.coords.split(":")[0]} · Paralelo {planet.coords.split(":")[1]} · Slot {planet.coords.split(":")[2]}</div>
                 <h1>{planet.name}</h1>
                 <div className="command-race">
-                  {!classic && view.race.key && <img src={`/art/races/${view.race.key}.png`} alt=""/>}
+                  {view.race.key && <img src={`/art/races/${view.race.key}.png`} alt=""/>}
                   {view.race.name} <span> / </span> {view.commander}
                 </div>
                 <dl>
@@ -1110,6 +1152,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                   <div><dt>Roids</dt><dd>{fmt(planet.roids.total)}</dd></div>
                   <div><dt>Moral</dt><dd>{planet.morale}%</dd></div>
                 </dl>
+                </>}
                 <div className="command-buttons">
                   <button onClick={()=>{setGalaxyGoto(planet.coords+"#3d#"+Date.now());setSection("galaxia");}}><SymbolIcon name="planet"/>Ver órbita 3D</button>
                   <button onClick={()=>{setGalaxyGoto("");setSection("galaxia");}}><SymbolIcon name="galaxy"/>Galáxia</button>
@@ -1389,9 +1432,16 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
             {error && <div className="error" role="alert">{error}</div>}
             {treeMode ? <TechnologyMap view={view} labels={CAT_LABELS} branches={branches} available={available} busy={shipBusy} upgrade={doUpgrade}
               guide={guideTarget ? {...guideActions, target:guideTarget} : undefined}/> : <>
+            {classic && <div className="gw16-tech" role="group" aria-label="Tipo de tecnologia">
+              {([undefined,"research","building"] as const).map((kind,i)=>
+                <button key={i} aria-pressed={classicTech===kind} onClick={()=>selectClassicTech(kind)}>
+                  {["Todas","Pesquisa","Construção"][i]}
+                </button>)}
+            </div>}
             <div className="research-branches" role="group" aria-label="Áreas de tecnologia">
               {["",...branches].map(cat=>{
-                const entries=view.tech.filter(t=>!cat || t.category===cat);
+                const entries=displayedTech.filter(t=>!cat || t.category===cat);
+                if (!entries.length) return null;
                 const done=entries.filter(t=>t.maxed).length;
                 return <button key={cat} aria-pressed={branch===cat} onClick={()=>{
                   setBranch(cat);
