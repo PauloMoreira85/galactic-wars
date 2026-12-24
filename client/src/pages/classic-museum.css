@@ -3,7 +3,7 @@ body:has(.gw16-head) {
   background: linear-gradient(90deg,#dadada, #f3f3f3 50%, #dadada);
 }
 body:has(.gw16-head)::before, body:has(.gw16-head)::after { content:none; }
-@media (min-width:761px) and (max-width:1069px) {
+@media (min-width:761px) and (max-width:991px) {
   /* Perto da borda do visor, encaixe a lâmpada no canto do painel sem cobrir o relógio. */
   body:has(.gw16-head) .theme-toggle {
     position:absolute !important; width:25px !important; height:25px !important;
@@ -47,40 +47,44 @@ body:has(.gw16-head)::before, body:has(.gw16-head)::after { content:none; }
   &[data-spacing=roomy] { --gw16-pad:4px; }
   &[data-spacing=tight] { --gw16-pad:0px; }
   &[data-custom-accent=true] { --gw16-link:var(--deck-accent); }
+  /* Ao redimensionar, os botões acompanham o texto sem animar cada mudança de tamanho. */
+  & :is(.gw16-head,.gw16-panel,.stellar-nav) button { transition-property:color,background-color,border-color; }
   & .content {
     min-width:0; max-width:100%; width:100%; margin:0; padding:0;
     color:inherit; background:transparent; font:inherit;
   }
   @media(min-width:761px) {
     --ui-scale:1;
+    /* As laterais crescem só até caber a moldura. O restante pertence ao jogo. */
+    --gw16-gutter:clamp(0px, 25vw - 196px, 52px);
+    --gw16-font:clamp(11px, 8px + .36vw, 16px);
+    &[data-size=compact] { --gw16-font:clamp(10.5px, 8px + .25vw, 13px); }
+    &[data-size=large] { --gw16-font:clamp(14px, 10px + .4vw, 18px); }
+    &[data-spacing=normal] { --gw16-pad:clamp(1px, .24vw - 1px, 3px); }
     display:grid;
-    grid-template-columns:150px minmax(0,1fr);
+    grid-template-columns:max(150px,13.5em) minmax(0,1fr);
     grid-template-rows:auto 1fr;
-    gap:16px 7px;
+    gap:16px max(7px,.65em);
     padding:2px 5px 22px 2px;
-    width:min(100%,784px); max-width:none;
+    width:calc(100% - 2 * var(--gw16-gutter)); max-width:none;
     align-items:start;
-    &[data-size=large] { width:min(100%,960px); grid-template-columns:185px minmax(0,1fr); }
     & .content { grid-column:2; }
     & .gw16-head { grid-column:1/-1; grid-row:1; }
   }
-  @media(min-width:900px) {
+  @media(min-width:785px) {
     box-shadow:0 0 45px 56px #0008;
     &::before,&::after {
-      content:""; position:absolute; top:0; bottom:0; width:44px; right:100%; pointer-events:none;
+      content:""; position:absolute; top:0; bottom:0; width:min(44px,var(--gw16-gutter)); right:100%; pointer-events:none;
       background:
         url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='454'%3E%3Cfilter id='a'%3E%3CfeTurbulence baseFrequency='.43' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' opacity='.31' filter='url(%23a)'/%3E%3Cpath stroke='%2300000080' fill='none' d='M0 343l7-5 1-4 7 1 5-6 3 2 5-3 4 2 8-4m-26 8 4 7-2 5 6 6m-1-22-4-6 1-10-7-3M0 58l4 2 6-8 8 1 3-4 12 3m-23 1 4-5-5-7 4-8'/%3E%3C/svg%3E"),
         linear-gradient(90deg,#222,#646464 2%,#4d4d4d 17%,#393939 53%,#535353 59%,#222 60%,#333 84%,#888 86%,#151515 88%,#1f1f1f 95%,#797979 97%,#222);
     }
     &::after { right:auto; left:100%; transform:scaleX(-1); background-position:0 163px; }
   }
-  @media(max-width:1069px) {
-    &[data-size=large]::before, &[data-size=large]::after { display:none; }
-  }
 
   /* Cromo, visor e faixa de atalhos. */
   & .gw16-head {
-    display:grid; grid-template-columns:193px minmax(0,1fr); gap:7px;
+    display:grid; grid-template-columns:clamp(193px,18%,285px) minmax(0,1fr); gap:7px;
     color:white; background:#020202; font:bold var(--gw16-font) Arial,sans-serif;
   }
   & .gw16-head button {
@@ -114,6 +118,11 @@ body:has(.gw16-head)::before, body:has(.gw16-head)::after { content:none; }
   & .gw16-minerals [data-ore=plutonium] { color:#6ad756; }
   & .gw16-minerals b { font-weight:normal; }
   & .gw16-minerals svg { width:34px; filter:drop-shadow(0 1px 3px currentColor); }
+  @media(min-width:1050px) {
+    & .gw16-facts, & .gw16-minerals { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
+    & .gw16-minerals button { justify-self:start; }
+    & .gw16-status { padding-inline:2.5%; }
+  }
   @media (min-width:761px) and (max-width:915px) {
     &[data-size=large] .gw16-minerals { font-size:12px; }
     &[data-size=large] .gw16-minerals svg { width:27px; }
@@ -127,12 +136,12 @@ body:has(.gw16-head)::before, body:has(.gw16-head)::after { content:none; }
     display:grid; justify-items:center; gap:1px; color:#eee; min-width:51px; font:inherit;
   }
   & .gw16-actions i, & .gw16-actions .gw-bell {
-    width:31px; height:31px; display:grid; place-items:center; color:#fff; border-radius:50%;
+    width:clamp(31px,2.7em,44px); aspect-ratio:1; height:auto; display:grid; place-items:center; color:#fff; border-radius:50%;
     background:linear-gradient(#ddd7,transparent 29%,#fff2 60%,#ddd5),
       radial-gradient(ellipse at 52% 100%,#999,#404040 66%,#aaa);
     box-shadow:inset 1px 1px 1px #ffffff94,inset 0 -2px 3px #0008,0 0 5px #fff2; border:1px solid #555;
   }
-  & .gw16-actions svg { width:19px; height:19px; filter:drop-shadow(0 1px 1px #222); }
+  & .gw16-actions svg { width:65%; height:65%; filter:drop-shadow(0 1px 1px #222); }
   & .gw16-actions [data-light=radar] i { background:conic-gradient(#146b26,#002907 60%,#0d621f,#51d93d); color:#6ace62; border:3px ridge #bbb; }
   & .gw16-actions [data-light=gold] i { background:linear-gradient(#eab636,#864b04,#e4b431); }
   & .gw16-actions [data-light=red] i { background:linear-gradient(#ff9d9d,#aa0000 52%,red); }
@@ -270,6 +279,12 @@ body:has(.gw16-head)::before, body:has(.gw16-head)::after { content:none; }
   & .content .gw16-coords form button[type=submit] { width:76px; }
   & .content .gw16-coords form>div button { position:absolute; left:73px; bottom:0; width:18px; }
   & .content .gw16-coords form>div button:first-of-type { top:0; bottom:auto; }
+  @media(min-width:761px) {
+    & .gw16-coords form>div { width:5.5em; padding-top:1.7em; }
+    & .content .gw16-coords form :is(input,button) { width:2.75em; min-height:1.6em; }
+    & .content .gw16-coords form>div button { left:6.6em; width:1.65em; }
+    & .content .gw16-coords form button[type=submit] { width:max(76px,6em); }
+  }
   & .gw16-totals { display:grid; grid-template-columns:55% 26% 19%; margin:1px 3px 15px; }
   & .gw16-totals span { padding:1px 3px; border:1px inset var(--gw16-rule); }
   & .gw16-scroll { overflow:auto; margin:0 3px; }

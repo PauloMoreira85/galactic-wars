@@ -14,6 +14,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.4.1",
+    date: "2026-12-24",
+    title: "Largura automática no modo Clássico",
+    changes: [
+      "O painel e as tabelas do Clássico agora acompanham a largura da janela. Em telas maiores, o menu, os textos e os atalhos também crescem.",
+      "Você ainda pode escolher o tamanho compacto, padrão ou ampliado em Preferências → Aparência.",
+    ],
+  },
+  {
     version: "2.4.0",
     date: "2026-12-24",
     title: "O visual clássico do Galactic War",

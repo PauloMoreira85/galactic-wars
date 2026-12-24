@@ -73,6 +73,22 @@ try {
       await page.locator('#main-menu [data-destination="'+key+'"]').nth(index).click();
     };
     const fits=async()=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
+    const checkLayout=async()=>{
+      const sizes=await page.evaluate(()=>{
+        const box=sel=>document.querySelector(sel).getBoundingClientRect();
+        return {viewport:document.documentElement.clientWidth, frame:box('.layout').width,
+          main:box('.content').width, table:box('.gw16-system table').width,
+          menu:box('.stellar-nav').width, font:parseFloat(getComputedStyle(document.querySelector('.gw16-head')).fontSize),
+          icon:box('.gw16-actions i').width, bell:box('.gw16-actions .gw-bell').width,
+          overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth};
+      });
+      assert.equal(sizes.overflow,0);
+      assert.ok(sizes.frame>=sizes.viewport-105 && sizes.frame<=sizes.viewport,JSON.stringify(sizes));
+      assert.ok(sizes.main>=sizes.frame-sizes.menu-24,JSON.stringify(sizes));
+      assert.ok(sizes.table>=sizes.main-16,JSON.stringify(sizes));
+      assert.ok(Math.abs(sizes.icon-sizes.bell)<1,JSON.stringify(sizes));
+      return sizes;
+    };
     page.on('console',msg=>{if(msg.type()==='error'&&!msg.text().includes('Failed to load resource'))console.error(msg.text());});
     await page.goto('http://localhost/');
     await page.locator('.gw16-head').waitFor();
@@ -87,6 +103,21 @@ try {
     await page.getByRole('table',{name:'Sistema 3:5'}).waitFor();
     await save('galaxia');
     await fits();
+    if(!phone) await checkLayout();
+    if(width===1366) {
+      let previous;
+      for(const w of [761,784,800,900,1024,1280,1440,1920,2560]) {
+        await page.setViewportSize({width:w,height:1080});
+        const current=await checkLayout();
+        if(previous) assert.ok(current.main>previous.main && current.font>=previous.font);
+        previous=current;
+        if(process.env.GW_CAPTURE && [1024,1920,2560].includes(w)){
+          await page.screenshot({path:'generated/galaxia-'+w+'.png',fullPage:true,animations:'disabled'});
+        }
+      }
+      await page.setViewportSize({width,height});
+      await fits();
+    }
     assert.equal(await page.locator('.gw16-grid tbody tr').count(),5);
     assert.equal(await page.locator('.gw16-grid img.member-crest').count(),1);
     const colors=await page.locator('.gw16-grid tr[data-office]').evaluateAll(rows=>rows.map(row=>getComputedStyle(row.cells[3]).color));
@@ -144,6 +175,12 @@ try {
       await page.getByRole('table',{name:'Sistema 3:5'}).waitFor();
       await fits();
       await save('ampliada');
+      await checkLayout();
+      await go('preferencias');
+      await size.getByRole('button',{name:'Compacta'}).click();
+      await go('galaxia');
+      await page.getByRole('table',{name:'Sistema 3:5'}).waitFor();
+      await checkLayout();
       await go('preferencias');
       await size.getByRole('button',{name:'Padrão'}).click();
     }
