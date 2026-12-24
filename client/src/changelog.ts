@@ -14,6 +14,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.3.3",
+    date: "2026-12-24",
+    title: "Pactos e ataques agendados",
+    changes: [
+      "Quando o pacto entra em vigor, os dois sistemas cancelam ataques agendados e recolhem as frotas atacantes, inclusive as que já estão em combate. Perdas e conquistas anteriores são mantidas. As defesas continuam.",
+      "A espionagem fica bloqueada e as sabotagens em preparação são canceladas. O reembolso de Plutonium é proporcional ao tempo que faltava.",
+      "Antes de partir, cada ataque agendado confere de novo a pontuação, a proteção dos dois planetas e os demais impedimentos. Se houver bloqueio, a frota fica na base, o combustível volta por inteiro e o dono recebe o motivo nas Notícias.",
+      "No Beta 2, os horários dos pactos seguem o tick 1 na abertura. Horários entre dois ticks passam para a próxima virada.",
+    ],
+  },
+  {
     version: "2.3.2",
     date: "2026-12-24",
     title: "Dois novos setores no Clássico",

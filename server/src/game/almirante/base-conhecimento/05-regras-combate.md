@@ -34,7 +34,13 @@ Fonte: código do servidor do jogo original (combat.ts, constants.ts, associados
 ## Alcance de ataque
 - Rankings → Planetas, Galáxia → Sistema e Frotas → Enviar frota mostram o mínimo e o motivo do bloqueio. O alvo precisa ter pelo menos 50% dos seus pontos. Com 201 pontos, por exemplo, o mínimo é 101. Não há teto para atacar planetas maiores.
 - Mesmo sistema, mesma aliança, pacto de não agressão vigente, proteção ativa, férias e exclusão pendente impedem o ataque. Você também não pode atacar durante o isolamento militar ou enquanto já defende aquele planeta.
-- O servidor confere as condições ao receber a ordem, inclusive para fintas e agendamentos. Combustível e disponibilidade da frota são verificados à parte. A defesa, a espionagem e a sabotagem têm regras próprias.
+- O servidor confere as condições ao receber a ordem e novamente na partida dos ataques agendados, inclusive das fintas. Se o alvo ficar abaixo do alcance ou estiver protegido na partida, a frota fica na base e o combustível é devolvido.
+
+## Pacto de não agressão
+- Um MD propõe e o outro assina. A vigência começa com a segunda assinatura ou no início combinado. Qualquer um dos dois MDs pode romper o pacto. Ordens canceladas precisam ser dadas novamente.
+- Enquanto o pacto vale, os planetas dos dois sistemas ficam impedidos de se atacar, espionar e sabotar. Defesas e operações com terceiros continuam.
+- Na entrada em vigor, os ataques agendados são cancelados com devolução do combustível. As frotas atacantes em viagem ou combate recuam pelas regras normais de retorno. As perdas e conquistas já registradas são mantidas.
+- As sabotagens em preparação são canceladas com reembolso proporcional ao tempo que faltava. Efeitos já aplicados continuam.
 
 # Pontuação (ranking)
 

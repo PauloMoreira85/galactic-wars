@@ -11,7 +11,7 @@ import { finalize } from "./combat.js";
 import { parseAgents } from "./agents.js";
 import { addMorale, clampMorale } from "./morale.js";
 import { galaxyId } from "./geo.js";
-import { hasActiveTreaty } from "./governance.js";
+import { hasActiveTreaty } from "./treaties.js";
 import { assertCanInteract } from "./ipguard.js";
 
 export const SUBORNO_TICKS = 8; // duração do Suborno: CE cortada pela metade por 8 ticks

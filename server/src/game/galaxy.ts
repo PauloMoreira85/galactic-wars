@@ -1,5 +1,5 @@
 import { moraleChange } from "./morale.js";
-import type { Fleet } from "@prisma/client";
+import type { Fleet, Planet, Prisma } from "@prisma/client";
 import { prisma, TX_OPTS, withWrite } from "../db.js";
 import { pushToUser } from "./push.js";
 import { startEngagement, resolveSiege, recallFleet } from "./combat.js";
@@ -7,7 +7,7 @@ import { parseUnits, stringifyUnits, totalUnits, type UnitMap } from "./unitmap.
 import { type Coords, galaxyId, galaxyWhere } from "./geo.js";
 import { isClassic, MAP_SECTORS, reservedFor } from "./mapLayout.js";
 import { baseFuel, fuelByDistance, galaxyPenalty, travelTime } from "./travel.js";
-import { refundDeparture } from "./fleetRefund.js";
+import { recallTiming, refundDepartureIn } from "./fleetRefund.js";
 import { fleetConflict, InteractionBlocked } from "./ipguard.js";
 import { travelReductionTicks } from "./tech.js";
 import { radarVisibleCount } from "./catalog.js";
@@ -133,6 +133,17 @@ export async function transferUnits(planetId: string, fromId: string, toId: stri
 // Envia uma frota IDLE (já carregada) para um destino.
 export const MAX_LAUNCH_DELAY = 6; // envio agendado: no máx. 6 ticks pra frente
 
+// Recalcula a pontuação com todas as naves, inclusive as que estão em viagem.
+async function attackBlock(db: Prisma.TransactionClient, planet: Planet, target: Planet | null, tick: number) {
+  if (!target) return "Não há planeta nesse slot para atacar";
+  if (target.id === planet.id) return "Você não pode enviar frota para o próprio planeta";
+  const fleets = await db.fleet.findMany({ where: { ownerPlanetId: { in: [planet.id, target.id] } }, select: fleetFields });
+  const scores = scorePlanets([planet, target], fleets);
+  const mine = scores.find(row => row.planet.id === planet.id)!;
+  const other = scores.find(row => row.planet.id === target.id)!;
+  return (await attackRange(db, planet, mine.score, tick)).block(target, other.score);
+}
+
 export async function dispatchFleet(planetId: string, fleetId: string, target: Coords, mission: "attack" | "transport", ticks = 3, fake = false, launchDelay = 0, expectedTargetId?: string, expectedTick?:number) {
   // Ataque engaja no máx. 3 ticks; defesa (transport) pode guarnecer até 6 ticks.
   const maxTicks = mission === "transport" ? 6 : 3;
@@ -160,14 +171,7 @@ export async function dispatchFleet(planetId: string, fleetId: string, target: C
     if (await fleetConflict(tx, planet.userId, target, tgt?.userId)) throw new InteractionBlocked();
     const targetLabel = (tgt?.name ? tgt.name + " " : "") + "(" + [target.galaxy,target.system,target.slot].join(":") + ")";
     if (mission === "attack") {
-      if (!tgt) throw new Error("Não há planeta nesse slot para atacar.");
-      if (tgt.id === planet.id) throw new Error("Você não pode enviar frota para o próprio planeta.");
-      const fleets = await tx.fleet.findMany({ where: { ownerPlanetId: { in: [planet.id, tgt.id] } }, select: fleetFields });
-      const scores = scorePlanets([planet, tgt], fleets);
-      const mine = scores.find(row => row.planet.id === planet.id)!;
-      const other = scores.find(row => row.planet.id === tgt.id)!;
-      const range = await attackRange(tx, planet, mine.score, tick);
-      const reason = range.block(tgt, other.score);
+      const reason = await attackBlock(tx, planet, tgt, tick);
       if (reason) throw new Error("Ataque bloqueado. " + reason + ".");
     } else {
       const nowTick = tick;
@@ -255,43 +259,46 @@ export async function dispatchFleet(planetId: string, fleetId: string, target: C
   return result;
 }
 
-// Envio AGENDADO: toda frota "scheduled" cujo launchTick chegou PARTE agora (vira
-// "outbound") e só então o alvo é avisado — a estratégia não vaza antes da partida.
-// Chamado no início de cada tick, ANTES do processFleets.
+// No fim do tick, confere de novo as condições da partida, depois do combate.
+// Usa o tick em processamento, pois GameState só é salvo no final da virada.
 export async function launchScheduledFleets(tick: number) {
-  const due = await prisma.fleet.findMany({ where: { status: "scheduled", launchTick: { lte: tick } },
-    orderBy:[{launchTick:"asc"},{id:"asc"}] });
-  for (const fleet of due) {
-    const planet = await prisma.planet.findUnique({ where: { id: fleet.ownerPlanetId }, select: { id: true, userId:true, name: true, galaxy: true, system: true, slot: true } });
-    if (!planet) continue;
-    const fleetUnits = parseUnits(fleet.units);
-    const target = { galaxy: fleet.targetGalaxy, system: fleet.targetSystem, slot: fleet.targetSlot };
-    // Nome + coord do alvo pras notícias (toda coord mostra o nome do planeta).
-    const tgtNamed = await prisma.planet.findUnique({ where: { galaxy_system_slot: { galaxy: target.galaxy, system: target.system, slot: target.slot } }, select: { name: true, userId:true } });
-    if (await fleetConflict(prisma, planet.userId, target, tgtNamed?.userId, true)) {
-      if (await refundDeparture(fleet) !== null) {
-        await addNews(planet.id, tick, `${fleet.name} não partiu pela regra de uma conta por jogador. Combustível devolvido.`);
+  const due = await prisma.fleet.findMany({
+    where: { status: "scheduled", launchTick: { lte: tick } }, select: { id: true },
+    orderBy: [{ launchTick: "asc" }, { id: "asc" }],
+  });
+  for (const { id } of due) {
+    const departure = await prisma.$transaction(async tx => {
+      const fleet = await tx.fleet.findUnique({ where: { id } });
+      if (!fleet || fleet.status !== "scheduled" || fleet.launchTick > tick) return;
+      const planet = await tx.planet.findUniqueOrThrow({ where: { id: fleet.ownerPlanetId } });
+      const target = { galaxy: fleet.targetGalaxy, system: fleet.targetSystem, slot: fleet.targetSlot };
+      const tgtP = await tx.planet.findUnique({ where: { galaxy_system_slot: target } });
+      let reason: string | null = null;
+      if (await fleetConflict(tx, planet.userId, target, tgtP?.userId, true)) {
+        reason = "Regra de uma conta por jogador";
+      } else if (fleet.mission === "attack") {
+        reason = await attackBlock(tx, planet, tgtP, tick);
+      } else if (await tx.planetEffect.findFirst({ where: { planetId: planet.id, kind: "fleetlock", expiresTick: { gt: tick } } })) {
+        reason = "Planeta isolado militarmente (sabotagem)";
       }
-      continue;
-    }
-    const targetLabel = `${tgtNamed?.name ? `${tgtNamed.name} ` : ""}(${target.galaxy}:${target.system}:${target.slot})`;
-    // Isolamento militar que caiu DEPOIS do agendamento cancela a partida (devolve o
-    // combustível e volta pra base — não dá pra burlar o lock agendando antes).
-    const lock = await prisma.planetEffect.findFirst({ where: { planetId: planet.id, kind: "fleetlock", expiresTick: { gt: tick } } });
-    if (lock) {
-      if (await refundDeparture(fleet) === null) continue;
-      await addNews(planet.id, tick, `🚫 ${fleet.name} não partiu: planeta isolado militarmente (sabotagem). Combustível devolvido.`);
-      continue;
-    }
-    // Parte: scheduled -> outbound (arriveTick já foi calculado no agendamento).
-    const started = await prisma.fleet.updateMany({ where: { id: fleet.id, status: "scheduled", launchTick: fleet.launchTick }, data: { status: "outbound", departTick: tick } });
-    if (!started.count) continue;
+      if (reason) {
+        const fuel = await refundDepartureIn(tx, fleet);
+        if (fuel !== null) await addNews(planet.id, tick,
+          `🚫 ${fleet.name} não partiu para ${target.galaxy}:${target.system}:${target.slot}. ${reason}. Combustível devolvido (${fuel} P).`, tx);
+        return;
+      }
+      await tx.fleet.update({ where: { id }, data: { status: "outbound", departTick: tick } });
+      return { fleet, planet, target, tgtP };
+    }, TX_OPTS);
+    if (!departure) continue;
+    const { fleet, planet, target, tgtP } = departure;
+    const fleetUnits = parseUnits(fleet.units);
+    const targetLabel = `${tgtP?.name ? tgtP.name + " " : ""}(${target.galaxy}:${target.system}:${target.slot})`;
     const tt = Math.max(0, fleet.arriveTick - tick);
     const tipoMsg = fleet.mission === "attack" ? "ataque" : "defesa";
     await addNews(planet.id, tick, `🚀 ${fleet.name} (${tipoMsg}) partiu agora para ${targetLabel} (chega em ${tt}t)`);
 
-    // Avisa o ALVO na partida (mesma regra do envio imediato: radar no ataque).
-    const tgtP = await prisma.planet.findUnique({ where: { galaxy_system_slot: { galaxy: target.galaxy, system: target.system, slot: target.slot } }, select: { id: true, userId: true } });
+    // Avisa o alvo somente depois de confirmar a partida.
     if (!tgtP || tgtP.id === planet.id) continue;
     const fromCoord = `${planet.galaxy}:${planet.system}:${planet.slot}`;
     if (fleet.mission === "attack") {
@@ -314,13 +321,8 @@ export async function launchScheduledFleets(tick: number) {
 
 export function recallPreview(f: Fleet, tick: number, prop: number) {
   if (!["scheduled", "outbound", "engaged", "garrison"].includes(f.status)) return null;
-  const scheduled = f.status === "scheduled";
-  const enRoute = f.status === "outbound" && tick < f.arriveTick;
-  const immediate = scheduled || (enRoute && tick <= f.departTick);
-  const units = parseUnits(f.units);
-  const back = immediate ? 0 : enRoute ? tick - f.departTick :
-    f.travelTicks || travelTime(galaxyId(f.targetGalaxy, f.targetSystem), galaxyId(f.originGalaxy, f.originSystem), units, prop);
-  const refund = immediate ? (f.fuelPaid ?? baseFuel(units)) : 0;
+  const { immediate, back } = recallTiming(f, tick, prop);
+  const refund = immediate ? (f.fuelPaid ?? baseFuel(parseUnits(f.units))) : 0;
   const revision = [tick, f.status, f.departTick, f.arriveTick, f.targetGalaxy, f.targetSystem, f.targetSlot, refund, back].join(":");
   return { revision, refund, returnTick: tick + back, ticks: back };
 }

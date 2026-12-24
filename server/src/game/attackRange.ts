@@ -2,7 +2,7 @@ import type { Planet, Prisma } from "@prisma/client";
 import { allianceMateIds } from "./alliance.js";
 import { ATTACK_RANGE_MIN_PCT, isProtected, NEWBIE_PROTECTION_TICKS } from "./constants.js";
 import { galaxyId, type Coords } from "./geo.js";
-import { treatyInForce } from "./governance.js";
+import { treatyInForce } from "./treaties.js";
 
 type Participant = Pick<Planet, "id" | "galaxy" | "system" | "slot" | "createdTick" | "shieldUntilTick" | "onVacation" | "pendingDeleteTick">;
 const coord = (p: Coords) => [p.galaxy,p.system,p.slot].join(":");

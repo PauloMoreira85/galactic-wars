@@ -1,10 +1,9 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "../db.js";
 import { isRaceKey, type RaceKey } from "./races.js";
 import { unitByName, raceTable, radarVisibleCount } from "./catalog.js";
 import { parseUnits, stringifyUnits, totalUnits, addUnits, type UnitMap } from "./unitmap.js";
-import { travelTime } from "./travel.js";
-import { refundDeparture } from "./fleetRefund.js";
-import { galaxyId } from "./geo.js";
+import { recallTiming, refundDeparture } from "./fleetRefund.js";
 import { travelReductionTicks } from "./tech.js";
 import { addNews } from "./news.js";
 import { addMorale } from "./morale.js";
@@ -572,8 +571,8 @@ export async function startEngagement(fleetId: string, _defenderPlanetId: string
 // assim o aliado sabe que pode recuar a frota de defesa. Notifica o dono de cada
 // guarnição no planeta (menos o próprio dono do planeta defendido). `exceptPlanetId`
 // evita duplicar aviso pra um dono já notificado por outra via.
-async function notifyDefendersAttackEnded(
-  target: { galaxy: number; system: number; slot: number }, tick: number, motivo: string, defendedPlanetId?: string,
+export async function defenderIds(db: Prisma.TransactionClient,
+  target: { galaxy: number; system: number; slot: number }, tick: number, defendedPlanetId?: string,
 ) {
   // Defensores do alvo = frotas de DEFESA (transport) nesse planeta, tanto as que
   // já guarnecem (garrison) quanto as que estão A CAMINHO (outbound) — os dois
@@ -581,7 +580,7 @@ async function notifyDefendersAttackEnded(
   // de PARTIR neste mesmo tick (departTick === tick): elas nem saíram direito, avisar
   // "já pode recuar" aí é falso/confuso (bug do envio agendado que parte e já recebe
   // o aviso no mesmo tick).
-  const defs = await prisma.fleet.findMany({
+  const defs = await db.fleet.findMany({
     where: {
       mission: "transport",
       targetGalaxy: target.galaxy, targetSystem: target.system, targetSlot: target.slot,
@@ -592,7 +591,13 @@ async function notifyDefendersAttackEnded(
     },
     select: { ownerPlanetId: true },
   });
-  const owners = [...new Set(defs.map((f) => f.ownerPlanetId))].filter((id) => id !== defendedPlanetId);
+  return [...new Set(defs.map((f) => f.ownerPlanetId))].filter((id) => id !== defendedPlanetId);
+}
+
+async function notifyDefendersAttackEnded(
+  target: { galaxy: number; system: number; slot: number }, tick: number, motivo: string, defendedPlanetId?: string,
+) {
+  const owners = await defenderIds(prisma, target, tick, defendedPlanetId);
   if (owners.length === 0) return;
   const tp = await prisma.planet.findUnique({ where: { galaxy_system_slot: { galaxy: target.galaxy, system: target.system, slot: target.slot } }, select: { name: true } });
   const coord = `${tp?.name ? `${tp.name} ` : ""}(${target.galaxy}:${target.system}:${target.slot})`;
@@ -1024,8 +1029,8 @@ export async function finalize(fleetId: string, tick: number, quiet = false) {
   const arrived = fleet.status === "engaged" || fleet.status === "garrison" || tick >= fleet.arriveTick;
   // Recuo NO MESMO TICK do lançamento: a frota nem saiu — devolve as naves na HORA
   // (sem tempo de volta). Só vale pra quem ainda não chegou (outbound) e partiu agora.
-  const ticksTraveled = tick - fleet.departTick;
-  if (!arrived && ticksTraveled <= 0 && totalUnits(atkSurv) > 0) {
+  const { immediate, back } = recallTiming(fleet, tick, propLevel);
+  if (immediate && totalUnits(atkSurv) > 0) {
     const fuel = await refundDeparture(fleet);
     if (fuel === null) return;
     if (atkP && fuel > 0) {
@@ -1047,14 +1052,6 @@ export async function finalize(fleetId: string, tick: number, quiet = false) {
     }
     return;
   }
-  // Volta = tempo de IDA (simétrico), fixado no envio (fleet.travelTicks). NÃO recalcula
-  // pela frota sobrevivente — assim assimilar uma nave lenta (Mech pega uma Nave-mãe) não
-  // aumenta o retorno. Legado (travelTicks 0): recalcula como antes.
-  const back = arrived
-    ? (fleet.travelTicks > 0
-        ? fleet.travelTicks
-        : travelTime(galaxyId(fleet.targetGalaxy, fleet.targetSystem), galaxyId(fleet.originGalaxy, fleet.originSystem), atkSurv, propLevel))
-    : Math.max(1, ticksTraveled);
   if (totalUnits(atkSurv) <= 0) {
     await prisma.fleet.update({ where: { id: fleetId }, data: { status: "idle", units: "{}", battleState: null, departTick: 0, arriveTick: 0, capMetalium: 0, capCarbonum: 0, capPlutonium: 0 } });
     if (atkP) await addNews(atkP.id, tick, `💥 Sua frota foi dizimada no combate em ${tgtLabel}`);

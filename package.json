@@ -1,6 +1,6 @@
 {
   "name": "galactic-wars",
-  "version": "2.3.2",
+  "version": "2.3.3",
   "private": true,
   "description": "Galactic Wars - jogo de estrategia espacial tick-based multiplayer",
   "workspaces": [

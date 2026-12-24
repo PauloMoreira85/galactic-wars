@@ -1,4 +1,5 @@
-import { prisma, withWrite } from "../db.js";
+import { prisma, TX_OPTS, withWrite } from "../db.js";
+import { enforceTreaties } from "./treatyOrders.js";
 import { config } from "../config.js";
 import { BETA2_START, pendingBeta2Start } from "./beta2.js";
 import { processBuildOrders, refundEarlyShipResearch } from "./fleet.js";
@@ -109,6 +110,8 @@ async function applyTicks(fromTick: number, toTick: number) {
   for (let t = fromTick + 1; t <= toTick; t++) {
     if (t > fromTick + 1) await processBuildOrders(t);
     await recoverOperations();
+    // Vale já neste tick, inclusive se uma sabotagem ou chegada vence agora.
+    await prisma.$transaction(tx => enforceTreaties(tx, t), TX_OPTS);
     // Forjar Ordem resolve ANTES do combate: a frota recuada não defende/ataca neste tick
     // (era o esperado — o alvo não deve lutar o tick em que leva a ordem falsa).
     await resolveSabotages(t, "recall");

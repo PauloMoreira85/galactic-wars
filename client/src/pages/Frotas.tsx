@@ -706,6 +706,9 @@ export function Frotas({ view, onChanged, guide, standings, focusPanel, onLocate
           </div>
         )}
         {dMission === "attack" && <div role="status"><AttackLimit data={standings} target={attackTarget}/></div>}
+        {dMission === "attack" && dDelay > 0 && (
+          <p className="cost">Na partida, o jogo confere de novo o alcance, a proteção e os pactos. Se o ataque estiver bloqueado, a frota fica na base e o combustível é devolvido.</p>
+        )}
         {/* Prévia: ticks de viagem (Sis/Set/Gal) e em qual tick o combate "bate" (Felipe). */}
         {envioPreview && (
           <div className="cost" style={{ marginTop: 8, borderTop: "1px solid var(--border)", paddingTop: 8 }}>

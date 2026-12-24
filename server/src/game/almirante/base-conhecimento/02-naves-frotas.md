@@ -109,5 +109,5 @@ As roiders são Besouro (Fragata, Qarm 1) e Louva-a-Deus (Cruzador, Qarm 3).
 - No mesmo sistema, a viagem leva o TEC da nave mais lenta e gasta 50% do combustível. Outro sistema do mesmo setor ou do mesmo paralelo leva TEC + 2 e gasta 75%. Mudar de setor e de paralelo leva TEC + 4 e gasta 100%.
 - Some o consumo de todas as naves, aplique o percentual e arredonde o total para cima. O agendamento não aumenta o custo.
 - As construções de Deslocamento reduzem o TEC: Viagem de alta velocidade, Propulsores de Anti-matéria (até −2 no total), Saltos espaciais (−3 no total), Travessia de buracos (−4 no total).
-- Envio agendado: no máximo 6 ticks pra frente.
+- Você pode agendar a partida com até 6 ticks de antecedência. O jogo verifica o alcance e a proteção de novo na partida. Se o ataque estiver bloqueado, a frota fica na base e todo o combustível é devolvido. O motivo aparece nas Notícias de quem agendou o ataque.
 - Coordenadas têm o formato setor:paralelo:slot (exemplo: 4:2:3).

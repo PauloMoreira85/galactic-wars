@@ -6,7 +6,7 @@ import { addressOf, homeOf } from "./botTactics.js";
 import { isInvisibleShip, unitByName } from "./catalog.js";
 import { isProtected } from "./constants.js";
 import { parseTech } from "./fleet.js";
-import { hasActiveTreaty } from "./governance.js";
+import { hasActiveTreaty } from "./treaties.js";
 import { isLinked } from "./ipguard.js";
 import { addNews } from "./news.js";
 import { totalRoids } from "./roids.js";

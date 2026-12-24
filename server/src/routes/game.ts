@@ -664,10 +664,6 @@ gameRouter.post("/spy", async (req: AuthedRequest, res) => {
   // Modo férias: planeta congelado não espiona e não pode ser espionado.
   if (me.onVacation) return res.status(400).json({ error: "Seu planeta está em modo férias — saia das férias pra espionar." });
   if (target.onVacation) return res.status(400).json({ error: "Esse planeta está em modo férias — não pode ser espionado." });
-  // Tratado de não-agressão: não pode espionar galáxia com pacto ativo.
-  if (await hasActiveTreaty(galaxyId(me.galaxy, me.system), galaxyId(target.galaxy, target.system))) {
-    return res.status(400).json({ error: "Há um tratado de não-agressão com essa galáxia — não pode espionar." });
-  }
   // Proteção: quem está protegido não espiona, e não se espiona quem está protegido.
   const tkProt = (await prisma.gameState.findUnique({ where: { id: 1 } }))?.tickNumber ?? 0;
   if (isProtected(me, tkProt)) return res.status(400).json({ error: "Você está sob proteção — não pode espionar enquanto estiver protegido (desative o escudo primeiro)." });
@@ -675,12 +671,15 @@ gameRouter.post("/spy", async (req: AuthedRequest, res) => {
   const raceKey = isRaceKey(target.user.race) ? target.user.race : "humanos";
 
   const consumed = await withWrite(async () => {
+    // Verifica na mesma fila da assinatura, sem consumir o agente se o pacto já vale.
+    if (await hasActiveTreaty(galaxyId(me.galaxy, me.system), galaxyId(target.galaxy, target.system))) return "pacto";
     if (await isLinked(me.userId, target.userId)) return null;
     myAgents[agent] = have - 1;
     return prisma.planet.updateMany({
       where: { id: me.id, agents: me.agents }, data: { agents: stringifyAgents(myAgents) },
     });
   });
+  if (consumed === "pacto") return res.status(400).json({ error: "Há um pacto de não agressão com esse sistema. Você não pode espionar." });
   if (!consumed) return res.status(403).json({error:MULTI_BLOCK_MSG});
   if (!consumed.count) return res.status(409).json({ error: "A quantidade de agentes mudou. Atualize e tente novamente." });
 

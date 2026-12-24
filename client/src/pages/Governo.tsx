@@ -897,7 +897,9 @@ export function CargoMD() {
         <strong>Pactos de não agressão</strong>
         <details>
           <summary>Como funcionam os pactos?</summary>
-          <p>Enviar a proposta vale como sua assinatura. Com as duas assinaturas, o jogo bloqueia ataques entre os sistemas durante a vigência.</p>
+          <p>Enviar a proposta vale como sua assinatura. Quando o outro MD assina, o pacto começa na hora ou na data combinada. Durante a vigência, nenhum dos dois sistemas pode atacar, espionar ou sabotar o outro.</p>
+          <p>Ataques agendados são cancelados com devolução do combustível. Atacantes em viagem ou em combate recuam. As perdas e os ganhos já registrados são mantidos. Defesas continuam normalmente.</p>
+          <p>Sabotagens em preparação são canceladas com reembolso proporcional ao tempo restante. Romper o pacto não reativa as ordens canceladas.</p>
           <p>Qualquer ministro das duas partes pode romper o acordo de imediato. Os horários seguem o fuso do seu dispositivo.</p>
         </details>
       </div>
@@ -925,7 +927,7 @@ export function CargoMD() {
         <label>Fim · hora local<input type="datetime-local" value={fim} required={!indefinido} disabled={indefinido} onChange={e => setFim(e.target.value)} /></label>
         <label className="dip-check"><input type="checkbox" checked={indefinido} onChange={e => setIndefinido(e.target.checked)} />Sem prazo final</label>
         <button className="dip-primary" disabled={busy || !selected}>Assinar e enviar</button>
-        <small>O jogo ajusta os horários ao tick mais próximo. Sem início definido, a vigência começa na segunda assinatura.</small>
+        <small>Horários entre dois ticks passam para a próxima virada. Sem início definido, o pacto vale na segunda assinatura.</small>
       </>}
     </form>}
     {error ? <p role="alert">{error}</p> : okMsg && <p role="status">{okMsg}</p>}
@@ -962,7 +964,7 @@ export function CargoMD() {
         <div className="dip-actions">
           {phase === "received" && <button className="dip-primary" disabled={busy}
             onClick={() => {
-              if (window.confirm("Assinar o pacto com o " + system + "? Durante a vigência, os dois sistemas ficam impedidos de se atacar."))
+              if (window.confirm("Assinar o pacto com o " + system + "? Ao começar, o pacto bloqueia ataques, espionagem e sabotagem. Ataques agendados e sabotagens em preparo serão cancelados. Atacantes em viagem ou combate vão recuar."))
                 submit("accept", t.other, "Pacto assinado com o " + system + ".");
             }}>Assinar</button>}
           <button disabled={busy} onClick={() => {
