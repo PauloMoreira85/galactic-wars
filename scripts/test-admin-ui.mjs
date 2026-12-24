@@ -34,6 +34,18 @@ const fixture=await launchFixture(`
   });
   window.reads=0;
   api.adminRound=async()=>info;
+  window.monitorPeriods=[];
+  api.adminAutomation=async days=>{
+    window.monitorPeriods.push(days);
+    const row={id:"p1",commander:"Épsilon",planet:"Aurora",coords:"1:2:3",score:45,status:"review",
+      days:4,orders:24,alerts:7,matches:6,medianMs:1250,last:now-15000,
+      reasons:[{title:"Ordens rápidas após alertas",points:45,detail:"6 de 7 avisos seguidos por uma ordem em até 5 s, em 4 dias.",times:[now-16250]}],
+      timeline:[{at:now-16250,tick:119,alert:"Ataque no radar",recent:false,push:false,order:"Recuo de frota",delay:1250},
+        {at:now-3600000,tick:117,alert:"Alerta de sabotagem",recent:true,push:true,order:"Transferência de naves",delay:3100}]};
+    return {now,days,firstAt:now-86400000*4,truncated:false,rows:[row,
+      {...row,id:"p2",commander:"Artemis",planet:"Marte",coords:"1:2:4",score:0,orders:17,days:3,
+       alerts:0,matches:0,medianMs:null,status:"normal",reasons:[],timeline:[]}]};
+  };
   api.adminCampaign=async days=>({days,now,steps:[],total:10,existing:1,returned:1,eligible:3,inactive:1,
     mainClick:7,normal:5,rurClick:4,rur:3,viaRur:days===7?2:0});
   api.adminContacts=async()=>{window.reads++;return {...info,contacts}};
@@ -138,6 +150,33 @@ try {
     await page.getByLabel("Justificativa").fill("Revogação por revisão");
     await button("Revogar exceção").click();
     await page.getByText("Exceção revogada.").waitFor();
+    assert.deepEqual(await page.evaluate(()=>window.monitorPeriods),[]);
+    await button("Automação").click();
+    const players=page.locator(".am-player");
+    await players.first().waitFor();
+    assert.equal(await players.count(),2);
+    await players.first().locator("summary").click();
+    assert.match(await players.first().innerText(),/Recuo de frota/);
+    assert.match(await players.first().innerText(),/1,25 s/);
+    assert.match(await players.first().innerText(),/Push possível/);
+    assert.equal(await overflow(),0);
+    assert.equal(await page.locator(".am-detail button").count(),0);
+    if(process.env.GW_AUTOMATION_PREVIEW) {
+      await page.setViewportSize({width,height:await page.evaluate(()=>document.documentElement.scrollHeight)});
+      await page.mouse.move(0,0);
+      await page.screenshot({path:"generated/automacao-"+width+".png",fullPage:true});
+      await page.setViewportSize({width,height:860});
+    }
+    await page.getByLabel("Buscar jogador").fill("epsilon");
+    assert.equal(await players.count(),1);
+    await page.getByLabel("Buscar jogador").fill("1:2:4");
+    await page.getByLabel("Prioridade",{exact:true}).selectOption("review");
+    await page.getByText(/Nenhum planeta encontrado/).waitFor();
+    await page.getByLabel("Buscar jogador").fill("");
+    await page.getByLabel("Período de análise").selectOption("14");
+    await players.first().waitFor();
+    assert.deepEqual(await page.evaluate(()=>window.monitorPeriods),[7,14]);
+    assert.equal(await players.count(),1);
     await button("Campanha Solo").click();
     const direct=page.locator(".sa-metrics > div").filter({hasText:"Solo → Clássico direto"});
     await direct.getByText("3",{exact:true}).waitFor();
@@ -151,7 +190,7 @@ try {
     assert.deepEqual(errors,[]);
     await context.close();
   }
-  console.log("OK · painel desktop e celular, filtros, contagem regressiva, Excel, CSV e anúncios.");
+  console.log("OK · painel desktop e celular, automação, filtros, contagem regressiva, Excel, CSV e anúncios.");
 } finally {
   await fixture.close();
 }

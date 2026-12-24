@@ -12,6 +12,7 @@ import {
 } from "./tech.js";
 import { AGENTS, isAgentKey, parseAgents, stringifyAgents } from "./agents.js";
 import { pushToUser } from "./push.js";
+import { observeAlert } from "./automationLog.js";
 import { pendingBeta2Start } from "./beta2.js";
 
 async function currentTick(): Promise<number> {
@@ -238,6 +239,7 @@ export async function processBuildOrders(uptoTick: number, shipTick = uptoTick) 
           const def = TECH_BY_KEY[order.techKey];
           const isResearch = def?.kind === "research";
           await addNews(order.planetId, uptoTick, `${isResearch ? "🔬 Pesquisa" : "🛠️ Construção"} concluída: ${def?.name ?? order.techKey}`);
+          if (!planet.isBot && def) observeAlert(planet.id, uptoTick, isResearch ? "researchDone" : "buildingDone");
           pushBy[planet.id] = { userId: planet.userId, title: isResearch ? "🔬 Pesquisa concluída" : "🛠️ Construção concluída", body: `${def?.name ?? order.techKey} — volte e escolha o próximo passo.` };
         }
       }

@@ -2,6 +2,7 @@ import { moraleChange } from "./morale.js";
 import type { Fleet, Planet, Prisma } from "@prisma/client";
 import { prisma, TX_OPTS, withWrite } from "../db.js";
 import { pushToUser } from "./push.js";
+import { observeAlert } from "./automationLog.js";
 import { startEngagement, resolveSiege, recallFleet } from "./combat.js";
 import { parseUnits, stringifyUnits, totalUnits, type UnitMap } from "./unitmap.js";
 import { type Coords, galaxyId, galaxyWhere } from "./geo.js";
@@ -222,7 +223,7 @@ export async function dispatchFleet(planetId: string, fleetId: string, target: C
     // pra não vazar a estratégia antes da hora.
     if (delay > 0) {
       await tx.news.create({ data: { planetId, tick, message: `🕓 ${fleet.name} (${tipoMsg}) agendada para ${targetLabel} — parte em ${delay}t · viagem ${tt}t (chega no tick #${launchTick + tt})` } });
-      return { ok: true, arriveIn: tt, scheduled: delay, pushMsg: null as any };
+      return { ok: true, arriveIn: tt, scheduled: delay, pushMsg: null, alert: null };
     }
     // NÃO revela "falso/falsa" nas notícias: se o inimigo espionar com agente de
     // Transmissão, não pode descobrir que é uma finta (senão estraga a estratégia).
@@ -250,13 +251,16 @@ export async function dispatchFleet(planetId: string, fleetId: string, target: C
         pushMsg = { userId: tgtP.userId, title: "🛡️ Defesa a caminho!", body: `${planet.name} (${fromCoord}) mandou ${qtd} pra te defender — chega em ${tt} tick(s).`, tag: "defesa" };
       }
     }
-    return { ok: true, arriveIn: tt, pushMsg };
+    const alert = pushMsg?.tag === "ataque" && tgtP ? {planetId: tgtP.id, tick} : null;
+    return { ok: true, arriveIn: tt, pushMsg, alert };
   }, TX_OPTS));
+  if (result.alert) observeAlert(result.alert.planetId, result.alert.tick, "incoming");
   // Notificação push FORA da transação (best-effort, não bloqueia o envio).
   if (result.pushMsg) {
     pushToUser(result.pushMsg.userId, { title: result.pushMsg.title, body: result.pushMsg.body, tag: result.pushMsg.tag, url: "/" }).catch(() => {});
   }
-  return result;
+  const {alert: _alert, ...dispatch} = result;
+  return dispatch;
 }
 
 // No fim do tick, confere de novo as condições da partida, depois do combate.
@@ -306,6 +310,7 @@ export async function launchScheduledFleets(tick: number) {
       const visible = radarVisibleCount(fleetUnits);
       if (visible > 0) {
         await addNews(tgtP.id, tick, `🚨 ATAQUE! ${planet.name} (${fromCoord}) está te atacando com ${visible} nave(s) — chega em ${tt} tick(s)!`);
+        observeAlert(tgtP.id, tick, "incoming");
         pushToUser(tgtP.userId, { title: "🚨 ATAQUE a caminho!", body: `${planet.name} (${fromCoord}) está te atacando com ${visible} nave(s) — chega em ${tt} tick(s)!`, tag: "ataque", url: "/" }).catch(() => {});
       }
     } else {
@@ -340,6 +345,7 @@ export async function recallPlayerFleet(fleetId: string, ownerPlanetId: string, 
       throw new Error("O tick ou a missão mudou. Confira a nova previsão e confirme novamente.");
     }
     await recallFleet(fleetId, ownerPlanetId, tick);
+    return fleet.status;
   });
 }
 

@@ -19,7 +19,7 @@ writeFileSync(file,"");
 copyFileSync(root("server/prisma/schema.prisma"),schema);
 cpSync(root("server/prisma/migrations"),join(dir,"migrations"),{recursive:true});
 execFileSync(process.execPath,[fileURLToPath(import.meta.resolve("prisma/build/index.js")),"migrate","deploy","--schema",schema],{cwd:dir});
-const {prisma:db}=await import("../server/src/db.ts");
+const {prisma:db,withWrite}=await import("../server/src/db.ts");
 
 const { proposeTreaty, acceptTreaty, cancelTreaty, hasActiveTreaty, listTreaties }=await import("../server/src/game/governance.ts");
 const { gameRouter }=await import("../server/src/routes/game.ts");
@@ -211,6 +211,7 @@ try {
 } finally {
   Date.now=realNow;
   stopTickEngine();
+  await withWrite(async()=>{}); // aguarda a coleta em segundo plano antes de fechar o SQLite
   await db.$disconnect();
   rmSync(dir,{recursive:true,force:true,maxRetries:3});
 }

@@ -2,6 +2,21 @@
 
 const TOKEN_KEY = "gw_token";
 
+export interface AutomationRow {
+  id: string; commander: string; planet: string; coords: string;
+  status: "review" | "watch" | "sample" | "normal";
+  score: number; days: number; orders: number; alerts: number; matches: number;
+  medianMs: number | null; last: number | null;
+  reasons: {title: string; detail: string; points: number; times: number[]}[];
+  timeline: {
+    at: number; tick: number; alert: string; recent: boolean; push: boolean;
+    order: string | null; delay: number | null;
+  }[];
+}
+export interface AutomationReport {
+  now: number; days: number; truncated: boolean; firstAt: number | null; rows: AutomationRow[];
+}
+
 export function getToken() {
   try { return localStorage.getItem(TOKEN_KEY); } catch { return null; }
 }
@@ -792,6 +807,7 @@ export const api = {
     method:"POST",body:JSON.stringify({visit}),
   }),
   adminRound: () => request<AdminRoundData>("/ads/admin/round",{cache:"no-store"}),
+  adminAutomation: (days: 7 | 14) => request<AutomationReport>("/ads/admin/automation?days="+days,{cache:"no-store"}),
   marketing: () => request<MarketingReport>("/marketing/report",{cache:"no-store"}),
   marketingSpend: (body:{channel:string;round:string;cents:number|null;previous:number|null}) =>
     request<{ok:true}>("/marketing/spend",{method:"POST",body:JSON.stringify(body)}),

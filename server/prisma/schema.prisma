@@ -200,6 +200,7 @@ model Planet {
   onVacation Boolean @default(false)
 
   buildOrders BuildOrder[]
+  automationEvents AutomationEvent[]
   fleets      Fleet[]
   mentorOffer MentorOffer?
   apprenticeship Apprenticeship?
@@ -550,6 +551,21 @@ model ActivityLog {
 
   @@index([userId, createdAt])
   @@index([createdAt])
+}
+
+// Auditoria do Clássico. Somente tipos conhecidos, sem corpo da requisição ou alvo.
+model AutomationEvent {
+  id       Int      @id @default(autoincrement())
+  planetId String
+  planet   Planet   @relation(fields: [planetId], references: [id], onDelete: Cascade)
+  kind     String
+  tick     Int
+  at       DateTime
+  recent   Boolean  @default(false)
+  push     Boolean  @default(false)
+
+  @@index([planetId, at])
+  @@index([at])
 }
 
 // Votação de BANIMENTO: cada planeta vota (ou não) pra expulsar UM membro da galáxia.

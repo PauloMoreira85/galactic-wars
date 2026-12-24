@@ -7,6 +7,7 @@ import { parseUnits, addUnits } from "./unitmap.js";
 import { planetScore } from "./score.js";
 import { addNews } from "./news.js";
 import { pushToUser } from "./push.js";
+import { observeAlert } from "./automationLog.js";
 import { finalize } from "./combat.js";
 import { parseAgents } from "./agents.js";
 import { addMorale, clampMorale } from "./morale.js";
@@ -187,6 +188,7 @@ async function launchSabotage(saboteurPlanetId: string, target: { galaxy: number
   // andamento, mas NÃO revela qual sabotagem é nem quem a mandou — isso só aparece na
   // conclusão. Serve pra ele saber que está sob ataque e conferir sua prontidão.
   await addNews(tgt.id, tick, `⚠️ Radar: sabotagem em andamento. Confira sua moral e prontidão em Planeta.`).catch(() => {});
+  observeAlert(tgt.id, tick, "infiltration");
   pushToUser(tgt.userId, { title: "⚠️ Sabotagem em andamento", body: "Infiltração detectada. Confira sua prontidão.", tag: "noticia", url: "/" }).catch(() => {});
   return { success: true, message: `🕵️ ${def.name} enviada! A infiltração conclui em ${def.ticks} tick(s) — só então você saberá se deu certo.` };
 }

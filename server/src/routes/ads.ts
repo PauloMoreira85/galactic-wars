@@ -5,6 +5,8 @@ import { requireAuth, requireAdmin, type AuthedRequest } from "../auth.js";
 import { accountReview, decidePair } from "../game/accountReview.js";
 import { MULTI_ACCOUNT_ALLOWED } from "../game/ipguard.js";
 import { adminRound } from "../game/adminRound.js";
+import { automationReport } from "../game/automationReport.js";
+import { isClassic } from "../game/mapLayout.js";
 
 export const adsRouter = Router();
 
@@ -42,6 +44,18 @@ const roundView = (includeContacts: boolean): RequestHandler => async (_req, res
 };
 adsRouter.get("/admin/round", requireAuth, requireAdmin, roundView(false));
 adsRouter.get("/admin/contacts", requireAuth, requireAdmin, roundView(true));
+
+adsRouter.get("/admin/automation", requireAuth, requireAdmin, async (req, res) => {
+  res.set("Cache-Control", "private, no-store");
+  if (!isClassic) return res.status(404).json({error:"Monitoramento disponível apenas no Clássico."});
+  const period = z.enum(["7","14"]).default("7").safeParse(req.query.days);
+  if (!period.success) return res.status(400).json({error:"Escolha 7 ou 14 dias."});
+  try {
+    res.json(await automationReport(Number(period.data)));
+  } catch {
+    res.status(503).json({error:"Não foi possível consultar o histórico de automação."});
+  }
+});
 
 const reviewFilters = z.object({
   filter:z.enum(["all","blocked","allowed","review"]).default("all"),

@@ -1,7 +1,6 @@
-// Read-only: analisa o ActivityLog e aponta contas com PADRÃO DE BOT (automação
-// jogando offline). NÃO bane nada — gera um relatório pra você revisar e decidir.
+// Gera um relatório de atividade para revisão humana. Sem bloqueios automáticos.
 //
-// Sinais de bot (um humano dorme e tem ritmo irregular; um script não):
+// Clássico usa o mesmo relatório do painel. Critérios legados apenas no RUR:
 //   • madrugada: muitas ações entre 00h–06h BRT, em vários dias (humano dorme).
 //   • janela diária larga: ativo quase 24h (span médio das horas ativas por dia).
 //   • cadência regular: muitos intervalos curtos e iguais entre ações (polling).
@@ -10,8 +9,10 @@
 // Rodar no droplet:
 //   docker compose exec app node server/dist/detectar-bots.js            (últimos 7 dias)
 //   docker compose exec app node server/dist/detectar-bots.js dias=14
-//   docker compose exec app node server/dist/detectar-bots.js purgar=30  (apaga logs > 30 dias)
+//   docker compose exec app node server/dist/detectar-bots.js purgar=30  (só ActivityLog legado)
 import { prisma } from "./db.js";
+import { isClassic } from "./game/mapLayout.js";
+import { automationReport } from "./game/automationReport.js";
 
 function arg(name: string): string {
   const a = process.argv.slice(2).find((x) => x.startsWith(name + "="));
@@ -30,6 +31,16 @@ async function main() {
   }
 
   const dias = Number(arg("dias") || 7);
+  if (isClassic) {
+    const report = await automationReport(dias);
+    console.log("Clássico · prioridade de revisão (0–100), sem punição automática. Últimos %d dias.", dias);
+    if (report.truncated) console.log("Amostra parcial. Considerados os eventos mais recentes.");
+    console.table(report.rows.map(r => ({
+      comandante: r.commander, planeta: r.planet, coordenadas: r.coords, pontos: r.score,
+      ordens: r.orders, dias: r.days, medianaMs: r.medianMs, sinais: r.reasons.map(s => s.title).join(", "),
+    })));
+    return;
+  }
   const desde = new Date(Date.now() - dias * 24 * 60 * 60 * 1000);
   const logs = await prisma.activityLog.findMany({
     where: { createdAt: { gte: desde } },

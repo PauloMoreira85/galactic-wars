@@ -10,6 +10,8 @@ import { adsRouter } from "./routes/ads.js";
 import { campaignRouter } from "./routes/campaign.js";
 import { marketingRouter } from "./routes/marketing.js";
 import { startTickEngine } from "./game/tick.js";
+import { expireAutomationEvents } from "./game/automationLog.js";
+import { isClassic } from "./game/mapLayout.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -93,6 +95,11 @@ async function boot() {
     console.warn("[db] não foi possível aplicar PRAGMAs:", e);
   }
 
+  // A retenção também se aplica quando o round está parado ou encerrado.
+  if (isClassic) {
+    expireAutomationEvents();
+    setInterval(expireAutomationEvents, 60 * 60 * 1000).unref();
+  }
   app.listen(config.port, () => {
     console.log(`[server] API em http://localhost:${config.port}`);
     startTickEngine().catch((e) => console.error("[tick] falha ao iniciar:", e));

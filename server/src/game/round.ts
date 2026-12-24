@@ -10,6 +10,7 @@ import { ensureClassicBots, humanSlots, mixedSystems } from "./classicSystems.js
 import { config } from "../config.js";
 import { isAdminAccount } from "../identity.js";
 import { randomUUID } from "node:crypto";
+import { isClassic } from "./mapLayout.js";
 
 // Mesma configuração no reset, no cadastro e na escolha de raça.
 export function startingPlanet() {
@@ -75,6 +76,7 @@ export async function softResetRound(roundStartAt?: Date) {
 }
 
 async function clearRoundData(tx: Prisma.TransactionClient) {
+  if (isClassic) await tx.automationEvent.deleteMany();
   // Apaga tabelas de round (mas NÃO users/planets/forum/HallOfFame/AccountIp).
   await tx.news.deleteMany();
   await tx.spyReport.deleteMany();

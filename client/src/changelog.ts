@@ -14,6 +14,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.5.0",
+    date: "2026-12-24",
+    title: "Jogo justo no Clássico",
+    changes: [
+      "A administração ganhou um painel privado para revisar possíveis padrões de automação nas jogadas do Clássico.",
+      "A análise considera o contexto dos avisos e das ordens aceitas. Os indicadores servem para revisão humana, sem bloqueios ou punições automáticas.",
+    ],
+  },
+  {
     version: "2.4.1",
     date: "2026-12-24",
     title: "Largura automática no modo Clássico",

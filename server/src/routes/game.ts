@@ -13,6 +13,7 @@ import { AGENTS, AGENT_KEYS, AGENT_FULL_NAME, isAgentKey, parseAgents, stringify
 import { recallPlayerFleet, recallPreview, createFleet, setFleetComposition, transferUnits, renameFleet, dispatchFleet, viewSystem, galaxyTraffic, viewedTraffic, type ShipCounts } from "../game/galaxy.js";
 import { galaxyId, galaxyDecompose, NUM_PARALELOS } from "../game/geo.js";
 import { isClassic, MAP_SECTORS, reservedFor } from "../game/mapLayout.js";
+import { observeOrder } from "../game/automationLog.js";
 import { allocateRurSlot, startingPlanet, resetOwnPlanet } from "../game/round.js";
 import { BATTLE_TICKS, simulateCombat, roidCapRate, simulatedDefense } from "../game/combat.js";
 import { unitsOfRace, isUnitUnlocked, CLASS_LABEL, unitByName, shipImage, radarVisibleCount, isInvisibleShip, raceTable } from "../game/catalog.js";
@@ -57,6 +58,10 @@ import bcrypt from "bcryptjs";
 
 const quickRound=RUR_PREFILL || RUR_BOTS_PER_GALAXY>0;
 export const gameRouter = Router();
+gameRouter.use((req, res, next) => {
+  if (isClassic && req.method === "POST") res.locals.orderArrival = new Date();
+  next();
+});
 gameRouter.use(requireAuth);
 
 // Também cobre os segundos entre a hora de abertura e o fim do primeiro tick.
@@ -71,7 +76,7 @@ function awaitingStart(state:{roundStartAt:Date|null; tickNumber:number}) {
 gameRouter.use(async (req: AuthedRequest, res, next) => {
   if (req.method === "GET") return next();
   if (!MULTI_ACCOUNT_ALLOWED) await trackIp(req.userId!, clientIp(req));
-  const owner = await prisma.planet.findUnique({ where: { userId: req.userId! }, select: { pendingDeleteTick: true } });
+  const owner = await prisma.planet.findUnique({ where: { userId: req.userId! }, select: { id: true, isBot: true, pendingDeleteTick: true } });
   if (owner?.pendingDeleteTick) return res.status(403).json({ error: "Exclusão em andamento." });
   try {
     const st = await prisma.gameState.findUnique({ where: { id: 1 } });
@@ -80,14 +85,15 @@ gameRouter.use(async (req: AuthedRequest, res, next) => {
     }
     // No tick 0 as ações seguem as regras normais, inclusive proteção e custos.
     // Só o motor de ticks avança as filas, a produção e os prazos.
+    if (owner && !owner.isBot && st && res.locals.orderArrival) {
+      observeOrder(req, res, owner.id, st.tickNumber, res.locals.orderArrival);
+    }
   } catch (error) { return next(error); }
   next();
 });
 
-// Log de ATIVIDADE (anti-bot): registra cada AÇÃO (POST) com horário, sem bloquear a
-// resposta. Alimenta o relatório admin que detecta padrão de bot (madrugada, cadência,
-// reação a ataque). Normaliza IDs na rota pra agrupar. Fire-and-forget.
-gameRouter.use((req: AuthedRequest, _res, next) => {
+// RUR mantém o registro antigo. Evita duplicar os dados no Clássico.
+if (!isClassic) gameRouter.use((req: AuthedRequest, _res, next) => {
   if (req.method === "POST" && req.userId) {
     const path = req.path.replace(/\/c[a-z0-9]{20,}/gi, "/:id"); // cuid → :id
     prisma.activityLog.create({ data: { userId: req.userId, path } }).catch(() => {});
@@ -520,7 +526,10 @@ gameRouter.get("/traffic-at/:galaxy/:system", async (req: AuthedRequest, res) =>
 gameRouter.post("/fleets/:id/recall", async (req: AuthedRequest, res) => {
   const planet = await prisma.planet.findUnique({ where: { userId: req.userId! } });
   if (!planet) return res.status(404).json({ error: "Planeta nao encontrado" });
-  try { await recallPlayerFleet(req.params.id, planet.id, req.body?.revision); }
+  try {
+    const previousStatus = await recallPlayerFleet(req.params.id, planet.id, req.body?.revision);
+    res.locals.cancelledSchedule = previousStatus === "scheduled";
+  }
   catch (e: any) { return res.status(400).json({ error: e.message ?? "Falha ao recuar" }); }
   res.json({ ok: true });
 });
