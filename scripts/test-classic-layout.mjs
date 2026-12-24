@@ -66,7 +66,7 @@ try {
       localStorage.setItem('gw_intro_hidden','1');
     });
     const save=async name=>{
-      if(process.env.GW_CAPTURE) await page.screenshot({path:'generated/'+name+'-'+width+'.png',fullPage:!phone});
+      if(process.env.GW_CAPTURE) await page.screenshot({path:'generated/'+name+'-'+width+'.png',fullPage:!phone,animations:'disabled'});
     };
     const go=async(key,index=0)=>{
       if(phone) await page.getByRole('button',{name:'Abrir menu',exact:true}).click();
@@ -184,7 +184,51 @@ try {
       await go('preferencias');
       await size.getByRole('button',{name:'Padrão'}).click();
     }
-    await page.getByRole('button',{name:'Moderno',exact:true}).click();
+    const layouts=page.getByRole('group',{name:'Modo de exibição'});
+    await page.getByRole('button',{name:'Escuro',exact:true}).click();
+    await layouts.getByRole('button',{name:'Compacto'}).click();
+    await page.locator('.layout[data-mode=compact]').waitFor();
+    await fits();
+    assert.equal(await layouts.getByRole('button',{pressed:true}).innerText(),'Compacto');
+    assert.equal(await page.locator('.classic-group b,.gw16-head,#main-menu .nav-trigger').count(),0);
+    assert.equal(await page.locator('#main-menu .classic-group').count(),6);
+    assert.equal(await page.locator('#main-menu .nav-children[hidden]').count(),0);
+    await save('compacto-preferencias');
+    await page.reload();
+    await page.locator('.layout[data-mode=compact] .command-world dl').waitFor();
+    assert.equal(await page.locator('.command-globe,.command-world img,.sh-avatar,.gw16-head').count(),0);
+    assert.equal(await page.locator('.command-world h1').innerText(),'Aurora');
+    await fits();
+    await save('compacto-planeta');
+    await go('galaxia');
+    await page.locator('.stellar-roster article').first().waitFor();
+    assert.equal(await page.locator('.stellar-roster article').count(),5);
+    assert.equal(await page.locator('.stellar-world>img,.g3d-wrap,.gw16-system').count(),0);
+    assert.equal(await page.locator('.stellar-world .member-crest').count(),1);
+    await page.locator('.stellar-page img[src^="data:image"]').waitFor();
+    await fits();
+    await save('compacto-galaxia');
+    await go('trafego');
+    await page.locator('.system-radar .radar-row[data-attack]').first().waitFor();
+    assert.equal(await page.locator('.gw16-traffic').count(),0);
+    await fits();
+    await go('naves');
+    await page.locator('table.dock-list').waitFor();
+    assert.equal(await page.locator('.dock-list .ship-thumb,.dock-list .dock-model').count(),0);
+    await fits();
+    await go('tecnologia');
+    await page.getByText('Múltiplos propulsores',{exact:true}).first().waitFor();
+    await page.getByText('Indústrias de Naves',{exact:true}).first().waitFor();
+    assert.equal(await page.locator('.gw16-tech').count(),0);
+    await fits();
+    await go('preferencias');
+    await page.getByRole('button',{name:'Claro',exact:true}).click();
+    await go('planeta');
+    await page.locator('.command-world').waitFor();
+    await fits();
+    await save('compacto-claro');
+    await go('preferencias');
+    await layouts.getByRole('button',{name:'Moderno',exact:true}).click();
     await page.locator('.layout[data-mode=modern]').waitFor();
     assert.equal(await page.locator('.gw16-head').count(),0);
     assert.equal(await page.locator('.classic-group').count(),0);
@@ -194,6 +238,6 @@ try {
     await page.locator('.gw16-head').waitFor();
     assert.deepEqual(errors,[]);
     await context.close();
-    console.log('Layout clássico OK',width);
+    console.log('Layouts Clássico, Compacto e Moderno OK',width);
   }
 } finally {await fixture.close();}

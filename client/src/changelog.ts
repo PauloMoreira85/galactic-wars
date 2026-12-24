@@ -14,6 +14,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.6.0",
+    date: "2026-12-24",
+    title: "Três layouts para jogar",
+    changes: [
+      "O Clássico anterior à versão 2.4 voltou com o nome Compacto. Ele traz o menu aberto por seções, resumo do planeta em texto e estaleiro em tabela. A Galáxia abre na lista de planetas e o 3D fica disponível nas abas.",
+      "Escolha Moderno, Clássico ou Compacto em Preferências → Aparência. A escolha de cada navegador foi mantida.",
+    ],
+  },
+  {
     version: "2.5.2",
     date: "2026-12-24",
     title: "Transferência de sistema privado",

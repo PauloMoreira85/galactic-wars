@@ -1,4 +1,4 @@
-import { useClassicMode, useGalaxyList } from "./DisplaySettings";
+import { useLayoutMode, useGalaxyList } from "./DisplaySettings";
 import { galaxyMissions, systemFlights } from "../components/liveRoutes";
 import { MemberCrest } from "../components/MemberCrest";
 import "./cargos.css";
@@ -119,7 +119,8 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide, standing
     } catch {}
   }
 
-  const classic = useClassicMode();
+  const mode = useLayoutMode();
+  const classic = mode==="classic";
   const listFirst = useGalaxyList();
   // Decide antes da primeira renderização para não iniciar o mapa nem por um quadro.
   const entry:GalaxyView=gotoCoords?.includes("#3d#") ? "3d" :
@@ -468,7 +469,7 @@ export function Galaxy({ view, onChanged, onMessage, gotoCoords, guide, standing
               return <article key={sl.slot} className={"stellar-line"+(self?" stellar-self":"")}>
                 <span className="stellar-slot">{sl.slot}</span>
                 <button className="stellar-world" title={"Abrir "+coord+" em 3D"} onClick={()=>navigate(galaxy,system,coord)}>
-                  <img src={"/art/planets3d/thumbs/"+(sl.skin || "terra")+".webp"} alt=""/>
+                  {mode==="modern" && <img src={"/art/planets3d/thumbs/"+(sl.skin || "terra")+".webp"} alt=""/>}
                   <span>
                     <b data-office={sl.role ?? undefined}>{sl.name}</b> [{sl.raceTag ?? "?"}] {sl.allianceTag && "{"+sl.allianceTag+"}"} {sl.protected && <span className="prot-badge" title="Proteção ativa">P</span>}
                     <span className="stellar-commander" data-office={sl.role ?? undefined} title={sl.role ? ROLE_LABEL[sl.role] : undefined}>

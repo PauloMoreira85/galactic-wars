@@ -1,5 +1,6 @@
 import { CommanderTitle, MemberCrest } from "../components/MemberCrest";
 import "./classic.css";
+import "./compact.css";
 import { ClassicHeader } from "./ClassicHeader";
 import "../components/planet-rules.css";
 import { BUILDING_ART } from "../buildingArt";
@@ -257,7 +258,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState(""); // falha ao carregar o /me (fora loading eterno)
   const [busy, setBusy] = useState<Resource | null>(null);
-  const [compact,setCompact]=useState(false);
+  const [shipTable,setShipTable]=useState(false);
   const [shipSpecs,setShipSpecs]=useState(false);
   const [shipFilter,setShipFilter]=useState("all");
   const [shipModel,setShipModel]=useState("");
@@ -609,12 +610,14 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
   };
   const display = useDisplaySettings(view);
   const listFirst = opensGalaxyList(display.settings);
-  const classic = display.settings.mode==="classic";
+  const {mode} = display.settings;
+  const classic = mode==="classic";
+  const modern = mode==="modern";
   useEffect(()=>{
     setClassicTech(undefined);
-    setCompact(classic);
-    setTreeMode(!classic);
-  },[classic]);
+    setShipTable(mode!=="modern");
+    setTreeMode(mode==="modern");
+  },[mode]);
   const paletteStyle = usePalette(display.settings.colors);
   const missions=useMissions(view,section==="missoes",display.settings.alerts.missoes);
   const center = useAlertCenter(view, radar, newsUnread, key=>go({key,label:TITLES[key]}),display.settings.alerts);
@@ -750,7 +753,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
     const active=section===it.key && (!it.tech || (it.tech===classicTech && !treeMode));
     return <button key={menuId(it)} data-destination={it.key} className={`menu-link ${active?"active":""}`}
       aria-current={active?"page":undefined} onClick={()=>go(it)}>
-      {!classic && <SymbolIcon name={symbols[it.key] ?? "government"}/>}
+      {modern && <SymbolIcon name={symbols[it.key] ?? "government"}/>}
       <span data-office={officeBySection[it.key]}>{it.label}{external && " ↗"}</span>
       {unread[it.key]>0 && <span className="nav-count">{unread[it.key]}</span>}
     </button>;
@@ -822,7 +825,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
             <div className="roid-row tech-stage" key={t.key} data-stage={t.maxed?"complete":inQueue?"running":available(t)?"ready":"pending"}
               style={inQueue ? { background: "rgba(255,150,40,0.14)", borderLeft: "3px solid #ff9628", borderRadius: 6 } : undefined}>
               <div className="roid-label">
-                {!classic && BUILDING_ART.has(t.key) && <img className="stage-img" src={`/art/buildings/${t.key}.webp`} alt="" loading="lazy"/>}
+                {modern && BUILDING_ART.has(t.key) && <img className="stage-img" src={`/art/buildings/${t.key}.webp`} alt="" loading="lazy"/>}
                 <div>
                   <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                     <span style={badge}>{isR ? "Pesquisa" : "Construção"}</span>
@@ -898,7 +901,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
       <aside id="main-menu" ref={drawer} className={`sidebar stellar-nav ${menuOpen?"open":""}`}
         role={menuOpen?"dialog":undefined} aria-modal={menuOpen||undefined} aria-label="Menu principal">
         <div className="nav-brand">
-          {!classic && <BrandMark/>} Galactic War
+          {modern && <BrandMark/>} Galactic War
           <button className="nav-close" aria-label="Fechar menu" onClick={()=>setMenuOpen(false)}>×</button>
         </div>
         <nav aria-label="Navegação principal">
@@ -915,11 +918,11 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
           {!classic && <div className="nav-shortcuts">{shortcuts.map(menuLink)}</div>}
           {groups.slice(classic ? 0 : 1).map(({title,icon,links},index)=>{
             const current = links.some(it=>it.key===section);
-            const open = classic || (expanded===null ? current : expanded===title);
+            const open = !modern || (expanded===null ? current : expanded===title);
             const count = links.some(it=>it.key==="mensagens") ? notifications : 0;
             const id = "nav-group-"+index;
             return <div key={title} className="nav-group">
-              {classic ? <strong className="classic-group"><b>0{index+1}.</b> {title}</strong> :
+              {!modern ? <strong className="classic-group">{classic && <><b>0{index+1}.</b> </>}{title}</strong> :
               <button className="menu-link nav-trigger" aria-expanded={open} aria-controls={id}
                 data-current={current} onClick={()=>setExpanded(open?"":title)}>
                 <SymbolIcon name={icon}/><span>{title}</span>
@@ -998,9 +1001,9 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
           <div className="sh-commander">
             {/* Emblema = a aparência (skin) de planeta escolhida em Associados,
                 recortada em círculo. Fallback pro ícone 🪐 se não houver skin. */}
-            {planet.skin
+            {modern && planet.skin
               ? <img className="sh-avatar" src={`/art/planets3d/thumbs/${planet.skin}.webp`} alt="" style={{ width: 40, height: 40, borderRadius: "50%", objectFit: "cover", border: "1px solid var(--border)" }} />
-              : <span className="sh-planet-icon">🪐</span>}
+              : modern && <span className="sh-planet-icon">🪐</span>}
             <div>
               <div className="sh-name">
                 <CommanderTitle view={view}/>
@@ -1135,9 +1138,9 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                 go({key:"tecnologia",label:TITLES.tecnologia});
               }}/>
             <section className="command-world" aria-label="Visão geral do planeta">
-              {!classic && <PlanetSky skin={planet.skin||"terra"} coords={planet.coords}/>}
+              {modern && <PlanetSky skin={planet.skin||"terra"} coords={planet.coords}/>}
               <Approach radar={radar} home={planet.coords} onOpen={()=>setSection("trafego")}/>
-              {!classic && <div className="command-globe" aria-hidden="true">
+              {modern && <div className="command-globe" aria-hidden="true">
                 <MapGuard key={planet.skin} fallback={<img src={"/art/planets3d/thumbs/"+(planet.skin || "terra")+".webp"} alt=""/>}>
                   {matchMedia("(pointer: coarse)").matches ? thumbnail : <Suspense fallback={thumbnail}>
                     <CommandPlanet skin={planet.skin || "terra"}/>
@@ -1155,7 +1158,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                 <div className="command-location"><SymbolIcon name="galaxy"/> Setor {planet.coords.split(":")[0]} · Paralelo {planet.coords.split(":")[1]} · Slot {planet.coords.split(":")[2]}</div>
                 <h1>{planet.name}</h1>
                 <div className="command-race">
-                  {view.race.key && <img src={`/art/races/${view.race.key}.png`} alt=""/>}
+                  {modern && view.race.key && <img src={`/art/races/${view.race.key}.png`} alt=""/>}
                   {view.race.name} <span> / </span> {view.commander}
                 </div>
                 <dl>
@@ -1247,7 +1250,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
             <details className="planet-more">
               <summary>Raça · {view.race.name}</summary>
               <div className="race-banner">
-              {!classic && view.race.img && (
+              {modern && view.race.img && (
                 <ArtImg src={view.race.img} alt={view.race.name} className="race-portrait" placeholder="🛸" onZoom={(s, a) => setZoom({ src: s, alt: a })} />
               )}
               <div>
@@ -1557,8 +1560,8 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
               <div className="ops-head">
                 <h2>Hangar · {view.race.name}</h2>
                 <div className="ops-switch" aria-label="Visualização">
-                  <button aria-pressed={!compact} onClick={()=>setCompact(false)}>Galeria</button>
-                  <button aria-pressed={compact} onClick={()=>setCompact(true)}>Tabela</button>
+                  <button aria-pressed={!shipTable} onClick={()=>setShipTable(false)}>Galeria</button>
+                  <button aria-pressed={shipTable} onClick={()=>setShipTable(true)}>Tabela</button>
                 </div>
               </div>
               <ShipComparison units={view.units} stock={planet.resources} onZoom={(src,alt)=>setZoom({src,alt})}/>
@@ -1587,7 +1590,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                   ))}
                 </div>
                 <span aria-live="polite">{visibleUnits.length} de {view.units.length} modelos</span>
-                {!compact && <button type="button" className="dock-specs" aria-pressed={shipSpecs} onClick={()=>setShipSpecs(!shipSpecs)}>
+                {!shipTable && <button type="button" className="dock-specs" aria-pressed={shipSpecs} onClick={()=>setShipSpecs(!shipSpecs)}>
                   {shipSpecs?"Ocultar ficha técnica":"Mostrar ficha técnica"}
                 </button>}
                 {(shipClasses.length > 0 || shipModel || shipFilter !== "all") &&
@@ -1595,7 +1598,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
               </div>
               {!visibleUnits.length && <p>Nenhum modelo encontrado.</p>}
               <div className="dock-scroll">
-              <table className={compact?"dock-list":"dock-gallery"} data-specs={shipSpecs}>
+              <table className={shipTable?"dock-list":"dock-gallery"} data-specs={shipSpecs}>
                 <thead>
                   <tr>
                     <th>Nave</th><th>Classe</th><th>Alvos</th><th>⚔️ Tiros</th><th>🛡️ Fusel</th><th>Ini</th><th title="custo e tempo de produção de 1 nave">Custo (M/C/P) · ⏱️</th><th title="total que você tem: base + todas as frotas">Total</th><th>Construir</th>
@@ -1619,13 +1622,13 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
                     <tr key={u.name} className={u.unlocked || u.captured ? "" : "dock-locked"}>
                       <td>
                         <div className="ship-cell" data-class={u.classe}>
-                          {(!classic || !compact) && <ArtImg src={u.img} alt={u.name} className="ship-thumb" placeholder="◇" onZoom={(s, a) => setZoom({ src: s, alt: a })} />}
+                          {(modern || !shipTable) && <ArtImg src={u.img} alt={u.name} className="ship-thumb" placeholder="◇" onZoom={(s, a) => setZoom({ src: s, alt: a })} />}
                           <span><b>{u.name}</b>{u.roider && <span style={{ color: "var(--carbonum)" }}> ⛏️</span>}</span>
-                          {(!classic || !compact) && shipModels.has(u.name) && <div className="dock-model">
+                          {(modern || !shipTable) && shipModels.has(u.name) && <div className="dock-model">
                             <button type="button" onClick={()=>setZoom({src:u.img,alt:u.name})}>Ver em 3D</button>
                             <button type="button" onClick={()=>setZoom({src:u.img,alt:u.name,launch:true})}>Ver decolagem</button>
                           </div>}
-                          {!compact && <small className="dock-stock">Base {fmt(u.count)} · Em frotas {fmt(u.total-u.count)}</small>}
+                          {!shipTable && <small className="dock-stock">Base {fmt(u.count)} · Em frotas {fmt(u.total-u.count)}</small>}
                         </div>
                       </td>
                       <td>{u.classeLabel}</td>

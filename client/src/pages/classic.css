@@ -7,7 +7,7 @@
   & .content .pref-center { gap:6px; }
   & .content .pref-center header { margin-bottom:6px; padding-bottom:6px; }
   & .content .pref-center .pref-choice+.pref-choice { padding-top:7px; margin-top:7px; }
-  & .content .pref-center .theme-options button[aria-pressed=true] { font-weight:bold; box-shadow:inset 0 -3px currentColor; }
+  & .content .pref-center :is(.theme-options,.layout-options) button[aria-pressed=true] { font-weight:bold; box-shadow:inset 0 -3px currentColor; }
   & .content .page-command { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; }
   & .page-command :is(.command-icon,small) { display:none; }
   & .content .fleet-reserve li { grid-template-columns:minmax(0,1fr) auto; gap:4px; }

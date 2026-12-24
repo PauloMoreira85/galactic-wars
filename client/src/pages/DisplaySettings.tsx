@@ -50,8 +50,13 @@ export function usePalette(colors:Palette){
   }
   return style as CSSProperties;
 }
+const layouts = {
+  modern: {name:"Moderno", description:"Menu expansível e galerias de imagens."},
+  classic: {name:"Clássico", description:"Visual do Museu, moldura metálica e menu numerado."},
+  compact: {name:"Compacto", description:"O Clássico anterior, com menu aberto, tabelas e poucas imagens."},
+};
 type Settings = {
-  mode:"modern"|"classic";
+  mode:keyof typeof layouts;
   galaxyList:boolean;
   colors:Palette;
   size:keyof typeof sizes; quality:keyof typeof qualities; alerts:Alerts;
@@ -71,7 +76,7 @@ function read():Settings {
     for (const key of reminderKeys) if (raw.reminders?.[key]===false) reminders[key]=false;
     for (const key of alertKeys) if (raw.alerts?.[key]===false) alerts[key]=false;
     return {
-      mode:raw.mode==="classic"?"classic":"modern",
+      mode:raw.mode==="classic" || raw.mode==="compact" ? raw.mode : "modern",
       galaxyList:raw.galaxyList===true,
       size:Object.keys(sizes).includes(raw.size) ? raw.size : defaults.size,
       quality:Object.keys(qualities).includes(raw.quality) ? raw.quality : defaults.quality,
@@ -157,12 +162,12 @@ export const DisplayContext=createContext<ReturnType<typeof useDisplaySettings>>
   settings:defaults,temporary:false,update:()=>{},sync:undefined,retry:()=>{},
 });
 
-export function useClassicMode(){
-  return useContext(DisplayContext).settings.mode==="classic";
+export function useLayoutMode(){
+  return useContext(DisplayContext).settings.mode;
 }
 
 export function opensGalaxyList(settings:Settings){
-  return IS_RUR || settings.mode==="classic" || settings.galaxyList;
+  return IS_RUR || settings.mode!=="modern" || settings.galaxyList;
 }
 
 export function useGalaxyList(){
@@ -176,13 +181,13 @@ export function DisplayPanel({settings,update,sync,retry}:ReturnType<typeof useD
   <section className="pref-display">
     <div className="pref-choice">
       <div><strong>Modo de exibição</strong>
-        <p role="status">{settings.mode==="classic"
-          ? "Clássico ativo · Visual do Museu, menu numerado, tabelas compactas e 3D sob demanda."
-          : "Moderno ativo · Menu expansível e galerias de imagens."}</p>
+        <p role="status">{layouts[settings.mode].name} ativo · {layouts[settings.mode].description}</p>
+        {settings.mode!=="compact" && <p>Para usar o Clássico anterior, escolha Compacto.</p>}
       </div>
-      <div className="theme-options" role="group" aria-label="Modo de exibição">
-        <button type="button" aria-pressed={settings.mode==="modern"} onClick={()=>update({mode:"modern"})}>Moderno</button>
-        <button type="button" aria-pressed={settings.mode==="classic"} onClick={()=>update({mode:"classic"})}>Clássico</button>
+      <div className="layout-options" role="group" aria-label="Modo de exibição">
+        {(Object.keys(layouts) as Settings["mode"][]).map(mode=>
+          <button key={mode} type="button" aria-pressed={settings.mode===mode} title={layouts[mode].description}
+            onClick={()=>update({mode})}>{layouts[mode].name}</button>)}
       </div>
     </div>
   </section>
@@ -233,8 +238,8 @@ export function DisplayPanel({settings,update,sync,retry}:ReturnType<typeof useD
     </div>
     <div className="pref-choice">
       <div><strong>Ao abrir Galáxia</strong>
-        <p>{IS_RUR || settings.mode==="classic"
-          ? (IS_RUR?"No RUR":"No modo clássico")+" a lista abre primeiro. Os mapas ficam disponíveis nas abas 3D."
+        <p>{IS_RUR || settings.mode!=="modern"
+          ? (IS_RUR?"No RUR":"No modo "+layouts[settings.mode].name)+" a lista abre primeiro. Os mapas ficam disponíveis nas abas 3D."
           : "Se o navegador travar, escolha a lista. Você poderá abrir o mapa quando quiser."}</p></div>
       {!IS_RUR && settings.mode==="modern" && <div className="theme-options" role="group" aria-label="Ao abrir Galáxia">
         <button type="button" aria-pressed={settings.galaxyList} onClick={()=>update({galaxyList:true})}>Lista do sistema</button>

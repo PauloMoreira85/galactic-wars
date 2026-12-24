@@ -1,4 +1,4 @@
-import { useClassicMode } from "../pages/DisplaySettings";
+import { useLayoutMode } from "../pages/DisplaySettings";
 import { SabotageHelp } from "../components/PlanetRules";
 import { useState } from "react";
 import { api, type PlanetView } from "../api";
@@ -10,7 +10,7 @@ import { OperationsBar, Target, useOperations, valid, type Coords } from "./Oper
 import { Guide, type GuideActions } from "./MissionGuide";
 
 export function Sabotagem({view,onChanged,guide}:{view:PlanetView;onChanged:()=>void;guide?:GuideActions}) {
-  const classic=useClassicMode();
+  const modern=useLayoutMode()==="modern";
   const {data,refresh,warning}=useOperations(api.sabotage);
   const [coords,setCoords]=useState<Coords>(["","",""]);
   const [tab,setTab]=useState(0);
@@ -81,7 +81,7 @@ export function Sabotagem({view,onChanged,guide}:{view:PlanetView;onChanged:()=>
       <div className="op-grid">
         {options.map(s=><article className="op-block" key={s.key} data-selected={chosen===s.key && ready(s.key)}>
           <header>
-            {!classic && BUILDING_ART.has(s.building) && <img className="op-illustration" src={"/art/buildings/"+s.building+".webp"} alt="" loading="lazy"/>}
+            {modern && BUILDING_ART.has(s.building) && <img className="op-illustration" src={"/art/buildings/"+s.building+".webp"} alt="" loading="lazy"/>}
             <div><small>{s.ticks} ticks · {s.plut.toLocaleString("pt-BR")} P</small><h3>{s.name}</h3></div>
           </header>
           <p>{s.desc}</p><small>Base {s.base}% · Custa {s.stealthCost} de furtividade</small>

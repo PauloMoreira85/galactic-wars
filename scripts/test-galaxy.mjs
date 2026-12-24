@@ -280,7 +280,7 @@ async function flagUpload(browser){
   assert.equal(await preview.getAttribute('src'),original);
   await click('Salvar bandeira');
   assert.equal(await page.getByAltText('Bandeira atual').getAttribute('src'),original);
-  for(const mode of ['Moderno','Clássico']){
+  for(const mode of ['Moderno','Clássico','Compacto']){
     await page.goto('http://localhost/?appearance');
     await click(mode);
     await page.goto('http://localhost/?goto=3:1:1');
@@ -288,11 +288,11 @@ async function flagUpload(browser){
     await flag.waitFor();
     assert.equal(await flag.getAttribute('src'),original);
     assert.ok(await flag.evaluate(async img=>{await img.decode();return img.naturalWidth===1;}));
-    assert.equal(await page.locator('.stellar-world img').count(),mode==='Clássico'?0:2);
+    assert.equal(await page.locator('.stellar-world img').count(),mode==='Moderno'?2:0);
   }
   assert.deepEqual(errors,[]);
   await context.close();
-  console.log('OK bandeira animada · prévia, envio, limite, modo clássico e moderno');
+  console.log('OK bandeira animada · prévia, envio, limite e os três layouts');
 }
 async function rurMenu(browser,width,height){
   const {page,context,errors}=await browser.open(width,height);

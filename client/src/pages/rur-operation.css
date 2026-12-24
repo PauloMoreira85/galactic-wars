@@ -7,7 +7,7 @@
 .command-ui dialog .rur-coach {margin:12px}
 .rur-message {display:flex;align-items:center;gap:14px;padding:14px 16px}
 .command-ui .rur-coach img,.rur-debrief img {border:1px solid var(--deck-line);border-radius:6px;object-fit:cover;object-position:50% 25%;flex:none}
-.command-ui[data-mode="classic"] :is(.rur-coach,.rur-debrief) img {display:none}
+.command-ui:is([data-mode="classic"],[data-mode="compact"]) :is(.rur-coach,.rur-debrief) img {display:none}
 .rur-advice {flex:1;min-width:0}
 .rur-byline {color:var(--deck-gold);font-size:11px;font-weight:650;text-transform:uppercase;letter-spacing:.095em}
 .rur-byline span {color:var(--deck-muted)}
@@ -54,7 +54,7 @@
   .rur-message img {width:42px;height:54px}
   .rur-advice {grid-column:2}
   .rur-coach[data-welcome=true] .rur-advice {grid-column:2/-1}
-  .command-ui[data-mode="classic"] .rur-advice {grid-column-start:1}
+  .command-ui:is([data-mode="classic"],[data-mode="compact"]) .rur-advice {grid-column-start:1}
   .rur-message .rur-next {grid-column:1/-1;grid-row:2}
   .rur-message .rur-fold {grid-column:3;grid-row:1}
   .rur-progress {padding:8px 12px;gap:6px}

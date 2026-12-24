@@ -1,4 +1,4 @@
-import { useClassicMode } from "../pages/DisplaySettings";
+import { useLayoutMode } from "../pages/DisplaySettings";
 import "../components/planet-rules.css";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
@@ -31,7 +31,7 @@ function AgentIcon({ k, race, size = 30, onZoom }: { k: string; race?: string; s
     sources.push(`/art/agents/${k}.jpg`);
   }
   const [idx, setIdx] = useState(0);
-  if (useClassicMode()) return <b>{k}</b>;
+  if (useLayoutMode()!=="modern") return <b>{k}</b>;
   const hasImg = idx < sources.length;
   const src = hasImg ? sources[idx] : "";
   // Clique amplia (lightbox). O handler fica no CONTAINER (não só na img) e a img

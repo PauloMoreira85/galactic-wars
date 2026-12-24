@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, REFRESH_MS } from "../api";
-import { useClassicMode } from "./DisplaySettings";
+import { useLayoutMode } from "./DisplaySettings";
 import "./radar.css";
 
 type Traffic = Awaited<ReturnType<typeof api.traffic>>;
@@ -22,7 +22,7 @@ function order(a:Fleet,b:Fleet) {
 }
 
 export function Trafego({ onGoto, systemCoord }: { systemCoord:string; onGoto?:(coords:string)=>void }) {
-  const classic = useClassicMode();
+  const classic = useLayoutMode()==="classic";
   const [data,setData] = useState<Traffic|null>(null);
   const [error,setError] = useState(false);
   const [onlyMine,setOnlyMine] = useState(false);

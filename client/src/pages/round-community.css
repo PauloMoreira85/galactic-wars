@@ -9,7 +9,7 @@
 .command-ui .gw-welcome .round-path {margin:12px}
 .command-ui .round-path .path-intro {display:flex;gap:14px;align-items:center;padding:15px 18px}
 .command-ui .round-path .path-intro img {border:1px solid var(--deck-line);object-fit:cover;object-position:50% 25%;flex:none;border-radius:7px}
-.command-ui[data-mode="classic"] .path-intro img {display:none}
+.command-ui:is([data-mode="classic"],[data-mode="compact"]) .path-intro img {display:none}
 .command-ui .path-intro small {font-size:11px;color:var(--deck-gold);text-transform:uppercase;letter-spacing:.08em;font-weight:650}
 .command-ui .round-path strong,.command-ui .round-social h3 {display:block;font:650 16px/1.3 system-ui;color:var(--deck-ink);margin:4px 0;letter-spacing:normal;text-transform:none}
 .command-ui :is(.round-path,.round-social) p {color:var(--deck-muted);font-size:13px;line-height:1.45;margin:3px 0}
