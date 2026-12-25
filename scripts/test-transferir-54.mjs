@@ -1,4 +1,4 @@
-// Após compilar o servidor, rode node scripts/test-transferir-54.mjs.
+// Testa as duas rotas em um banco temporário. Rode node scripts/test-transferir-54.mjs.
 import assert from "node:assert/strict";
 import {copyFileSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
@@ -17,9 +17,9 @@ execFileSync(process.execPath,[fileURLToPath(import.meta.resolve("prisma/build/i
   "db","push","--schema",schema,"--skip-generate"],{cwd:dir});
 const {prisma:db,TX_OPTS}=await import("../server/dist/db.js");
 const {backupBeforeEnrollment,checkEnrollmentSchema}=await import("../server/dist/game/enrollmentBackup.js");
-const {preview,transfer}=await import("./transferir-54.mjs");
-const runPreview=()=>db.$transaction(preview,TX_OPTS);
-const apply=token=>db.$transaction(tx=>transfer(tx,token),TX_OPTS);
+const {preview,transfer}=await import("./transferir-sistema.mjs");
+const runPreview=()=>db.$transaction(tx=>preview(tx,"54"),TX_OPTS);
+const apply=token=>db.$transaction(tx=>transfer(tx,"54",token),TX_OPTS);
 const planets=()=>db.planet.findMany({orderBy:{id:"asc"}});
 const group={galaxy:28,isPrivate:true,name:"Privada",ownerPlanetId:"p1",cgPlanetId:"p2",
   mgPlanetId:"p3",mePlanetId:"p4",mdPlanetId:"p5",flag:"original",taxRate:15,fundMetalium:70077};
@@ -29,8 +29,8 @@ async function player(id,galaxy,system,slot) {
       missionsDone:'["intro"]',tech:'{"a":1}',roidCarbonum:45}}}});
 }
 try {
-  const cli=spawnSync(process.execPath,["--input-type=module","-"],{cwd:fileURLToPath(new URL(".",import.meta.url)),
-    input:readFileSync(new URL("transferir-54.mjs",import.meta.url)),encoding:"utf8"});
+  const cli=spawnSync(process.execPath,["--input-type=module","-","54"],{cwd:fileURLToPath(new URL(".",import.meta.url)),
+    input:readFileSync(new URL("transferir-sistema.mjs",import.meta.url)),encoding:"utf8"});
   assert.equal(cli.status,1);
   assert.match(cli.stderr,/serviço app do Clássico/);
   await checkEnrollmentSchema(db);
@@ -122,6 +122,56 @@ try {
   await assert.rejects(apply(plan.token),/privado/);
   assert.equal((await db.gameState.findFirst()).tickNumber,86);
   console.log("OK · 5:4 → 6:5 com os cinco slots, governo, fundo, votos, pactos, alianças, filas e operações preservados. Repetição bloqueada.");
+
+  // O grupo anterior fica em 6:5. Em 6:3 há um planeta no slot 2 e uma sala de chat.
+  const from={galaxy:6,system:3},to={galaxy:7,system:3};
+  const preview63=()=>db.$transaction(tx=>preview(tx,"63"),TX_OPTS);
+  const apply63=token=>db.$transaction(tx=>transfer(tx,"63",token),TX_OPTS);
+  await assert.rejects(db.$transaction(tx=>preview(tx,"73"),TX_OPTS),/desconhecida/);
+  await assert.rejects(preview63(),/6:3 não é um sistema privado/);
+  const home=await db.galaxyState.create({data:{galaxy:33,isPrivate:true,ownerPlanetId:"other",
+    cgPlanetId:"other",name:"Sistema 63",fundPlutonium:97531,flag:"bandeira"}});
+  const partial=await preview63();
+  assert.deepEqual(partial.planets.map(p=>p.slot),[2]);
+  for(const i of [1,3,4,5]) await player("s"+i,6,3,i);
+  await assert.rejects(apply63(partial.token),/mudou/);
+  await assert.rejects(apply63(plan.token),/mudou/);
+  const fixed=await preview63();
+  assert.deepEqual(fixed.origin,from);
+  assert.deepEqual(fixed.options,[{p:to,reason:null}]);
+  await db.galaxyState.create({data:{galaxy:39,isPrivate:true}});
+  await assert.rejects(apply63(fixed.token),/7:3 .*reservado/);
+  await db.galaxyState.delete({where:{galaxy:39}});
+  await db.planet.update({where:{id:"out"},data:to});
+  await assert.rejects(apply63(fixed.token),/7:3 .*ocupado/);
+  await db.planet.update({where:{id:"out"},data:{galaxy:5,system:3}});
+  await db.chatMessage.create({data:{room:"gal-39",authorName:"Outro",body:"Anterior"}});
+  await assert.rejects(preview63(),/7:3 .*chat/);
+  await db.chatMessage.deleteMany({where:{room:"gal-39"}});
+  assert.equal(await db.planet.count({where:from}),5);
+  assert.deepEqual(await db.galaxyState.findUnique({where:{galaxy:33}}),home);
+  console.log("OK · 6:3 só aceita 7:3. Bloqueados grupo alterado, código de outra rota, reserva, ocupação e histórico no destino.");
+
+  // As operações criadas depois da prévia também seguem o planeta, sem recalcular prazos.
+  await db.galaxyTreaty.create({data:{galaxyA:33,galaxyB:35,proposedBy:33,status:"active",endTick:134}});
+  const flight=await db.fleet.create({data:{...base,id:"to63",status:"outbound",mission:"attack",
+    targetGalaxy:6,targetSystem:3,targetSlot:2,arriveTick:104}});
+  const defense=await db.fleet.create({data:{...base,id:"internal",status:"engaged",mission:"defense",
+    ownerPlanetId:"s1",originGalaxy:6,originSystem:3,targetGalaxy:6,targetSystem:3,targetSlot:2}});
+  await db.gameState.update({where:{id:1},data:{tickNumber:97}});
+  const snapshot=await planets();
+  assert.equal((await preview63()).token,fixed.token);
+  await apply63(fixed.token);
+  assert.deepEqual(await planets(),snapshot.map(p=>p.galaxy===6 && p.system===3 ? {...p,...to} : p));
+  assert.equal(await db.galaxyState.findUnique({where:{galaxy:33}}),null);
+  assert.deepEqual(await db.galaxyState.findUnique({where:{galaxy:39}}),{...home,galaxy:39});
+  assert.equal((await db.chatMessage.findFirst({where:{room:"gal-39"}})).body,"Sala anterior");
+  assert.equal(await db.galaxyTreaty.count({where:{galaxyA:35,galaxyB:39,proposedBy:39,status:"active",endTick:134}}),1);
+  assert.deepEqual(await db.fleet.findUnique({where:{id:flight.id}}),{...flight,targetGalaxy:7});
+  assert.deepEqual(await db.fleet.findUnique({where:{id:defense.id}}),{...defense,originGalaxy:7,targetGalaxy:7});
+  await assert.rejects(apply63(fixed.token),/privado/);
+  assert.equal((await db.gameState.findFirst()).tickNumber,97);
+  console.log("OK · 6:3 → 7:3 preserva slots, demais sistemas, governo, fundo, bandeira, sala, pacto, ataque e defesa interna.");
 } finally {
   await db.$disconnect();
   rmSync(dir,{recursive:true,force:true,maxRetries:3});

@@ -14,6 +14,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.6.1",
+    date: "2026-12-25",
+    title: "Destino fixo para sistemas privados",
+    changes: [
+      "A transferência administrativa de um sistema privado agora permite definir um destino único. Se ele estiver ocupado ou reservado, o sistema inteiro permanece na origem.",
+      "A prévia mostra cada planeta e seu slot. A transferência preserva o governo, o fundo, os pactos e os prazos das frotas em andamento.",
+    ],
+  },
+  {
     version: "2.6.0",
     date: "2026-12-24",
     title: "Três layouts para jogar",
