@@ -41,6 +41,7 @@ import { Mentoring } from "./Mentoring";
 import { RurCoach } from "./RurOperation";
 import { starterShip, type RurPage, type RurStep } from "./rurPlan";
 import { Forum } from "./Forum";
+import { Universe, useUniverse } from "./Universe";
 import { Chat, chatRooms } from "./Chat";
 import { Mensagens } from "./Mensagens";
 import { Sabotagem } from "./Sabotagem";
@@ -590,7 +591,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
     setPageQuery("");
     setMenuOpen(false);
     if (it.key === "ferramentas") { window.open(toolGuide ? "/ferramentas?guia=missao" : "/ferramentas", "_blank", "noopener"); return; }
-    if (it.key === "forum") { window.open("https://forum.galacticwar.com.br", "_blank", "noopener"); return; }
+    if (it.key === "forum" && IS_RUR) { window.open("https://forum.galacticwar.com.br", "_blank", "noopener"); return; }
     if (it.key === "whatsapp") { window.open(WHATSAPP_GROUP_URL, "_blank", "noopener"); return; }
     // Abrir a Galáxia pelo MENU sempre começa na galáxia do próprio jogador
     // (limpa a coord de um link anterior). Links de coordenada passam por fora daqui.
@@ -620,7 +621,9 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
   },[mode]);
   const paletteStyle = usePalette(display.settings.colors);
   const missions=useMissions(view,section==="missoes",display.settings.alerts.missoes);
-  const center = useAlertCenter(view, radar, newsUnread, key=>go({key,label:TITLES[key]}),display.settings.alerts);
+  const universe = useUniverse(IS_RUR ? undefined : view?.planet.id, section==="forum");
+  const center = useAlertCenter(view, radar, newsUnread, key=>go({key,label:TITLES[key]}),display.settings.alerts,
+    { count:universe.count, open:()=>go({key:"forum",label:TITLES.forum}), read:universe.markRead });
   if (!view) {
     if (loadError) return (
       <div className="app" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 12, alignItems: "flex-start" }}>
@@ -707,7 +710,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
   const activeRoom = chatRooms.find(r=>r.section===section);
   const availableRooms = chatRooms.filter(r=>r.key==="universo" || r.key==="galaxia" || r.key in chatByRoom || r===activeRoom);
   const unread: Record<string,number> = {
-    noticias:newsUnread, mensagens:unreadMsgs,
+    noticias:newsUnread, mensagens:unreadMsgs, forum:universe.count,
     ...Object.fromEntries(availableRooms.map(r=>[r.section,chatByRoom[r.key] ?? 0]))
   };
   const items = (...keys: Section[]): MenuItem[] => keys.map(key=>({key,label:TITLES[key]}));
@@ -739,7 +742,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
       ...items("preferencias","associados"), {key:"ferramentas",label:"Ferramentas"}
     ]}
   ];
-  const notifications = unreadMsgs + newsUnread + chatUnread;
+  const notifications = unreadMsgs + newsUnread + chatUnread + universe.count;
   const fold=(s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
   const query=fold(pageQuery.trim());
   const terms=query.split(/\s+/);
@@ -749,7 +752,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
   })) : [];
 
   function menuLink(it: MenuItem) {
-    const external = ["whatsapp","forum","ferramentas"].includes(it.key);
+    const external = ["whatsapp","ferramentas"].includes(it.key) || (IS_RUR && it.key==="forum");
     const active=section===it.key && (!it.tech || (it.tech===classicTech && !treeMode));
     return <button key={menuId(it)} data-destination={it.key} className={`menu-link ${active?"active":""}`}
       aria-current={active?"page":undefined} onClick={()=>go(it)}>
@@ -919,7 +922,8 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
           {groups.slice(classic ? 0 : 1).map(({title,icon,links},index)=>{
             const current = links.some(it=>it.key===section);
             const open = !modern || (expanded===null ? current : expanded===title);
-            const count = links.some(it=>it.key==="mensagens") ? notifications : 0;
+            const count = (links.some(it=>it.key==="mensagens") ? notifications-universe.count : 0)
+              + (links.some(it=>it.key==="forum") ? universe.count : 0);
             const id = "nav-group-"+index;
             return <div key={title} className="nav-group">
               {!modern ? <strong className="classic-group">{classic && <><b>0{index+1}.</b> </>}{title}</strong> :
@@ -1723,7 +1727,7 @@ export function Dashboard({ onLogout, welcome, onDismissWelcome }: {
           void refresh();
         }} />}
 
-        {section === "forum" && <Forum />}
+        {section === "forum" && !IS_RUR && <Universe state={universe} view={view}/>}
 
         {section === "forumgalaxia" && (() => {
           // Key do fórum = galaxyId(setor, paralelo), igual ao servidor ((setor-1)*6+paralelo).

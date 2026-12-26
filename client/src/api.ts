@@ -336,7 +336,18 @@ export type AdminRoundData = {
   systems:{coord:string;private:boolean;autonomous?:boolean;reservedFor?:"ia"|"private";players:number;occupied:number}[];
 };
 
+export type UniversePost = { post:number; title:string; author:string; at:number };
+export type UniverseNotice = UniversePost & { reason:"reply"|"mention"|"quote" };
+export type UniverseFeed = {
+  enabled:boolean; linked:boolean; profile?:string|null;
+  topics?:UniversePost[]; notices?:UniverseNotice[];
+};
 export const api = {
+  universeForum: (alerts:boolean) => request<UniverseFeed>(alerts ? "/universe?alerts=1" : "/universe", {cache:"no-store"}),
+  universeTicket: (intent:"link"|"register"|"open", post:number) =>
+    request<{ticket:string}>("/universe/ticket",{method:"POST",body:JSON.stringify({intent,post})}),
+  universeRead: (post:number) => request("/universe/read",{method:"POST",body:JSON.stringify({post})}),
+  universeUnlink: () => request("/universe/link",{method:"DELETE"}),
   meta: () => request<{ tickIntervalSeconds: number; roundTicks: number; roundDurationMinutes: number; startTimes: string[]; dailySchedule?: boolean }>("/meta"),
 
   races: () => request<{ races: RaceInfo[] }>("/auth/races"),

@@ -14,6 +14,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.8.0",
+    date: "2026-12-26",
+    title: "O Fórum do Universo no Clássico",
+    changes: [
+      "No Fórum do Universo, veja as discussões públicas recentes, vincule seu perfil ou comece um cadastro com o nome do comandante como sugestão.",
+      "Após confirmar o vínculo no fórum, use Entrar pelo GW. Contas de moderação e administração continuam com o login do phpBB.",
+      "O nome do comandante e o brasão aparecem no perfil e nas mensagens. Você pode desfazer o vínculo sem perder a conta ou as publicações.",
+      "O sino do jogo avisa sobre respostas aos seus tópicos, citações e menções em áreas públicas. Os avisos do fórum podem ser marcados como lidos dentro do jogo.",
+    ],
+  },
+  {
     version: "2.7.0",
     date: "2026-12-26",
     title: "Fórum do Universo",

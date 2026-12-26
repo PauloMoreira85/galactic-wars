@@ -17,6 +17,7 @@ fi
 mkdir -p styles/galactic/theme ext/galactic/universo
 cp -a /opt/phpbb/styles/galactic/. styles/galactic/
 cp -a /opt/phpbb/ext/galactic/universo/. ext/galactic/universo/
+cp -a /opt/phpbb/gw.php ./gw.php
 for asset in images en pt_br bidi.css plupload.css tweaks.css; do
   if [ -e "styles/prosilver/theme/$asset" ]; then
     cp -a "styles/prosilver/theme/$asset" styles/galactic/theme/

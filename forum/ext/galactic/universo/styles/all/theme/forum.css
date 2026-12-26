@@ -48,6 +48,12 @@
 #postform .submit-buttons input { min-height:36px; margin:3px; padding:5px 12px; font-size:13px; }
 #avatar_upload_file { max-width:100%; box-sizing:border-box; }
 #user_style:target { outline:2px solid currentColor; outline-offset:3px; }
+#page-header #logo .site_logo { background:url(../../../../../../styles/galactic/theme/mark.svg) center/contain no-repeat; width:58px; height:58px; }
+#gw-confirm { max-width:640px; margin:24px auto; padding:20px; }
+#gw-confirm p, #gw-pending { font:15px/1.6 system-ui,sans-serif; }
+#gw-confirm button { min-height:42px; padding:6px 14px; margin:4px; }
+.gw-commander:not([hidden]) { display:flex; align-items:center; gap:4px; font:600 13px/1.5 system-ui,sans-serif; overflow-wrap:anywhere; }
+.gw-commander img { flex:none; }
 
 @media (max-width:970px) {
   #nav-main { display:flex; flex-wrap:wrap; align-items:center; gap:2px; }
@@ -60,6 +66,7 @@
   #page-header .headerbar:has(.gw-back) .site-description { width:auto; }
 }
 @media (max-width:700px) {
+  #page-header #logo .site_logo { width:32px; height:32px; }
   #page-header .gw-back { padding:0 10px; font-size:12px; min-height:40px; }
   .headerbar:has(.gw-back) .site-description h1 { font-size:18px; margin:0; text-align:left; }
   #nav-main .gw-links { gap:0; }

@@ -44,6 +44,17 @@ model User {
   campaignSave CampaignSave?
   campaignResults CampaignResult[]
   memberRounds MemberRound[]
+  forumLink ForumLink?
+}
+
+// Vínculo explícito entre duas contas, independente do planeta e do round.
+model ForumLink {
+  userId String @id
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  forumId Int @unique
+  registeredAt Int
+  readThrough Int
+  linkedAt DateTime @default(now())
 }
 
 // Histórico da conta, independente do planeta e do escudo de proteção.

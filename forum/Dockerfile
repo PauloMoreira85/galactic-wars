@@ -29,6 +29,7 @@ RUN curl -fsSL -o /tmp/ptbr.tar.gz "https://github.com/suportephpbb/phpbb/archiv
 COPY styles/galactic /opt/phpbb/styles/galactic
 COPY ext/galactic/universo /opt/phpbb/ext/galactic/universo
 COPY configurar.php /opt/configurar-forum.php
+COPY gw.php /opt/phpbb/gw.php
 
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh

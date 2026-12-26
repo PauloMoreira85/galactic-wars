@@ -10,7 +10,8 @@ const topics = [
 type Destination = typeof topics[number][1] | "trafego" | "frotas" | "recursos";
 type Entry = { id:string; title:string; detail:string; dest:Destination; read?:boolean; urgent?:boolean; arrival?:number };
 
-export function useAlertCenter(view:PlanetView|null, radar:Radar|null, unread:number, go:(key:Destination)=>void, enabled:Record<Destination,boolean>) {
+export function useAlertCenter(view:PlanetView|null, radar:Radar|null, unread:number, go:(key:Destination)=>void, enabled:Record<Destination,boolean>,
+  forum?: {count:number; open:()=>void; read:()=>void}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const scope = view && "gw-alerts-" + view.planet.id + "-" + (view.progressResetAt ?? view.game.roundStartAt);
   const [seen,setSeen] = useState<string[]>([]);
@@ -67,7 +68,7 @@ export function useAlertCenter(view:PlanetView|null, radar:Radar|null, unread:nu
   const groups = [live,recent].map(items=>items.filter(e=>enabled[e.dest]));
   const all = groups.flat();
   const fresh = (e:Entry)=>!e.read && !seen.includes(e.id);
-  const count = all.filter(fresh).length;
+  const count = all.filter(fresh).length + (forum?.count ?? 0);
   function mark(items:Entry[]) {
     const ids = [...new Set([...items.map(e=>e.id),...seen])].slice(0,150);
     setSeen(ids);
@@ -84,8 +85,11 @@ export function useAlertCenter(view:PlanetView|null, radar:Radar|null, unread:nu
     </button>,
     panel:<dialog className="alerts-dialog" ref={dialog} aria-label="Avisos pessoais">
       <header><strong>Avisos pessoais</strong><button aria-label="Fechar avisos" onClick={()=>dialog.current?.close()}>×</button></header>
-      {!!count && <button className="alerts-read" onClick={()=>mark(all)}>Marcar todos como lidos</button>}
-      {!all.length && !failed && <p>Nenhum aviso no momento.</p>}
+      {!!count && <button className="alerts-read" onClick={()=>{mark(all);forum?.read();}}>Marcar todos como lidos</button>}
+      {!!forum?.count && <button className="alerts-entry" data-new="true" onClick={()=>{dialog.current?.close();forum.open();}}>
+        <strong>Fórum do Universo ({forum.count})</strong><span>Ver respostas, citações e menções</span>
+      </button>}
+      {!all.length && !forum?.count && !failed && <p>Nenhum aviso no momento.</p>}
       {groups.map((items,i)=>items.length>0 && <section key={i}>
         <h3>{i ? "Conclusões recentes" : "Agora"}</h3>
         {items.map((e,j)=><button className="alerts-entry" data-new={fresh(e)} data-urgent={e.urgent} key={e.id+j}

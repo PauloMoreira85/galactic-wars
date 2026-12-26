@@ -1,0 +1,9 @@
+{% if S_GW_BRIDGE and SCRIPT_NAME != 'gw' %}
+<div id="gw-pending" class="panel" hidden>
+{% if S_REGISTERED_USER %}
+  <a href="./gw.php">Continuar o vínculo com o Galactic War →</a>
+{% else %}
+  Confira o nome do perfil e aceite as regras do fórum para se cadastrar. Se já tiver conta, <a href="./gw.php">entre para confirmar o vínculo</a>.
+{% endif %}
+</div>
+{% endif %}

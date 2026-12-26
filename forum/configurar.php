@@ -1,12 +1,13 @@
 <?php
-// Rodar no serviço forum, na raiz da instalação. Sem --aplicar, apenas consulta.
+// Rodar no serviço forum, na raiz da instalação. Sem argumentos, apenas consulta.
 if (PHP_SAPI !== 'cli') {
     exit(1);
 }
 $apply = array_slice($argv, 1) === ['--aplicar'];
-if ((!$apply && $argc !== 1) || !is_file('config.php') || !filesize('config.php') ||
+$connect = array_slice($argv, 1) === ['--integrar'];
+if ((!$apply && !$connect && $argc !== 1) || !is_file('config.php') || !filesize('config.php') ||
     !is_file('styles/galactic/style.cfg') || !is_file('ext/galactic/universo/composer.json')) {
-    fwrite(STDERR, "Confira a instalação, o tema e a extensão. O único argumento permitido é --aplicar.\n");
+    fwrite(STDERR, "Confira a instalação, o tema e a extensão. Use --aplicar ou --integrar.\n");
     exit(1);
 }
 define('IN_PHPBB', true);
@@ -16,6 +17,28 @@ require './common.php';
 
 $ext = 'galactic/universo';
 $manager = $phpbb_container->get('ext.manager');
+// Atualização de quem já instalou a v2.7.0. Sem modificar estilos ou contas.
+if ($connect) {
+    $key = getenv('GW_FORUM_KEY') ?: '';
+    if (strlen(trim($key)) < 32 || !$manager->is_enabled($ext) || !is_file('gw.php')) {
+        fwrite(STDERR, "Confira a chave, o arquivo gw.php e a ativação da extensão.\n");
+        exit(1);
+    }
+    $url = getenv('GW_GAME_INTERNAL') ?: 'http://app:3001/api/universe/internal';
+    $context = stream_context_create(['http' => [
+        'method' => 'POST', 'timeout' => 4, 'follow_location' => 0,
+        'header' => "Content-Type: application/json\r\nX-GW-Forum: " . $key . "\r\nConnection: close",
+        'content' => '{"action":"ping"}',
+    ]]);
+    $response = @file_get_contents($url, false, $context);
+    if (!$response || (json_decode($response, true)['ok'] ?? false) !== true) {
+        fwrite(STDERR, "O Clássico não confirmou a integração. Confira o serviço app, a migração e a chave nos dois serviços.\n");
+        exit(1);
+    }
+    $config->increment('assets_version', 1);
+    $cache->purge();
+    exit("Integração com o Clássico confirmada. Cache atualizado. Nenhuma conta vinculada.\n");
+}
 $styles = [];
 $result = $db->sql_query('SELECT * FROM ' . STYLES_TABLE);
 while ($row = $db->sql_fetchrow($result)) {

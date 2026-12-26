@@ -1,0 +1,12 @@
+<!-- INCLUDE overall_header.html -->
+<form action="{{ U_GW_LINK }}" method="post" id="gw-confirm" class="panel">
+  <h2>Vincular sua conta ao Galactic War</h2>
+  <p>O perfil <strong>{{ GW_FORUM_NAME }}</strong> do fórum será vinculado ao comandante <strong>{{ GW_NAME }}</strong> do Clássico.</p>
+  <p>O nome do comandante e o brasão de associado ficarão visíveis nos tópicos e no perfil.
+    Seu planeta, coordenadas, raça e aliança continuam privados.</p>
+  <p>Confirme apenas se as duas contas forem suas. Você poderá desfazer o vínculo no jogo.</p>
+  {{ S_FORM_TOKEN }}
+  <button type="submit" class="button" name="decision" value="yes">Confirmar vínculo</button>
+  <button type="submit" class="button" name="decision" value="no">Cancelar</button>
+</form>
+<!-- INCLUDE overall_footer.html -->

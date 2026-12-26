@@ -1,0 +1,36 @@
+.universe {
+  max-width:1000px; margin:0 auto; color:var(--deck-ink,inherit);
+  font:14px/1.5 "Segoe UI",system-ui,sans-serif; overflow-wrap:anywhere;
+}
+.universe-head,.universe-actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+.universe-head { justify-content:space-between; }
+.universe h2,.universe h3 { margin:0; text-transform:none; letter-spacing:normal; }
+.universe h2 { font-size:clamp(21px,3vw,28px); }
+.universe h3 { font-size:17px; }
+.universe small,.universe a { color:var(--deck-accent,var(--accent)); }
+.universe small { display:block; font-weight:600; }
+.universe-list,.universe-account,.universe dialog {
+  background:var(--deck-panel,var(--panel)); color:var(--deck-ink,var(--text)); margin:16px 0;
+  border:1px solid var(--deck-line,var(--border)); border-radius:8px; padding:16px;
+}
+.universe p { margin:8px 0; line-height:1.55; }
+.universe-account summary { cursor:pointer; padding:2px 0; }
+.universe-topic>span:first-child { min-width:0; }
+.universe button { white-space:normal; min-height:38px; }
+.universe .universe-topic {
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+  width:100%; padding:12px 0; text-align:left; text-decoration:none;
+  background:none; border:0; border-top:1px solid var(--deck-line,var(--border));
+  border-radius:0; box-shadow:none; color:inherit; font:inherit; cursor:pointer;
+}
+.universe-list .universe-head { margin-bottom:10px; }
+.universe-topic strong { display:block; font-size:15px; }
+.universe-topic:hover strong { text-decoration:underline; }
+.universe-topic span span { font-size:13px; opacity:.85; }
+.universe dialog { margin:auto; width:min(90vw,420px); box-sizing:border-box; }
+.universe dialog::backdrop { background:rgb(0 0 0 / .65); }
+@media(max-width:600px){
+  .universe button,.universe .universe-head>a { min-height:44px; display:inline-flex; align-items:center; }
+  .universe-list,.universe-account { padding:12px; }
+  .universe-actions button { flex:1 1 auto; }
+}

@@ -1,0 +1,6 @@
+services:
+    galactic.universo.listener:
+        class: galactic\universo\event\listener
+        arguments: ['@template']
+        tags:
+            - { name: event.listener }
