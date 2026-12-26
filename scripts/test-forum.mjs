@@ -94,12 +94,16 @@ try {
   await el('input[name=login]').click();
   await go('index.php');
   await theme('prosilver');
+  assert.equal(await page.locator('script[src*="/player.js"]').count(), 0);
   await visible('.gw-links a[href*="unreadposts"]');
   await visible('#nav-main a[href*="adm/"]');
   await el('#username_logged_in .dropdown-trigger').click();
   await visible('#username_logged_in a[href*="mode=avatar"]');
   await el('#username_logged_in a[href*="#user_style"]').click();
   await visible('#user_style');
+  await visible('#cp-menu');
+  await visible('#tabs');
+  assert.equal(await page.locator('#gw-account').count(), 0);
   assert.equal(await el('#user_style option:checked').innerText(), 'prosilver');
   const style = await page.locator('#user_style option').filter({ hasText: /^Galactic$/ }).getAttribute('value');
   assert.match(style, /^\d+$/);

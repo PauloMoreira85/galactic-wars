@@ -19,6 +19,12 @@ const { signToken } = await import("../server/dist/auth.js");
 const { universeRouter } = await import("../server/dist/routes/universe.js");
 const test = express();
 test.use(express.json());
+let pings = 0;
+test.post("/api/universe/internal",(req,res,next)=>{
+  // Simula o instante em que o contêiner já abriu a porta e a migração ainda não acabou.
+  if(req.body.action==="ping" && ++pings===1) return res.sendStatus(503);
+  next();
+});
 test.use("/api/universe", universeRouter);
 test.get("/", (_req, res) => res.send("<!doctype html><title>GW local</title>"));
 const server = test.listen(18938,"127.0.0.1");
@@ -73,9 +79,15 @@ async function login(p, user) {
 
 try {
   if (env.GW_FORUM_TEST_ROOT) {
-    const {stdout}=await promisify(execFile)(env.GW_FORUM_TEST_PHP || "php",
-      [env.GW_FORUM_TEST_CONFIG || "../configurar-forum.php","--integrar"],{cwd:env.GW_FORUM_TEST_ROOT});
+    assert.equal(env.GW_GAME_INTERNAL,game+"/api/universe/internal");
+    const verify=key=>promisify(execFile)(env.GW_FORUM_TEST_PHP || "php",
+      [env.GW_FORUM_TEST_CONFIG || "../configurar-forum.php","--integrar"],
+      {cwd:env.GW_FORUM_TEST_ROOT,env:{...env,GW_FORUM_KEY:key}});
+    const {stdout}=await verify(env.GW_FORUM_KEY);
+    assert.equal(pings,2);
     assert.match(stdout,/Integração com o Clássico confirmada/);
+    await assert.rejects(verify(randomUUID()),e=>e.stderr.includes('chave foi recusada'));
+    assert.equal(pings,3);
     console.log("Configuração e comunicação do phpBB com o Clássico OK");
   }
   await prisma.user.create({data:{id,username:name,loginName:"login-"+id,email:id+"@example.invalid",

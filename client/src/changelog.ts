@@ -14,6 +14,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.8.1",
+    date: "2026-12-26",
+    title: "Fórum do Universo mais simples",
+    changes: [
+      "Minha conta reúne perfil, avatar, preferências, notificações e senha. Use Mais opções para ver o painel completo.",
+      "Ao responder, você já pode escrever e enviar. O título vem preenchido e continua editável nas opções da publicação.",
+      "Os tópicos destacam as ações mais usadas. A lista de jogadores online e as estatísticas ficam recolhidas no início do fórum.",
+      "A equipe mantém os menus completos de administração e moderação nos dois temas.",
+    ],
+  },
+  {
     version: "2.8.0",
     date: "2026-12-26",
     title: "O Fórum do Universo no Clássico",

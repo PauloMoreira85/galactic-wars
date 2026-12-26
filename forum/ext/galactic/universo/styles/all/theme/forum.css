@@ -55,6 +55,69 @@
 .gw-commander:not([hidden]) { display:flex; align-items:center; gap:4px; font:600 13px/1.5 system-ui,sans-serif; overflow-wrap:anywhere; }
 .gw-commander img { flex:none; }
 
+/* Navegação do jogador. O phpBB segue responsável pelas permissões. */
+#gw-account[hidden], .gw-player #tabs[hidden], .gw-player #cp-menu[hidden],
+#postform.gw-simple-post .gw-extra, .gw-player #options-panel summary[hidden] { display:none !important; }
+#gw-account {
+  display:flex; flex-wrap:wrap; gap:6px; padding:8px 0 14px;
+  --gw-line:var(--edge,#afc7d9);
+}
+#gw-account a, #gw-account button, #postform .gw-compose-toggle {
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  padding:8px 12px; border:1px solid var(--gw-line,var(--edge,#afc7d9)); border-radius:6px;
+  font:600 14px/1.35 system-ui,sans-serif; background:var(--surface,#f6faff);
+  color:var(--ink,#174669); box-shadow:none; text-decoration:none; text-shadow:none;
+  box-sizing:border-box; min-height:40px; cursor:pointer;
+}
+#gw-account a:hover, #gw-account button:hover, #postform .gw-compose-toggle:hover { border-color:currentColor; }
+#gw-account [aria-current], #gw-account [aria-expanded="true"] {
+  background:var(--aqua,#216397); color:var(--sky,#fff); border-color:transparent;
+}
+#gw-account :focus-visible, .gw-fold summary:focus-visible, #postform .gw-compose-toggle:focus-visible {
+  outline:2px solid currentColor; outline-offset:2px;
+}
+#cp-main.gw-wide { width:100%; float:none; margin:0; }
+.gw-player #tabs[data-skip-responsive] > ul { display:flex; flex-wrap:wrap; gap:4px; }
+.gw-player #tabs[data-skip-responsive] .tab > a { padding:9px; margin:0; }
+.gw-player .post-buttons li[hidden] { display:none !important; }
+.gw-player .postbody .post-buttons[data-skip-responsive] {
+  display:flex; flex-wrap:wrap; max-width:100%; gap:3px; position:static;
+  clear:both; margin:6px 0; float:none;
+}
+.gw-player .has-profile .postbody h3 { margin-right:0; }
+.gw-player .post-buttons[data-skip-responsive] button { padding:4px 9px; font:600 12px system-ui,sans-serif; }
+.gw-player #cp-main.gw-wide .panel .inner { padding:6px; }
+.gw-player #cp-main .inputbox { max-width:100%; box-sizing:border-box; }
+.gw-player #cp-main #ucp .submit-buttons .button1 { min-height:38px; padding:5px 14px; font-size:14px; }
+.gw-secondary { border-top:1px solid var(--edge,#bbd0de); margin:10px 0 0; padding:4px 0; }
+.gw-secondary summary { color:var(--aqua,#165980); }
+#postform .gw-send { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:6px; font-size:0; }
+#postform .gw-send input { margin:0; min-height:40px; border-radius:6px; }
+#postform .gw-compose-toggle { margin-right:auto; }
+.gw-player #postform .gw-send input[name="post"], .gw-player #cp-main.gw-wide #ucp .submit-buttons .button1 {
+  font-weight:700; color:var(--sky,#fff); background:var(--aqua,#216397); border:1px solid transparent;
+  border-radius:6px; box-shadow:none; text-shadow:none;
+}
+.gw-player #cp-main.gw-wide, .gw-player #cp-main.gw-wide .panel, .gw-player #cp-main.gw-wide form { min-width:0; }
+.gw-player #cp-main.gw-wide .panel p, .gw-player #cp-main.gw-wide dl { font-size:14px; line-height:1.5; }
+.gw-player #cp-main.gw-wide fieldset dl { padding:7px 0; }
+.gw-player #cp-main.gw-wide select { min-height:32px; font-size:14px; }
+.gw-player #postform #message-box textarea::placeholder { color:var(--muted,#576a79); opacity:1; }
+@media(min-width:971px) {
+  /* O tema Galactic não tem caixa de pesquisa visível no cabeçalho. */
+  html:has(link[href*="/prosilver/theme/stylesheet.css"]) .gw-player #page-header:has(.headerbar #search-box)
+  .gw-links a[href*="search.php"]:not([href*="search_id"]) { display:none; }
+}
+@media(max-width:700px) {
+  #gw-account { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #gw-account a, #gw-account button { min-height:44px; font-size:13px; padding:6px 3px; gap:4px; }
+  .gw-player #cp-main.gw-wide .panel .inner { padding:2px; }
+  #postform .submit-buttons .gw-compose-toggle { flex:1 0 100%; min-height:44px; }
+  #postform .gw-send input { min-height:44px; flex:1 1 auto; }
+  .gw-player #ucp select, .gw-player #cp-main #ucp input.inputbox { max-width:100%; }
+  .gw-player #cp-main #ucp .submit-buttons .button1 { min-height:44px; }
+}
+
 @media (max-width:970px) {
   #nav-main { display:flex; flex-wrap:wrap; align-items:center; gap:2px; }
   #nav-main > li { margin:0 4px; }

@@ -1,0 +1,8 @@
+{% if S_GW_PLAYER and not S_PRIVMSGS and not S_COMPOSE_PM and loops.gw_account %}
+<nav id="gw-account" aria-label="Minha conta" hidden>
+  {% for item in loops.gw_account %}
+    <a href="{{ item.URL }}" data-mode="{{ item.MODE }}"><i class="icon fa-{{ item.ICON }} fa-fw" aria-hidden="true"></i>{{ item.LABEL }}</a>
+  {% endfor %}
+  <button type="button" aria-controls="tabs cp-menu" aria-expanded="false"><i class="icon fa-ellipsis-h fa-fw" aria-hidden="true"></i>Mais opções</button>
+</nav>
+{% endif %}

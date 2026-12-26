@@ -1,6 +1,6 @@
 services:
     galactic.universo.listener:
         class: galactic\universo\event\listener
-        arguments: ['@template']
+        arguments: ['@template', '@auth']
         tags:
             - { name: event.listener }

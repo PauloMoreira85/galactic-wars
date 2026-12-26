@@ -1,5 +1,8 @@
 {% if T_TEMPLATE_NAME == 'galactic' or T_TEMPLATE_NAME == 'prosilver' %}
   {% INCLUDECSS '@galactic_universo/forum.css' %}
   {% INCLUDEJS '@galactic_universo/forum.js' %}
+  {% if S_REGISTERED_USER and S_GW_PLAYER and not U_ACP and not U_MCP %}
+    {% INCLUDEJS '@galactic_universo/player.js' %}
+  {% endif %}
   {% if S_GW_BRIDGE %}{% INCLUDEJS '@galactic_universo/bridge.js' %}{% endif %}
 {% endif %}

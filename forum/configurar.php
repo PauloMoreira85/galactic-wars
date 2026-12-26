@@ -30,11 +30,30 @@ if ($connect) {
         'header' => "Content-Type: application/json\r\nX-GW-Forum: " . $key . "\r\nConnection: close",
         'content' => '{"action":"ping"}',
     ]]);
-    $response = @file_get_contents($url, false, $context);
-    if (!$response || (json_decode($response, true)['ok'] ?? false) !== true) {
-        fwrite(STDERR, "O Clássico não confirmou a integração. Confira o serviço app, a migração e a chave nos dois serviços.\n");
-        exit(1);
-    }
+    // No Compose o contêiner pode estar ativo enquanto o Prisma aplica as migrações.
+    // O ping só consulta o banco. Repetimos apenas falhas transitórias, por até 30 s.
+    $deadline = time() + 30;
+    $waiting = false;
+    do {
+        unset($http_response_header);
+        $response = @file_get_contents($url, false, $context);
+        $status = (int) (explode(' ', $http_response_header[0] ?? '')[1] ?? 0);
+        if ($status === 200 && $response && (json_decode($response, true)['ok'] ?? false) === true) break;
+        if (!in_array($status, [0, 502, 503, 504], true) || time() + 6 > $deadline) {
+            $reason = match ($status) {
+                0 => 'O serviço app não respondeu. Confira se terminou de iniciar e se está na mesma rede do fórum.',
+                403 => 'A chave foi recusada. Confira GW_FORUM_KEY nos serviços app e forum.',
+                404 => 'A rota de integração está ausente. Confira a versão do Clássico no serviço app.',
+                503 => 'O jogo ainda não confirmou a leitura da tabela ForumLink. Confira as migrações do serviço app.',
+                default => "Resposta inesperada do serviço app (HTTP $status). Confira os logs do Clássico.",
+            };
+            fwrite(STDERR, "Integração não confirmada. $reason\n");
+            exit(1);
+        }
+        if (!$waiting) echo "Aguardando a inicialização do Clássico…\n";
+        $waiting = true;
+        sleep(2);
+    } while (true);
     $config->increment('assets_version', 1);
     $cache->purge();
     exit("Integração com o Clássico confirmada. Cache atualizado. Nenhuma conta vinculada.\n");
