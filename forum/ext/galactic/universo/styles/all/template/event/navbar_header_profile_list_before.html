@@ -1,0 +1,4 @@
+{% if T_TEMPLATE_NAME == 'galactic' or T_TEMPLATE_NAME == 'prosilver' %}
+<li><a href="{{ U_PROFILE }}{% if '?' in U_PROFILE %}&amp;{% else %}?{% endif %}i=ucp_prefs&amp;mode=personal#user_style" role="menuitem"><i class="icon fa-paint-brush fa-fw" aria-hidden="true"></i> Tema do fórum</a></li>
+<li><a href="{{ U_PROFILE }}{% if '?' in U_PROFILE %}&amp;{% else %}?{% endif %}i=ucp_profile&amp;mode=avatar" role="menuitem"><i class="icon fa-picture-o fa-fw" aria-hidden="true"></i> Meu avatar</a></li>
+{% endif %}

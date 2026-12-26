@@ -14,6 +14,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.7.0",
+    date: "2026-12-26",
+    title: "Fórum do Universo",
+    changes: [
+      "O tema Galactic recebe visitantes e novas contas. Quem já usa o fórum mantém o tema escolhido e pode trocar pelo menu do perfil.",
+      "Os avatares aceitam arquivos de até 512 KB e 512 × 512 pixels. Nos tópicos, a imagem mantém as proporções e se adapta à tela.",
+      "A barra do fórum reúne os tópicos recentes, as mensagens não lidas, a pesquisa e o caminho de volta ao jogo.",
+      "O editor destaca as ferramentas mais usadas. Outras opções de formatação, emoticons e ajustes da publicação ficam em menus expansíveis.",
+    ],
+  },
+  {
     version: "2.6.1",
     date: "2026-12-25",
     title: "Destino fixo para sistemas privados",

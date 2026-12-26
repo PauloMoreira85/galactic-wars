@@ -1,0 +1,93 @@
+/* Comum aos dois temas. Os atalhos apontam para as pesquisas nativas do phpBB. */
+#page-header .headerbar { position:relative; }
+#page-header .gw-back {
+  display:inline-flex; align-items:center; gap:6px; padding:0 14px; min-height:36px;
+  font-size:13px; font-weight:600; border:1px solid #ffffff5c; border-radius:6px;
+  background:#07162bd9; color:white; text-decoration:none;
+}
+#page-header .gw-back:hover { background:#162f4a; }
+.headerbar:has(.gw-back) { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.headerbar:has(.gw-back) > .inner { flex:1; min-width:0; }
+.gw-back { flex:none; }
+#nav-main .gw-links { display:flex; gap:4px; align-items:center; margin:0; }
+#nav-main .gw-links a {
+  padding:0 9px; display:inline-flex; align-items:center; gap:5px; box-sizing:border-box;
+  min-height:38px; font-size:13px; font-weight:600; text-decoration:none; border-radius:5px;
+}
+#nav-main .gw-links a:hover, #nav-main .gw-links [aria-current] { background:rgba(60,140,200,.16); }
+#nav-main .gw-links .icon { width:auto; }
+#quick-links > a, #nav-main > li > a { min-height:38px; display:inline-flex; align-items:center; gap:4px; }
+#quick-links .dropdown-contents { min-width:190px; }
+#quick-links .dropdown-contents a { display:block; padding:6px 4px; }
+#nav-main #quick-links { margin-right:8px; }
+.section-viewforum .action-bar > a.button:first-of-type, .section-viewtopic .action-bar > a.button:first-of-type {
+  min-height:35px; display:inline-flex; gap:8px; align-items:center; padding:0 14px; box-sizing:border-box; font-size:14px;
+}
+.postprofile .avatar img, #ucp .panel img.avatar, .profile-avatar img.avatar,
+.memberlist .avatar, #memberlist .avatar { max-width:min(150px,100%); max-height:150px; width:auto; height:auto; object-fit:contain; }
+#phpbb .postprofile .avatar-container { max-width:100%; }
+#phpbb .header-avatar img { max-width:24px; max-height:24px; width:auto; height:auto; }
+.postbody .content { line-height:1.58; overflow-wrap:anywhere; }
+.postbody .signature { max-width:100%; padding-top:12px; line-height:1.5; overflow-wrap:anywhere; }
+.signature img { max-width:100%; max-height:180px; object-fit:contain; }
+.post-buttons .button:has(.fa-pencil,.fa-quote-left) .sr-only {
+  position:static; width:auto; height:auto; clip:auto; clip-path:none; margin:0 4px; font:600 12px system-ui,sans-serif;
+}
+.post-buttons .button, #format-buttons .button, #format-buttons select { min-height:32px; min-width:32px; box-sizing:border-box; }
+#format-buttons .button { padding:6px 8px; }
+#format-buttons .gw-toggle { font:600 13px system-ui,sans-serif; }
+#gw-format { margin-top:6px; }
+.gw-fold { margin:8px 0; clear:both; }
+.gw-fold summary { display:list-item; list-style:disclosure-closed inside; font:600 13px system-ui,sans-serif; cursor:pointer; padding:8px 0; }
+.gw-fold[open] > summary { list-style-type:disclosure-open; }
+.gw-fold #smiley-box, #postingbox #message-box.gw-message { float:none; width:100%; }
+#postingbox fieldset, #postingbox dd { min-width:0; }
+#postingbox #subject { width:100%; max-width:100%; box-sizing:border-box; padding:7px; font-size:14px; }
+#postingbox #format-buttons { margin:10px 0 6px; }
+#postingbox #message-box textarea { box-sizing:border-box; width:100%; padding:12px; line-height:1.55; font-size:15px; }
+#postform .submit-buttons input { min-height:36px; margin:3px; padding:5px 12px; font-size:13px; }
+#avatar_upload_file { max-width:100%; box-sizing:border-box; }
+#user_style:target { outline:2px solid currentColor; outline-offset:3px; }
+
+@media (max-width:970px) {
+  #nav-main { display:flex; flex-wrap:wrap; align-items:center; gap:2px; }
+  #nav-main > li { margin:0 4px; }
+  #nav-main .gw-links { flex:1 0 100%; order:-1; justify-content:space-around; }
+  #nav-main .gw-links a { justify-content:center; flex:1; min-height:42px; padding:0 3px; }
+  #nav-main #quick-links { margin-right:auto; }
+  #nav-main .gw-links .icon { display:none; }
+  #page-header .headerbar:has(.gw-back) #search-box { display:none; }
+  #page-header .headerbar:has(.gw-back) .site-description { width:auto; }
+}
+@media (max-width:700px) {
+  #page-header .gw-back { padding:0 10px; font-size:12px; min-height:40px; }
+  .headerbar:has(.gw-back) .site-description h1 { font-size:18px; margin:0; text-align:left; }
+  #nav-main .gw-links { gap:0; }
+  #nav-main .gw-links a { font-size:12px; }
+  #nav-main > li > a, #quick-links > a { min-height:42px; }
+  #nav-main #quick-links > a span, #nav-main > li > a[accesskey="x"] span, #nav-main > li > a[href*="mode=register"] span { display:inline; }
+  #phpbb .postprofile .avatar img.avatar { max-width:48px; max-height:48px; }
+  .action-bar .search-box { float:none; clear:both; margin:8px 0; padding-top:8px; }
+  .action-bar .search-box fieldset { display:flex; }
+  #phpbb .action-bar .search-box .inputbox { flex:1; width:auto; min-width:0; font-size:16px; height:38px; box-sizing:border-box; }
+  #phpbb .action-bar .search-box .button { width:38px; height:38px; display:inline-grid; place-items:center; box-sizing:border-box; }
+  #phpbb .postbody .content { font-size:15px; line-height:1.55; }
+  .postbody .signature { font-size:12px; }
+  .signature img { max-height:100px; }
+  #phpbb .postbody .post-buttons { float:none; clear:both; position:static; margin:4px 0 8px; display:flex; flex-wrap:wrap; gap:3px; }
+  #phpbb .post-buttons > li { margin:0; }
+  #phpbb .post-buttons .button, #format-buttons .button, #format-buttons select { min-height:38px; min-width:36px; }
+  #phpbb .action-bar > a.button:first-of-type, #postform .submit-buttons input { min-height:42px; }
+  #phpbb .postbody h3 { margin-right:0; overflow-wrap:anywhere; }
+  #format-buttons .button { margin:2px 0; }
+  #postingbox #message-box textarea, #postform input.inputbox, #postingbox #subject { font-size:16px; }
+  #postform .submit-buttons input { padding:4px 7px; }
+  #postingbox #message-box textarea { height:clamp(165px,29vh,250px); }
+  .gw-fold summary { padding:12px 0; }
+  #ucp, #postingbox, #postform, #ucp fieldset, #postform fieldset { min-width:0; }
+  #navigation a { padding:10px 8px; font-size:12px; }
+}
+@media (max-width:420px) {
+  #nav-main .gw-links a { flex:auto; padding:0 2px; }
+  #nav-main > li { margin:0 2px; }
+}

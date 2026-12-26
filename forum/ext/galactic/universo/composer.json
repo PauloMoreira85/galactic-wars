@@ -1,0 +1,13 @@
+{
+  "name": "galactic/universo",
+  "type": "phpbb-extension",
+  "description": "Navegação e editor do Fórum do Universo",
+  "version": "2.7.0",
+  "license": "GPL-2.0-or-later",
+  "authors": [{"name": "Galactic War"}],
+  "require": {"php": ">=8.1", "composer/installers": "^1.0 || ^2.0"},
+  "extra": {
+    "display-name": "Fórum do Universo",
+    "soft-require": {"phpbb/phpbb": ">=3.3.0,<3.4.0"}
+  }
+}

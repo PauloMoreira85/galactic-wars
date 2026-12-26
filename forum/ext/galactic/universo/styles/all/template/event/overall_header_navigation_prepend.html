@@ -1,0 +1,12 @@
+{% if T_TEMPLATE_NAME == 'galactic' or T_TEMPLATE_NAME == 'prosilver' %}
+<li class="gw-links" data-skip-responsive="true">
+  <a href="{{ U_INDEX }}" role="menuitem"{% if SCRIPT_NAME == 'index' %} aria-current="page"{% endif %}><i class="icon fa-comments-o" aria-hidden="true"></i> Fóruns</a>
+  {% if S_DISPLAY_SEARCH %}
+    <a href="{{ U_SEARCH_ACTIVE_TOPICS }}" role="menuitem"><i class="icon fa-clock-o" aria-hidden="true"></i> Recentes</a>
+    {% if S_LOAD_UNREADS and S_REGISTERED_USER %}
+      <a href="{{ U_SEARCH_UNREAD }}" role="menuitem"><i class="icon fa-circle-o" aria-hidden="true"></i> Não lidos</a>
+    {% endif %}
+    <a href="{{ U_SEARCH }}" role="menuitem"><i class="icon fa-search" aria-hidden="true"></i> Pesquisar</a>
+  {% endif %}
+</li>
+{% endif %}

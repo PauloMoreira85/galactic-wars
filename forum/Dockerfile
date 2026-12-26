@@ -22,10 +22,13 @@ RUN curl -fsSL -o /tmp/phpbb.zip "https://download.phpbb.com/pub/release/3.3/${P
 RUN curl -fsSL -o /tmp/ptbr.tar.gz "https://github.com/suportephpbb/phpbb/archive/refs/heads/master.tar.gz" \
     && mkdir -p /tmp/ptbr && tar xzf /tmp/ptbr.tar.gz -C /tmp/ptbr --strip-components=1 \
     && cp -a /tmp/ptbr/language/pt_br /opt/phpbb/language/pt_br \
+    && cp -a /tmp/ptbr/styles/prosilver/theme/pt_br /opt/phpbb/styles/prosilver/theme/pt_br \
     && rm -rf /tmp/ptbr /tmp/ptbr.tar.gz
 
-# Estilo Galactic (filho do prosilver). O entrypoint sincroniza pro webroot.
+# A ativação no banco é explícita, fora do ciclo de inicialização.
 COPY styles/galactic /opt/phpbb/styles/galactic
+COPY ext/galactic/universo /opt/phpbb/ext/galactic/universo
+COPY configurar.php /opt/configurar-forum.php
 
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh
