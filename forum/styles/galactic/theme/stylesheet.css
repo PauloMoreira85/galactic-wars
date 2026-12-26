@@ -85,6 +85,9 @@ li.row .row-item { background-position:7px 50%; }
 .postbody .content { font-size:16px; }
 .postbody h3.first,.postbody h3 { font-size:18px; letter-spacing:normal; }
 .postbody h3 a,.topic-title a,.forum-title a { color:var(--ink); }
+/* O prosilver usa preto para destacar o destino de um link e a primeira não lida. */
+.post:target .content, .post:target h3 a, .post h3 a.first-unread { color:var(--ink); }
+.post:target { border-left-color:var(--aqua); }
 .postbody p.author,.postbody .signature,.postprofile,.postprofile strong,.postprofile dt,.postprofile dd,.profile-details { color:var(--muted); border-color:var(--edge); }
 .postbody .signature { font-size:13px; }
 .postprofile .avatar { border-radius:8px; overflow:hidden; }

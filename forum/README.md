@@ -1,4 +1,8 @@
-# Fórum do Universo · v2.8.1
+# Fórum do Universo · v2.8.2
+
+O tema Galactic usa texto claro também nos links diretos para mensagens e no título da primeira mensagem não lida. A correção vale para tópicos antigos e novos e segue o procedimento de atualização abaixo. Não há alteração no tema claro nem no conteúdo das publicações.
+
+Para testar offline, extraia o phpBB 3.3.17, aponte `GW_PHPBB_ROOT` para a pasta `phpBB3` que contém `styles/prosilver/theme` e rode `node scripts/test-forum-contrast.mjs` na raiz com o Chromium do Playwright ou `GW_CHROME=chrome`. O teste carrega apenas os estilos locais.
 
 ## Painel e editor simplificados
 
@@ -8,7 +12,7 @@ No editor, um novo tópico pede título e mensagem. Uma resposta aproveita o tí
 
 Administradores e moderadores conservam a interface completa. As permissões, os formulários, as preferências gravadas e os vínculos não mudam. Sem JavaScript, o phpBB continua exibindo a navegação e os campos originais.
 
-### Atualização de uma instalação com a v2.8.0 integrada
+### Atualização de uma instalação com a v2.8.0 ou v2.8.1 integrada
 
 Na branch `codex/interface-orbital`, com o backup habitual em dia, a interface do fórum precisa apenas da atualização do serviço `forum` e do cache. Mantenha a chave já configurada.
 
@@ -19,7 +23,7 @@ docker compose up -d --build --no-deps forum
 docker compose exec -T -u www-data -w /var/www/html forum php /opt/configurar-forum.php --integrar
 ```
 
-O configurador aguarda até 30 segundos em falhas transitórias. Uma recusa da chave gera um aviso imediato. A verificação atualiza o cache apenas após o jogo responder. Para exibir a versão e o histórico no Clássico, inclua `app` na reconstrução ou aguarde a próxima publicação do jogo. Não há migração nova na v2.8.1.
+O configurador aguarda até 30 segundos em falhas transitórias. Uma recusa da chave gera um aviso imediato. A verificação atualiza o cache apenas após o jogo responder. Para exibir a versão e o histórico no Clássico, inclua `app` na reconstrução ou aguarde a próxima publicação do jogo. Não há migração nova na v2.8.1 nem na v2.8.2.
 
 ## O que o jogador encontra
 

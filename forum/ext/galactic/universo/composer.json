@@ -2,7 +2,7 @@
   "name": "galactic/universo",
   "type": "phpbb-extension",
   "description": "Navegação e editor do Fórum do Universo",
-  "version": "2.8.1",
+  "version": "2.8.2",
   "license": "GPL-2.0-or-later",
   "authors": [{"name": "Galactic War"}],
   "require": {"php": ">=8.1", "composer/installers": "^1.0 || ^2.0"},

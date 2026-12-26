@@ -14,6 +14,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.8.2",
+    date: "2026-12-26",
+    title: "Leitura no tema Galactic",
+    changes: [
+      "Ao abrir uma mensagem por link direto, o título e o texto continuam claros no tema escuro do fórum. O título da primeira mensagem não lida também mantém o contraste.",
+    ],
+  },
+  {
     version: "2.8.1",
     date: "2026-12-26",
     title: "Fórum do Universo mais simples",
